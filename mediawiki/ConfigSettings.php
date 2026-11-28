@@ -110,6 +110,27 @@ $wgConf->settings += [
 		'default' => true,
 	],
 
+	// Temporary Accounts (CentralAuth global serials)
+	'wgAutoCreateTempUser' => [
+		'default' => [
+			'enabled' => true,
+			'known' => true,
+			'actions' => [ 'edit' ],
+			'genPattern' => '~$1',
+			'matchPattern' => '~$1',
+			'reservedPattern' => '~$1',
+			'serialProvider' => [
+				'type' => 'centralauth',
+				'useYear' => true,
+			],
+			'serialMapping' => [
+				'type' => 'readable-numeric',
+			],
+			'expireAfterDays' => 90,
+			'notifyBeforeExpirationDays' => 10,
+		],
+	],
+
 	'wgCookieWarningEnabled' => [
 		'default' => true,
 	],
@@ -559,6 +580,9 @@ $wgConf->settings += [
 			'checkuser' => [
 				'checkuser' => true,
 				'checkuser-log' => true,
+				'checkuser-temporary-account-no-preference' => true,
+				'checkuser-temporary-account-auto-reveal' => true,
+				'checkuser-temporary-account-log' => true,
 				'abusefilter-privatedetails' => true,
 				'abusefilter-privatedetails-log' => true,
 			],
@@ -613,6 +637,10 @@ $wgConf->settings += [
 				'centralauth-unmerge',
 				'checkuser',
 				'checkuser-log',
+				'checkuser-temporary-account',
+				'checkuser-temporary-account-no-preference',
+				'checkuser-temporary-account-auto-reveal',
+				'checkuser-temporary-account-log',
 				'createwiki',
 				'createwiki-deleterequest',
 				'createwiki-permanentlydelete',

@@ -29,5 +29,17 @@
       "/var/www/mediawiki/extensions/ArchiveWikiImport/maintenance/recoverImports.php"
     ],
     "per_wiki": true
+  },
+  {
+    "name": "expire-temporary-accounts",
+    "interval_seconds": 86400,
+    "command": [
+      "php",
+      "maintenance/run.php",
+      "/var/www/mediawiki/extensions/CentralAuth/maintenance/expireTemporaryAccounts.php",
+      "--wiki=metawiki",
+      "--frequency=2"
+    ],
+    "per_wiki": false
   }
 ]

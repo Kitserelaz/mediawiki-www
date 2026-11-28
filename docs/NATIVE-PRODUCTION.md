@@ -6,9 +6,16 @@ The native runtime uses Ubuntu 26.04 PHP 8.5, MariaDB 11.8, Redis 8, and Node 22
 
 ## Deployment
 
-Sign in to `https://admin.cloudwiki.us`, open Deployments, and click Deploy. No separate update check, confirmation dialog, CI success, image publication, or GitHub Actions run is required. The authenticated worker resolves `main` once, records the commit, fetches source using a short-lived App token, and fast-forwards `/var/www` (`git fetch` + `git merge --ff-only`). Dependency builds run without that token under the resource-limited build account. Concurrent operations are serialized by the production lock.
+Production runs directly from `/var/www` (`/srv/cloudwiki/current` is symlinked to `/var/www`). To deploy changes pushed to `origin/main`, fast-forward `/var/www` with `git pull` over SSH and restart the PHP/worker services to clear opcache and long-lived workers:
 
-`/srv/cloudwiki/current` is symlinked to `/var/www` (legacy releases under `/srv/cloudwiki/releases/<commit>` are kept for reference). Application data lives under `/var/lib/cloudwiki-native`, with secrets and service configuration under `/etc/cloudwiki`. Because `/var/www` is the active checkout, `/var/www` must be clean for Deploy to run; after PHP edits in `/var/www`, reload/restart `cloudwiki-php` and `cloudwiki-worker` to clear opcache and long-lived workers. Configuration drift still requires review.
+```sh
+sudo -n git -C /var/www -c safe.directory=/var/www pull --ff-only origin main
+sudo -n systemctl restart cloudwiki-php cloudwiki-worker
+```
+
+You can also trigger a deploy from `https://admin.cloudwiki.us` -> Deployments -> Deploy (which fast-forwards `/var/www` and runs dependency/updater steps under the production lock).
+
+Application data lives under `/var/lib/cloudwiki-native`, with secrets and service configuration under `/etc/cloudwiki`. Because `/var/www` is the active checkout, keep `/var/www` clean (no uncommitted local edits). Configuration drift still requires review.
 
 Deployment preparation leaves the running application untouched. Activation serves maintenance responses, stops writers, snapshots data, changes the release link, runs the updater, and restarts the application. If database work has begun, a failure retains maintenance for a forward fix rather than switching application code over potentially incompatible data. The deployment worker and panel remain independent of the application.
 
@@ -41,6 +48,12 @@ sudo scripts/farm list
 sudo scripts/farm snapshot maintenance-backup
 sudo journalctl -fu cloudwiki-php
 sudo systemctl status cloudwiki-mariadb cloudwiki-redis cloudwiki-worker
+```
+
+To run MediaWiki `maintenance/run.php` directly on native production, pass `MW_SECRETS_FILE=/etc/cloudwiki/secrets/farm.json` as root (without it, `PrivateSettings.php` -> `docker/mediawiki/private.php` falls back to `/run/secrets/farm.json` and fails with `JsonException: Syntax error`):
+
+```sh
+sudo -n MW_SECRETS_FILE=/etc/cloudwiki/secrets/farm.json php /var/www/mediawiki/maintenance/run.php getConfiguration --wiki=metawiki --regex='wgAutoCreateTempUser'
 ```
 
 Native network services bind to loopback. PHP-FPM and Caddy administration use permission-restricted Unix sockets, inaccessible to the editor and build accounts. HAProxy retains public ports 80/443; Caddy uses 18088/18443. Counter uses 3001, creation events 8091, and the editor 8085. Grafana and Prometheus retain their existing loopback ports.

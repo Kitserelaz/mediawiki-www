@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\CheckUser\CheckUser;
 use MediaWiki\Block\DatabaseBlockStore;
 use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\CommentStore\CommentStore;
+use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Exception\UserBlockedError;
 use MediaWiki\Extension\CheckUser\CheckUser\Pagers\AbstractCheckUserPager;
 use MediaWiki\Extension\CheckUser\CheckUser\Pagers\CheckUserGetActionsPager;
@@ -41,6 +42,7 @@ use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\User\UserNamePrefixSearch;
 use MediaWiki\User\UserNameUtils;
+use MediaWiki\Utils\MWTimestamp;
 use OOUI\IconWidget;
 use Wikimedia\IPUtils;
 use Wikimedia\Rdbms\IConnectionProvider;
@@ -56,6 +58,10 @@ class SpecialCheckUser extends SpecialPage {
 	public const SUBTYPE_GET_ACTIONS = 'subactions';
 
 	public const SUBTYPE_GET_USERS = 'subipusers';
+
+	public const SUBTYPE_GET_USERS_BY_AGENT = 'subagentusers';
+
+	public const SUBTYPE_GET_USERS_BY_SHARED_DEVICE = 'subshareddevices';
 
 	/**
 	 * @var FormOptions the form parameters.
@@ -131,6 +137,9 @@ class SpecialCheckUser extends SpecialPage {
 		$opts->add( 'limit', 0 );
 		$opts->add( 'dir', '' );
 		$opts->add( 'token', '' );
+		$opts->add( 'useragent', '' );
+		$opts->add( 'shared_device_ip', '' );
+		$opts->add( 'shared_device_useragent', '' );
 		foreach ( AbstractCheckUserPager::FILTER_FIELDS as $field => $default ) {
 			$opts->add( $field, $default );
 		}
@@ -314,6 +323,40 @@ class SpecialCheckUser extends SpecialPage {
 						$out->addHTML( $pager->getBody() );
 					}
 				}
+			} elseif ( $checkType == self::SUBTYPE_GET_USERS_BY_SHARED_DEVICE ) {
+				if ( !$this->permissionManager->userHasRight( $this->getUser(), 'checkuser-shared-device' ) ) {
+					throw new PermissionsError( 'checkuser-shared-device' );
+				}
+				$ip = trim( $request->getText( 'shared_device_ip', '' ) );
+				$userAgent = trim( $request->getText( 'shared_device_useragent', '' ) );
+				if ( $ip === '' || $userAgent === '' ) {
+					$out->addWikiMsg( 'checkuser-shared-device-empty' );
+				} elseif ( !IPUtils::isValid( $ip ) ) {
+					$out->addWikiMsg( 'checkuser-shared-device-invalid-ip' );
+				} else {
+					$this->checkUserLogService->addLogEntry(
+						$this->getUser(),
+						'checkuser-shared-device',
+						'ip',
+						$ip,
+						$this->opts->getValue( 'reason' )
+					);
+					$out->addHTML( $this->getAccountsBySharedDevice( $ip, $userAgent ) );
+				}
+			} elseif ( $checkType == self::SUBTYPE_GET_USERS_BY_AGENT ) {
+				$userAgent = trim( $request->getText( 'useragent', '' ) );
+				if ( $userAgent === '' ) {
+					$out->addWikiMsg( 'checkuser-useragent-empty' );
+				} else {
+					$this->checkUserLogService->addLogEntry(
+						$this->getUser(),
+						'checkuser-agent-users',
+						'useragent',
+						$userAgent,
+						$this->opts->getValue( 'reason' )
+					);
+					$out->addHTML( $this->getAccountsByUserAgent( $userAgent ) );
+				}
 			} elseif ( $checkType == self::SUBTYPE_GET_USERS ) {
 				if ( !$isIP || !$userIdentity ) {
 					$out->addWikiMsg( 'badipaddress' );
@@ -372,6 +415,10 @@ class SpecialCheckUser extends SpecialPage {
 			$checkTypeValidated = $checktype;
 		} elseif ( $checktype == self::SUBTYPE_GET_ACTIONS ) {
 			$checkTypeValidated = $checktype;
+		} elseif ( $checktype == self::SUBTYPE_GET_USERS_BY_AGENT ) {
+			$checkTypeValidated = $checktype;
+		} elseif ( $checktype == self::SUBTYPE_GET_USERS_BY_SHARED_DEVICE ) {
+			$checkTypeValidated = $checktype;
 		// Defaults otherwise
 		} elseif ( $isIP ) {
 			$checkTypeValidated = self::SUBTYPE_GET_ACTIONS;
@@ -398,6 +445,8 @@ class SpecialCheckUser extends SpecialPage {
 					'checkuser-ips' => self::SUBTYPE_GET_IPS,
 					'checkuser-actions' => self::SUBTYPE_GET_ACTIONS,
 					'checkuser-users' => self::SUBTYPE_GET_USERS,
+					'checkuser-users-by-agent' => self::SUBTYPE_GET_USERS_BY_AGENT,
+					'checkuser-users-by-shared-device' => self::SUBTYPE_GET_USERS_BY_SHARED_DEVICE,
 				],
 				'id' => 'checkuserradios',
 				'default' => $checkTypeValidated,
@@ -418,6 +467,30 @@ class SpecialCheckUser extends SpecialPage {
 				],
 				'default' => $this->opts->getValue( 'period' ),
 				'name' => 'period',
+			],
+			'shared_device_ip' => [
+				'type' => 'text',
+				'default' => $this->opts->getValue( 'shared_device_ip' ),
+				'label-message' => 'checkuser-shared-device-ip',
+				'size' => 46,
+				'name' => 'shared_device_ip',
+				'id' => 'checkusershareddeviceip',
+			],
+			'shared_device_useragent' => [
+				'type' => 'text',
+				'default' => $this->opts->getValue( 'shared_device_useragent' ),
+				'label-message' => 'checkuser-shared-device-useragent',
+				'size' => 46,
+				'name' => 'shared_device_useragent',
+				'id' => 'checkusershareddeviceuseragent',
+			],
+			'useragent' => [
+				'type' => 'text',
+				'default' => $this->opts->getValue( 'useragent' ),
+				'label-message' => 'checkuser-useragent',
+				'size' => 46,
+				'name' => 'useragent',
+				'id' => 'checkuseragent',
 			],
 			'reason' => [
 				'type' => 'text',
@@ -445,6 +518,210 @@ class SpecialCheckUser extends SpecialPage {
 			->setSubmitName( 'checkusersubmit' )
 			->prepareForm()
 			->displayForm( false );
+	}
+
+	/**
+	 * Find registered accounts associated with an exact user-agent string.
+	 */
+	protected function getAccountsByUserAgent( string $userAgent ): string {
+		$dbr = $this->dbProvider->getReplicaDatabase();
+		$agentIds = $dbr->selectFieldValues(
+			'cu_useragent',
+			'cuua_id',
+			[ 'cuua_text' => $userAgent ],
+			__METHOD__
+		);
+		if ( !$agentIds ) {
+			return Html::element( 'p', [], $this->msg( 'checkuser-useragent-no-matches' )->text() );
+		}
+
+		$cutoff = '';
+		$period = (int)$this->opts->getValue( 'period' );
+		if ( $period > 0 ) {
+			$cutoffTime = MWTimestamp::getInstance();
+			$cutoffTime->timestamp->setTime( 0, 0 )->modify( "-$period day" );
+			$cutoff = $cutoffTime->getTimestamp();
+		}
+
+		$accounts = [];
+		$queryConfigs = [
+			[ 'cu_changes', 'cuc_timestamp', 'cuc_actor', 'cuc_agent_id', 'actor_cuc_actor' ],
+			[ 'cu_log_event', 'cule_timestamp', 'cule_actor', 'cule_agent_id', 'actor_cule_actor' ],
+			[ 'cu_private_event', 'cupe_timestamp', 'cupe_actor', 'cupe_agent_id', 'actor_cupe_actor' ],
+		];
+
+		foreach ( $queryConfigs as [ $table, $timestampField, $actorField, $agentField, $actorAlias ] ) {
+			$conds = [
+				"$agentField" => $agentIds,
+				"$actorAlias.actor_user != 0",
+			];
+			if ( $cutoff !== '' ) {
+				$conds[] = "$timestampField >= " . $dbr->addQuotes( $cutoff );
+			}
+
+			$res = $dbr->newSelectQueryBuilder()
+				->select( [
+					'user_id' => "$actorAlias.actor_user",
+					'user_name' => "$actorAlias.actor_name",
+					'timestamp' => $timestampField,
+				] )
+				->distinct()
+				->from( $table )
+				->join( $actorAlias, null, "$actorAlias.actor_id = $actorField" )
+				->where( $conds )
+				->caller( __METHOD__ )
+				->fetchResultSet();
+
+			foreach ( $res as $row ) {
+				$name = (string)$row->user_name;
+				if ( $name === '' ) {
+					continue;
+				}
+				if ( !isset( $accounts[$name] ) || $row->timestamp > $accounts[$name]['timestamp'] ) {
+					$accounts[$name] = [
+					'user_id' => (int)$row->user_id,
+					'timestamp' => $row->timestamp,
+				];
+				}
+			}
+		}
+
+		$header = Html::element(
+			'h2',
+			[],
+			$this->msg( 'checkuser-useragent-results' )->text() . ' ' . $userAgent
+		);
+		if ( !$accounts ) {
+			return $header . Html::element( 'p', [], $this->msg( 'checkuser-useragent-no-matches' )->text() );
+		}
+
+		uasort( $accounts, static function ( array $a, array $b ): int {
+			return strcmp( $b['timestamp'], $a['timestamp'] );
+		} );
+		$accounts = array_slice( $accounts, 0, (int)$this->getConfig()->get( 'CheckUserMaximumRowCount' ), true );
+
+		$rows = '';
+		foreach ( $accounts as $name => $details ) {
+			$link = $this->getLinkRenderer()->makeKnownLink(
+				SpecialPage::getTitleFor( 'Contributions', $name ),
+				$name
+			);
+			$rows .= Html::rawElement( 'tr', [],
+				Html::rawElement( 'td', [], $link ) .
+				Html::element( 'td', [],
+					$this->getLanguage()->userTimeAndDate( $details['timestamp'], $this->getUser() )
+				)
+			);
+		}
+
+		$table = Html::rawElement( 'table', [ 'class' => 'wikitable sortable' ],
+			Html::rawElement( 'thead', [], Html::rawElement( 'tr', [],
+				Html::element( 'th', [], $this->msg( 'checkuser-useragent-account' )->text() ) .
+				Html::element( 'th', [], $this->msg( 'checkuser-useragent-last-used' )->text() )
+			) ) . Html::rawElement( 'tbody', [], $rows )
+		);
+		return $header . $table;
+	}
+
+	/**
+	 * Find registered accounts associated with the exact IP address and user-agent pair.
+	 */
+	protected function getAccountsBySharedDevice( string $ip, string $userAgent ): string {
+		$dbr = $this->dbProvider->getReplicaDatabase();
+		$ipHex = IPUtils::toHex( IPUtils::sanitizeIP( $ip ) );
+		$agentIds = $dbr->selectFieldValues(
+			'cu_useragent',
+			'cuua_id',
+			[ 'cuua_text' => $userAgent ],
+			__METHOD__
+		);
+		if ( !$agentIds ) {
+			return Html::element( 'p', [], $this->msg( 'checkuser-shared-device-no-matches' )->text() );
+		}
+
+		$cutoff = '';
+		$period = (int)$this->opts->getValue( 'period' );
+		if ( $period > 0 ) {
+			$cutoffTime = MWTimestamp::getInstance();
+			$cutoffTime->timestamp->setTime( 0, 0 )->modify( "-$period day" );
+			$cutoff = $cutoffTime->getTimestamp();
+		}
+
+		$accounts = [];
+		$queryConfigs = [
+			[ 'cu_changes', 'cuc_timestamp', 'cuc_actor', 'cuc_agent_id', 'cuc_ip_hex', 'actor_cuc_actor' ],
+			[ 'cu_log_event', 'cule_timestamp', 'cule_actor', 'cule_agent_id', 'cule_ip_hex', 'actor_cule_actor' ],
+			[ 'cu_private_event', 'cupe_timestamp', 'cupe_actor', 'cupe_agent_id', 'cupe_ip_hex', 'actor_cupe_actor' ],
+		];
+
+		foreach ( $queryConfigs as [ $table, $timestampField, $actorField, $agentField, $ipField, $actorAlias ] ) {
+			$conds = [
+				"$agentField" => $agentIds,
+				"$ipField" => $ipHex,
+				"$actorAlias.actor_user != 0",
+			];
+			if ( $cutoff !== '' ) {
+				$conds[] = "$timestampField >= " . $dbr->addQuotes( $cutoff );
+			}
+
+			$res = $dbr->newSelectQueryBuilder()
+				->select( [
+					'user_id' => "$actorAlias.actor_user",
+					'user_name' => "$actorAlias.actor_name",
+					'timestamp' => $timestampField,
+				] )
+				->distinct()
+				->from( $table )
+				->join( $actorAlias, null, "$actorAlias.actor_id = $actorField" )
+				->where( $conds )
+				->caller( __METHOD__ )
+				->fetchResultSet();
+
+			foreach ( $res as $row ) {
+				$name = (string)$row->user_name;
+				if ( $name === '' ) {
+					continue;
+				}
+				if ( !isset( $accounts[$name] ) || $row->timestamp > $accounts[$name]['timestamp'] ) {
+					$accounts[$name] = [
+					'user_id' => (int)$row->user_id,
+					'timestamp' => $row->timestamp,
+				];
+				}
+			}
+		}
+
+		$header = Html::element( 'h2', [], $this->msg( 'checkuser-shared-device-results' )->text() );
+		if ( !$accounts ) {
+			return $header . Html::element( 'p', [], $this->msg( 'checkuser-shared-device-no-matches' )->text() );
+		}
+
+		uasort( $accounts, static function ( array $a, array $b ): int {
+			return strcmp( $b['timestamp'], $a['timestamp'] );
+		} );
+		$accounts = array_slice( $accounts, 0, (int)$this->getConfig()->get( 'CheckUserMaximumRowCount' ), true );
+
+		$rows = '';
+		foreach ( $accounts as $name => $details ) {
+			$link = $this->getLinkRenderer()->makeKnownLink(
+				SpecialPage::getTitleFor( 'Contributions', $name ),
+				$name
+			);
+			$rows .= Html::rawElement( 'tr', [],
+				Html::rawElement( 'td', [], $link ) .
+				Html::element( 'td', [],
+					$this->getLanguage()->userTimeAndDate( $details['timestamp'], $this->getUser() )
+				)
+			);
+		}
+
+		$table = Html::rawElement( 'table', [ 'class' => 'wikitable sortable' ],
+			Html::rawElement( 'thead', [], Html::rawElement( 'tr', [],
+				Html::element( 'th', [], $this->msg( 'checkuser-shared-device-account' )->text() ) .
+				Html::element( 'th', [], $this->msg( 'checkuser-shared-device-last-used' )->text() )
+			) ) . Html::rawElement( 'tbody', [], $rows )
+		);
+		return $header . $table;
 	}
 
 	/**

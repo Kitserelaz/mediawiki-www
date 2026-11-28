@@ -749,6 +749,9 @@ class AbuseFilterViewEdit extends AbuseFilterView {
 		if ( !in_array( $action, $actions, true ) ) {
 			return '';
 		}
+		if ( $action === 'globalblock' && !$authority->isAllowed( 'abusefilter-globalblock' ) ) {
+			return '';
+		}
 
 		$readOnly = !$this->afPermManager->canEditFilter( $authority, $filterObj );
 

@@ -224,6 +224,9 @@ class SpecialCheckUserTest extends SpecialPageTestBase {
 		$this->assertStringContainsString( '(checkuser-ips', $formHtml );
 		$this->assertStringContainsString( '(checkuser-actions', $formHtml );
 		$this->assertStringContainsString( '(checkuser-users', $formHtml );
+		$this->assertStringContainsString( '(checkuser-users-by-agent', $formHtml );
+		$this->assertStringContainsString( '(checkuser-users-by-shared-device', $formHtml );
+		$this->assertStringContainsString( '(checkuser-useragent', $formHtml );
 		$this->assertStringContainsString( '(checkuser-check', $formHtml );
 	}
 

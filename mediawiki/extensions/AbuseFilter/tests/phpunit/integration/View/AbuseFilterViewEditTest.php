@@ -78,6 +78,19 @@ class AbuseFilterViewEditTest extends SpecialPageTestBase {
 		);
 	}
 
+	public function testGlobalBlockActionRequiresDedicatedPermission() {
+		$performer = $this->getTestSysop()->getAuthority();
+		$this->setGroupPermissions( 'sysop', 'abusefilter-globalblock', false );
+		[ $html ] = $this->executeSpecialPage( 'new', performer: $performer );
+
+		$this->assertStringNotContainsString( 'mw-abusefilter-action-checkbox-globalblock', $html );
+
+		$this->setGroupPermissions( 'sysop', 'abusefilter-globalblock', true );
+		[ $html ] = $this->executeSpecialPage( 'new', performer: $performer );
+
+		$this->assertStringContainsString( 'mw-abusefilter-action-checkbox-globalblock', $html );
+	}
+
 	/**
 	 * @dataProvider provideViewEditMakePublic
 	 */

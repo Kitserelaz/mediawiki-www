@@ -1210,6 +1210,7 @@
 		"checkuser": {
 			"checkuser": true,
 			"checkuser-log": true,
+			"checkuser-shared-device": true,
 			"checkuser-suggested-investigations": true,
 			"checkuser-temporary-account-no-preference": true,
 			"checkuser-temporary-account-auto-reveal": true,
@@ -1223,7 +1224,8 @@
 		"checkuser": {
 			"checkuser": true,
 			"checkuser-suggested-investigations": true,
-			"checkuser-log": true
+			"checkuser-log": true,
+			"checkuser-shared-device": true
 		},
 		"checkuser-temporary-account": {
 			"checkuser-temporary-account": true,
@@ -1245,6 +1247,7 @@
 	"AvailableRights": [
 		"checkuser",
 		"checkuser-log",
+		"checkuser-shared-device",
 		"checkuser-temporary-account",
 		"checkuser-temporary-account-no-preference",
 		"checkuser-temporary-account-log",

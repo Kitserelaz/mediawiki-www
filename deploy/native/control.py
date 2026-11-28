@@ -341,7 +341,9 @@ def snapshot(label):
         with tarfile.open(folder/(name+'.tar.gz'), 'w:gz') as archive:
             archive.add(DATA/name, arcname=name)
     with tarfile.open(folder/'configuration.tar.gz','w:gz') as archive: archive.add(CONFIG, arcname='configuration')
-    write_json(folder/'manifest.json', {'runtime':'native','commit':json.loads((active()/'release.json').read_text())['commit'],
+    release_file = active()/'release.json'
+    current_commit = json.loads(release_file.read_text())['commit'] if release_file.exists() else git('rev-parse','HEAD').decode().strip()
+    write_json(folder/'manifest.json', {'runtime':'native','commit':current_commit,
              'created':int(time.time()),'databases':databases,
              'sha256':{p.name:file_hash(p) for p in folder.iterdir() if p.is_file()}})
     return folder
@@ -395,42 +397,50 @@ def editor_permissions(previous,commit):
 
 
 def deploy(commit, token=None):
+    if not re.fullmatch('[a-f0-9]{40}', commit): raise ValueError('Invalid commit')
     with lock():
         assert_clean()
         progress(commit,'preparing')
-        try: release=build(commit,token)
+        try:
+            git('fetch', '--no-tags', REPO, 'refs/heads/main', token=token)
+            latest = git('rev-parse', 'FETCH_HEAD').decode().strip()
+            if latest != commit: raise RuntimeError('Main changed before preparation; click Deploy again')
         except Exception:
             progress(commit,'preparation_failed','failed','Release preparation failed; production remains online')
             raise
         previous=active()
-        if release==previous:
+        previous_commit=git('rev-parse','HEAD').decode().strip()
+        if previous==ROOT and previous_commit==commit:
             progress(commit,'complete','success')
             return {'message':'This commit is already active','commit':commit,'skipped':True}
-        diff=[name for name in git('diff','--name-only','-z',previous.name,commit).decode('utf8','surrogateescape').split('\0') if name]
+        diff=[name for name in git('diff','--name-only','-z',previous_commit,commit).decode('utf8','surrogateescape').split('\0') if name]
         has_schema=any(name.endswith('.sql') for name in diff)
+        has_counter=any(name.startswith('Moe-Counter/') for name in diff)
         last_success={}
         try: last_success=json.loads((STATE/'last-success.json').read_text())
         except (OSError,ValueError): pass
-        schema_commit=commit if has_schema else last_success.get('schema_commit',previous.name)
+        schema_commit=commit if has_schema else last_success.get('schema_commit',previous_commit)
         if not has_schema:
             progress(commit,'activating')
             try:
                 assert_clean()
-                activate_link(release)
+                git('merge','--ff-only',commit)
+                if active()!=ROOT: activate_link(ROOT)
+                run(['php', '-l', str(ROOT/'mediawiki/LocalSettings.php')])
+                if has_counter: build_counter(ROOT)
+                editor_permissions(previous_commit,commit)
                 systemctl('restart',APP_UNITS)
                 time.sleep(5)
                 probe()
-                record={'runtime':'native','commit':commit,'previous_commit':previous.name,'snapshot':None,
+                record={'runtime':'native','commit':commit,'previous_commit':previous_commit,'snapshot':None,
                         'created':int(time.time()),'schema_commit':schema_commit,'deployment_mode':'online'}
                 write_json(STATE/'history'/('native-'+str(time.time_ns())+'.json'),record)
                 write_json(STATE/'last-success.json',record)
-                source_before=git('rev-parse','HEAD').decode().strip()
-                git('merge','--ff-only',commit)
-                editor_permissions(source_before,commit)
                 progress(commit,'complete','success')
                 return {'message':'Native production release activated (online)','commit':commit}
             except Exception:
-                activate_link(previous)
+                git('reset','--hard',previous_commit)
+                if active()!=previous: activate_link(previous)
                 systemctl('restart',APP_UNITS)
                 progress(commit,'recovered','failed','Previous application resumed after online activation failure')
                 raise
@@ -443,7 +453,11 @@ def deploy(commit, token=None):
             systemctl('stop',['redis'])
             backup=snapshot('native-'+str(time.time_ns())+'-'+commit[:12])
             assert_clean()
-            activate_link(release)
+            git('merge','--ff-only',commit)
+            if active()!=ROOT: activate_link(ROOT)
+            run(['php', '-l', str(ROOT/'mediawiki/LocalSettings.php')])
+            if has_counter: build_counter(ROOT)
+            editor_permissions(previous_commit,commit)
             systemctl('start',['redis'])
             php_manage('preflight')
             data_changed=True
@@ -454,21 +468,18 @@ def deploy(commit, token=None):
             # Readiness includes both dispatchers, allowing their first heartbeat.
             time.sleep(5)
             probe()
-            record={'runtime':'native','commit':commit,'previous_commit':previous.name,'snapshot':str(backup),
+            record={'runtime':'native','commit':commit,'previous_commit':previous_commit,'snapshot':str(backup),
                     'created':int(time.time()),'schema_commit':schema_commit,'deployment_mode':'maintenance'}
             write_json(STATE/'history'/('native-'+str(time.time_ns())+'.json'),record)
             write_json(STATE/'last-success.json',record)
-            # Keep the operator checkout aligned, only after the successful switch.
-            source_before=git('rev-parse','HEAD').decode().strip()
-            git('merge','--ff-only',commit)
-            editor_permissions(source_before,commit)
             progress(commit,'complete','success')
             return {'message':'Native production release activated','commit':commit}
         except Exception:
             maintenance(True)
             systemctl('stop',WRITERS)
             if not data_changed:
-                activate_link(previous)
+                git('reset','--hard',previous_commit)
+                if active()!=previous: activate_link(previous)
                 systemctl('start',['redis',*APP_UNITS])
                 maintenance(False)
                 progress(commit,'recovered','failed','Previous application resumed before database updates')

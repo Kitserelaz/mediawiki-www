@@ -10,7 +10,7 @@ import type { Component, Manifest } from "./extension-audit/common";
 import { inventory } from "./extension-audit/inventory";
 import type { Inventory } from "./extension-audit/inventory";
 import { compareVersions, recordedCheckoutCommit, revisions, Upstream, versionParts } from "./extension-audit/upstream";
-import type { Revision, SourceEvidence } from "./extension-audit/upstream";
+import type { MergeCheck, Revision, SourceEvidence } from "./extension-audit/upstream";
 
 type Disposition = "update available" | "current on supported channel" | "blocked" | "local-only" | "source missing" | "unverified";
 interface Candidate {
@@ -20,6 +20,7 @@ interface Candidate {
   metadata: Record<string, Manifest>;
   checks: Check[];
   composer?: DependencyResolution;
+  checkMerge?: () => Promise<MergeCheck>;
 }
 interface Result {
   name: string;
@@ -34,7 +35,7 @@ interface Result {
   reason: string;
   notes?: string;
   evidence?: string;
-  candidate?: Omit<Candidate, "metadata">;
+  candidate?: Omit<Candidate, "metadata" | "checkMerge">;
   coordinated?: string[];
   blockedCandidate?: { ref: string; url: string; reason: string };
 }
@@ -110,10 +111,23 @@ async function discover(input: Inventory, directory: string, workers: number): P
             if (!item.legacy && !Object.keys(metadata).some(path => path.split("/").at(-1)?.startsWith("extension"))) {
               throw new Error("No extension registration manifest at the candidate commit");
             }
-            const source = await remote.evidence(item, input.trees.get(item.path)!, revision);
+            const local = input.trees.get(item.path)!;
+            const source = await remote.evidence(item, local, revision);
+            const checkMerge = () => remote.checkMerge(join(input.root, item.path), local, revision, source.installedCommit);
+            if (source.status === "unclear" && source.overlap.length) {
+              source.merge = await checkMerge();
+              if (source.merge.status === "conflicts") {
+                source.status = "new";
+                source.reason = "Upstream changes conflict with local changes.";
+              } else if (source.merge.status === "clean") {
+                source.status = source.merge.changed ? "new" : "current";
+                source.reason = source.merge.changed ? "Upstream changes merge cleanly with the local checkout."
+                  : "The merge introduces no changes to the local checkout.";
+              }
+            }
             if (olderTag && source.status !== "current") continue;
             if (releaseFits(item, revision, source)) found.push({
-              revision, url: webLink(repository, revision.commit), source, metadata, checks: [],
+              revision, url: webLink(repository, revision.commit), source, metadata, checks: [], checkMerge,
             });
             // The highest stable candidate can be settled here if its source already matches.
             if (source.status === "current" && found.length === 1 && !item.rule.channel) break;
@@ -167,7 +181,7 @@ export async function decide(input: Inventory, candidates: Map<string, Candidate
     };
     const result = (disposition: Disposition, reason: string, choice?: Candidate, coordinated?: string[]): Result => {
       if (!choice) return { ...base, disposition, reason };
-      const { metadata, ...candidate } = choice;
+      const { metadata, checkMerge, ...candidate } = choice;
       return { ...base, installedCommit: candidate.source.installedCommit ?? base.installedCommit,
         disposition, reason, candidate, coordinated };
     };
@@ -232,6 +246,7 @@ export async function decide(input: Inventory, candidates: Map<string, Candidate
           continue;
         }
       }
+      if (!candidate.source.merge && candidate.checkMerge) candidate.source.merge = await candidate.checkMerge();
       return result("update available", candidate.source.reason, candidate, partOfPlan);
     }
     return fallback ?? unverified ?? result(blocker ? "blocked" : "unverified",

@@ -125,6 +125,47 @@ test("compares commits and manifests from an offline Git repository", async () =
   expect(guessed).toMatchObject({ baselineKind: "matching upstream files", installedCommit: undefined, behind: undefined });
 }, 15_000);
 
+test("simulates three-way merges without changing the local checkout", async () => {
+  const d = temporary();
+  const upstream = join(d, "upstream");
+  const local = join(d, "local");
+  mkdirSync(upstream); mkdirSync(local);
+  const git = (...args: string[]) => {
+    const result = Bun.spawnSync(["git", ...args], { cwd: upstream });
+    if (result.exitCode) throw new Error(result.stderr.toString());
+    return result.stdout.toString().trim();
+  };
+  git("init", "-b", "REL1_46");
+  git("config", "user.name", "Fixture");
+  git("config", "user.email", "fixture@example.test");
+  const path = "shared file.php";
+  const initial = "first\nsecond\nthird\nfourth\nfifth\nsixth\nlast\n";
+  writeFileSync(join(upstream, path), initial);
+  git("add", "."); git("commit", "-m", "baseline");
+  const baseline = git("rev-parse", "HEAD");
+  const upstreamChange = initial.replace("last", "upstream last");
+  writeFileSync(join(upstream, path), upstreamChange);
+  git("commit", "-am", "upstream edit");
+  const info = new Upstream(new URL("file://" + upstream).href, d, 0, true);
+  await info.open("REL1_46", []);
+  const [target] = revisions(info.remote, "REL1_46", component());
+  expect(await info.fetch(target.commit)).toBe(true);
+
+  const distanceApart = initial.replace("first", "local first");
+  writeFileSync(join(local, path), distanceApart);
+  expect(await info.checkMerge(local, fileTree(local), target, baseline)).toEqual({ status: "clean", changed: true });
+  expect(readFileSync(join(local, path), "utf8")).toBe(distanceApart);
+  const sameLine = initial.replace("last", "local last");
+  writeFileSync(join(local, path), sameLine);
+  expect(await info.checkMerge(local, fileTree(local), target, baseline)).toEqual({ status: "conflicts", paths: [path] });
+  expect(readFileSync(join(local, path), "utf8")).toBe(sameLine);
+  rmSync(join(local, path));
+  expect(await info.checkMerge(local, fileTree(local), target, baseline)).toEqual({ status: "conflicts", paths: [path] });
+  writeFileSync(join(local, path), upstreamChange);
+  expect(await info.checkMerge(local, fileTree(local), target, baseline)).toEqual({ status: "clean", changed: false });
+  expect(await info.checkMerge(local, fileTree(local), target)).toMatchObject({ status: "unverified" });
+}, 15_000);
+
 const php = process.env.EXTENSION_AUDIT_TEST_PHP ?? Bun.which("php");
 test.skipIf(!php)("inventories split registrations, legacy entrypoints, duplicate copies and missing catalog keys", async () => {
   const d = temporary();
@@ -209,6 +250,10 @@ test("picks the highest compatible update and renders the same counts as JSON", 
     revision: { ref, version: ref, commit: String(index + 1).repeat(40) },
     url: "https://example.test/commit/" + String(index + 1).repeat(40), source,
     metadata: { "extension.json": { requires: { MediaWiki: index ? ">=1.46" : ">=1.47" } } }, checks: [],
+    checkMerge: async () => {
+      expect(index).toBe(1);
+      return { status: "clean" as const, changed: true };
+    },
   }));
   const checker = {
     checks: (_component: Component, metadata: typeof candidates[number]["metadata"]) => [{
@@ -223,6 +268,8 @@ test("picks the highest compatible update and renders the same counts as JSON", 
   expect(entries[0].disposition).toBe("update available");
   expect(entries[0].installedCommit).toBe(source.installedCommit);
   expect(entries[0].candidate?.source.behind).toBe(7);
+  expect(entries[0].candidate?.source.merge).toEqual({ status: "clean", changed: true });
+  expect(entries[0].candidate).not.toHaveProperty("checkMerge");
   const report = {
     schemaVersion: 1 as const, checkedAt: "2026-11-13T01:00:00.000Z", commit: "a".repeat(40), fingerprint: "b".repeat(64),
     target: { mediaWiki: "1.46.2", php: "8.4.27", releaseBranch: "REL1_46" },

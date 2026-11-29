@@ -80,6 +80,11 @@ export function optionalJson<T>(path: string): T | undefined {
 
 const excluded = new Set([".git", "node_modules", ".phpunit.cache", "__pycache__", ".DS_Store"]);
 const transient = new Set([".phpunit.result.cache", ".eslintcache", ".stylelintcache"]);
+const sourceOmissions = new Set(["vendor"]);
+
+export function isAuditSourcePath(path: string): boolean {
+  return !path.split("/").some(name => excluded.has(name) || transient.has(name) || sourceOmissions.has(name));
+}
 
 export function walk(root: string, omit: ReadonlySet<string> = new Set()): string[] {
   const result: string[] = [];
@@ -97,7 +102,7 @@ export function walk(root: string, omit: ReadonlySet<string> = new Set()): strin
 
 export function fileTree(root: string): Map<string, FileEntry> {
   const result = new Map<string, FileEntry>();
-  for (const path of walk(root, new Set(["vendor"]))) {
+  for (const path of walk(root, sourceOmissions)) {
     const absolute = join(root, path);
     const stat = lstatSync(absolute);
     const symlink = stat.isSymbolicLink();
@@ -143,7 +148,7 @@ export function cleanEnvironment(extra: Record<string, string> = {}): Record<str
 }
 
 export async function command(
-  argv: string[], options: { cwd?: string; env?: Record<string, string>; input?: string; timeout?: number } = {},
+  argv: string[], options: { cwd?: string; env?: Record<string, string>; input?: string | Buffer; timeout?: number } = {},
 ): Promise<CommandResult> {
   const child = Bun.spawn(argv, {
     cwd: options.cwd,

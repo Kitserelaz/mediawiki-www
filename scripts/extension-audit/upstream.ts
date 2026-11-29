@@ -1,14 +1,20 @@
+import { mkdtempSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { command, errorText, parse, sameFile } from "./common";
+import { command, errorText, isAuditSourcePath, parse, sameFile } from "./common";
 import type { Component, FileEntry, Manifest } from "./common";
 
 export interface Revision { ref: string; commit: string; version?: string }
+export type MergeCheck =
+  | { status: "clean"; changed: boolean }
+  | { status: "conflicts"; paths: string[] }
+  | { status: "unverified"; reason: string };
 export interface SourceEvidence {
   status: "new" | "current" | "unclear";
   baseline?: string;
   baselineKind?: string;
   installedCommit?: string;
   behind?: number;
+  merge?: MergeCheck;
   matchedFiles: number;
   comparableFiles: number;
   missingChanges: string[];
@@ -140,12 +146,16 @@ export class Upstream {
       GIT_CONFIG_GLOBAL: "/dev/null", GIT_ALLOW_PROTOCOL: localFixture ? "file" : "https", LC_ALL: "C" };
   }
 
+  private runGit(args: string[], options: NonNullable<Parameters<typeof command>[1]> = {}) {
+    return command(["git", "-c", "credential.helper=", "-c", "core.hooksPath=/dev/null", ...args], {
+      cwd: this.dir, ...options, env: { ...this.env, ...options.env },
+    });
+  }
+
   private async git(args: string[], cwd = this.dir, attempts = 1, timeout = 30_000): Promise<string> {
     let failure = "";
     for (let attempt = 0; attempt < attempts; attempt++) {
-      const result = await command(["git", "-c", "credential.helper=", "-c", "core.hooksPath=/dev/null", ...args], {
-        cwd, env: this.env, timeout,
-      });
+      const result = await this.runGit(args, { cwd, timeout });
       if (!result.code && !result.timedOut) return result.stdout;
       failure = result.timedOut ? "Git timed out" : errorText(result.stderr || "Git command exited " + result.code);
       if (attempt + 1 < attempts) await Bun.sleep(300 * (attempt + 1));
@@ -216,6 +226,56 @@ export class Upstream {
     if (result.code === 1) return;
     if (result.code || result.timedOut) throw new Error(errorText(result.stderr || "Git could not determine merge base"));
     return result.stdout.trim();
+  }
+
+  async checkMerge(root: string, local: Map<string, FileEntry>, revision: Revision, installed?: string): Promise<MergeCheck> {
+    try {
+      if (!installed || !await this.fetch(installed) || !await this.mergeBase(installed, revision.commit)) {
+        return { status: "unverified", reason: "No verified common Git ancestor was available." };
+      }
+      const baseline = await this.tree(installed);
+      const scratch = mkdtempSync(join(this.dir, "merge-index-"));
+      try {
+        const env = {
+          GIT_INDEX_FILE: join(scratch, "index"),
+          GIT_AUTHOR_NAME: "Extension audit", GIT_AUTHOR_EMAIL: "audit@example.invalid",
+          GIT_COMMITTER_NAME: "Extension audit", GIT_COMMITTER_EMAIL: "audit@example.invalid",
+        };
+        const git = async (args: string[], input?: string | Buffer) => {
+          const result = await this.runGit(args, { env, input });
+          if (result.code || result.timedOut) throw new Error(result.timedOut ? "Git timed out" : result.stderr);
+          return result.stdout.trim();
+        };
+        await git(["read-tree", installed]);
+        // Retain baseline entries outside the audited source scope, such as bundled dependencies.
+        const changes = [...baseline.keys()].filter(path => isAuditSourcePath(path) && !local.has(path))
+          .map(path => "0 " + "0".repeat(40) + "\t" + path + "\0");
+        for (const [path, entry] of local) {
+          const previous = baseline.get(path);
+          if (previous?.hash === entry.hash && previous.mode === entry.mode) continue;
+          const absolute = join(root, path);
+          const bytes = entry.mode === "120000" ? readlinkSync(absolute, { encoding: "buffer" }) : readFileSync(absolute);
+          const hash = await git(["hash-object", "-w", "--stdin"], bytes);
+          if (hash !== entry.hash) throw new Error("Local source changed while the audit was running.");
+          changes.push(entry.mode + " " + hash + "\t" + path + "\0");
+        }
+        if (changes.length) await git(["update-index", "-z", "--index-info"], changes.join(""));
+        // Unchanged blobs may still be absent in the upstream partial clone.
+        const localTree = await git(["write-tree", "--missing-ok"]);
+        const localCommit = await git(["commit-tree", localTree, "-p", installed, "-m", "Audited local checkout"]);
+        const merge = await this.runGit(["merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", localCommit, revision.commit]);
+        const [tree, ...paths] = merge.stdout.split("\0");
+        if (!merge.timedOut && /^[a-f0-9]{40}$/.test(tree)) {
+          if (merge.code === 0) return { status: "clean", changed: tree !== localTree };
+          if (merge.code === 1) return { status: "conflicts", paths: [...new Set(paths.filter(Boolean))] };
+        }
+        throw new Error(merge.timedOut ? "Git merge timed out." : merge.stderr || "Git could not simulate the merge.");
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    } catch (error) {
+      return { status: "unverified", reason: errorText(error) };
+    }
   }
 
   async evidence(component: Component, local: Map<string, FileEntry>, revision: Revision): Promise<SourceEvidence> {

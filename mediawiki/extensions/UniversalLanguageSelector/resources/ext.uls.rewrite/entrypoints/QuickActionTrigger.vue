@@ -1,39 +1,43 @@
 <template>
-	<template v-if="isSingleAction">
-		<a
-			v-if="actionToDisplay.url"
-			:href="actionToDisplay.url"
-			class="uls-quick-action-trigger cdx-button cdx-button--weight-quiet cdx-button--icon-only"
-			:aria-label="actionToDisplay.label"
-		>
-			<cdx-icon :icon="actionToDisplay.icon"></cdx-icon>
-		</a>
+	<div v-if="actionToDisplay" class="uls-quick-action-trigger">
+		<template v-if="isSingleAction">
+			<a
+				v-if="actionToDisplay.url"
+				:href="actionToDisplay.url"
+				class="cdx-button cdx-button--weight-quiet cdx-button--icon-only"
+				:aria-label="actionToDisplay.label"
+			>
+				<cdx-icon :icon="actionToDisplay.icon"></cdx-icon>
+			</a>
+			<cdx-button
+				v-else
+				weight="quiet"
+				icon-only
+				:aria-label="actionToDisplay.label"
+				@click.stop="actionToDisplay.handler"
+			>
+				<cdx-icon :icon="actionToDisplay.icon"></cdx-icon>
+			</cdx-button>
+		</template>
 		<cdx-button
 			v-else
-			class="uls-quick-action-trigger cdx-button cdx-button--weight-quiet cdx-button--icon-only"
+			weight="quiet"
+			icon-only
 			:aria-label="actionToDisplay.label"
-			@click.stop="actionToDisplay.handler"
+			@click.stop="onTriggerClick"
 		>
 			<cdx-icon :icon="actionToDisplay.icon"></cdx-icon>
 		</cdx-button>
-	</template>
-	<cdx-button
-		v-else-if="actionToDisplay"
-		class="uls-quick-action-trigger"
-		weight="quiet"
-		:aria-label="actionToDisplay.label"
-		@click.stop="onTriggerClick"
-	>
-		<cdx-icon :icon="actionToDisplay.icon"></cdx-icon>
-	</cdx-button>
+	</div>
 </template>
 
 <script>
 const { defineComponent, computed } = require( 'vue' );
 const { CdxButton, CdxIcon } = require( '../../codex.js' );
 const { cdxIconEllipsis } = require( '../../icons.json' );
+const useEntrypointActions = require( '../composables/useEntrypointActions.js' );
 
-module.exports = defineComponent( {
+module.exports = exports = defineComponent( {
 	name: 'QuickActionTrigger',
 	components: {
 		CdxButton,
@@ -52,6 +56,10 @@ module.exports = defineComponent( {
 			type: Array,
 			default: () => []
 		},
+		preferredLanguages: {
+			type: Array,
+			default: () => []
+		},
 		searchQuery: {
 			type: String,
 			default: null
@@ -66,16 +74,12 @@ module.exports = defineComponent( {
 		const context = computed( () => ( {
 			languages: props.languages,
 			suggestions: props.suggestions,
+			preferredLanguages: props.preferredLanguages,
 			searchQuery: props.searchQuery,
 			searchQueryHits: props.searchQueryHits
 		} ) );
 
-		const actions = computed( () => props.entrypoints
-			.filter( ( entryPoint ) => entryPoint.shouldShow( context.value ) )
-			.map( ( entryPoint ) => entryPoint.getConfig( context.value ) )
-			.filter( ( config ) => config !== null &&
-				( Array.isArray( config ) ? config.length > 0 : true ) )
-			.reduce( ( acc, val ) => acc.concat( val ), [] ) );
+		const actions = useEntrypointActions( props.entrypoints, context );
 
 		const isSingleAction = computed( () => actions.value.length === 1 );
 

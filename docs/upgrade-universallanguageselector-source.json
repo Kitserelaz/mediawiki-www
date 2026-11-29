@@ -1,0 +1,7 @@
+{
+  "component": "mediawiki/extensions/UniversalLanguageSelector",
+  "baseline": "4f41252083010a9263885efcbf6732fbb1fb9171",
+  "target": "64dd7ce1fd492e26ad0006a4ab3a8f9ac84d439b",
+  "preserved_changes": [],
+  "dependency_status": "Runtime Composer requirements unchanged; the farm retains its existing root lock and vendor dependencies."
+}

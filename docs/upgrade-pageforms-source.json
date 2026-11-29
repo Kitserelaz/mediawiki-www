@@ -1,7 +1,24 @@
 {
   "component": "mediawiki/extensions/PageForms",
-  "baseline": "41cf4f5b28a109ccd17c916389523b4efa3bb51e",
-  "target": "23d44d8f1743900e65ba48522450f6cde31af10e",
-  "preserved_changes": [],
-  "dependency_status": "Runtime dependencies satisfied by pinned root Composer packages; no component lock or runtime vendor tree"
+  "baseline": "88ad8f1805a11bb1c693ddd9e5311b059593344f",
+  "target": "5892f6be0d9ee51ff2a691c806cc350e50d77948",
+  "preserved_changes": [
+    {
+      "path": "libs/foreign/foreign-resources.cdx.json",
+      "change": "local-source-edit"
+    },
+    {
+      "path": "libs/foreign/foreign-resources.yaml",
+      "change": "local-source-edit"
+    },
+    {
+      "path": "libs/foreign/jsuites/jsuites.css",
+      "change": "local-source-edit"
+    },
+    {
+      "path": "libs/foreign/jsuites/jsuites.js",
+      "change": "local-source-edit"
+    }
+  ],
+  "dependency_status": "Runtime Composer requirements unchanged; the farm retains its existing root lock and vendor dependencies."
 }

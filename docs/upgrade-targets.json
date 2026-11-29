@@ -162,8 +162,8 @@
     },
     "PageForms": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-PageForms",
-      "branch": "REL1_46",
-      "commit": "23d44d8f1743900e65ba48522450f6cde31af10e",
+      "branch": "master",
+      "commit": "5892f6be0d9ee51ff2a691c806cc350e50d77948",
       "source_port_report": "docs/upgrade-pageforms-source.json"
     },
     "ProofreadPage": {
@@ -172,6 +172,12 @@
       "commit": "7025b56503bc8ad4484be58cf912e2b3344077cc",
       "source_port_report": "docs/upgrade-proofreadpage-source.json",
       "batch_port_report": "docs/upgrade-batch-1-ports.json"
+    },
+    "UniversalLanguageSelector": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UniversalLanguageSelector",
+      "tag": "2026.09",
+      "commit": "64dd7ce1fd492e26ad0006a4ab3a8f9ac84d439b",
+      "source_port_report": "docs/upgrade-universallanguageselector-source.json"
     },
     "UploadWizard": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadWizard",

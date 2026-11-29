@@ -3,8 +3,7 @@
 		"authors": [
 			"CiphriusKane",
 			"John Reid",
-			"MJL",
-			"Monospaced"
+			"MJL"
 		]
 	},
 	"uls-desc": "Gies the uiser several waas tae select ae leid n tae adjust leid settins",
@@ -54,7 +53,7 @@
 	"ext-uls-input-disable-notification-info-personal": "Ye can enable the inpit tuils at onie time fae the leid settins.",
 	"ext-uls-input-disable-notification-info-interlanguage": "Ye can enable the inpit tuils at onie time fae the leid settins nex til the leid leet.",
 	"ext-uls-language-settings-applying": "Appliein...",
-	"ext-uls-compact-link-count": "{{PLURAL:$1|Ane mair|$1 mair}}",
+	"ext-uls-compact-link-count": "{{PLURAL:$1|yin mair leid|$1 mair leids}}",
 	"ext-uls-setlang-loading": "Appliein...",
 	"ext-uls-setlang-cancel": "Dinna chynge"
 }

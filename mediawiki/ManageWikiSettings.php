@@ -3183,7 +3183,7 @@ $wgManageWikiSettings = [
 		'from' => 'mediawiki',
 		'global' => true,
 		'type' => 'text',
-		'overridedefault' => '/favicon.ico',
+		'overridedefault' => function_exists( 'farmDefaultFavicon' ) ? farmDefaultFavicon() : '/favicon.ico',
 		'section' => 'styling',
 		'help' => 'A favicon is a shortcut image that is displayed on your visitor\'s browser address bar and in the bookmarks page. Most often it is a smaller version of the logo. See <a href="https://meta.miraheze.org/wiki/ManageWiki#How_do_I_change_my_logo.2Ffavicon.3F">this link</a> for how you can add one.',
 		'requires' => [],

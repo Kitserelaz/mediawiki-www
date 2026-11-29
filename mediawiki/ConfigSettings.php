@@ -1146,7 +1146,7 @@ $wgConf->settings += [
 		'default' => 'vector-2022',
 	],
 	'wgFavicon' => [
-		'default' => '/favicon.ico',
+		'default' => function_exists( 'farmDefaultFavicon' ) ? farmDefaultFavicon() : '/favicon.ico',
 	],
 	'wgIcon' => [
 		'default' => false,

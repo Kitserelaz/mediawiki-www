@@ -5,6 +5,11 @@ function farmEnv(string $key, string $default): string {
     $value = getenv($key);
     return $value === false || $value === '' ? $default : $value;
 }
+function farmDefaultFavicon(): string {
+    return farmEnv('MW_LEGACY_BRANDING', '1') === '0' || farmEnv('MW_ENV', 'development') !== 'production'
+        ? '/resources/assets/mediawiki.png'
+        : '/favicon.ico';
+}
 if (farmEnv('MW_ENV', 'development') === 'production' && str_ends_with(farmEnv('MW_DOMAIN', 'localhost'), 'localhost')) { throw new RuntimeException('Production requires a public MW_DOMAIN'); }
 $domain = farmEnv('MW_DOMAIN', 'localhost');
 $beta = farmEnv('MW_BETA_DOMAIN', 'beta.localhost');
@@ -88,7 +93,6 @@ function farmSiteConfiguration(): void {
     if (farmEnv('MW_LEGACY_BRANDING', '1') === '0') {
         $wgConf->settings['+wgFooterIcons']['default'] = [];
         $wgConf->settings['wgLogo']['default'] = '/resources/assets/change-your-logo.svg';
-        $wgConf->settings['wgFavicon']['default'] = '/resources/assets/mediawiki.png';
     }
 
 }
@@ -268,7 +272,6 @@ function farmRuntime(): void {
         $GLOBALS['wgRightsIcon'] = '';
         $GLOBALS['wgLogos'] = ['1x' => '/resources/assets/change-your-logo.svg', 'icon' => '/resources/assets/mediawiki_compact.svg'];
         $GLOBALS['wgLogo'] = '/resources/assets/change-your-logo.svg';
-        $GLOBALS['wgFavicon'] = '/resources/assets/mediawiki.png';
     }
     if (farmEnv('MW_ENV', 'development') === 'production') {
         $wgCanonicalServer = (($_SERVER['HTTP_HOST'] ?? '') === 'auth.' . farmEnv('MW_DOMAIN', 'localhost'))
@@ -311,7 +314,6 @@ function farmRuntime(): void {
         $GLOBALS['wgFooterIcons'] = [];
         $GLOBALS['wgLogos'] = ['1x' => '/resources/assets/change-your-logo.svg', 'icon' => '/resources/assets/mediawiki_compact.svg'];
         $GLOBALS['wgLogo'] = '/resources/assets/change-your-logo.svg';
-        $GLOBALS['wgFavicon'] = '/resources/assets/mediawiki.png';
         $GLOBALS['wgRightsIcon'] = '';
         $GLOBALS['wgEventLoggingBaseUri'] = false;
         $GLOBALS['wgEventLoggingServiceUri'] = false;

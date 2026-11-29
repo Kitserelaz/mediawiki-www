@@ -7,6 +7,8 @@ export interface SourceEvidence {
   status: "new" | "current" | "unclear";
   baseline?: string;
   baselineKind?: string;
+  installedCommit?: string;
+  behind?: number;
   matchedFiles: number;
   comparableFiles: number;
   missingChanges: string[];
@@ -84,6 +86,13 @@ function matches(local: Map<string, FileEntry>, tree: Map<string, FileEntry>): [
     if (sameFile(local.get(file), entry)) matched++;
   }
   return [matched, total];
+}
+
+export function recordedCheckoutCommit(component: Component): string | undefined {
+  if (component.baseline && /^[a-f0-9]{40}$/.test(component.baseline) &&
+      (component.baselineKind === "local Git HEAD" || component.baselineKind === "Composer lock")) {
+    return component.baseline;
+  }
 }
 
 export function compareTrees(
@@ -226,9 +235,15 @@ export class Upstream {
         }
       }
     }
-    let base = baseRef ? await this.tree(baseRef) : undefined;
+    const baselineTree = baseRef ? await this.tree(baseRef) : undefined;
+    let base = baselineTree;
     let common = baseRef ? await this.mergeBase(baseRef, revision.commit) : undefined;
-    const [matched, total] = base ? matches(local, base) : [0, 0];
+    const [matched, total] = baselineTree ? matches(local, baselineTree) : [0, 0];
+    // Corroborate a recorded release or historical ref against the shipped files in both directions.
+    const verifiedBaseline = baselineTree && total > 0 && matched === total &&
+      [...local].every(([path, entry]) => !shipped(path, entry) || sameFile(entry, baselineTree.get(path)));
+    const installedCommit = recordedCheckoutCommit(component) ?? (verifiedBaseline ? baseRef : undefined);
+    const comparableHistory = installedCommit && installedCommit === baseRef && installedCommit === common;
     if ((!common || !total || matched / total < 0.65) && compareTrees(local, target).status !== "current") {
       const history = (await this.git(["rev-list", "--first-parent", "--max-count=129", revision.commit])).trim().split("\n");
       let bestScore = 0;
@@ -247,7 +262,10 @@ export class Upstream {
       }
     }
     const result = compareTrees(local, target, common ? base : undefined, common ? await this.tree(common) : undefined);
-
-    return { ...result, baseline: baseRef, baselineKind: baseKind };
+    const count = comparableHistory && result.status !== "unclear"
+      ? await this.git(["rev-list", "--count", installedCommit + ".." + revision.commit]).catch(() => undefined)
+      : undefined;
+    const behind = count && /^\d+$/.test(count.trim()) ? Number(count.trim()) : undefined;
+    return { ...result, baseline: baseRef, baselineKind: baseKind, installedCommit, behind };
   }
 }

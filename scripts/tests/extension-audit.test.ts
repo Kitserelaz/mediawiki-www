@@ -100,15 +100,29 @@ test("compares commits and manifests from an offline Git repository", async () =
   git("add", "."); git("commit", "-m", "baseline");
   const baseline = git("rev-parse", "HEAD");
   const local = fileTree(upstream);
+  git("switch", "-c", "diverged");
+  writeFileSync(join(upstream, "local.php"), "local");
+  git("add", "."); git("commit", "-m", "local change");
+  const diverged = git("rev-parse", "HEAD");
+  git("switch", "REL1_46");
   writeFileSync(join(upstream, "code.php"), "new");
   git("add", "."); git("commit", "-m", "update");
+  git("commit", "--allow-empty", "-m", "second upstream commit");
   const info = new Upstream(new URL("file://" + upstream).href, work, 0, true);
   await info.open("REL1_46", []);
   const fixture = component({ baseline, baselineKind: "test baseline" });
   const [target] = revisions(info.remote, "REL1_46", fixture);
   expect(await info.fetch(target.commit)).toBe(true);
   expect((await info.metadata(fixture, target))["extension.json"].requires).toEqual({ MediaWiki: ">=1.46" });
-  expect(await info.evidence(fixture, local, target)).toMatchObject({ status: "new", missingChanges: ["code.php"] });
+  expect(await info.evidence(fixture, local, target)).toMatchObject({
+    status: "new", missingChanges: ["code.php"], installedCommit: baseline, behind: 2,
+  });
+  const head = component({ baseline: target.commit, baselineKind: "local Git HEAD" });
+  expect(await info.evidence(head, fileTree(upstream), target)).toMatchObject({ installedCommit: target.commit, behind: 0 });
+  const fork = component({ baseline: diverged, baselineKind: "local Git HEAD" });
+  expect(await info.evidence(fork, local, target)).toMatchObject({ installedCommit: diverged, behind: undefined });
+  const guessed = await info.evidence(component(), local, target);
+  expect(guessed).toMatchObject({ baselineKind: "matching upstream files", installedCommit: undefined, behind: undefined });
 }, 15_000);
 
 const php = process.env.EXTENSION_AUDIT_TEST_PHP ?? Bun.which("php");
@@ -189,6 +203,7 @@ test("picks the highest compatible update and renders the same counts as JSON", 
   const source = {
     status: "new" as const, matchedFiles: 2, comparableFiles: 2,
     missingChanges: ["code.php"], overlap: [], reason: "Older code found.",
+    installedCommit: "a".repeat(40), behind: 7,
   };
   const candidates = ["3.0.0", "2.0.0"].map((ref, index) => ({
     revision: { ref, version: ref, commit: String(index + 1).repeat(40) },
@@ -206,6 +221,8 @@ test("picks the highest compatible update and renders the same counts as JSON", 
   const entries = await decide(dev, new Map([[item.path, candidates]]), new Map(), checker, 1);
   expect(entries[0].candidate?.revision.ref).toBe("2.0.0");
   expect(entries[0].disposition).toBe("update available");
+  expect(entries[0].installedCommit).toBe(source.installedCommit);
+  expect(entries[0].candidate?.source.behind).toBe(7);
   const report = {
     schemaVersion: 1 as const, checkedAt: "2026-11-13T01:00:00.000Z", commit: "a".repeat(40), fingerprint: "b".repeat(64),
     target: { mediaWiki: "1.46.2", php: "8.4.27", releaseBranch: "REL1_46" },

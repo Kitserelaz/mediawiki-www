@@ -9,7 +9,7 @@ import { command, errorText, parallel, parse, stopCommands, webLink } from "./ex
 import type { Component, Manifest } from "./extension-audit/common";
 import { inventory } from "./extension-audit/inventory";
 import type { Inventory } from "./extension-audit/inventory";
-import { compareVersions, revisions, Upstream, versionParts } from "./extension-audit/upstream";
+import { compareVersions, recordedCheckoutCommit, revisions, Upstream, versionParts } from "./extension-audit/upstream";
 import type { Revision, SourceEvidence } from "./extension-audit/upstream";
 
 type Disposition = "update available" | "current on supported channel" | "blocked" | "local-only" | "source missing" | "unverified";
@@ -28,6 +28,7 @@ interface Result {
   loadTargets: string[];
   aliases: string[];
   localVersion?: string;
+  installedCommit?: string;
   repository?: string;
   disposition: Disposition;
   reason: string;
@@ -156,17 +157,19 @@ export async function decide(input: Inventory, candidates: Map<string, Candidate
   const localRequirements = (candidate: Candidate) => candidate.checks.filter(check => check.result !== true);
   const composerCheck = (check: Check) => check.type === "package" || (check.type === "conflict" && check.name.includes("/"));
   const results = await parallel(input.components, Math.min(4, workers), async (item): Promise<Result> => {
+    const options = candidates.get(item.path) ?? [];
     const base = {
       name: item.name, path: item.path, localVersion: item.version, repository: item.repository,
+      installedCommit: recordedCheckoutCommit(item) ?? options.find(candidate => candidate.source.installedCommit)?.source.installedCommit,
       catalogKeys: item.catalogKeys, loadTargets: item.loadTargets,
       aliases: [...new Set(Object.values(item.manifests).flatMap(m => m.name && m.name !== item.name ? [m.name] : []))],
       notes: item.rule.notes, evidence: item.rule.evidence,
     };
-    const options = candidates.get(item.path) ?? [];
     const result = (disposition: Disposition, reason: string, choice?: Candidate, coordinated?: string[]): Result => {
       if (!choice) return { ...base, disposition, reason };
       const { metadata, ...candidate } = choice;
-      return { ...base, disposition, reason, candidate, coordinated };
+      return { ...base, installedCommit: candidate.source.installedCommit ?? base.installedCommit,
+        disposition, reason, candidate, coordinated };
     };
     if (item.rule.localOnly) return result("local-only", item.rule.localOnly);
     const blocker = item.rule.blocked;

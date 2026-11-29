@@ -21,15 +21,26 @@ class TreeAndMenu {
 	 * Called at extension setup time, install hooks and module resources
 	 */
 	public function setup() {
-		global $wgOut;
+		global $wgHooks;
 
 		// Add parser hooks
 		$parser = MediaWikiServices::getInstance()->getParser();
-		$parser->setFunctionHook( 'tree', [ $this, 'expandTree' ] );
-		$parser->setFunctionHook( 'menu', [ $this, 'expandMenu' ] );
+		$parser->setFunctionHook( 'tree', [$this, 'expandTree'] );
+		$parser->setFunctionHook( 'menu', [$this, 'expandMenu'] );
 
 		// Scripts and styles
-		$wgOut->addModules( 'ext.treeandmenu' );
+		// MW 1.43: adding modules to $wgOut during extension-setup doesn't
+		// survive to the final page — use BeforePageDisplay instead
+		$wgHooks['BeforePageDisplay'][] = [ $this, 'onBeforePageDisplay' ];
+	}
+
+	/**
+	 * Ensure tree resources are on every page (the sidebar tree is rendered
+	 * after final output, so it can't queue them itself)
+	 */
+	public function onBeforePageDisplay( $out, $skin ) {
+		$out->addModules( 'ext.treeandmenu' );
+		return true;
 	}
 
 	/**
@@ -119,7 +130,7 @@ class TreeAndMenu {
 			// Mark the structure as tree data,
 			// wrap in an unclosable top level if root arg passed (and parse root content)
 			$tree = '<ul id="treeData" style="display:none">';
-			if ( array_key_exists( 'root', $atts ) ) {
+			if( array_key_exists( 'root', $atts ) ) {
 				$root = $parser->parse( $atts['root'], $parser->getTitle(), $parser->getOptions(), false, false )->getText(
 					[ 'unwrap' => true ]
 				);

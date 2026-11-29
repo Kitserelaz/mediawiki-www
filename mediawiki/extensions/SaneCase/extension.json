@@ -1,25 +1,33 @@
 {
 	"name": "SaneCase",
-	"version": "3.1",
+	"version": "3.2",
 	"author": [
 		"Martin Tournoij"
 	],
 	"description": "Automatically redirect case mistakes",
 	"url": "https://www.mediawiki.org/wiki/Extension:SaneCase",
 	"license-name": "MIT",
+	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.39.0"
+		"MediaWiki": ">= 1.41.0"
 	},
 	"AutoloadClasses": {
 		"SaneCase": "SaneCase.php"
 	},
 	"ConfigRegistry": {
-		"sanecase": "GlobalVarConfig::newInstance"
+		"sanecase": "MediaWiki\\Config\\GlobalVarConfig::newInstance"
+	},
+	"HookHandlers": {
+		"SaneCaseHooks": {
+			"class": "SaneCase",
+			"services": [
+				"ConfigFactory",
+				"DBLoadBalancer"
+			]
+		}
 	},
 	"Hooks": {
-		"BeforeDisplayNoArticleText": [
-			"SaneCase::onBeforeDisplayNoArticleText"
-		]
+		"BeforeDisplayNoArticleText": "SaneCaseHooks"
 	},
 	"config": {
 		"SaneCaseAutofixSpecialCharBreak": {

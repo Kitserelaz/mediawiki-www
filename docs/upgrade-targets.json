@@ -320,10 +320,10 @@
       "source_port_report": "docs/upgrade-titleblacklist-source.json"
     },
     "VisualEditor": {
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-VisualEditor.git",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-VisualEditor",
       "branch": "REL1_46",
-      "commit": "e04b7b28e9d77c31be09626375b15f5ac495e5cf",
-      "source_port_report": "docs/upgrade-visualeditor-source.json"
+      "commit": "488621c0a17bddf03fb5972eaf80c37cd6630c18",
+      "bundled_visualeditor_commit": "100451b3fb23f169936d6db47dabb68e8567f270"
     },
     "WikiEditor": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiEditor.git",
@@ -362,10 +362,9 @@
       "source_port_report": "docs/upgrade-discussiontools-source.json"
     },
     "CodeEditor": {
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-CodeEditor.git",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CodeEditor",
       "branch": "REL1_46",
-      "commit": "ed800f5bf87bb22ca4acec0fa47bed2ca1e86f3d",
-      "source_port_report": "docs/upgrade-codeeditor-source.json"
+      "commit": "68f449c2433082e182c65ac81c4bfa1407895a26"
     },
     "MultimediaViewer": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-MultimediaViewer.git",
@@ -985,6 +984,90 @@
       "commit": "a9fe0f4b7a68521b27db6e1d0a56334890630c3d",
       "branch": "REL1_46",
       "batch_port_report": "docs/upgrade-batch-2-ports.json"
+    },
+    "DiscordNotifications": {
+      "repository": "https://github.com/miraheze/DiscordNotifications",
+      "branch": "main",
+      "commit": "465d9054d6ce32cca61b13ac681e15ff7a706927"
+    },
+    "DisplayTitle": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DisplayTitle",
+      "branch": "REL1_46",
+      "commit": "c86cc11f857486375d8d0375fbf648c7929a6961"
+    },
+    "DummyFandoomMainpageTags": {
+      "repository": "https://github.com/ciencia/mediawiki-extensions-DummyFandoomMainpageTags",
+      "branch": "master",
+      "commit": "07b582c7ba6f947063add9edbde76962eb864cef"
+    },
+    "HighlightLinksInCategory": {
+      "repository": "https://github.com/labster/HighlightLinksInCategory",
+      "branch": "master",
+      "commit": "3731443ed698f228eb5c8ef5a4867ace7134c83a"
+    },
+    "LinkTarget": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LinkTarget",
+      "branch": "REL1_46",
+      "commit": "27565a276c4142dab0d62f4be7420c3e5407c355"
+    },
+    "LockAuthor": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LockAuthor",
+      "branch": "REL1_46",
+      "commit": "5db7bccfec2b3c4bc9e76d9b41c58e46fa2c4567"
+    },
+    "MagicNoCache": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MagicNoCache",
+      "branch": "REL1_46",
+      "commit": "b7739341aad46c6ba2f8d38d76e1f728221036ac"
+    },
+    "mw-ScratchBlocks4": {
+      "repository": "https://github.com/InternationalScratchWiki/mw-ScratchBlocks4",
+      "branch": "master",
+      "commit": "b1e569d8bcf5a01b8c06fb7f0e788223d796f26f"
+    },
+    "mw-snapblocks": {
+      "repository": "https://github.com/snap-blocks/mw-snapblocks",
+      "branch": "master",
+      "commit": "8d54915427acecdb56961bc64a963bddf4684f6f"
+    },
+    "MyVariables": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MyVariables",
+      "branch": "REL1_46",
+      "commit": "25daca4f6b207524e7d7985cd690b2994766190c"
+    },
+    "NamespacePreload": {
+      "repository": "https://gitlab.com/nonsensopedia/extensions/namespacepreload",
+      "branch": "master",
+      "commit": "e7165b33f5216e1dc9240243b15bb05fe909f593"
+    },
+    "PerPageLanguage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PerPageLanguage",
+      "branch": "REL1_46",
+      "commit": "189fb7e9c481add651533f93bd6bb36064cbf39b"
+    },
+    "Preloader": {
+      "repository": "https://github.com/Universal-Omega/Preloader",
+      "branch": "main",
+      "commit": "da534c7182f00251662197ae63a6b9a8c6e277b3"
+    },
+    "SaneCase": {
+      "repository": "https://github.com/ciencia/mediawiki-extensions-SaneCase",
+      "branch": "master",
+      "commit": "f6dbe5511adf556ff27d22947adde614e3e85ab8"
+    },
+    "TreeAndMenu": {
+      "repository": "https://gitlab.com/organicdesign/TreeAndMenu",
+      "branch": "master",
+      "commit": "4a6cfe36687973e98a4312404a6bec00fa92df80",
+      "omitted_files": [
+        "TreeAndMenu_body.php.bak-pre-od143",
+        "extension.json.bak-pre-od143"
+      ]
+    },
+    "WikibaseLexemeCirrusSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseLexemeCirrusSearch",
+      "branch": "REL1_46",
+      "commit": "43736baa9e212d2afc5f45695456a71bcc70f94b"
     }
   },
   "rollback_images": [

@@ -1,13 +1,13 @@
 {
 	"name": "Snapblocks",
-	"version": "1.3.1",
+	"version": "2.2.0",
 	"author": [
 		"ErnieParke",
 		"blob8108",
 		"apple502j",
 		"kenny2github",
 		"ego-lay_atman-bay",
-		"R4356th"
+		"Radman Siddiki"
 	],
 	"url": "https://github.com/snap-blocks/mw-snapblocks",
 	"descriptionmsg": "snap-desc",
@@ -19,26 +19,11 @@
 	"ResourceModules": {
 		"ext.snapblocks": {
 			"scripts": [
-				"run_snapblocks.js"
-			],
-			"styles": "/inline.css",
-			"dependencies": [
-				"ext.snapblocks.sb",
-				"ext.snapblocks.translations"
-			]
-		},
-		"ext.snapblocks.sb": {
-			"scripts": [
-				"lib/snapblocks.min.js"
-			]
-		},
-		"ext.snapblocks.translations": {
-			"scripts": [
+				"run_snapblocks.js",
+				"lib/snapblocks.min.js",
 				"lib/translations-all.js"
 			],
-			"dependencies": [
-				"ext.snapblocks.sb"
-			]
+			"styles": "/inline.css"
 		}
 	},
 	"ResourceFileModulePaths": {
@@ -84,6 +69,6 @@
 	},
 	"manifest_version": 2,
 	"requires": {
-		"MediaWiki": ">= 1.35.0"
+		"MediaWiki": ">= 1.40.0"
 	}
 }

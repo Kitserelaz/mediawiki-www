@@ -2,18 +2,17 @@
 
 namespace MediaWiki\Extension\LinkTarget;
 
-use DOMXPath;
-use HtmlFormatter\HtmlFormatter;
-use MediaWiki\Hook\OutputPageParserOutputHook;
+use MediaWiki\Hook\OutputPageBeforeHTMLHook;
 use OutputPage;
-use ParserOutput;
+use Wikimedia\Parsoid\Ext\DOMUtils;
+use Wikimedia\Parsoid\Utils\DOMCompat;
 
-class LinkTargetHooks implements OutputPageParserOutputHook {
+class LinkTargetHooks implements OutputPageBeforeHTMLHook {
 	/**
 	 * @param OutputPage $out
-	 * @param ParserOutput $parseroutput
+	 * @param string &$text
 	 */
-	public function onOutputPageParserOutput( $out, $parseroutput ): void {
+	public function onOutputPageBeforeHTML( $out, &$text ): void {
 		$config = $out->getConfig();
 		$linkTargetParentClasses = $config->get( 'LinkTargetParentClasses' );
 		$linkTargetDefault = $config->get( 'LinkTargetDefault' );
@@ -27,7 +26,6 @@ class LinkTargetHooks implements OutputPageParserOutputHook {
 			$linkTargetParentClasses = [ $linkTargetParentClasses ];
 		}
 
-		$text = $parseroutput->getText();
 		if ( !$text ) {
 			return;
 		}
@@ -35,9 +33,7 @@ class LinkTargetHooks implements OutputPageParserOutputHook {
 		/** @todo Support framename? */
 		$validTargets = [ '_blank', '_self', '_parent', '_top' ];
 
-		$htmlFormatter = new HtmlFormatter( $text );
-		$dom = $htmlFormatter->getDoc();
-		$xpath = new DOMXpath( $dom );
+		$dom = DOMUtils::parseHTML( $text );
 		foreach ( $linkTargetParentClasses as $target => $parentClasses ) {
 			if ( !is_array( $parentClasses ) ) {
 				$parentClasses = [ $parentClasses ];
@@ -46,13 +42,12 @@ class LinkTargetHooks implements OutputPageParserOutputHook {
 				if ( !in_array( $target, $validTargets, true ) ) {
 					$target = $linkTargetDefault;
 				}
-				$nodes = $xpath->query(
-					"//*[contains(concat(' ', normalize-space(@class), ' '), ' {$parentClass} ')]//a" );
+				$nodes = DOMCompat::querySelectorAll( $dom, ".{$parentClass} a" );
 				foreach ( $nodes as $node ) {
 					$node->setAttribute( 'target', $target );
 				}
 			}
 		}
-		$parseroutput->setText( $htmlFormatter->getText() );
+		$text = DOMCompat::getInnerHTML( DOMCompat::getBody( $dom ) );
 	}
 }

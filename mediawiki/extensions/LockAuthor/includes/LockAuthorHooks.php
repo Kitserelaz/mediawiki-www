@@ -2,14 +2,14 @@
 
 namespace LockAuthor;
 
-use ConfigFactory;
 use Exception;
+use MediaWiki\Config\ConfigFactory;
 use MediaWiki\Permissions\Hook\GetUserPermissionsErrorsHook;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Revision\RevisionLookup;
-use MessageSpecifier;
-use Title;
-use User;
+use MediaWiki\Title\Title;
+use MediaWiki\User\User;
+use Wikimedia\Message\MessageSpecifier;
 
 /**
  * For the new page creation when viewing the page:
@@ -33,12 +33,12 @@ use User;
  */
 class LockAuthorHooks implements GetUserPermissionsErrorsHook {
 
-	private LockAuthor $lockAuthor;
+	private readonly LockAuthor $lockAuthor;
 
 	public function __construct(
 		ConfigFactory $configFactory,
 		PermissionManager $permissionManager,
-		RevisionLookup $revisionLookup
+		RevisionLookup $revisionLookup,
 	) {
 		$this->lockAuthor = new LockAuthor(
 			$configFactory->makeConfig( 'LockAuthor' ),

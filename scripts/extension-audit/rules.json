@@ -137,13 +137,16 @@
       "localOnly": "Farm-maintained source has no independent release channel."
     },
     "mediawiki/extensions/DiscordNotifications": {
-      "channel": "default",
+      "channel": "release",
       "notes": "Requires a configured Discord webhook.",
-      "evidence": "https://www.mediawiki.org/wiki/Extension:DiscordNotifications"
+      "evidence": "https://www.mediawiki.org/wiki/Extension:DiscordNotifications",
+      "branch": "main"
     },
     "mediawiki/extensions/DummyFandoomMainpageTags": {
       "repository": "https://github.com/ciencia/mediawiki-extensions-DummyFandoomMainpageTags",
-      "evidence": "https://www.mediawiki.org/wiki/Extension:DummyFandoomMainpageTags"
+      "evidence": "https://www.mediawiki.org/wiki/Extension:DummyFandoomMainpageTags",
+      "channel": "release",
+      "branch": "master"
     },
     "mediawiki/extensions/DynamicPageList3": {
       "repository": "https://github.com/Universal-Omega/DynamicPageList4",
@@ -235,12 +238,12 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:LinkCards"
     },
     "mediawiki/extensions/LinkTarget": {
-      "ltsOnly": true,
-      "evidence": "https://www.mediawiki.org/wiki/Extension:LinkTarget"
+      "evidence": "https://www.mediawiki.org/wiki/Extension:LinkTarget",
+      "channel": "release"
     },
     "mediawiki/extensions/LockAuthor": {
-      "ltsOnly": true,
-      "evidence": "https://www.mediawiki.org/wiki/Extension:LockAuthor"
+      "evidence": "https://www.mediawiki.org/wiki/Extension:LockAuthor",
+      "channel": "release"
     },
     "mediawiki/extensions/ManageWiki": {
       "channel": "default",
@@ -279,8 +282,8 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:MsUpload"
     },
     "mediawiki/extensions/MyVariables": {
-      "ltsOnly": true,
-      "evidence": "https://www.mediawiki.org/wiki/Extension:MyVariables"
+      "evidence": "https://www.mediawiki.org/wiki/Extension:MyVariables",
+      "channel": "release"
     },
     "mediawiki/extensions/NativeSvgHandler": {
       "channel": "default",
@@ -316,8 +319,8 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:Page_Schemas"
     },
     "mediawiki/extensions/PerPageLanguage": {
-      "ltsOnly": true,
-      "evidence": "https://www.mediawiki.org/wiki/Extension:PerPageLanguage"
+      "evidence": "https://www.mediawiki.org/wiki/Extension:PerPageLanguage",
+      "channel": "release"
     },
     "mediawiki/extensions/Phonos": {
       "channel": "default",
@@ -460,7 +463,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:WikibaseLexeme"
     },
     "mediawiki/extensions/WikibaseLexemeCirrusSearch": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:WikibaseLexemeCirrusSearch"
     },
     "mediawiki/extensions/cldr": {
@@ -486,6 +489,40 @@
       "notes": "Compare the current core-constrained release against the checkout.",
       "evidence": "mediawiki/composer.json",
       "respectCorePin": true
+    },
+    "mediawiki/extensions/HighlightLinksInCategory": {
+      "channel": "release",
+      "branch": "master"
+    },
+    "mediawiki/extensions/ImageRating": {
+      "blocked": "Available upstream source queries categorylinks columns removed in MediaWiki 1.46. Keep the farm compatibility patch until upstream supports the active schema."
+    },
+    "mediawiki/extensions/mw-ScratchBlocks4": {
+      "channel": "release",
+      "branch": "master"
+    },
+    "mediawiki/extensions/mw-snapblocks": {
+      "channel": "release",
+      "branch": "master"
+    },
+    "mediawiki/extensions/NamespacePreload": {
+      "channel": "release",
+      "branch": "master"
+    },
+    "mediawiki/extensions/Preloader": {
+      "channel": "release",
+      "branch": "main"
+    },
+    "mediawiki/extensions/SaneCase": {
+      "channel": "release",
+      "branch": "master"
+    },
+    "mediawiki/extensions/TreeAndMenu": {
+      "channel": "release",
+      "branch": "master"
+    },
+    "mediawiki/extensions/Video": {
+      "blocked": "Available upstream source queries categorylinks columns removed in MediaWiki 1.46. Keep the farm compatibility patch until upstream supports the active schema."
     }
   }
 }

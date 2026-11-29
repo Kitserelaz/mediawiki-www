@@ -18,14 +18,13 @@
 	"discordnotifications-article-saved-minor-edits": "napravio/la je manju izmjenu na",
 	"discordnotifications-article-saved-edit": "uredio/la",
 	"discordnotifications-file-namespace": "Datoteka",
-	"discordnotifications-article-deleted": "$1 obrisao/la je članak $2. Razlog: $3",
+	"discordnotifications-article-deleted": "❌ $1 briše članak $2. Razlog: $3",
 	"discordnotifications-article-protected-change": "promijenio/la je zaštitu stranice",
 	"discordnotifications-article-protected-remove": "uklonio/la je zaštitu sa stranice",
 	"discordnotifications-new-user": "👥 Upravo je napravljen novi korisnički račun $1 $2",
-	"discordnotifications-block-user": "$1 blokirao/la je $2 $3. Istek bloka: $4. $5",
+	"discordnotifications-block-user": "🚫 $1 blokira $2 $3. Istek blokade: $4. $5",
 	"discordnotifications-summary": "Sažetak: $1",
 	"discordnotifications-content": "Sadržaj:",
 	"discordnotifications-view-user-rights": "Prikaz. ili uprav. korisničkim pravima",
-	"discordnotifications-change-user-groups-with-old": "$1 je promijenio/la korisničke grupe za $2. Stare grupe: $3. Nove grupe: $4",
-	"discordnotifications-flow-moderate-delete": "obrisano"
+	"discordnotifications-change-user-groups-with-old": "$1 je promijenio/la korisničke grupe za $2. Stare grupe: $3. Nove grupe: $4"
 }

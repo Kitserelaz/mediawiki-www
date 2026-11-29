@@ -1,0 +1,4 @@
+{
+	"@metadata": { "authors": [] },
+	"abusefilter-edit-builder-vars-cloudwiki-detoxify-score": "Detoxify unbiased-small toxicity score (0–1000, unset if unavailable)"
+}

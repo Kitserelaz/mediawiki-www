@@ -1,0 +1,21 @@
+[Unit]
+Description=CloudWiki Detoxify unbiased-small CPU scorer
+Requires=cloudwiki-detoxify.socket
+After=cloudwiki-detoxify.socket
+
+[Service]
+ExecStart=/opt/cloudwiki-detoxify/venv/bin/python /opt/cloudwiki-detoxify/score.py /opt/cloudwiki-detoxify/model
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+MemoryHigh=256M
+MemoryMax=384M
+CPUQuota=75%
+TasksMax=16
+Restart=on-failure
+RestartSec=3

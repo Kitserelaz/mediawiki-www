@@ -1,0 +1,13 @@
+[Unit]
+Description=CloudWiki Detoxify local scoring socket
+
+[Socket]
+ListenStream=/run/cloudwiki-detoxify.sock
+SocketUser=www-data
+SocketGroup=www-data
+SocketMode=0660
+Backlog=4
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

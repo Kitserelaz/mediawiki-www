@@ -10156,75 +10156,67 @@
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.common.js",
-      "sha256": "bff8a8f535c687d98a815976dcafe2e08a86a3af5641c0ef8b4bcdd4852428f9"
+      "sha256": "296989402869f7f4901c54cd0e2cac575acc56c891782be786253e721d6ff6f1"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.common.js.map.json",
-      "sha256": "32ae2b82204e61f0e4c3f28b262802f97ff58da378724ffb8851195b5bc577b6"
-    },
-    {
-      "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.editor.overlay.js",
-      "sha256": "43c05047829744661720fdffba079e6c605f32060a226475a4c8715f44496c21"
-    },
-    {
-      "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.editor.overlay.js.map.json",
-      "sha256": "a7ec0adb351c82bb26b826fb1d3c14db8007287f19c0ec1655e0e80077aacb7a"
+      "sha256": "0ea9466e6f15f79f1e7676397c43da3d07e90233dd12d6ef6514e0a86a85235a"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.init.js",
-      "sha256": "fa50995381835bda964ec8c52294aba6ddcf45c21a227f436be6f0e8bb43407b"
+      "sha256": "e17e78cc35f3d597793db007e3243c1450b0b6d12f21424b1545b3daa69f2e90"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.init.js.map.json",
-      "sha256": "fb6fa8621daeea8389e9571f391e57ca5e8d51d6fdc629d0d1f6890f809f9df5"
+      "sha256": "24378622f4205655691ed5d9405e1b35b794353368b1000a53fc222fc5702317"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.languages.structured.js",
-      "sha256": "1d162f73672376630989a87fd676c62e18661a1ebc1975883f224e1d28af414c"
+      "sha256": "2a437eaf11978ba728f8849304a26578b1b692d17e134fb7ec437ab2ab42b17c"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.languages.structured.js.map.json",
-      "sha256": "9519b1f80a427f915833f40899c988b9f25e5605bec8091a1f8cb135f041f679"
+      "sha256": "9574d8de8d1efdb95784b48afebc536fa4b0b59af1d02a17cc55c62fb814ecbb"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.mediaViewer.js",
-      "sha256": "b178ad6237a49b1ff637bcb74606809aab95e2f7d2c6e35ac62f2096b97e4cdd"
+      "sha256": "8a2c15218cf66d0ec0aa6473d3b90134f4a2cb239439c8627455e8577723b330"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.mediaViewer.js.map.json",
-      "sha256": "8c26181aea345c525983a0e6d50b0214ec43a49d29204d85c3e134e64f4d519e"
+      "sha256": "62d95961d0d62cbb42ef2b411c7891804044f98037cac80b9bbe288965197c58"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.special.mobileoptions.scripts.js",
-      "sha256": "6f1337671ed25e2e37e1680cd3050ddebd50eac8373d8f50e092c6d2c291fd80"
+      "sha256": "458418354712237491e65f48fcaa1281cacdb6b8a03dd13784a9ff385852073c"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.special.mobileoptions.scripts.js.map.json",
-      "sha256": "7f6d65c6e7f19486953b79aab82e997b384483fb455b1903e2143ec48c372642"
+      "sha256": "d5bc7bfed6c42e3c92d6b8f6dbe9e3ddae3ac41a47c97a2b726d4ecf39ef2227"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.special.userlogin.scripts.js",
-      "sha256": "75e47d263a2f23e9eee102ec2c6ed2a95e4d61247400a78a126d8ef9a2b3c048"
+      "sha256": "67700a326671ab6c32346738f5c0173d7414790a6804414e4d2b648979953d36"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.special.userlogin.scripts.js.map.json",
-      "sha256": "eb76e418e178468fc5218152c5a76fd9f7f8ae6c74eb207d27fe2d24053a1a9e"
+      "sha256": "113737a9614280ce60938f53d3401b6baa27fcce44a45ff310d6fa47903e6854"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.special.watchlist.scripts.js",
-      "sha256": "d11b30e30bbf06bc1b14ce0a66ac7a9fea47192873e9eb3e569b09c329d747c0"
+      "sha256": "db3f95933f7e2fa898e4535c1e84ab9aa2209cd7c1f235599bc477698da1ef03"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.special.watchlist.scripts.js.map.json",
-      "sha256": "5844c2d719fe8bcbde8c9e52b017852e780d05c34b5af18ff560471d3b3668b6"
+      "sha256": "6e453c525ded2e065d101bd57a5db0962a3037a2c2e69774cff1bab82a494025"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.startup.js",
-      "sha256": "2e324a1e15a90ed80cc7f4bdadb01d54be938a600d18418284c9555bd42e32b0"
+      "sha256": "bff10590778ab4e2938e470cd0895fddd53f1c79fcb243966ff745360acdafcb"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.startup.js.map.json",
-      "sha256": "7cbdf6530fa6faacced95b15e3156dcc343bdac095a44ef22a959ba4fa1ac0f2"
+      "sha256": "59437d6fcdb39b016ee407ea4e69f94d2372dbe219576ae18fedb2616dd5918d"
     },
     {
       "path": "mediawiki/extensions/MobileFrontend/resources/dist/mobile.startup.runtime.js",
@@ -14888,7 +14880,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/composer.lock",
-      "sha256": "01f3986650c30169435034e8e8aaa337f09c5b6a1f3ebef8a0132f3e6bf17e35"
+      "sha256": "f1577285ab2fbfabf9dde7fe851f76c5bb543d7515974052fc6e7bed86184f00"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/autoload.php",
@@ -14932,15 +14924,15 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/composer/installed.json",
-      "sha256": "401818a0453dd9a526254d026b750fb6f99e95e9a14a093a32d50bab7a5bf16f"
+      "sha256": "5f793971c0fc9a3184780c69211d252d3cebf63b49a30616bec769ad1c6bb6a0"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/composer/installed.php",
-      "sha256": "c495540052b760e911a26dc7ddb4843f0c9b16e29d6f537147b1bf3dad34cfb4"
+      "sha256": "1a7f9126d6a42c71145458925cbcf06282cfd17509ca7284d76efab8ecc7de59"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/composer/platform_check.php",
-      "sha256": "d9d67386b623922c4821f6a1a25980950a0d7815c0eb909759e79c4bab12474e"
+      "sha256": "b211f19509850046bf1c95468fc90787fa44bba9fb431921620beaea13714c71"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/defuse/php-encryption/LICENSE",
@@ -15088,11 +15080,11 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/firebase/php-jwt/README.md",
-      "sha256": "438ada1aa84a29a2b0e938f8d3fdcfa298de6587675ae0b342347a2eeb99290d"
+      "sha256": "9e3667301ef45fa666f387f54c4c16829a9627c8a348ee4acb26c85c76740a1f"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/firebase/php-jwt/VERSION",
-      "sha256": "d4e1b76ed0d76666ba32fcfaf876e4fb8040a8516f3ef2d9affd040aa10cae9a"
+      "sha256": "b9e2168d6923b52f481fb5b10042c3f78eab6039795feaf46d043b1d6f1b3927"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/firebase/php-jwt/composer.json",
@@ -15136,7 +15128,11 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/composer.json",
-      "sha256": "cb731ae42fdfdaa2c90ff38c48d689d3f038ac3407efd11a2c6a7231687933ae"
+      "sha256": "62a5d34d32a0a642e09e3ff9f224b930240aade53aa08e1abc30f21b6d399ba2"
+    },
+    {
+      "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/phpstan-baseline.neon",
+      "sha256": "9f01ed25b856e812c8a229f23ce2e6705b908d5761969580bc3fa89817119906"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Builder.php",
@@ -15204,7 +15200,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Signer/Blake2b.php",
-      "sha256": "3c1d9e8280353eac23bf5aabbfbd63698ec1ec9dfe2284c76424b5bc355d5e18"
+      "sha256": "c5c914fdcc04025ec7bbbc4e5bb38ae290ccfe9bbb118983abaaba94960f7d3e"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Signer/CannotSignPayload.php",
@@ -15220,7 +15216,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Signer/Ecdsa/MultibyteStringConverter.php",
-      "sha256": "a57b2ee58a9d36b99a6d98513242e6d3939b94feb83d3a04bd1ab8e2c809da5e"
+      "sha256": "80178ea1aedf0d5295f5928343d80c171f7891e467f0ff0c93cb83b5c32c32d7"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Signer/Ecdsa/Sha256.php",
@@ -15276,11 +15272,11 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Signer/OpenSSL.php",
-      "sha256": "24fd6faf58292c0c89e1379020515a4950705264c255daff797aab8e1ce9f041"
+      "sha256": "de91be3a604278e5f977ebeb48ed998eb83b1d2bd22804014a8124e94fc81537"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Signer/Rsa.php",
-      "sha256": "a98f30714778e8629006afb6fcaf0ad52fcaae6fa2a09901e98cc55c025bc87f"
+      "sha256": "b7cc648549f78f982386bcab5eb158c3564802e8ec44c34524dbb94d028ffbc4"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Signer/Rsa/Sha256.php",
@@ -15296,7 +15292,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/SodiumBase64Polyfill.php",
-      "sha256": "f83b4a8522e948c56378ae5f2b0bc6df37fc45918ae44666834a4bd4e124ae8f"
+      "sha256": "8f463655bb865a9e41556136b2bc81a28e65a5c93e1a221f58537cc74ec602a8"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Token.php",
@@ -15316,7 +15312,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Token/Parser.php",
-      "sha256": "9bcbf09b5b46fc03f00a1a439aa0cdf422f66760ea162903fcf8d3a40b7763fa"
+      "sha256": "6d3d24853ffe6aad8b157e6c5c3a31359f4c26ca9b0846f8da30de31d529072d"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Token/Plain.php",
@@ -15324,11 +15320,11 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Token/RegisteredClaimGiven.php",
-      "sha256": "39f365715a411d36e233adec63fad3a1d4f956462cc222dde899bc6de9c24f05"
+      "sha256": "d8a4f4d15e429ea5a4b11bc21dad5921f6abd02da53b0816b59ac8dcfb7cee84"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Token/RegisteredClaims.php",
-      "sha256": "2a3cc5a7528aee105f45372b678daf923e74c0507b5b318b926750eb8f88bbb3"
+      "sha256": "c445eb16c07d562a5553ed26019cc0669584295c598a857c790c96b9606208a2"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Token/Signature.php",
@@ -15372,7 +15368,11 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Validation/Constraint/LooseValidAt.php",
-      "sha256": "4d823cd515d8b8395df302393ccf0888770821170d9a28ed94a2adfc21b38874"
+      "sha256": "235f4b8522ef3bd5e04a42c5d16cd395ddb8b5baa707714bdeb55a4c5918d29c"
+    },
+    {
+      "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Validation/Constraint/PermissiveValidAt.php",
+      "sha256": "f751e1b5958e54c32bb487efa65dea098565dee5b9ffc2d220200461b97667a3"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Validation/Constraint/PermittedFor.php",
@@ -15420,7 +15420,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Validation/Validator.php",
-      "sha256": "b6c3caa6bc57a085a2818f91f15aba5fcd1f571b4bcf3ea5f599abd6f9fd2dff"
+      "sha256": "91fa0bf653489f027ac7c42649a52efc53e16fe24c123aedb8e28232b3bcd3b5"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/lcobucci/jwt/src/Validator.php",
@@ -15504,7 +15504,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/composer.json",
-      "sha256": "6ec3384bb9722895b19a37c6d5a2ad52dc836eb5e8f6471e3253c6c3feca6089"
+      "sha256": "9f8f6b7b1a6177400eb3b6150befd9c50b3f4ac1944fc9a5a8f6de05d331401a"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/phpcs.xml.dist",
@@ -15512,11 +15512,11 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/phpstan.neon.dist",
-      "sha256": "533e39f91f116b21f3fc25c93ca804777bf6515de3493c135c8924695db7234e"
+      "sha256": "6e3fd4767750cded0ea4ddd4d63f3a89373913343efd33365cecf7d3d4dc07c7"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/AuthorizationServer.php",
-      "sha256": "aff3e044db6bf337ed6a8df1c194bed4486985dbfba6b98657996f58f2daa582"
+      "sha256": "fb5afcf4eb90d4c7e12d08214deafda47b5377f2896f13df6c2f270b936b3732"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/AuthorizationValidators/AuthorizationValidatorInterface.php",
@@ -15524,7 +15524,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/AuthorizationValidators/BearerTokenValidator.php",
-      "sha256": "48b41464b7ae3c6fa141170b3344a18652573c5455c483305f9269e4bde525d8"
+      "sha256": "ba165c5f844ae6c63232aa78506f640f51162c4351dcf1d1368f6097776c2edb"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/CodeChallengeVerifiers/CodeChallengeVerifierInterface.php",
@@ -15592,7 +15592,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Entities/Traits/DeviceCodeTrait.php",
-      "sha256": "dbb4476f7b3498955115df6d413873389baa5a5e4786420cf944acea81e4d7cc"
+      "sha256": "1df8cc8f3648e3e2b87d1337a3f6768e12f09bdadfce59a6b9d51248dad32d3d"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Entities/Traits/EntityTrait.php",
@@ -15648,7 +15648,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Grant/AuthCodeGrant.php",
-      "sha256": "39e2b4e66a0c9a5c3e683228abaedc35154d91252ed694654ddb76bb4ebcbe25"
+      "sha256": "6084cd843ee7d7f52f989b315d120f3166fa59e32049d999baaca78f43413664"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Grant/ClientCredentialsGrant.php",
@@ -15664,7 +15664,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Grant/ImplicitGrant.php",
-      "sha256": "9362704a919ee62fa1440e7d9da85948ce47c2bf6524a3105e235e542175bfad"
+      "sha256": "c03ae565b87dc84fb092fed69c1d5688ee73e972dc0db46acb97d6308ce208a2"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Grant/PasswordGrant.php",
@@ -15672,7 +15672,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Grant/RefreshTokenGrant.php",
-      "sha256": "40a525bff43283e59346caf462d88f654174cb74d713ffa9b903ae5d4df880ba"
+      "sha256": "718a5259c3d1e5dbdc930d4ee17889d5ccaa7aadf7dcdcfa567eedfc09d12a35"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/oauth2-server/src/Middleware/AuthorizationServerMiddleware.php",
@@ -15840,7 +15840,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/Encoder.php",
-      "sha256": "e873c83ed5bcb96ef25b184d259cd2a04d26c0c9e83eae9f7fdee5e93ba2f073"
+      "sha256": "f7b15e5b55be99356951a2ed67185b3e6ac48af50a930eafebd6d009277e0ff3"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/Exceptions/ConversionFailed.php",
@@ -15868,7 +15868,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/HostRecord.php",
-      "sha256": "0a96ed8a5959e08c90e55e67d3252660354df689e979ee0721af8dbdee9f01f1"
+      "sha256": "49d9d98551c46a5da7686e7e46e83115940d08779535f019eb638fe91719efbe"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/HostType.php",
@@ -15884,7 +15884,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/IPv4/Converter.php",
-      "sha256": "c26f8fe21063f77a231399d67b3d42bfd5c39e9fcfaefc6bf7a06d8e2daeab42"
+      "sha256": "c81c153c2e8234a892d8c578d6355b3fa63675f9a3cc192c83499128898027ad"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/IPv4/GMPCalculator.php",
@@ -15900,7 +15900,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/Idna/Converter.php",
-      "sha256": "7fc7475f991d9340e53effd81024f5c25842c0c54c3d26249be2d1336d533659"
+      "sha256": "776ca02e071ea26e5a851ae25461bc9e85a4af23493e3df416d0cd193503dc31"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/Idna/Error.php",
@@ -15936,7 +15936,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/QueryString.php",
-      "sha256": "9e9bb11006808a5126e438ae46ca1ea3bbe1ae858b648e8fe716608eee913310"
+      "sha256": "2561680dbdab11ae2f697c1f8b2e944c0c06beb03401308798cabf043d2c7fbd"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/StringCoercionMode.php",
@@ -15948,7 +15948,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/UriString.php",
-      "sha256": "246f06324009e737149d0385d82ad60f837b7e4b17e54dd19a2c7ae2daeeba4b"
+      "sha256": "dd322632272b11ba4206b99df8f927a75fd82582c4134ce6ace07e7ce8062fef"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri-interfaces/UrnComparisonMode.php",
@@ -15960,7 +15960,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri/BaseUri.php",
-      "sha256": "59d6296419fb4ceb7f0801fe80959525c9b593cbb5be7788c6fc3026ef98e0e6"
+      "sha256": "53ac2cb978df8ce8bfd9fa6ef02e51cdfb81ecdb994070447bd9d21dbdac55f4"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri/Builder.php",
@@ -15988,7 +15988,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri/Uri.php",
-      "sha256": "50e4ebb327692fdfcf74822ab2ca2d1480b2c45a9f1ea1bdaa365522ad08f963"
+      "sha256": "5dbe49594502e8875e942b2d1348b2813d7b4746c6c11c138ca29268af9c6570"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri/UriInfo.php",
@@ -16120,7 +16120,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/league/uri/composer.json",
-      "sha256": "05397a935af04b16790c6e10120023c287b4cfa53f762c0773cd7641d23fd509"
+      "sha256": "892df1b84c66bd2bc0d3e05840f6d1a0f695a9a1d278a6f4afc37713c5f3d889"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/okvpn/clock-lts/LICENSE",

@@ -19,12 +19,18 @@
 			"i18n"
 		]
 	},
-	"AutoloadClasses": {
-		"MsUpload\\Hooks": "includes/Hooks.php"
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\MsUpload\\": "includes/"
 	},
 	"ResourceModules": {
 		"ext.MsUpload": {
-			"scripts": "MsUpload.js",
+			"packageFiles": [
+				"MsUpload.js",
+				{
+					"name": "config.json",
+					"config": [ "FileExtensions" ]
+				}
+			],
 			"styles": "MsUpload.less",
 			"messages": [
 				"msu-button-title",
@@ -52,7 +58,16 @@
 	},
 	"ForeignResourcesDir": "resources/lib",
 	"Hooks": {
-		"EditPage::showEditForm:initial": "MsUpload\\Hooks::onEditPageShowEditFormInitial"
+		"EditPage::showEditForm:initial": "MsUploadHooks"
+	},
+	"HookHandlers": {
+		"MsUploadHooks": {
+			"class": "MediaWiki\\Extension\\MsUpload\\Hooks",
+			"services": [
+				"MainConfig",
+				"WikiPageFactory"
+			]
+		}
 	},
 	"config": {
 		"MSU_useDragDrop": {

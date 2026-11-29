@@ -5,10 +5,14 @@ function farmEnv(string $key, string $default): string {
     $value = getenv($key);
     return $value === false || $value === '' ? $default : $value;
 }
+function farmUsesStockBranding(): bool {
+    return farmEnv('MW_LEGACY_BRANDING', '1') === '0' || farmEnv('MW_ENV', 'development') !== 'production';
+}
 function farmDefaultFavicon(): string {
-    return farmEnv('MW_LEGACY_BRANDING', '1') === '0' || farmEnv('MW_ENV', 'development') !== 'production'
-        ? '/resources/assets/mediawiki.png'
-        : '/favicon.ico';
+    return farmUsesStockBranding() ? '/resources/assets/mediawiki.png' : '/favicon.ico';
+}
+function farmDefaultLogo(): string|false {
+    return farmUsesStockBranding() ? '/resources/assets/change-your-logo.svg' : false;
 }
 if (farmEnv('MW_ENV', 'development') === 'production' && str_ends_with(farmEnv('MW_DOMAIN', 'localhost'), 'localhost')) { throw new RuntimeException('Production requires a public MW_DOMAIN'); }
 $domain = farmEnv('MW_DOMAIN', 'localhost');
@@ -90,9 +94,8 @@ function farmSiteConfiguration(): void {
     // Share the populated farm configuration for ManageWiki remote lookups.
     require_once (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/FarmSiteConfiguration.php');
     $GLOBALS['wgManageWikiSiteConfiguration'] = new FarmManageWikiSiteConfiguration($wgConf);
-    if (farmEnv('MW_LEGACY_BRANDING', '1') === '0') {
+    if (farmUsesStockBranding()) {
         $wgConf->settings['+wgFooterIcons']['default'] = [];
-        $wgConf->settings['wgLogo']['default'] = '/resources/assets/change-your-logo.svg';
     }
 
 }
@@ -267,12 +270,6 @@ function farmRuntime(): void {
     $GLOBALS['wgCentralAuthAutoLoginWikis'] = [
         "meta.$domain" => farmWikiId('metawiki'), "test.$domain" => farmWikiId('testwiki'), "login.$domain" => farmWikiId('loginwiki'),
     ];
-    if (farmEnv('MW_LEGACY_BRANDING', '1') === '0') {
-        $GLOBALS['wgFooterIcons'] = [];
-        $GLOBALS['wgRightsIcon'] = '';
-        $GLOBALS['wgLogos'] = ['1x' => '/resources/assets/change-your-logo.svg', 'icon' => '/resources/assets/mediawiki_compact.svg'];
-        $GLOBALS['wgLogo'] = '/resources/assets/change-your-logo.svg';
-    }
     if (farmEnv('MW_ENV', 'development') === 'production') {
         $wgCanonicalServer = (($_SERVER['HTTP_HOST'] ?? '') === 'auth.' . farmEnv('MW_DOMAIN', 'localhost'))
             ? 'https://auth.' . farmEnv('MW_DOMAIN', 'localhost') : $wgServer;
@@ -311,10 +308,6 @@ function farmRuntime(): void {
         $GLOBALS['wgCentralHost'] = "https://meta.$domain";
         $GLOBALS['wgCentralSelectedBannerDispatcher'] = "https://meta.$domain/wiki/Special:BannerLoader";
         $GLOBALS['wgCentralBannerRecorder'] = "https://meta.$domain/wiki/Special:RecordImpression";
-        $GLOBALS['wgFooterIcons'] = [];
-        $GLOBALS['wgLogos'] = ['1x' => '/resources/assets/change-your-logo.svg', 'icon' => '/resources/assets/mediawiki_compact.svg'];
-        $GLOBALS['wgLogo'] = '/resources/assets/change-your-logo.svg';
-        $GLOBALS['wgRightsIcon'] = '';
         $GLOBALS['wgEventLoggingBaseUri'] = false;
         $GLOBALS['wgEventLoggingServiceUri'] = false;
         if (getenv('MW_AUTH_DEBUG') === '1') { $wgDebugLogGroups['authentication'] = (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cache/authentication-debug.log'); $wgDebugLogGroups['session'] = (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cache/session-debug.log'); }

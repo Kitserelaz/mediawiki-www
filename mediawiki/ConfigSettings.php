@@ -1145,6 +1145,12 @@ $wgConf->settings += [
 	'wgFallbackSkin' => [
 		'default' => 'vector-2022',
 	],
+	'wgCitizenSearchGateway' => [
+		'default' => 'mwActionApi',
+	],
+	'wgLogo' => [
+		'default' => function_exists( 'farmDefaultLogo' ) ? farmDefaultLogo() : false,
+	],
 	'wgFavicon' => [
 		'default' => function_exists( 'farmDefaultFavicon' ) ? farmDefaultFavicon() : '/favicon.ico',
 	],

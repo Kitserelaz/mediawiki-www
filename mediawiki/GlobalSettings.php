@@ -83,7 +83,6 @@ if ( !$cwPrivate ) {
         }
 }
 
-$wgDiscordIgnoreMinorEdits = false;
 $wgDiscordNotificationIncludeAutocreatedUsers = true;
 $wgDiscordNotificationEnabledActions = [
         'AddedArticle' => true,
@@ -209,6 +208,10 @@ $wgApexLogo = [
 
 if ( $wgIcon ) {
         $wgLogos['icon'] = $wgIcon;
+} elseif ( function_exists( 'farmUsesStockBranding' ) && farmUsesStockBranding()
+        && $wgLogo === farmDefaultLogo()
+) {
+        $wgLogos['icon'] = '/resources/assets/mediawiki_compact.svg';
 }
 
 if ( $wgWordmark ) {
@@ -287,18 +290,24 @@ switch ($wmgWikiLicense) {
                 $wgRightsUrl = 'https://www.gnu.org/licenses/fdl-1.3.en.html';
                 break;
         case 'empty':
+                $wgRightsIcon = '';
+                $wgRightsText = '';
+                $wgRightsUrl = false;
                 break;
 }
 
-/**
- * Make sure it works to override the footer icon
- * for other overrides in LocalSettings.php.
- */
-if ($wgConf->get('wgRightsIcon', $wi->dbname)) {
+// Honor explicit farm license overrides before building the copyright badge.
+$configuredRightsIcon = $wgConf->get( 'wgRightsIcon', $wi->dbname );
+if ( $configuredRightsIcon ) {
+        $wgRightsIcon = $configuredRightsIcon;
+        $wgRightsUrl = $wgConf->get( 'wgRightsUrl', $wi->dbname ) ?? $wgRightsUrl;
+        $wgRightsText = $wgConf->get( 'wgRightsText', $wi->dbname ) ?? $wgRightsText;
+}
+if ( $wgRightsIcon ) {
         $wgFooterIcons['copyright']['copyright'] = [
-                'url' => $wgConf->get('wgRightsUrl', $wi->dbname),
-                'src' => $wgConf->get('wgRightsIcon', $wi->dbname),
-                'alt' => $wgConf->get('wgRightsText', $wi->dbname),
+                'url' => $wgRightsUrl,
+                'src' => $wgRightsIcon,
+                'alt' => $wgRightsText,
         ];
 }
 

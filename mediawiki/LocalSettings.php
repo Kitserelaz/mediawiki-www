@@ -290,7 +290,6 @@ $wgDebugLogLevel = 1; // Set to a higher level for more detailed logs
 $wgDebugLogGroups['ImportDump'] = "/var/log/mediawiki/id.log";
 $wgDebugLogGroups['SkywikiMagic'] = "/var/log/mediawiki/wom.log";
 //wfLoadExtension( 'GlobalUserPage' );
-$wgCitizenSearchGateway = 'mwActionApi';
 
 $wgGroupPermissions['checkuser']['checkuser'] = false;
 $wgGroupPermissions['checkuser']['checkuser-log'] = false;

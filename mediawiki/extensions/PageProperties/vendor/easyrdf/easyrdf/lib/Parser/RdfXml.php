@@ -58,6 +58,7 @@ class RdfXml extends Parser
     private $nsp;
     private $sStack;
     private $sCount;
+    private $xmlParser;
 
     /**
      * Constructor
@@ -87,10 +88,9 @@ class RdfXml extends Parser
             $parser = xml_parser_create_ns('UTF-8', '');
             xml_parser_set_option($parser, XML_OPTION_SKIP_WHITE, 0);
             xml_parser_set_option($parser, XML_OPTION_CASE_FOLDING, 0);
-            xml_set_element_handler($parser, 'startElementHandler', 'endElementHandler');
-            xml_set_character_data_handler($parser, 'cdataHandler');
-            xml_set_start_namespace_decl_handler($parser, 'newNamespaceHandler');
-            xml_set_object($parser, $this);
+            xml_set_element_handler($parser, $this->startElementHandler(...), $this->endElementHandler(...));
+            xml_set_character_data_handler($parser, $this->cdataHandler(...));
+            xml_set_start_namespace_decl_handler($parser, $this->newNamespaceHandler(...));
             $this->xmlParser = $parser;
         }
     }
@@ -801,22 +801,24 @@ class RdfXml extends Parser
         /* split into 1MB chunks, so XML parser can cope */
         $chunkSize = 1000000;
         $length = strlen($data);
-        for ($pos=0; $pos < $length; $pos += $chunkSize) {
-            $chunk = substr($data, $pos, $chunkSize);
-            $isLast = ($pos + $chunkSize > $length);
+        try {
+            for ($pos=0; $pos < $length; $pos += $chunkSize) {
+                $chunk = substr($data, $pos, $chunkSize);
+                $isLast = ($pos + $chunkSize > $length);
 
-            /* Parse the chunk */
-            if (!xml_parse($this->xmlParser, $chunk, $isLast)) {
-                $message = xml_error_string(xml_get_error_code($this->xmlParser));
-                throw new Exception(
-                    'XML error: "' . $message . '"',
-                    xml_get_current_line_number($this->xmlParser),
-                    xml_get_current_column_number($this->xmlParser)
-                );
+                /* Parse the chunk */
+                if (!xml_parse($this->xmlParser, $chunk, $isLast)) {
+                    $message = xml_error_string(xml_get_error_code($this->xmlParser));
+                    throw new Exception(
+                        'XML error: "' . $message . '"',
+                        xml_get_current_line_number($this->xmlParser),
+                        xml_get_current_column_number($this->xmlParser)
+                    );
+                }
             }
+        } finally {
+            $this->xmlParser = null;
         }
-
-        xml_parser_free($this->xmlParser);
 
         return $this->tripleCount;
     }

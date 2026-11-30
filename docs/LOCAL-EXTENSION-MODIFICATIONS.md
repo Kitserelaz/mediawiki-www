@@ -29,7 +29,8 @@ These edits were uncommitted when this inventory was written. Their presence in 
 | DynamicPageList3 | `maintenance/CreateTemplate.php` and `CreateView.php` expose `updateSkippedMessage` publicly to match core. |
 | Maps | `src/SemanticMW/{AreaDescription,CoordinateDescription,CoordinateValue,KmlPrinter}.php` adapt Semantic MediaWiki return types and preserve coordinate-query parsing through a separate helper. |
 | MobileFrontend | `includes/specials/SpecialMobileEditWatchlist.php` declares the `outputSubtitle` return type expected by core. |
-| PageProperties | `includes/aliases/Html.php` uses the exact `MediaWiki` namespace casing. |
+| PageProperties | `includes/aliases/Html.php` uses the exact `MediaWiki` namespace casing. The bundled EasyRdf RDF/XML parser uses callable handlers for PHP 8.5 compatibility. |
+| RatePage | `RatePageMmvHooks.php` supplies the PageProps service and optional MobileFrontend context required by MultimediaViewer's click-handling hook. |
 | Translate | `src/MessageBundleTranslation/MalformedBundle.php` implements the current message-interface return types. |
 | WikimediaIncubator | Its manifest and handler use `GetMagicVariableIDs` in place of the removed magic-word hook. |
 | Wikibase, WikibaseLexeme | Ported to pinned 1.46 sources with local translations reconciled and missing frontend source trees restored. Their root Composer dependencies were regenerated; the earlier partial client-hook edits are replaced by the corresponding upstream implementation. The data-bridge dependency audit and remaining release gates are recorded in [migration evidence](upgrade-wikibase-migration.json). |

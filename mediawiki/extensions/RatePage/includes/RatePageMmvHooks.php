@@ -1,6 +1,7 @@
 <?php
 
 use MediaWiki\MediaWikiServices;
+use MediaWiki\User\User;
 
 /**
  * Enables access to MMV's internal functionality.
@@ -17,9 +18,16 @@ class RatePageMmvHooks extends \MediaWiki\Extension\MultimediaViewer\Hooks {
 	 * @return bool
 	 */
 	public static function isMmvEnabled( User $user ) : bool {
-		// TODO: use proper DI here
-		$mwInstance = MediaWikiServices::getInstance();
-		$instance = new self( $mwInstance->getMainConfig(), $mwInstance->getSpecialPageFactory(), $mwInstance->getUserOptionsLookup(), null );
+		$services = MediaWikiServices::getInstance();
+		$instance = new self(
+			$services->getMainConfig(),
+			$services->getSpecialPageFactory(),
+			$services->getUserOptionsLookup(),
+			$services->getPageProps(),
+			$services->hasService( 'MobileFrontend.Context' )
+				? $services->getService( 'MobileFrontend.Context' )
+				: null
+		);
 		return $instance->shouldHandleClicks( $user );
 	}
 }

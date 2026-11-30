@@ -275,6 +275,7 @@
 	"centralauth-editset-usage": "用于用户组：",
 	"centralauth-editset-wikis": "Wiki：",
 	"centralauth-editset-zerowikis": "没有指定wiki。",
+	"centralauth-error-securitylevel": "中央和本地登录的安全水平不一致。",
 	"centralauth-error-badtoken": "提供的身份验证密钥过期或无效。",
 	"centralauth-error-badtoken-title": "返回URL令牌无效",
 	"centralauth-error-sul3-expired": "身份验证成功，但您的会话已过期。请点击“{{int:pt-login}}”以恢复。",

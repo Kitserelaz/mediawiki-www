@@ -231,6 +231,7 @@
 	"centralauth-editset-usage": "Used in groups:",
 	"centralauth-editset-wikis": "Wikis:",
 	"centralauth-editset-zerowikis": "No wikis specified.",
+	"centralauth-error-securitylevel": "The security level during the central and local login did not match.",
 	"centralauth-error-badtoken": "The provided authentication token is either expired or invalid.",
 	"centralauth-error-badtoken-title": "Invalid return URL token",
 	"centralauth-error-sul3-expired": "Authentication was successful but your session has expired. Please click \"{{int:pt-login}}\" to recover it.",

@@ -263,6 +263,7 @@
 	"centralauth-editset-usage": "Used as label for usage.\n\nFollowed by one of the following messages:\n* {{msg-mw|Centralauth-editset-grouplink}} - list item\n* {{msg-mw|Centralauth-editset-nouse}} - if there are no usage",
 	"centralauth-editset-wikis": "List of wiki databases defined in this wiki set (either opt-in or opt-out).\n{{Identical|Wiki}}",
 	"centralauth-editset-zerowikis": "Used as error message on Special:WikiSets.",
+	"centralauth-error-securitylevel": "Used as error message.",
 	"centralauth-error-badtoken": "Used as error message.",
 	"centralauth-error-badtoken-title": "Used as error message title.",
 	"centralauth-error-sul3-expired": "Used as error message.\n\nSee also\n* {{msg-mw|pt-login}}",

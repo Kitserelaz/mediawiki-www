@@ -200,6 +200,7 @@
 	"centralauth-editset-usage": "Waxaa loo isticmaalaa kooxo:",
 	"centralauth-editset-wikis": "Wikiyada:",
 	"centralauth-editset-zerowikis": "Wikiyo lama cayimin.",
+	"centralauth-error-securitylevel": "Heerka amniga ee gelitaanka dhexe iyo gelitaanka maxalliga ahi isma waafaqin.",
 	"centralauth-error-badtoken": "Calaamadda xaqiijinta ee la bixiyay waa dhacday ama waa khalad.",
 	"centralauth-error-badtoken-title": "Calaamadda URL-ka soo celinta waa khalad",
 	"centralauth-error-sul3-expired": "Xaqiijinta waa lagu guuleystay laakiin fadhigaaga  waa dhacay. Fadlan guji \"{{int:pt-login}}\" si aad u soo celiso.",

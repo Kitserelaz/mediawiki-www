@@ -212,6 +212,7 @@
 	"centralauth-editset-usage": "İstifadə olunduğu qruplar:",
 	"centralauth-editset-wikis": "Vikilər:",
 	"centralauth-editset-zerowikis": "Heç bir viki göstərilməyib.",
+	"centralauth-error-securitylevel": "Mərkəzi və lokal giriş zamanı təhlükəsizlik səviyyəsi uyğun gəlmədi.",
 	"centralauth-error-badtoken": "Təqdim olunan autentifikasiya açarının vaxtı keçmişdir və ya etibarsızdır.",
 	"centralauth-error-badtoken-title": "Etibarsız qayıdış URL açarı",
 	"centralauth-error-sul3-expired": "Doğrulama uğurlu oldu, lakin sessiyanızın vaxtı bitib. Onu bərpa etmək üçün \"{{int:pt-login}}\" düyməsinə klikləyin.",

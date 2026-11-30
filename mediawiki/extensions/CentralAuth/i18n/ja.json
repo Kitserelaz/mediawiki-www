@@ -248,6 +248,7 @@
 	"centralauth-editset-usage": "以下のグループで使用:",
 	"centralauth-editset-wikis": "ウィキ:",
 	"centralauth-editset-zerowikis": "ウィキが指定されていません。",
+	"centralauth-error-securitylevel": "中央ログイン時とローカルログイン時のセキュリティレベルが一致していません。",
 	"centralauth-error-badtoken": "指定された認証トークンは期限切れまたは無効です。",
 	"centralauth-error-badtoken-title": "返されたURLトークンが無効です",
 	"centralauth-error-sul3-expired": "認証は成功しましたが、セッションの有効期限が切れています。回復するには「{{int:pt-login}}」をクリックしてください。",

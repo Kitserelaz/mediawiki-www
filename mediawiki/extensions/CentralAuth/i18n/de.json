@@ -223,6 +223,7 @@
 	"centralauth-editset-usage": "Benutzt in den Gruppen:",
 	"centralauth-editset-wikis": "Wikis:",
 	"centralauth-editset-zerowikis": "Keine Wikis angegeben.",
+	"centralauth-error-securitylevel": "Das Sicherheitsniveau stimmte beim zentralen und lokalen Login nicht überein.",
 	"centralauth-error-badtoken": "Der angegebene Authentifizierungstoken ist entweder abgelaufen oder ungültig.",
 	"centralauth-error-badtoken-title": "Ungültiges Token in der Rückgabe-URL",
 	"centralauth-error-sul3-expired": "Die Authentifizierung war erfolgreich, aber deine Sitzung ist abgelaufen. Klicke bitte auf „{{int:pt-login}}“, um sie wiederherzustellen.",

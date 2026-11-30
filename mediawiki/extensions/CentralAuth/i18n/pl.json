@@ -233,6 +233,7 @@
 	"centralauth-editset-usage": "Używane w grupach:",
 	"centralauth-editset-wikis": "Wiki:",
 	"centralauth-editset-zerowikis": "Nie określono wiki.",
+	"centralauth-error-securitylevel": "Poziom bezpieczeństwa podczas logowania centralnego i lokalnego nie był taki sam.",
 	"centralauth-error-badtoken": "Podany token uwierzytelniania wygasł lub jest nieprawidłowy.",
 	"centralauth-error-badtoken-title": "Nieprawidłowy token powrotnego adresu URL",
 	"centralauth-error-sul3-expired": "Uwierzytelnianie powiodło się, ale Twoja sesja wygasła. Kliknij „{{int:pt-login}}”, aby ją odzyskać.",

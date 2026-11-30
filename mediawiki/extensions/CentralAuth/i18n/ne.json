@@ -1,4 +1,5 @@
 {
+	"centralauth-error-securitylevel": "केन्द्रीय र स्थानीय लगइनको समयमा सुरक्षा स्तर मेल खाएन।",
 	"@metadata": {
 		"authors": [
 			"Bada Kaji",

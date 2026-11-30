@@ -273,6 +273,7 @@
 	"centralauth-editset-usage": "Utilisé dans les groupes globaux :",
 	"centralauth-editset-wikis": "Wikis :",
 	"centralauth-editset-zerowikis": "Aucun wiki spécifié.",
+	"centralauth-error-securitylevel": "Le niveau de sécurité lors de la connexion centrale et locale ne correspondait pas.",
 	"centralauth-error-badtoken": "Le jeton d’authentification fourni est soit expiré, soit non valide.",
 	"centralauth-error-badtoken-title": "Tone d' URL de retour invalide",
 	"centralauth-error-sul3-expired": "L'authentification a réussi mais votre session a expiré. Veuillez cliquer sur « {{int:pt-login}} » pour la récupérer.",

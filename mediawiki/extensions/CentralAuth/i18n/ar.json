@@ -240,6 +240,7 @@
 	"centralauth-editset-usage": "مستخدم في المجموعات:",
 	"centralauth-editset-wikis": "الويكيات:",
 	"centralauth-editset-zerowikis": "لم تحدد أي ويكي.",
+	"centralauth-error-securitylevel": "لم يتطابق مستوى الأمان أثناء تسجيل الدخول المركزي والمحلي.",
 	"centralauth-error-badtoken": "شهادة الإستيثاق التي تم توفيرها منتهية الصلاحية أو غير صالحة.",
 	"centralauth-error-badtoken-title": "رمز إرجاع URL غير صالح",
 	"centralauth-error-sul3-expired": "تم المصادقة بنجاح ولكن انتهت الجلسة الخاصة بك. الرجاء النقر فوق \"{{int:pt-login}}\" لاستعادتها.",

@@ -203,6 +203,7 @@
 	"centralauth-editset-usage": "Се користи во групите:",
 	"centralauth-editset-wikis": "Викија:",
 	"centralauth-editset-zerowikis": "Нема назначено вики.",
+	"centralauth-error-securitylevel": "Степенот на безбедност при централната и месната најава не се совпаѓаат.",
 	"centralauth-error-badtoken": "Укажаната шифра за заверка е истечена или неважечка.",
 	"centralauth-error-badtoken-title": "Неважечка повратна шифра за URL",
 	"centralauth-error-sul3-expired": "Заверката е успешна, но седницата ви е истечена. Стиснете на „{{int:pt-login}}“ за да ја повратите.",

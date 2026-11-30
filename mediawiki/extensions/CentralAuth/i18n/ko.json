@@ -240,6 +240,7 @@
 	"centralauth-editset-usage": "사용되는 권한:",
 	"centralauth-editset-wikis": "위키:",
 	"centralauth-editset-zerowikis": "지정된 위키가 없습니다.",
+	"centralauth-error-securitylevel": "통합 로그인과 로컬 로그인 시의 보안 수준이 일치하지 않았습니다.",
 	"centralauth-error-badtoken": "제공된 인증 토큰이 만료되었거나 잘못되었습니다.",
 	"centralauth-error-badtoken-title": "잘못된 반환 URL 토큰",
 	"centralauth-error-sul3-expired": "인증은 성공했지만 세션이 만료되었습니다. 세션을 복구하려면 \"{{int:pt-login}}\"을 클릭하세요.",

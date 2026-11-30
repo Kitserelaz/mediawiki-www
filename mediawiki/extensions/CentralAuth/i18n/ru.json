@@ -243,6 +243,7 @@
 	"centralauth-editset-usage": "Используется для групп:",
 	"centralauth-editset-wikis": "Вики:",
 	"centralauth-editset-zerowikis": "Вики не указаны.",
+	"centralauth-error-securitylevel": "При входе в систему на центральном и локальном уровнях уровни безопасности не совпали.",
 	"centralauth-error-badtoken": "Предоставлен истёкший либо недействительный токен аутентификации.",
 	"centralauth-error-sul3-expired": "Аутентификация успешна, но срок действия сессии истёк. Нажмите «{{int:pt-login}}», чтобы восстановить сессию.",
 	"centralauth-error-locked": "Вы не можете вносить правки, так как ваша учётная запись отключена.",

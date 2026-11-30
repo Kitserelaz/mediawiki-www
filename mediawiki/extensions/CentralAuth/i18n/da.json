@@ -218,6 +218,7 @@
 	"centralauth-editset-usage": "Brugt i grupperne:",
 	"centralauth-editset-wikis": "Wikier:",
 	"centralauth-editset-zerowikis": "Ingen wikier angivet.",
+	"centralauth-error-securitylevel": "Sikkerhedsniveauet under den centrale og lokale login stemte ikke overens.",
 	"centralauth-error-badtoken": "Det angivne godkendelsestoken er enten udløbet eller ugyldigt.",
 	"centralauth-error-badtoken-title": "Ugyldig retur-URL-token",
 	"centralauth-error-sul3-expired": "Godkendelsen var vellykket, men din session er udløbet. Klik venligst på \"{{int:pt-login}}\" for at gendanne den.",

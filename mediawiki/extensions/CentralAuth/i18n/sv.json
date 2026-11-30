@@ -231,6 +231,7 @@
 	"centralauth-editset-usage": "Används i grupperna:",
 	"centralauth-editset-wikis": "Wikier:",
 	"centralauth-editset-zerowikis": "Inga wikier angivna.",
+	"centralauth-error-securitylevel": "Säkerhetsnivån under den centrala och lokala inloggningen överensstämde inte.",
 	"centralauth-error-badtoken": "Den angivna autentiseringsnyckeln är antingen utgången eller ogiltig.",
 	"centralauth-error-badtoken-title": "Ogiltig retur-URL-token",
 	"centralauth-error-sul3-expired": "Autentiseringen lyckades men din session har löpt ut. Klicka på \"{{int:pt-login}}\" för att återställa den.",

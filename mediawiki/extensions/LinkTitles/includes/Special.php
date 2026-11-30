@@ -44,14 +44,16 @@ class Special extends \SpecialPage {
 	private $config;
 
 	/**
-	 * Constructor. Announces the special page title and required user right to the parent constructor.
+	 * Constructor.
 	 */
 	function __construct() {
-		// the second parameter in the following function call ensures that only
-		// users who have the 'linktitles-batch' right get to see this page (by
-		// default, this are all sysop users).
-		parent::__construct( 'LinkTitles', 'linktitles-batch' );
+		parent::__construct( 'LinkTitles' );
 		$this->config = new Config();
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'linktitles-batch';
 	}
 
 	function getGroupName() {

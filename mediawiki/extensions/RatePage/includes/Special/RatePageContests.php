@@ -42,10 +42,14 @@ class RatePageContests extends SpecialPage {
 	private $mPermManager;
 
 	public function __construct() {
-		parent::__construct( 'RatePageContests',
-			'ratepage-contests-view-list' );
+		parent::__construct( 'RatePageContests' );
 
 		$this->mPermManager = MediaWikiServices::getInstance()->getPermissionManager();
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'ratepage-contests-view-list';
 	}
 
 	/**

@@ -29,7 +29,12 @@ class RefreshSpecial extends SpecialPage {
 		private readonly LinkRenderer $linkRenderer,
 		private readonly SpecialPageFactory $specialPageFactory,
 	) {
-		parent::__construct( 'RefreshSpecial', 'refreshspecial' );
+		parent::__construct( 'RefreshSpecial' );
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'refreshspecial';
 	}
 
 	/** @inheritDoc */

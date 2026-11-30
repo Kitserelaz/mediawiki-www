@@ -20,7 +20,12 @@ class TileManager extends SpecialPage {
 	 * Calls parent constructor and sets special page title
 	 */
 	public function __construct(private ILoadBalancer $dbLoadBalancer) {
-		parent::__construct('TileManager', 'edittilesheets');
+		parent::__construct('TileManager');
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'edittilesheets';
 	}
 
 	/**

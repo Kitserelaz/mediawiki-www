@@ -143,6 +143,12 @@ while (!$stopping) {
                         $child = null;
                         if ($stopping) { break; }
                         if ($status !== 0) { throw new RuntimeException("$kind child failed for $wiki (exit $status)"); }
+                        if ($kind === 'provision') {
+                            clearstatcache(true, $marker);
+                            if (is_file($marker)) {
+                                throw new RuntimeException("Provisioning marker remains for $wiki");
+                            }
+                        }
                         FarmDispatch::finish($redis, $stream, $pending, $consumer, $id, $key, $ready, true,
                             $kind === 'provision' ? FarmDispatch::statusKey($wiki) : '');
                     } catch (InvalidArgumentException $e) {

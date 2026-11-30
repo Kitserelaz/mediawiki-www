@@ -117,9 +117,14 @@ try {
             $passfile = tempnam(sys_get_temp_dir(), 'farm-db-');
             file_put_contents($passfile, $farmSecrets['db_password']);
             try {
-                command(['php', 'maintenance/install.php', '--dbtype=mysql', '--dbserver=' . farmEnv('MW_DB_HOST', 'database'),
+                $dbServer = farmEnv('MW_DB_HOST', 'database');
+                if (getenv('MW_DB_PORT')) {
+                    $dbServer .= ':' . getenv('MW_DB_PORT');
+                }
+                $adminPassFile = rtrim(farmEnv('MW_SECRETS_DIRECTORY', '/run/secrets'), '/') . '/admin-password';
+                command(['php', 'maintenance/install.php', '--dbtype=mysql', '--dbserver=' . $dbServer,
                     '--dbname=' . $wiki, '--dbuser=mediawiki', '--dbpassfile=' . $passfile,
-                    '--passfile=/run/secrets/admin-password', '--server=https://' . preg_replace('/wiki$/', '', $wiki) . '.' . farmEnv('MW_DOMAIN', 'localhost'),
+                    '--passfile=' . $adminPassFile, '--server=https://' . preg_replace('/wiki$/', '', $wiki) . '.' . farmEnv('MW_DOMAIN', 'localhost'),
                     '--scriptpath=', '--confpath=' . $conf, '--skins=Vector', $wiki, farmEnv('ADMIN_USER', 'Admin')], ['MW_BOOTSTRAP_DB' => $wiki, 'MW_INSTALL_CORE' => '1', 'MW_CONFIG_FILE' => $conf . '/not-installed.php']);
             } finally { unlink($passfile); @unlink($conf . '/LocalSettings.php'); @rmdir($conf); }
         }

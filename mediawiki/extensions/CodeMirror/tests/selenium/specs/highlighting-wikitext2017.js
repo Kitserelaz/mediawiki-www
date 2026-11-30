@@ -16,6 +16,7 @@ describe( 'CodeMirror (enabled) - VisualEditor 2017 wikitext editor', () => {
 
 	it( 'opens with the CodeMirror view displayed and focus set on the VE surface', async () => {
 		await EditPage.openForEditing( title );
+		await EditPage.activationComplete();
 		await EditPage.visualEditorContentEditable.waitForDisplayed();
 		await EditPage.codeMirrorContentEditable.waitForDisplayed();
 		await expect( EditPage.codeMirrorContentEditable ).toBeDisplayed();
@@ -32,7 +33,7 @@ describe( 'CodeMirror (enabled) - VisualEditor 2017 wikitext editor', () => {
 		await browser.execute( () => $( '#wpTextbox1' ).textSelection( 'setContents', 'foobar' ) );
 		expect(
 			await browser.execute( () => $( '.cm-editor' ).textSelection( 'getContents' ) )
-		).toBe( 'foobar\n' );
+		).toBe( 'foobar' );
 	} );
 
 	it( 'retains content when CodeMirror is disabled and maintains focus on VE surface', async () => {
@@ -40,7 +41,7 @@ describe( 'CodeMirror (enabled) - VisualEditor 2017 wikitext editor', () => {
 		await expect( EditPage.codeMirrorContentEditable ).not.toBeDisplayed();
 		expect(
 			await browser.execute( () => $( '#wpTextbox1' ).textSelection( 'getContents' ) )
-		).toBe( 'foobar\n' );
+		).toBe( 'foobar' );
 		expect(
 			await browser.execute(
 				() => document.activeElement.classList.contains( 've-ce-attachedRootNode' )
@@ -56,7 +57,7 @@ describe( 'CodeMirror (enabled) - VisualEditor 2017 wikitext editor', () => {
 		await expect( EditPage.codeMirrorContentEditable ).toBeDisplayed();
 		expect(
 			await browser.execute( () => $( '.cm-editor' ).textSelection( 'getContents' ) )
-		).toBe( 'baz\n' );
+		).toBe( 'baz' );
 	} );
 
 	it( 'adjusts gutter accordingly when pasting many lines of wrapping text', async () => {
@@ -71,29 +72,6 @@ describe( 'CodeMirror (enabled) - VisualEditor 2017 wikitext editor', () => {
 		).toBe(
 			await browser.execute( () => $( '.ve-ce-attachedRootNode' ).outerHeight() )
 		);
-	} );
-
-	it( 'should only load necessary modules when the CodeMirror preference is unset', async () => {
-		// Exit editing session.
-		await browser.keys( 'Escape' );
-		await EditPage.visualEditorMessageDialog.waitForDisplayed();
-		await EditPage.visualEditorDestructiveButton.click();
-		await expect( EditPage.visualEditorContentEditable ).not.toBeDisplayed();
-		await expect( EditPage.codeMirrorContentEditable ).not.toBeDisplayed();
-		// Refresh.
-		await UserPreferences.setPreferences( {
-			usecodemirror: '0'
-		} );
-		await EditPage.openForEditing( title );
-		// Assertions.
-		await expect( EditPage.codeMirrorContentEditable ).not.toBeDisplayed();
-		await expect( EditPage.visualEditorContentEditable ).toBeDisplayed();
-		expect(
-			await browser.execute( () => mw.loader.getState( 'ext.CodeMirror.mode.mediawiki' ) )
-		).toBe( 'registered' );
-		expect(
-			await browser.execute( () => mw.loader.getState( 'ext.CodeMirror' ) )
-		).toBe( 'registered' );
 	} );
 
 	after( async () => {

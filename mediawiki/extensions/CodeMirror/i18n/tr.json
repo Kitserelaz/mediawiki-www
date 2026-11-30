@@ -3,12 +3,12 @@
 		"authors": [
 			"BaRaN6161 TURK",
 			"Diyapazon",
-			"LisafBia",
-			"SaldırganSincap",
-			"Vito Genovese",
-			"ToprakM",
 			"HakanIST",
-			"Rapsar"
+			"LisafBia",
+			"Rapsar",
+			"SaldırganSincap",
+			"ToprakM",
+			"Vito Genovese"
 		]
 	},
 	"codemirror-desc": "Vikimetin düzenleyicide sözdizim vurgulaması sağlar",
@@ -19,8 +19,6 @@
 	"codemirror-prefs-enable-code": "Kod için sözdizimi vurgulamasını etkinleştir",
 	"codemirror-prefs-enable-code-help": "JavaScript, CSS ya da Lua modülleri gibi kodları değiştirilirken geçerlidir.",
 	"codemirror-prefs-section-other": "Diğer",
-	"codemirror-prefs-colorblind": "Vikimetni düzenlerken sözdizimi vurgulaması için renk körü dostu düzeni etkinleştir",
-	"codemirror-prefs-colorblind-help": "Sözdizimi vurgulaması için bir küçük aracı kullanıyorsanız, bu tercih çalışmayacaktır.",
 	"codemirror-close": "Kapat",
 	"codemirror-find": "Bul",
 	"codemirror-next": "Sonrakini bul",
@@ -34,7 +32,6 @@
 	"codemirror-replace-placeholder": "Değiştir",
 	"codemirror-replace-all": "Hepsini değiştir",
 	"codemirror-done": "Bitti",
-	"codemirror-keymap-help-close": "Kapat",
 	"codemirror-keymap-history": "Geçmiş",
 	"codemirror-keymap-undo": "Geri al",
 	"codemirror-keymap-redo": "Yinele",

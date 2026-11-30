@@ -111,8 +111,9 @@ class ReferenceStack {
 			$ref = &$this->refs[$group][$name];
 			$ref->count++;
 
-			if ( $ref->dir && $dir && $ref->dir !== $dir ) {
-				$ref->warnings[] = [ 'cite_error_ref_conflicting_dir', $name ];
+			$status = Validator::validateDirAttribute( $name, $ref->dir, $dir );
+			foreach ( $status->getMessages() as $msg ) {
+				$ref->warnings[] = [ $msg->getKey(), ...$msg->getParams() ];
 			}
 
 			if ( $ref->text === null && $text !== null ) {
@@ -281,6 +282,8 @@ class ReferenceStack {
 		unset( $this->refs[$group] );
 		unset( $this->subRefLookup[$group] );
 		unset( $this->groupRefSequence[$group] );
+		// Rollbacks cannot reliably work any more after parts of $this->refs etc. are gone
+		$this->refCallStack = [];
 		return $refs;
 	}
 
@@ -336,7 +339,10 @@ class ReferenceStack {
 		return null;
 	}
 
-	public function listDefinedRef( string $group, string $name, ?string $text ): ReferenceStackItem {
+	public function listDefinedRef( string $group, ?string $name, ?string $text ): ReferenceStackItem {
+		// This fallback is only for unused refs, the number will never be used again
+		$name ??= $this->nextRefSequence();
+
 		$ref =& $this->refs[$group][$name];
 		$ref ??= new ReferenceStackItem();
 		if ( $ref->text === null ) {

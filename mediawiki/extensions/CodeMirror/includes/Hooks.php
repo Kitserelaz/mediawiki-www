@@ -17,7 +17,7 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Preferences\Hook\GetPreferencesHook;
 use MediaWiki\Registration\ExtensionRegistry;
-use MediaWiki\SpecialPage\Hook\SpecialPageBeforeExecuteHook;
+use MediaWiki\SpecialPage\Hook\SpecialPageAfterExecuteHook;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Specials\Hook\UploadForm_initialHook;
 use MediaWiki\Specials\SpecialUpload;
@@ -29,7 +29,7 @@ class Hooks implements
 	EditPage__showEditForm_initialHook,
 	EditPage__showReadOnlyForm_initialHook,
 	UploadForm_initialHook,
-	SpecialPageBeforeExecuteHook,
+	SpecialPageAfterExecuteHook,
 	GetPreferencesHook
 {
 
@@ -45,6 +45,7 @@ class Hooks implements
 	public const MODE_JAVASCRIPT = 'javascript';
 	public const MODE_CSS = 'css';
 	public const MODE_JSON = 'json';
+	public const MODE_JSONC = 'jsonc';
 	public const MODE_LUA = 'lua';
 	public const MODE_VUE = 'vue';
 	public const SUPPORTED_MODES = [
@@ -52,6 +53,7 @@ class Hooks implements
 		self::MODE_JAVASCRIPT,
 		self::MODE_CSS,
 		self::MODE_JSON,
+		self::MODE_JSONC,
 		self::MODE_VUE,
 		self::MODE_LUA,
 	];
@@ -60,7 +62,6 @@ class Hooks implements
 	public const OPTION_USE_CODEMIRROR_CODE = 'usecodemirror-code';
 	public const OPTION_CODEMIRROR_PREFS = 'codemirror-preferences';
 	public const OPTION_CODEMIRROR_PREFS_CODE = 'codemirror-preferences-code';
-	public const OPTION_COLORBLIND = 'usecodemirror-colorblind';
 	public const OPTION_USE_WIKIEDITOR = 'usebetatoolbar';
 
 	public const NO_PRIMARY_TEXTAREA = 0;
@@ -134,7 +135,7 @@ class Hooks implements
 		?ExtensionRegistry $extensionRegistry = null,
 		bool $supportWikiEditor = true
 	): bool {
-		$mode = $this->getMode( $out->getTitle() );
+		$mode = $this->getMode( $out->getSkin()->getRelevantTitle() );
 		if ( $mode === null ) {
 			return false;
 		}
@@ -204,7 +205,7 @@ class Hooks implements
 		bool $supportWikiEditor = true,
 		array $textareas = [ '#wpTextbox1' ]
 	): void {
-		$mode = $this->getMode( $out->getTitle() );
+		$mode = $this->getMode( $out->getSkin()->getRelevantTitle() );
 		if ( $mode === null ) {
 			return;
 		}
@@ -226,7 +227,7 @@ class Hooks implements
 		}
 
 		// Load modules from CodeMirrorPluginModules extension attribute.
-		$pluginModules = ExtensionRegistry::getInstance()->getAttribute( 'CodeMirrorPluginModules' ) ?? [];
+		$pluginModules = ExtensionRegistry::getInstance()->getAttribute( 'CodeMirrorPluginModules' );
 		foreach ( $pluginModules as $module ) {
 			$modules[] = $module;
 		}
@@ -240,14 +241,24 @@ class Hooks implements
 			$out->addModules( 'ext.CodeMirror.init' );
 		}
 
-		if ( $useCodeMirror && $useWikiEditor && $mode !== self::MODE_MEDIAWIKI && $this->isEditPage ) {
-			$this->addStyleModule( $out );
+		if ( $useWikiEditor && $mode !== self::MODE_MEDIAWIKI && $this->isEditPage ) {
+			if ( $useCodeMirror ) {
+				$this->addStyleModule( $out );
+			}
+
+			// Add a class to expose Realtime Preview in WikiEditor, if applicable for the current content model.
+			$rtpContentModels = ExtensionRegistry::getInstance()
+				->getAttribute( 'WikiEditorRealtimePreviewContentModels' );
+			$contentModel = $out->getTitle()?->getContentModel();
+			if ( $rtpContentModels && in_array( $contentModel, $rtpContentModels, true ) ) {
+				$out->addBodyClasses( 'cm-mw-wikieditor-realtime-preview' );
+			}
 		}
 
 		$mainTextarea = $textareas[0];
 		$childTextareas = array_slice( $textareas, 1 );
 
-		$lang = $out->getTitle()->getPageLanguage();
+		$lang = $out->getSkin()->getRelevantTitle()->getPageLanguage();
 		$code = mb_strtolower( $lang->getCode() );
 		$variants = [];
 		if (
@@ -263,6 +274,7 @@ class Hooks implements
 		}
 		$out->addJsConfigVars( [
 			'cmRLModules' => $modules,
+			// TODO: Add .ext-codemirror-readonly to the <body> here in Hooks and rely on the style module
 			'cmReadOnly' => $this->readOnly,
 			'cmLanguageVariants' => $variants,
 			'cmMode' => $mode,
@@ -314,28 +326,30 @@ class Hooks implements
 	}
 
 	/**
-	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/SpecialPageBeforeExecute
+	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/SpecialPageAfterExecute
 	 *
 	 * @param SpecialPage $special
 	 * @param string $subPage
 	 */
-	public function onSpecialPageBeforeExecute( $special, $subPage ): void {
+	public function onSpecialPageAfterExecute( $special, $subPage ): void {
 		$output = $special->getOutput();
-		if (
-			$special->getName() === 'ExpandTemplates' &&
-			$this->shouldLoadCodeMirror( $output, null, false )
-		) {
+		if ( !$this->shouldLoadCodeMirror( $output, null, false ) ) {
+			return;
+		}
+
+		$specialName = $special->getName();
+		if ( $specialName === 'ExpandTemplates' ) {
 			$this->loadInitModules( $output, false, [ '[name=wpInput]', '#output' ] );
+			return;
+		} elseif ( $specialName === 'Undelete' && $special->getRequest()->getRawVal( 'timestamp' ) ) {
+			$this->loadInitModules( $output, false, [ '.mw-undelete-textarea' ] );
 			return;
 		}
 
 		// Allow extensions to load CodeMirror on other special pages.
 		$textareas = [];
 		$this->hookRunner->onCodeMirrorSpecialPage( $special, $textareas );
-		if (
-			$textareas &&
-			$this->shouldLoadCodeMirror( $output, null, false )
-		) {
+		if ( $textareas ) {
 			$this->loadInitModules( $output, false, $textareas );
 		}
 	}
@@ -375,13 +389,6 @@ class Hooks implements
 				'section' => 'editing/syntax-highlighting',
 			];
 		}
-
-		$defaultPreferences[self::OPTION_COLORBLIND] = [
-			'type' => 'toggle',
-			'label-message' => 'codemirror-prefs-colorblind',
-			'section' => 'editing/syntax-highlighting',
-			'disable-if' => [ '!==', self::OPTION_USE_CODEMIRROR, '1' ]
-		];
 
 		$defaultPreferences[self::OPTION_CODEMIRROR_PREFS] = [
 			'type' => 'api',

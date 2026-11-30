@@ -5,15 +5,17 @@ describe( 'CodeMirror.init.js', () => {
 				return [ 'ext.CodeMirror', 'ext.CodeMirror.WikiEditor' ];
 			} else if ( key === 'cmReadOnly' ) {
 				return true;
+			} else if ( key === 'cmTextarea' ) {
+				return '#wpTextbox1';
 			}
 		} );
-		mw.user.options.get = jest.fn().mockImplementation( ( key ) => {
-			if ( key === 'usecodemirror' ) {
-				return 0;
-			}
-		} );
+		const textarea = document.createElement( 'textarea' );
+		textarea.id = 'wpTextbox1';
+		document.body.appendChild( textarea );
+		mockUserOptionsGet( { usecodemirror: '0', 'usecodemirror-code': '0' } );
 		const spy = jest.spyOn( mw.loader, 'load' );
 		require( '../../resources/codemirror.init.js' );
 		expect( spy ).toHaveBeenCalledWith( 'ext.wikiEditor' );
+		jest.restoreAllMocks();
 	} );
 } );

@@ -1,7 +1,7 @@
 {
   "core": {
     "version": "1.47.0-rc.1",
-    "bundled_extensions": ["AbuseFilter", "CiteThisPage", "DiscussionTools", "Linter", "Scribunto", "SpamBlacklist", "TextExtracts", "VisualEditor"],
+    "bundled_extensions": ["AbuseFilter", "CategoryTree", "CheckUser", "Cite", "CiteThisPage", "CodeEditor", "ConfirmEdit", "DiscussionTools", "Echo", "Gadgets", "ImageMap", "InputBox", "Linter", "LoginNotify", "Math", "MultimediaViewer", "Nuke", "OATHAuth", "PageImages", "ParserFunctions", "PdfHandler", "Poem", "ReplaceText", "Scribunto", "SecureLinkFixer", "SpamBlacklist", "SyntaxHighlight_GeSHi", "TemplateData", "TemplateStyles", "TextExtracts", "Thanks", "TitleBlacklist", "VisualEditor", "WikiEditor"],
     "archive_url": "https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.0-rc.1.tar.gz",
     "sha256": "cb6ae6bab4cd7413c8706d736ce794e35b256b4c784e603091e8ecdd42c2b361"
   },
@@ -381,8 +381,8 @@
     },
     "CodeMirror": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-CodeMirror",
-      "branch": "REL1_46",
-      "commit": "5568ee4cb03174fa27e7869ea50a546ac7fe773b",
+      "branch": "REL1_47",
+      "commit": "56f0684ddf1b62c423a05452125af63d8ae9d5d3",
       "source_port_report": "docs/upgrade-codemirror-source.json"
     },
     "IPInfo": {

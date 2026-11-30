@@ -63,14 +63,29 @@ const testCases = [
 		output: '<div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-nowiki">nowiki</span><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&gt;</span><span class="cm-mw-tag-nowiki">{{foo}}&lt;p&gt; &lt;/div&gt; {{{</span><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&lt;/</span><span class="cm-mw-exttag-name cm-mw-ext-nowiki">nowiki</span><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&gt;</span></div><div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-nowiki">nowiki</span><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">/&gt;</span><span class="cm-mw-exttag-bracket cm-mw-ext-pre">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-pre">pre </span><span class="cm-mw-exttag-attribute cm-mw-ext-pre">class=</span><span class="cm-mw-exttag-attribute-value">"foo"</span><span class="cm-mw-exttag-bracket cm-mw-ext-pre">&gt;</span></div><div class="cm-line"><br></div><div class="cm-line"><span class="cm-mw-tag-pre"> {{bar}}</span><span class="cm-mw-exttag-bracket cm-mw-ext-pre">&lt;/</span><span class="cm-mw-exttag-name cm-mw-ext-pre">pre</span><span class="cm-mw-exttag-bracket cm-mw-ext-pre">&gt;</span> </div>'
 	},
 	{
+		title: 'nested nowiki',
+		input: '<nowiki><nowiki>foo</nowiki></nowiki>',
+		output: '<div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-nowiki">nowiki</span><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&gt;</span><span class="cm-mw-tag-nowiki">&lt;nowiki&gt;foo</span><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&lt;/</span><span class="cm-mw-exttag-name cm-mw-ext-nowiki">nowiki</span><span class="cm-mw-exttag-bracket cm-mw-ext-nowiki">&gt;</span><span class="cm-mw-error">&lt;/nowiki</span>&gt; </div>'
+	},
+	{
 		title: 'gallery',
 		input: "<gallery mode='packed'>\nFile:1.jpg\n2.png|[[caption]]]]\nFile:3.jpg|link=Foo\n4.jpg|<nowiki>Bar\n5.png|</nowiki><p>''{{Baz|\n6.jpg|}}</p>''\n</gallery>",
 		output: '<div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-gallery">gallery </span><span class="cm-mw-exttag-attribute cm-mw-ext-gallery">mode=</span><span class="cm-mw-exttag-attribute-value">\'packed\'</span><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&gt;</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">File:1.jpg</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">2.png</span><span class="cm-mw-tag-gallery cm-mw-link-delimiter">|</span><span class="cm-mw-tag-gallery cm-mw-link-ground cm-mw-link-bracket">[[</span><span class="cm-mw-tag-gallery cm-mw-link-ground cm-mw-link-pagename cm-mw-pagename">caption</span><span class="cm-mw-tag-gallery cm-mw-link-ground cm-mw-link-bracket">]]</span><span class="cm-mw-tag-gallery cm-mw-link-text">]]</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">File:3.jpg</span><span class="cm-mw-tag-gallery cm-mw-link-delimiter">|</span><span class="cm-mw-tag-gallery cm-mw-image-parameter">link=</span><span class="cm-mw-tag-gallery cm-mw-link-text">Foo</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">4.jpg</span><span class="cm-mw-tag-gallery cm-mw-link-delimiter">|</span><span class="cm-mw-tag-gallery cm-mw-exttag-bracket cm-mw-ext-nowiki">&lt;</span><span class="cm-mw-tag-gallery cm-mw-exttag-name cm-mw-ext-nowiki">nowiki</span><span class="cm-mw-tag-gallery cm-mw-exttag-bracket cm-mw-ext-nowiki">&gt;</span><span class="cm-mw-tag-gallery cm-mw-tag-nowiki">Bar</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">5.png</span><span class="cm-mw-tag-gallery cm-mw-link-delimiter">|</span><span class="cm-mw-tag-gallery cm-mw-error">&lt;/nowiki</span><span class="cm-mw-tag-gallery cm-mw-link-text">&gt;</span><span class="cm-mw-tag-gallery cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-tag-gallery cm-mw-htmltag-name">p</span><span class="cm-mw-tag-gallery cm-mw-htmltag-bracket">&gt;</span><span class="cm-mw-tag-gallery cm-mw-link-text cm-mw-apostrophes">\'\'</span><span class="cm-mw-tag-gallery cm-mw-template-ground cm-mw-template-bracket">{{</span><span class="cm-mw-tag-gallery cm-mw-template-ground cm-mw-pagename cm-mw-template-name">Baz</span><span class="cm-mw-tag-gallery cm-mw-template-ground cm-mw-template-delimiter">|</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">6.jpg</span><span class="cm-mw-tag-gallery cm-mw-link-delimiter">|</span><span class="cm-mw-tag-gallery cm-mw-link-text">}}</span><span class="cm-mw-tag-gallery cm-mw-error">&lt;/p&gt;</span><span class="cm-mw-tag-gallery cm-mw-link-text cm-mw-apostrophes">\'\'</span></div><div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&lt;/</span><span class="cm-mw-exttag-name cm-mw-ext-gallery">gallery</span><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&gt;</span> </div>'
 	},
 	{
+		title: 'nested gallery',
+		input: '<gallery>\n<gallery>\nfoo\n</gallery>\n</gallery>',
+		output: '<div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-gallery">gallery</span><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&gt;</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">&lt;gallery&gt;</span></div><div class="cm-line"><span class="cm-mw-tag-gallery cm-mw-link-pagename cm-mw-pagename">foo</span></div><div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&lt;/</span><span class="cm-mw-exttag-name cm-mw-ext-gallery">gallery</span><span class="cm-mw-exttag-bracket cm-mw-ext-gallery">&gt;</span></div><div class="cm-line"><span class="cm-mw-error">&lt;/gallery</span>&gt; </div>'
+	},
+	{
 		title: 'ref tag with cite web, extraneous curly braces',
 		input: '<ref>{{cite web|2=foo}}}}</ref>',
 		output: '<div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-ref">ref</span><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&gt;</span><span class="cm-mw-tag-ref cm-mw-template-ground cm-mw-template-bracket">{{</span><span class="cm-mw-tag-ref cm-mw-template-ground cm-mw-pagename cm-mw-template-name">cite web</span><span class="cm-mw-tag-ref cm-mw-template-ground cm-mw-template-delimiter">|</span><span class="cm-mw-tag-ref cm-mw-template-ground cm-mw-template-argument-name">2=</span><span class="cm-mw-tag-ref cm-mw-template-ground cm-mw-template">foo</span><span class="cm-mw-tag-ref cm-mw-template-ground cm-mw-template-bracket">}}</span><span class="cm-mw-tag-ref">}}</span><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&lt;/</span><span class="cm-mw-exttag-name cm-mw-ext-ref">ref</span><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&gt;</span> </div>'
+	},
+	{
+		title: 'nested ref',
+		input: '<ref><ref>foo</ref></ref>',
+		output: '<div class="cm-line"><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&lt;</span><span class="cm-mw-exttag-name cm-mw-ext-ref">ref</span><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&gt;</span><span class="cm-mw-tag-ref">&lt;ref&gt;foo</span><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&lt;/</span><span class="cm-mw-exttag-name cm-mw-ext-ref">ref</span><span class="cm-mw-exttag-bracket cm-mw-ext-ref">&gt;</span><span class="cm-mw-error">&lt;/ref</span>&gt; </div>'
 	},
 	{
 		title: 'template with params and parser function',
@@ -222,6 +237,11 @@ const testCases = [
 		title: 'Very long line (T366035)',
 		input: '__notoc__<p>'.repeat( 500 ) + '\n<p>',
 		output: '<div class="cm-line">' + '<span class="cm-mw-double-underscore">__notoc__</span><span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">p</span><span class="cm-mw-htmltag-bracket">&gt;</span>'.repeat( 500 ) + '</div><div class="cm-line">&lt;p&gt; </div>'
+	},
+	{
+		title: 'HTML underline and strikethrough tags',
+		input: '<u>underline</u> <ins>ins</ins> <s>strike</s> <del>del</del> <strike>strike2</strike> <u><s>both</s></u> <u>\'\'\'bold underline\'\'\'</u>',
+		output: '<div class="cm-line"><span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">u</span><span class="cm-mw-htmltag-bracket">&gt;</span>underline<span class="cm-mw-htmltag-bracket">&lt;/</span><span class="cm-mw-htmltag-name">u</span><span class="cm-mw-htmltag-bracket">&gt;</span> <span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">ins</span><span class="cm-mw-htmltag-bracket">&gt;</span>ins<span class="cm-mw-htmltag-bracket">&lt;/</span><span class="cm-mw-htmltag-name">ins</span><span class="cm-mw-htmltag-bracket">&gt;</span> <span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">s</span><span class="cm-mw-htmltag-bracket">&gt;</span><span class="cm-mw-strikethrough">strike</span><span class="cm-mw-htmltag-bracket">&lt;/</span><span class="cm-mw-htmltag-name">s</span><span class="cm-mw-htmltag-bracket">&gt;</span> <span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">del</span><span class="cm-mw-htmltag-bracket">&gt;</span>del<span class="cm-mw-htmltag-bracket">&lt;/</span><span class="cm-mw-htmltag-name">del</span><span class="cm-mw-htmltag-bracket">&gt;</span> <span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">strike</span><span class="cm-mw-htmltag-bracket">&gt;</span><span class="cm-mw-strikethrough">strike2</span><span class="cm-mw-htmltag-bracket">&lt;/</span><span class="cm-mw-htmltag-name">strike</span><span class="cm-mw-htmltag-bracket">&gt;</span> <span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">u</span><span class="cm-mw-htmltag-bracket">&gt;&lt;</span><span class="cm-mw-htmltag-name">s</span><span class="cm-mw-htmltag-bracket">&gt;</span><span class="cm-mw-strikethrough">both</span><span class="cm-mw-htmltag-bracket">&lt;/</span><span class="cm-mw-htmltag-name">s</span><span class="cm-mw-htmltag-bracket">&gt;&lt;/</span><span class="cm-mw-htmltag-name">u</span><span class="cm-mw-htmltag-bracket">&gt;</span> <span class="cm-mw-htmltag-bracket">&lt;</span><span class="cm-mw-htmltag-name">u</span><span class="cm-mw-htmltag-bracket">&gt;</span><span class="cm-mw-apostrophes">\'\'\'</span><span class="cm-mw-strong">bold underline</span><span class="cm-mw-apostrophes">\'\'\'</span><span class="cm-mw-htmltag-bracket">&lt;/</span><span class="cm-mw-htmltag-name">u</span><span class="cm-mw-htmltag-bracket">&gt;</span> </div>'
 	}
 ];
 
@@ -321,6 +341,7 @@ describe( 'CodeMirrorMediaWiki', () => {
 			'redirect',
 			'section',
 			'skipFormatting',
+			'strikethrough',
 			'strong',
 			'tableCaption',
 			'tableDefinitionValue',
@@ -403,6 +424,7 @@ describe( 'CodeMirrorMediaWiki', () => {
 			'cm-mw-redirect',
 			'cm-mw-section',
 			'cm-mw-skipformatting',
+			'cm-mw-strikethrough',
 			'cm-mw-strong',
 			'cm-mw-table-caption',
 			'cm-mw-table-definition-value',
@@ -453,5 +475,38 @@ describe( 'CodeMirrorMediaWiki', () => {
 			'cm-mw-tag-myextension',
 			'cm-mw-ext-myextension'
 		] );
+	} );
+} );
+
+describe( 'mediawiki() lint config', () => {
+	it( 'should expose the linters by default', () => {
+		const langSupport = mediawiki();
+		expect( langSupport.lintSource ).toBeInstanceOf( Function );
+		expect( langSupport.lintApi ).toBeInstanceOf( Function );
+	} );
+
+	it( 'should have differnt lintApi functions for different instances', () => {
+		const langSupport1 = mediawiki();
+		const langSupport2 = mediawiki();
+		expect( langSupport1.lintApi ).not.toBe( langSupport2.lintApi );
+	} );
+
+	it( 'should withhold the linters when disabled', () => {
+		const langSupport = mediawiki( { lint: false } );
+		expect( langSupport.lintSource ).toBeUndefined();
+		expect( langSupport.lintApi ).toBeUndefined();
+	} );
+
+	it( 'should not register the lint preference when disabled', () => {
+		const withLint = new CodeMirror( document.createElement( 'textarea' ), mediawiki() );
+		withLint.initialize();
+		expect( withLint.extensionRegistry.names ).toContain( 'lint' );
+
+		const withoutLint = new CodeMirror(
+			document.createElement( 'textarea' ),
+			mediawiki( { lint: false } )
+		);
+		withoutLint.initialize();
+		expect( withoutLint.extensionRegistry.names ).not.toContain( 'lint' );
 	} );
 } );

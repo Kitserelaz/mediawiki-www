@@ -6,8 +6,11 @@
 	},
 	"codemirror-toggle-label-short": "نحو",
 	"codemirror-prefs-help": "مدد",
+	"codemirror-prefs-section-appearance": "شکل و صورت",
 	"codemirror-prefs-section-lines": "سطراں",
 	"codemirror-prefs-section-other": "ٻیا",
+	"codemirror-theme-default": "پہلے کنوں طے تھیا",
+	"codemirror-theme-basic": "بنیادی",
 	"codemirror-close": "بند کرو",
 	"codemirror-next": "اڳلا لبھو",
 	"codemirror-previous": "پچھلا لبھو",
@@ -19,7 +22,6 @@
 	"codemirror-find-results": "$2 وچوں $1 واں",
 	"codemirror-goto-line-go": "ڄلو",
 	"codemirror-keymap-help-title": "کی بورڈ  شارٹ کٹ",
-	"codemirror-keymap-help-close": "بند کرو",
 	"codemirror-keymap-bold": "موٹا",
 	"codemirror-keymap-italic": "ترچھا",
 	"codemirror-keymap-link": "لنک",
@@ -41,5 +43,6 @@
 	"prefs-accessibility": "رسائیت",
 	"codemirror-wikilint-close": "بند کرو",
 	"codemirror-wikilint-escape": "ایسکیپ",
-	"codemirror-wikilint-open": "کھولو"
+	"codemirror-wikilint-open": "کھولو",
+	"codemirror-we-group-sort": "چھانٹ"
 }

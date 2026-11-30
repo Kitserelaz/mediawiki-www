@@ -57,10 +57,11 @@ class DataScript {
 
 		// initialize configuration
 		$config = [
+			'visualEditorCustomHighlight' => $mwConfig->get( 'CodeMirrorVisualEditorCustomHighlight' ),
 			'defaultPreferences' => $mwConfig->get( 'CodeMirrorDefaultPreferences' ),
 			'defaultPreferencesCode' => $mwConfig->get( 'CodeMirrorDefaultPreferencesCode' ),
-			'primaryPreferences' => $mwConfig->get( 'CodeMirrorPrimaryPreferences' ),
 			'pluginModules' => $registry->getAttribute( 'CodeMirrorPluginModules' ),
+			'parserFunctionNsIds' => $registry->getAttribute( 'CodeMirrorParserFunctionNsIds' ),
 			'tagModes' => $tagModes,
 			'tags' => array_fill_keys( $tagNames, true ),
 			'doubleUnderscore' => [ [], [] ],
@@ -71,7 +72,6 @@ class DataScript {
 			'subst' => [],
 			'urlProtocols' => $parser->getUrlProtocols(),
 			'linkTrailCharacters' => $lang->linkTrail(),
-			'hasGlobalPreferences' => $registry->isLoaded( 'GlobalPreferences' ),
 		];
 
 		$imageKeywords = [

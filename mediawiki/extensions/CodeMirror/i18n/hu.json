@@ -2,9 +2,9 @@
 	"@metadata": {
 		"authors": [
 			"Bencemac",
+			"Dj",
 			"Tacsipacsi",
-			"Urbalazs",
-			"Dj"
+			"Urbalazs"
 		]
 	},
 	"codemirror-desc": "Szintaxiskiemelő hozzáadása a wikiszöveges szerkesztőhöz",
@@ -17,7 +17,6 @@
 	"codemirror-prefs-enable-code-help": "JavaScript- és CSS-kódok, valamint Lua-modulok szerkesztésekor érvényes.",
 	"codemirror-prefs-title": "Szintaxiskiemelési beállítások",
 	"codemirror-prefs-help": "súgó",
-	"codemirror-prefs-panel-full": "összes beállítás",
 	"codemirror-prefs-section-lines": "Sorok",
 	"codemirror-prefs-section-characters": "Karakterek",
 	"codemirror-prefs-section-code-assistance": "Kódszerkesztési segítség",
@@ -42,8 +41,6 @@
 	"codemirror-prefs-highlightrefs": "A <ref> címkék tartalmának kiemelése",
 	"codemirror-prefs-foldallrefs": "A <ref> címkék automatikus összecsukása",
 	"codemirror-prefs-reset": "Alapértelmezések visszaállítása",
-	"codemirror-prefs-colorblind": "Színvakbarát színséma használata a wikiszöveges szintaxiskiemeléshez",
-	"codemirror-prefs-colorblind-help": "Ha egy segédeszközt használsz a szintaxiskiemelésre, arra nincs hatással ez a beállítás.",
 	"codemirror-close": "Bezár",
 	"codemirror-find": "Keresés",
 	"codemirror-next": "Következő keresése",
@@ -89,7 +86,6 @@
 	"codemirror-unfold": "kibont",
 	"codemirror-folded-code": "összecsukott kód",
 	"codemirror-keymap-help-title": "Billentyűparancsok",
-	"codemirror-keymap-help-close": "Bezárás",
 	"codemirror-keymap-accessibility": "Akadálymentesség",
 	"codemirror-keymap-tabescape": "A fókusz ideiglenes áthelyezésének engedélyezése a szerkesztőből a Tab billentyűvel",
 	"codemirror-keymap-tabmode": "Tab-fókuszmód be- vagy kikapcsolása",
@@ -136,7 +132,6 @@
 	"codemirror-keymap-copyline": "Kijelölt sorok másolása egy sorral feljebb vagy lejjeb",
 	"codemirror-keymap-direction": "Írásirány megváltoztatása",
 	"codemirror-keymap-preferences": "Szintaxiskiemelési beállítások",
-	"codemirror-keymap-full-preferences": "Összes beállítás párbeszédablaka",
 	"codemirror-keymap-help": "Billentyűparancsok",
 	"codemirror-keymap-cursor-modifiers": "Kurzormódosítók",
 	"codemirror-keymap-multicursor": "Több kurzor létrehozásához tartsd lenyomva a $1 billentyűt, és kattints.",
@@ -170,6 +165,7 @@
 	"codemirror-wikilint-illegal-attribute-name": "érvénytelen attribútumnév",
 	"codemirror-wikilint-illegal-attribute-value": "érvénytelen attribútumérték",
 	"codemirror-wikilint-illegal-module": "érvénytelen Scribunto modulnév",
+	"codemirror-wikilint-invalid-category": "érvénytelen kategórianév",
 	"codemirror-wikilint-invalid-isbn": "érvénytelen ISBN",
 	"codemirror-wikilint-lonely": "magányos „$1”",
 	"codemirror-wikilint-missing-extension": "hiányzó fájlkiterjesztés",

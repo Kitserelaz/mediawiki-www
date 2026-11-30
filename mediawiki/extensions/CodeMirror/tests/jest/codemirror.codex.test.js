@@ -18,7 +18,7 @@ describe( 'CodeMirrorCodex', () => {
 
 	it( 'should create a Codex TextInput', () => {
 		const [ inputWrapper, input ] = cmCodex.getTextInput( 'foo', 'bar', 'codemirror-find' );
-		expect( inputWrapper.className ).toBe( 'cdx-text-input cm-mw-panel--text-input' );
+		expect( inputWrapper.className ).toBe( 'cdx-text-input cm-mw-panel__text-input' );
 		expect( input.className ).toBe( 'cdx-text-input__input' );
 		expect( input.type ).toBe( 'text' );
 		expect( input.name ).toBe( 'foo' );
@@ -31,7 +31,7 @@ describe( 'CodeMirrorCodex', () => {
 		const buttonNoIcon = cmCodex.getButton( 'foo' );
 		expect( buttonNoIcon.tagName ).toBe( 'BUTTON' );
 		expect( buttonNoIcon.className ).toBe(
-			'cdx-button cm-mw-panel--button cdx-button--action-default cdx-button--weight-normal'
+			'cdx-button cm-mw-panel__button cdx-button--action-default cdx-button--weight-normal'
 		);
 		expect( buttonNoIcon.type ).toBe( 'button' );
 		expect( buttonNoIcon.children.length ).toBe( 0 );
@@ -41,7 +41,7 @@ describe( 'CodeMirrorCodex', () => {
 		const buttonWithIcon = cmCodex.getButton( 'foo', { icon: 'bar' } );
 		expect( buttonWithIcon.tagName ).toBe( 'BUTTON' );
 		expect( buttonWithIcon.className ).toBe(
-			'cdx-button cm-mw-panel--button cdx-button--action-default cdx-button--weight-normal'
+			'cdx-button cm-mw-panel__button cdx-button--action-default cdx-button--weight-normal'
 		);
 		expect( buttonWithIcon.type ).toBe( 'button' );
 		expect( buttonWithIcon.children.length ).toBe( 1 );
@@ -57,7 +57,7 @@ describe( 'CodeMirrorCodex', () => {
 		const buttonIconOnly = cmCodex.getButton( 'foo', { icon: 'bar', iconOnly: true } );
 		expect( buttonIconOnly.tagName ).toBe( 'BUTTON' );
 		expect( buttonIconOnly.className ).toBe(
-			'cdx-button cm-mw-panel--button cdx-button--action-default ' +
+			'cdx-button cm-mw-panel__button cdx-button--action-default ' +
 			'cdx-button--weight-normal cdx-button--icon-only'
 		);
 		expect( buttonIconOnly.type ).toBe( 'button' );
@@ -74,14 +74,14 @@ describe( 'CodeMirrorCodex', () => {
 		const buttonDestructive = cmCodex.getButton( 'foo', { action: 'destructive', weight: 'quiet' } );
 		expect( buttonDestructive.tagName ).toBe( 'BUTTON' );
 		expect( buttonDestructive.className ).toBe(
-			'cdx-button cm-mw-panel--button cdx-button--action-destructive cdx-button--weight-quiet'
+			'cdx-button cm-mw-panel__button cdx-button--action-destructive cdx-button--weight-quiet'
 		);
 		expect( buttonDestructive.type ).toBe( 'button' );
 	} );
 
 	it( 'should create a Codex Checkbox', () => {
 		const [ checkboxWrapper, checkbox ] = cmCodex.getCheckbox( 'foo', 'bar', true );
-		expect( checkboxWrapper.className ).toBe( 'cdx-checkbox cdx-checkbox--inline cm-mw-panel--checkbox' );
+		expect( checkboxWrapper.className ).toBe( 'cdx-checkbox cdx-checkbox--inline cm-mw-panel__checkbox' );
 		expect( checkboxWrapper.children.length ).toBe( 3 );
 		const labelWrapper = checkboxWrapper.children[ 2 ];
 		expect( labelWrapper.tagName ).toBe( 'DIV' );
@@ -100,7 +100,7 @@ describe( 'CodeMirrorCodex', () => {
 		const toggleButtonOn = cmCodex.getToggleButton( 'foo', 'bar', 'baz', true );
 		expect( toggleButtonOn.tagName ).toBe( 'BUTTON' );
 		expect( toggleButtonOn.className ).toBe(
-			'cdx-toggle-button cdx-toggle-button--framed cdx-toggle-button--toggled-on cm-mw-panel--toggle-button'
+			'cdx-toggle-button cdx-toggle-button--framed cdx-toggle-button--toggled-on cm-mw-panel__toggle-button'
 		);
 		expect( toggleButtonOn.type ).toBe( 'button' );
 		expect( toggleButtonOn.dataset.checked ).toBe( 'true' );
@@ -114,7 +114,7 @@ describe( 'CodeMirrorCodex', () => {
 
 		const toggleButtonOff = cmCodex.getToggleButton( 'foo', 'bar', 'baz', false );
 		expect( toggleButtonOff.className ).toBe(
-			'cdx-toggle-button cdx-toggle-button--framed cdx-toggle-button--toggled-off cm-mw-panel--toggle-button'
+			'cdx-toggle-button cdx-toggle-button--framed cdx-toggle-button--toggled-off cm-mw-panel__toggle-button'
 		);
 		expect( toggleButtonOff.type ).toBe( 'button' );
 		expect( toggleButtonOff.dataset.checked ).toBe( 'false' );
@@ -126,7 +126,7 @@ describe( 'CodeMirrorCodex', () => {
 		const field2 = document.createElement( 'p' );
 		const fieldset = cmCodex.getFieldset( 'legend text', field1, field2 );
 		expect( fieldset.tagName ).toBe( 'FIELDSET' );
-		expect( fieldset.className ).toBe( 'cm-mw-panel--fieldset cdx-field' );
+		expect( fieldset.className ).toBe( 'cm-mw-panel__fieldset cdx-field' );
 		expect( fieldset.children.length ).toBe( 3 );
 		const legend = fieldset.children[ 0 ];
 		expect( legend.tagName ).toBe( 'LEGEND' );
@@ -207,6 +207,32 @@ describe( 'CodeMirrorCodex', () => {
 		expect( cmCodex.dialog.classList.contains( 'cm-mw-dialog--hidden' ) ).toBe( true );
 	} );
 
+	it( 'should close only the top-most dialog on Escape', () => {
+		const lower = new CodeMirrorCodex();
+		const upper = new CodeMirrorCodex();
+		lower.showDialog( 'Lower', 'lower', document.createElement( 'p' ) );
+		upper.showDialog( 'Upper', 'upper', document.createElement( 'p' ) );
+		jest.runOnlyPendingTimers();
+
+		document.body.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) );
+		upper.dialog.dispatchEvent( new Event( 'transitionend' ) );
+		// Let any fade the lower dialog wrongly started run to completion.
+		jest.runOnlyPendingTimers();
+		expect( upper.dialog.classList.contains( 'cm-mw-dialog--hidden' ) ).toBe( true );
+		expect( lower.dialog.classList.contains( 'cm-mw-dialog--hidden' ) ).toBe( false );
+		// The page stays locked while the dialog underneath is still open.
+		expect( document.body.classList.contains( 'cdx-dialog-open' ) ).toBe( true );
+
+		// The lower dialog is now the top-most one.
+		document.body.dispatchEvent( new KeyboardEvent( 'keydown', { key: 'Escape' } ) );
+		lower.dialog.dispatchEvent( new Event( 'transitionend' ) );
+		expect( lower.dialog.classList.contains( 'cm-mw-dialog--hidden' ) ).toBe( true );
+		expect( document.body.classList.contains( 'cdx-dialog-open' ) ).toBe( false );
+
+		lower.dialog.remove();
+		upper.dialog.remove();
+	} );
+
 	it( 'should use random IDs for checkboxes', () => {
 		const [ , checkbox1 ] = cmCodex.getCheckbox( 'foo1', 'bar1', true );
 		const [ , checkbox2 ] = cmCodex.getCheckbox( 'foo2', 'bar2', false );
@@ -214,4 +240,65 @@ describe( 'CodeMirrorCodex', () => {
 		expect( checkbox2.id ).toBeDefined();
 		expect( checkbox1.id ).not.toBe( checkbox2.id );
 	} );
+
+	const formSpecifierTestCases = [
+		{
+			title: 'checkbox',
+			spec: { type: 'checkbox', label: 'bar', default: true },
+			expected: {
+				tagName: 'INPUT',
+				className: 'cdx-checkbox cdx-checkbox--inline cm-mw-panel__checkbox',
+				label: 'bar',
+				checked: true,
+				value: 'on',
+				placeholder: ''
+			}
+		}, {
+			title: 'text',
+			spec: { type: 'text', default: 'baz', placeholder: 'placeholder text' },
+			expected: {
+				tagName: 'INPUT',
+				className: 'cdx-text-input cm-mw-panel__text-input',
+				label: '',
+				value: 'baz',
+				checked: false,
+				placeholder: 'placeholder text'
+			}
+		}, {
+			title: 'select-test',
+			spec: {
+				type: 'select',
+				label: 'bar',
+				options: [
+					[ 'Option 1', 'opt1' ],
+					[ 'Option 2', 'opt2' ]
+				],
+				default: 'opt2'
+			},
+			expected: {
+				tagName: 'SELECT',
+				className: 'cdx-field cm-mw-panel__select cm-mw-panel__select--select-test',
+				label: 'bar',
+				checked: undefined,
+				options: [
+					[ 'Option 1', 'opt1' ],
+					[ 'Option 2', 'opt2' ]
+				],
+				value: 'opt2'
+			}
+		}
+	];
+
+	it.each( formSpecifierTestCases )(
+		'FormSpecifier ($title)',
+		( { title, spec, expected } ) => {
+			const [ wrapper, element ] = cmCodex.getFormField( title, spec );
+			expect( wrapper.className ).toBe( expected.className );
+			expect( wrapper.textContent ).toContain( expected.label );
+			expect( element.checked ).toBe( expected.checked );
+			expect( element.value ).toBe( expected.value );
+			expect( element.placeholder ).toBe( expected.placeholder );
+			expect( element.tagName ).toBe( expected.tagName );
+		}
+	);
 } );

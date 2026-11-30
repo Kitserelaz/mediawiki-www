@@ -1,4 +1,5 @@
 <?php
+declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\CodeMirror\Tests;
 
@@ -10,8 +11,12 @@ use MediaWiki\Extension\Gadgets\Gadget;
 use MediaWiki\Extension\Gadgets\GadgetRepo;
 use MediaWiki\Language\Language;
 use MediaWiki\Output\OutputPage;
+use MediaWiki\Registration\ExtensionRegistry;
+use MediaWiki\Request\FauxRequest;
 use MediaWiki\Request\WebRequest;
+use MediaWiki\Skin\Skin;
 use MediaWiki\Specials\SpecialExpandTemplates;
+use MediaWiki\Specials\SpecialUndelete;
 use MediaWiki\Specials\SpecialUpload;
 use MediaWiki\Title\Title;
 use MediaWiki\User\Options\UserOptionsManager;
@@ -31,7 +36,7 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 	 * @param string $expectedMode
 	 * @dataProvider provideOnEditPageShowEditFormInitial
 	 */
-	public function testOnEditPageShowEditFormInitial(
+	public function testEditPage(
 		array $conds,
 		array $expectedModules,
 		string $expectedMode = 'mediawiki'
@@ -40,6 +45,7 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 			'module' => null,
 			'gadget' => null,
 			'contentModel' => CONTENT_MODEL_WIKITEXT,
+			'contentModelAfterHook' => null,
 			Hooks::OPTION_USE_CODEMIRROR => true,
 			Hooks::OPTION_USE_CODEMIRROR_CODE => true,
 			'isRTL' => false,
@@ -106,6 +112,14 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 				}
 			} );
 
+		if ( $conds['contentModelAfterHook'] ) {
+			$this->setTemporaryHook( 'CodeMirrorGetMode', static function (
+				Title $title, ?string &$mode, string $model,
+			) use ( $conds ) {
+				$mode = $conds['contentModelAfterHook'];
+			} );
+		}
+
 		$hooks = new Hooks(
 			$this->getServiceContainer()->getMainConfig(),
 			$this->getServiceContainer()->getHookContainer(),
@@ -122,21 +136,53 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 				$this->assertEquals( '#wpUploadDescription', $jsConfigVars['cmTextarea'] );
 			}
 		} elseif ( $conds['method'] === 'expandTemplates' ) {
-			$expandTemplatesMock = $this->createMock( SpecialExpandTemplates::class );
-			$expandTemplatesMock->method( 'getName' )->willReturn( 'ExpandTemplates' );
-			$expandTemplatesMock->method( 'getOutput' )->willReturn( $out );
-			$hooks->onSpecialPageBeforeExecute( $expandTemplatesMock, '' );
+			$expandTemplatesMock = $this->createNoOpMock( SpecialExpandTemplates::class, [
+				'getName', 'getOutput',
+			] );
+			$expandTemplatesMock->expects( $this->once() )
+				->method( 'getName' )
+				->willReturn( 'ExpandTemplates' );
+			$expandTemplatesMock->expects( $this->once() )
+				->method( 'getOutput' )
+				->willReturn( $out );
+			$hooks->onSpecialPageAfterExecute( $expandTemplatesMock, '' );
 			$this->assertEquals( '[name=wpInput]', $jsConfigVars['cmTextarea'] );
 			$this->assertArrayEquals( [ '#output' ], $jsConfigVars['cmChildTextareas'] );
+		} elseif ( $conds['method'] === 'undelete' ) {
+			$undeleteMock = $this->createNoOpMock( SpecialUndelete::class, [
+				'getName', 'getOutput', 'getRequest',
+			] );
+			$undeleteMock->expects( $this->atLeastOnce() )
+				->method( 'getName' )
+				->willReturn( 'Undelete' );
+			$undeleteMock->expects( $this->once() )
+				->method( 'getOutput' )
+				->willReturn( $out );
+			$undeleteMock->expects( $this->once() )
+				->method( 'getRequest' )
+				->willReturn( $this->createConfiguredMock( FauxRequest::class, [
+					'getRawVal' => '20100101125959',
+				] ) );
+			$hooks->onSpecialPageAfterExecute( $undeleteMock, '' );
+			$this->assertEquals( '.mw-undelete-textarea', $jsConfigVars['cmTextarea'] );
 		} else {
 			$method = $conds['method'] === 'readOnly' ?
 				'onEditPage__showReadOnlyForm_initial' :
 				'onEditPage__showEditForm_initial';
 			$hooks->{$method}( $this->createMock( EditPage::class ), $out );
 			if ( $expectedModules ) {
-				$this->assertEquals( '#wpTextbox1', $jsConfigVars['cmTextarea'] );
+				$this->assertEquals( '#wpTextbox1', $jsConfigVars['cmTextarea'] ?? null );
 			}
 		}
+
+		// If Extension:Translate is installed, we also expect ext.translate.codemirror
+		// wherever ext.CodeMirror is loaded.
+		if ( in_array( 'ext.CodeMirror', $expectedModules ) &&
+			ExtensionRegistry::getInstance()->isLoaded( 'Translate' )
+		) {
+			$expectedModules[] = 'ext.translate.codemirror';
+		}
+
 		$this->assertArrayEquals( $expectedModules, $modulesLoaded );
 		$this->assertEquals( $expectedMode, $jsConfigVars['cmMode'] ?? 'mediawiki' );
 		if (
@@ -156,112 +202,160 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 	 * @return Generator
 	 */
 	public static function provideOnEditPageShowEditFormInitial(): Generator {
-		$cm6DefaultModules = [ 'ext.CodeMirror', 'ext.CodeMirror.lib', 'ext.CodeMirror.init' ];
-		yield 'CM6' => [
+		$cmDefaultModules = [ 'ext.CodeMirror', 'ext.CodeMirror.lib', 'ext.CodeMirror.init' ];
+		yield 'default' => [
 			[],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, read-only' => [
+		yield 'read-only' => [
 			[ 'method' => 'readOnly' ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6 + WikiEditor' => [
+		yield 'WikiEditor' => [
 			[ Hooks::OPTION_USE_WIKIEDITOR => true ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki', 'ext.CodeMirror.WikiEditor' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki', 'ext.CodeMirror.WikiEditor' ]
 		];
-		yield 'CM6 + WikiEditor, read-only' => [
+		yield 'WikiEditor, read-only' => [
 			[ Hooks::OPTION_USE_WIKIEDITOR => true, 'method' => 'readOnly' ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki', 'ext.CodeMirror.WikiEditor' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki', 'ext.CodeMirror.WikiEditor' ]
 		];
-		yield 'CM6, RTL' => [
+		yield 'RTL' => [
 			[ 'isRTL' => true, 'lang' => 'ar' ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, contentModel CSS' => [
+		yield 'contentModel CSS' => [
 			[ 'contentModel' => CONTENT_MODEL_CSS, 'allowedModes' => [ Hooks::MODE_CSS => true ] ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.modes' ],
+			[ ...$cmDefaultModules, 'ext.CodeMirror.modes' ],
 			'css'
 		];
-		yield 'CM6 + WikiEditor, contentModel JavaScript' => [
+		yield 'WikiEditor, contentModel JavaScript' => [
 			[
 				'contentModel' => CONTENT_MODEL_JAVASCRIPT,
 				'allowedModes' => [ CONTENT_MODEL_JAVASCRIPT => true ],
 				Hooks::OPTION_USE_WIKIEDITOR => true,
 			],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.modes',
+			[ ...$cmDefaultModules, 'ext.CodeMirror.modes',
 				'ext.CodeMirror.styles', 'ext.CodeMirror.WikiEditor' ],
 			'javascript'
 		];
-		yield 'CM6, contentModel JSON' => [
+		yield 'contentModel JSON' => [
 			[ 'contentModel' => CONTENT_MODEL_JSON, 'allowedModes' => [ Hooks::MODE_JSON => true ] ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.modes' ],
+			[ ...$cmDefaultModules, 'ext.CodeMirror.modes' ],
 			'json'
 		];
-		yield 'CM6 + WikiEditor, contentModel JavaScript, read-only' => [
+		yield 'WikiEditor, contentModel JavaScript, read-only' => [
 			[
 				'contentModel' => CONTENT_MODEL_JAVASCRIPT,
 				'allowedModes' => [ CONTENT_MODEL_JAVASCRIPT => true ],
 				'method' => 'readOnly',
 				Hooks::OPTION_USE_WIKIEDITOR => true,
 			],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.modes',
+			[ ...$cmDefaultModules, 'ext.CodeMirror.modes',
 				'ext.CodeMirror.styles', 'ext.CodeMirror.WikiEditor' ],
 			'javascript'
 		];
-		yield 'CM6, contentModel CSS, CSS not allowed' => [
+		yield 'contentModel CSS, CSS not allowed' => [
 			[ 'contentModel' => CONTENT_MODEL_CSS, 'allowedModes' => [ Hooks::MODE_CSS => false ] ],
 			[]
 		];
-		yield 'CM6, preference false' => [
+		yield 'preference false' => [
 			[ Hooks::OPTION_USE_CODEMIRROR => false ],
 			[]
 		];
-		yield 'CM6 + WikiEditor, WikEd enabled' => [
+		yield 'WikiEditor, WikEd enabled' => [
 			[ Hooks::OPTION_USE_WIKIEDITOR => true, 'gadget' => 'wikEd' ],
 			[]
 		];
-		yield 'CM6, preference false, WikiEditor' => [
+		yield 'preference false, WikiEditor' => [
 			[ Hooks::OPTION_USE_WIKIEDITOR => true, Hooks::OPTION_USE_CODEMIRROR => false ],
 			[ 'ext.CodeMirror.init' ]
 		];
-		yield 'CM6, Special:Upload' => [
+		yield 'Special:Upload' => [
 			[ 'method' => 'upload' ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, Special:Upload, reupload' => [
+		yield 'Special:Upload, reupload' => [
 			[ 'method' => 'upload', 'reupload' => true ],
 			[]
 		];
-		yield 'CM6 + WikiEditor, Special:Upload' => [
+		yield 'WikiEditor, Special:Upload' => [
 			[ Hooks::OPTION_USE_WIKIEDITOR => true, 'method' => 'upload' ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, page language zh' => [
+		yield 'page language zh' => [
 			[ 'pageLang' => 'zh' ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, Special:ExpandTemplates' => [
+		yield 'Special:ExpandTemplates' => [
 			[ 'method' => 'expandTemplates' ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, page language zh with conversion disabled' => [
+		yield 'Special:Undelete' => [
+			[ 'method' => 'undelete' ],
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+		];
+		yield 'page language zh with conversion disabled' => [
 			[ 'pageLang' => 'zh', 'disableLangConversion' => true ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, page language wuu with all variants disabled' => [
+		yield 'page language wuu with all variants disabled' => [
 			[ 'pageLang' => 'wuu', 'disabledVariants' => [ 'wuu-hans', 'wuu-hant' ] ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
 		];
-		yield 'CM6, page language en with Pig Latin variant disabled' => [
+		yield 'page language en with Pig Latin variant disabled' => [
 			[ 'pageLang' => 'en', 'usePigLatinVariant' => false ],
-			[ ...$cm6DefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+			[ ...$cmDefaultModules, 'ext.CodeMirror.mode.mediawiki' ]
+		];
+		yield 'preference false, WikiEditor, contentModel JSON' => [
+			[
+				Hooks::OPTION_USE_WIKIEDITOR => true,
+				Hooks::OPTION_USE_CODEMIRROR => false,
+				'contentModel' => CONTENT_MODEL_JSON,
+				'allowedModes' => [ Hooks::MODE_JSON => true ],
+			],
+			[ ...$cmDefaultModules, 'ext.CodeMirror.modes',
+				'ext.CodeMirror.styles', 'ext.CodeMirror.WikiEditor' ],
+			'json'
+		];
+		yield 'code preference false, WikiEditor, contentModel JSON' => [
+			[
+				Hooks::OPTION_USE_WIKIEDITOR => true,
+				Hooks::OPTION_USE_CODEMIRROR_CODE => false,
+				'contentModel' => CONTENT_MODEL_JSON,
+				'allowedModes' => [ Hooks::MODE_JSON => true ],
+			],
+			[ 'ext.CodeMirror.init' ],
+			'json'
+		];
+		yield 'preference false, WikiEditor, contentModel Chart.JsonConifg' => [
+			[
+				Hooks::OPTION_USE_WIKIEDITOR => true,
+				Hooks::OPTION_USE_CODEMIRROR => false,
+				'contentModel' => 'Chart.JsonConfig',
+				'contentModelAfterHook' => 'jsonc',
+				'allowedModes' => [ Hooks::MODE_JSONC => true ],
+			],
+			[ ...$cmDefaultModules, 'ext.CodeMirror.modes',
+				'ext.CodeMirror.styles', 'ext.CodeMirror.WikiEditor' ],
+			'jsonc'
+		];
+		yield 'code preference false, WikiEditor, contentModel Chart.JsonConifg' => [
+			[
+				Hooks::OPTION_USE_WIKIEDITOR => true,
+				Hooks::OPTION_USE_CODEMIRROR_CODE => false,
+				'contentModel' => 'Chart.JsonConfig',
+				'contentModelAfterHook' => 'jsonc',
+				'allowedModes' => [ Hooks::MODE_JSONC => true ],
+			],
+			[ 'ext.CodeMirror.init' ],
+			'jsonc'
 		];
 	}
 
 	public function testPreferenceRegistered() {
 		$user = self::getTestUser()->getUser();
 		$context = RequestContext::getMain();
-		$context->setTitle( Title::newFromText( __METHOD__ ) );
+		$context->setTitle( Title::makeTitle( NS_MAIN, 'PreferenceRegistered' ) );
 		$kinds = $this->getServiceContainer()->getPreferencesFactory()
 			->getResetKinds( $user, $context, [ Hooks::OPTION_USE_CODEMIRROR => 1 ] );
 		self::assertEquals( 'registered', $kinds[Hooks::OPTION_USE_CODEMIRROR] );
@@ -282,7 +376,6 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 		$hooks->onGetPreferences( $user, $preferences );
 		self::assertArrayHasKey( Hooks::OPTION_USE_CODEMIRROR, $preferences );
 		self::assertArrayHasKey( Hooks::OPTION_USE_CODEMIRROR_CODE, $preferences );
-		self::assertArrayHasKey( Hooks::OPTION_COLORBLIND, $preferences );
 		self::assertArrayHasKey( 'usecodemirror-summary', $preferences );
 		self::assertSame( 'toggle', $preferences[Hooks::OPTION_USE_CODEMIRROR]['type'] );
 		self::assertSame( 'toggle', $preferences[Hooks::OPTION_USE_CODEMIRROR_CODE]['type'] );
@@ -308,7 +401,9 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 		$title = $this->createMock( Title::class );
 		$title->method( 'getContentModel' )->willReturn( $contentModel );
 		$title->method( 'getPageLanguage' )->willReturn( $langFactory->getLanguage( $lang ) );
-		$out->method( 'getTitle' )->willReturn( $title );
+		$out->method( 'getSkin' )->willReturn( $this->createConfiguredMock( Skin::class, [
+			'getRelevantTitle' => $title
+		] ) );
 		$request = $this->createMock( WebRequest::class );
 		$request->method( 'getRawVal' )->willReturn( null );
 		$out->method( 'getRequest' )->willReturn( $request );

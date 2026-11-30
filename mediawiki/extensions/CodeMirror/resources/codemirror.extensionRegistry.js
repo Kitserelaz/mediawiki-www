@@ -17,6 +17,9 @@ const {
  *
  * The constructor is internal. The class can be accessed via {@link CodeMirror#extensionRegistry}.
  *
+ * Methods that read or change the configuration take an {@link Editor}, so integrations
+ * that have no {@link EditorView} can pass themselves instead.
+ *
  * @example
  * const require = await mw.loader.using( 'ext.CodeMirror' );
  * mw.hook( 'ext.CodeMirror.ready' ).add( ( cm ) => {
@@ -44,11 +47,13 @@ class CodeMirrorExtensionRegistry {
 	 * @param {Object<Extension>} extensions Keyed by a unique string identifier.
 	 *   These extensions will be included in the configuration during CodeMirror
 	 *   initialization via {@link CodeMirrorPreferences}.
-	 * @param {boolean} [isVisualEditor=false] Whether the VE 2017 editor is being used.
+	 * @param {string[]|null} [supportedExtensions] Names that
+	 *   {@link CodeMirrorExtensionRegistry#register register()} will accept, or `null` to
+	 *   accept any name. Comes from {@link CodeMirror#supportedExtensions}.
 	 * @hideconstructor
 	 * @internal
 	 */
-	constructor( extensions = {}, isVisualEditor = false ) {
+	constructor( extensions = {}, supportedExtensions = null ) {
 		/**
 		 * Registry of CodeMirror Extensions, keyed by a unique string identifier.
 		 *
@@ -58,10 +63,13 @@ class CodeMirrorExtensionRegistry {
 		this.extensions = extensions;
 
 		/**
-		 * @type {boolean}
+		 * Names that {@link CodeMirrorExtensionRegistry#register register()} will accept,
+		 * or `null` to accept any name.
+		 *
+		 * @type {string[]|null}
 		 * @private
 		 */
-		this.isVisualEditor = isVisualEditor;
+		this.supportedExtensions = supportedExtensions;
 
 		/**
 		 * Registry of CodeMirror Compartments for each Extension,
@@ -73,28 +81,22 @@ class CodeMirrorExtensionRegistry {
 		this.compartments = {};
 
 		/**
-		 * Allowlist of names of CodeMirror extensions supported by the 2017 wikitext editor.
-		 * Do *not* include Extensions that make changes to the document text, or visually
-		 * change the placement of text.
+		 * Map of reconfiguration values and the {@link Extension extensions} that should be
+		 * applied when a compartmentalized extension is reconfigured with that value.
 		 *
-		 * Note also that there is no UI to toggle or reconfigure CodeMirror Extensions in VE.
+		 * Keyed by extension name, then by 'reconfig value' and then the implementing Extension.
 		 *
-		 * @type {string[]}
+		 * This is used when we need to pass around the CodeMirrorExtensionRegistry but keep
+		 * track of the Extension values elsewhere.
+		 *
+		 * @see CodeMirrorExtensionRegistry#reconfigure
+		 * @type {Map<string, Map>}
+		 * @internal
 		 */
-		this.veSupportedExtensions = [
-			'bracketMatching',
-			'highlightRefs',
-			'lineWrapping',
-			'lineNumbering'
-		];
+		this.reconfigValueMap = new Map();
 
 		// Create a compartment for each extension.
 		for ( const extName of this.names ) {
-			// Skip if the extension is not supported by VE.
-			if ( this.isVisualEditor && !this.veSupportedExtensions.includes( extName ) ) {
-				delete this.extensions[ extName ];
-				continue;
-			}
 			// The compartmentalized extensions here are included during
 			// CodeMirror initialization via CodeMirrorPreferences#extension.
 			this.compartments[ extName ] = new Compartment();
@@ -142,31 +144,48 @@ class CodeMirrorExtensionRegistry {
 	 * The Extension can then be {@link CodeMirrorExtensionRegistry#reconfigure reconfigured}
 	 * such as {@link CodeMirrorExtensionRegistry#toggle toggling} on and off.
 	 *
+	 * Integrations that can only support some extensions declare which through
+	 * {@link CodeMirror#supportedExtensions}, and anything else is refused here.
+	 *
 	 * @param {string} name
 	 * @param {Extension} extension
-	 * @param {EditorView} view
+	 * @param {Editor} editor
 	 * @param {boolean} [enable] `true` to enable the extension immediately.
 	 */
-	register( name, extension, view, enable ) {
-		if ( !this.veSupportedExtensions.includes( name ) && this.isVisualEditor ) {
-			// Unsupported.
+	register( name, extension, editor, enable ) {
+		if ( this.supportedExtensions && !this.supportedExtensions.includes( name ) ) {
+			mw.log.warn( `[CodeMirror] Extension "${ name }" is not supported by this editor.` );
 			return;
 		}
-		if ( this.isRegistered( name, view ) ) {
+
+		if ( this.isRegistered( name, editor ) ) {
 			// Already registered, so toggle accordingly.
 			if ( enable !== undefined ) {
-				this.toggle( name, view, enable );
+				this.toggle( name, editor, enable );
 			}
 			return;
 		}
 
 		this.extensions[ name ] = extension;
 		this.compartments[ name ] = new Compartment();
-		view.dispatch( {
+		editor.dispatch( {
 			effects: StateEffect.appendConfig.of(
 				this.compartments[ name ].of( enable ? extension : [] )
 			)
 		} );
+	}
+
+	/**
+	 * Register an extension with an initial value from the
+	 * {@link #reconfigValueMap reconfiguration value map}.
+	 *
+	 * @param {string} name
+	 * @param {Editor} editor
+	 * @param {string} reconfigValue
+	 * @internal
+	 */
+	registerFromValueMap( name, editor, reconfigValue ) {
+		this.register( name, this.reconfigValueMap.get( name ).get( reconfigValue ), editor, true );
 	}
 
 	/**
@@ -180,49 +199,68 @@ class CodeMirrorExtensionRegistry {
 	 * cm.extensionRegistry.reconfigure( 'tabSize', cm.view, EditorState.tabSize.of( 10 ) );
 	 *
 	 * @param {string} name
-	 * @param {EditorView} view
+	 * @param {Editor} editor
 	 * @param {Extension} extension
 	 */
-	reconfigure( name, view, extension ) {
-		if ( !this.isRegistered( name, view ) ) {
+	reconfigure( name, editor, extension ) {
+		if ( !this.isRegistered( name, editor ) ) {
 			mw.log.warn( `[CodeMirror] Extension "${ name }" is not registered.` );
 			return;
 		}
-		view.dispatch( {
+		editor.dispatch( {
 			effects: this.getCompartment( name ).reconfigure( extension )
 		} );
+	}
+
+	/**
+	 * Reconfigure a compartmentalized extension with a value from the
+	 * {@link #reconfigValueMap reconfiguration value map}.
+	 *
+	 * @param {string} name
+	 * @param {Editor} editor
+	 * @param {string} reconfigValue
+	 * @internal
+	 */
+	reconfigureFromValueMap( name, editor, reconfigValue ) {
+		this.reconfigure( name, editor, this.reconfigValueMap.get( name ).get( reconfigValue ) );
 	}
 
 	/**
 	 * Toggle on or off an extension.
 	 *
 	 * @param {string} name
-	 * @param {EditorView} view
-	 * @param {boolean} [force] `true` to enable, `false` to disable, `undefined` to toggle.
+	 * @param {Editor} editor
+	 * @param {PrefValue} [force] `true` to enable, `false` to disable, `undefined` to toggle,
+	 *   or a string value to force-enable with the given value from the
+	 *   {@link #reconfigValueMap reconfiguration value map}.
 	 */
-	toggle( name, view, force ) {
-		if ( !this.isRegistered( name, view ) ) {
+	toggle( name, editor, force ) {
+		if ( !this.isRegistered( name, editor ) ) {
 			mw.log.warn( `[CodeMirror] Extension "${ name }" is not registered.` );
 			return;
 		}
-		const toEnable = force === undefined ? !this.isEnabled( name, view ) : force;
-		this.reconfigure( name, view, toEnable ? this.extensions[ name ] : [] );
+		if ( typeof force === 'string' ) {
+			this.reconfigureFromValueMap( name, editor, force );
+		} else {
+			const toEnable = force === undefined ? !this.isEnabled( name, editor ) : force;
+			this.reconfigure( name, editor, toEnable ? this.extensions[ name ] : [] );
+		}
 	}
 
 	/**
 	 * Check if an extension is enabled.
 	 *
 	 * @param {string} name
-	 * @param {EditorView} view
+	 * @param {Editor} editor
 	 * @return {boolean}
 	 */
-	isEnabled( name, view ) {
-		if ( !this.isRegistered( name, view ) ) {
+	isEnabled( name, editor ) {
+		if ( !this.isRegistered( name, editor ) ) {
 			return false;
 		}
 		// An Extension can be of various types (FacetProvider, PrecExtension, etc.),
 		// but a "disabled" extension is always an empty array.
-		const contents = this.getCompartment( name ).get( view.state );
+		const contents = this.getCompartment( name ).get( editor.state );
 		return !Array.isArray( contents ) || !!contents.length;
 	}
 
@@ -232,12 +270,16 @@ class CodeMirrorExtensionRegistry {
 	 * that the extension has been "registered", but not necessarily enabled.
 	 *
 	 * @param {string} name
-	 * @param {EditorView} view
+	 * @param {Editor} editor
 	 * @return {boolean}
 	 */
-	isRegistered( name, view ) {
+	isRegistered( name, editor ) {
 		const compartment = this.compartments[ name ];
-		return compartment && !!compartment.get( view.state );
+		// An editor that has yet to be built, or has been torn down, holds no configuration.
+		if ( !compartment || !editor.state ) {
+			return false;
+		}
+		return !!compartment.get( editor.state );
 	}
 }
 

@@ -1,5 +1,5 @@
 /* eslint-disable-next-line n/no-missing-require */
-const { EditorView } = require( 'ext.CodeMirror.lib' );
+const { EditorState, EditorView } = require( 'ext.CodeMirror.lib' );
 const CodeMirrorPreferences = require( '../../resources/codemirror.preferences.js' );
 const CodeMirrorKeymap = require( '../../resources/codemirror.keymap.js' );
 const CodeMirrorExtensionRegistry = require( '../../resources/codemirror.extensionRegistry.js' );
@@ -9,13 +9,12 @@ describe( 'CodeMirrorPreferences', () => {
 
 	beforeEach( () => {
 		mockDefaultPreferences = (
-			defaultPreferences = { fooExtension: false, barExtension: true },
-			primaryPreferences = { fooExtension: true, barExtension: true }
+			defaultPreferences = { fooExtension: false, barExtension: true }
 		) => {
-			mw.config.get = jest.fn().mockReturnValue( { defaultPreferences, primaryPreferences } );
+			mw.config.get = jest.fn().mockReturnValue( { defaultPreferences } );
 		};
 		mockUserPreferences = ( preferences = {} ) => {
-			mw.user.options.get = jest.fn().mockReturnValue( JSON.stringify( preferences ) );
+			mockUserOptionsGet( { 'codemirror-preferences': JSON.stringify( preferences ) } );
 		};
 		getCodeMirrorPreferences = (
 			extConfig = {
@@ -23,12 +22,12 @@ describe( 'CodeMirrorPreferences', () => {
 				barExtension: EditorView.theme()
 			},
 			mode = 'mediawiki',
-			isVisualEditor = false
+			persistPreferences = true
 		) => new CodeMirrorPreferences(
-			new CodeMirrorExtensionRegistry( extConfig, isVisualEditor ),
+			new CodeMirrorExtensionRegistry( extConfig ),
 			mode,
 			new CodeMirrorKeymap(),
-			isVisualEditor
+			persistPreferences
 		);
 
 		mw.user.isNamed = jest.fn().mockReturnValue( true );
@@ -36,6 +35,7 @@ describe( 'CodeMirrorPreferences', () => {
 
 	afterEach( () => {
 		mw.hook.mockHooks = {};
+		jest.restoreAllMocks();
 	} );
 
 	it( 'defaultPreferences', () => {
@@ -48,11 +48,13 @@ describe( 'CodeMirrorPreferences', () => {
 	} );
 
 	it( 'fetchPreferences', () => {
+		// bazExtension has no default (say it's for non-mediawiki mode, and we're editing MW)
 		mockDefaultPreferences();
-		mockUserPreferences( { fooExtension: 1 } );
+		mockUserPreferences( { fooExtension: 1, bazExtension: 'default' } );
 		const preferences = getCodeMirrorPreferences();
 		expect( preferences.fetchPreferences() ).toStrictEqual( {
 			fooExtension: true,
+			bazExtension: 'default',
 			barExtension: true
 		} );
 	} );
@@ -64,35 +66,41 @@ describe( 'CodeMirrorPreferences', () => {
 		preferences.setPreference( 'fooExtension', true );
 		expect( preferences.preferences.fooExtension ).toStrictEqual( true );
 		expect( mw.user.options.set ).toHaveBeenCalledWith( 'codemirror-preferences', '{"fooExtension":1}' );
-		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledWith( 'codemirror-preferences', '{"fooExtension":1}' );
+		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledWith(
+			'codemirror-preferences', '{"fooExtension":1}', { global: 'update' }
+		);
 		// Set again, and verify we do not call saveOption again.
 		preferences.setPreference( 'fooExtension', true );
 		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	it( 'setPreference (with GlobalPreferences)', () => {
+	it( 'setPreference (with an Editor, which applies it too)', () => {
+		mockDefaultPreferences();
 		mockUserPreferences( { fooExtension: 0 } );
-		mockMwConfigGet( {
-			extCodeMirrorConfig: {
-				defaultPreferences: { fooExtension: false, barExtension: true },
-				primaryPreferences: { fooExtension: true, barExtension: true },
-				hasGlobalPreferences: true
-			}
-		} );
 		const preferences = getCodeMirrorPreferences();
-		preferences.setPreference( 'fooExtension', true );
+		const view = new EditorView( { extensions: preferences.extension } );
+		expect( preferences.extensionRegistry.isEnabled( 'fooExtension', view ) ).toBe( false );
+
+		preferences.setPreference( 'fooExtension', true, view );
+
+		expect( preferences.extensionRegistry.isEnabled( 'fooExtension', view ) ).toBe( true );
 		expect( preferences.preferences.fooExtension ).toStrictEqual( true );
-		expect( mw.user.options.set ).toHaveBeenCalledWith( 'codemirror-preferences', '{"fooExtension":1}' );
-		expect( mw.Api.prototype.postWithToken ).toHaveBeenCalledWith(
-			'csrf',
-			{
-				action: 'globalpreferences',
-				change: 'codemirror-preferences={"fooExtension":1}'
-			}
-		);
-		// Set again, and verify we do not submit to the API again.
-		preferences.setPreference( 'fooExtension', true );
-		expect( mw.Api.prototype.postWithToken ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'setPreference (a choice reconfigures from the value map)', () => {
+		mockDefaultPreferences();
+		const preferences = getCodeMirrorPreferences();
+		preferences.extensionRegistry.reconfigValueMap.set( 'bazExtension', new Map( [
+			[ 'small', EditorState.tabSize.of( 5 ) ],
+			[ 'large', EditorState.tabSize.of( 10 ) ]
+		] ) );
+		const view = new EditorView();
+		preferences.extensionRegistry.registerFromValueMap( 'bazExtension', view, 'small' );
+		expect( view.state.tabSize ).toBe( 5 );
+
+		preferences.setPreference( 'bazExtension', 'large', view );
+
+		expect( view.state.tabSize ).toBe( 10 );
 	} );
 
 	it( 'setPreference (non-mediawiki)', () => {
@@ -104,10 +112,10 @@ describe( 'CodeMirrorPreferences', () => {
 		preferences.setPreference( 'fooExtension', true );
 		expect( preferences.preferences.fooExtension ).toStrictEqual( true );
 		expect( preferences.getOptionName() ).toStrictEqual( 'codemirror-preferences-code' );
-		expect( mw.user.options.set )
-			.toHaveBeenCalledWith( 'codemirror-preferences-code', '{"fooExtension":1}' );
-		expect( mw.Api.prototype.saveOption )
-			.toHaveBeenCalledWith( 'codemirror-preferences-code', '{"fooExtension":1}' );
+		expect( mw.user.options.set ).toHaveBeenCalledWith( 'codemirror-preferences-code', '{"fooExtension":1}' );
+		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledWith(
+			'codemirror-preferences-code', '{"fooExtension":1}', { global: 'update' }
+		);
 	} );
 
 	it( 'setPreference (from old mode ID format)', () => {
@@ -126,12 +134,27 @@ describe( 'CodeMirrorPreferences', () => {
 			.toHaveBeenCalledWith( 'codemirror-preferences', '{"lineNumbering":0}' );
 	} );
 
+	it( 'setPreference (non-boolean)', () => {
+		mockDefaultPreferences( { bazExtension: true, theme: 'default' } );
+		mockUserPreferences( { theme: 'abyss' } );
+		const preferences = getCodeMirrorPreferences( {
+			bazExtension: EditorView.theme(),
+			theme: EditorView.theme()
+		} );
+		expect( preferences.preferences.bazExtension ).toStrictEqual( true );
+		expect( preferences.preferences.theme ).toStrictEqual( 'abyss' );
+		preferences.setPreference( 'theme', 'light' );
+		expect( mw.user.options.set )
+			.toHaveBeenCalledWith( 'codemirror-preferences', '{"theme":"light"}' );
+	} );
+
 	it( 'getPreference', () => {
-		mockDefaultPreferences();
-		mockUserPreferences( { barExtension: 0 } );
+		mockDefaultPreferences( { fooExtension: false, barExtension: true, bazExtension: 'default' } );
+		mockUserPreferences( { barExtension: 0, bazExtension: 'abyss' } );
 		const preferences = getCodeMirrorPreferences();
 		expect( preferences.getPreference( 'fooExtension' ) ).toStrictEqual( false );
 		expect( preferences.getPreference( 'barExtension' ) ).toStrictEqual( false );
+		expect( preferences.getPreference( 'bazExtension' ) ).toStrictEqual( 'abyss' );
 	} );
 
 	it( 'getPreference (from old mode ID format)', () => {
@@ -145,24 +168,26 @@ describe( 'CodeMirrorPreferences', () => {
 		expect( preferences.getPreference( 'autocompletion' ) ).toBeFalsy();
 	} );
 
-	it( 'getPreference (VisualEditor)', () => {
+	it( 'getPreference (stored value overrides the default)', () => {
 		mockDefaultPreferences( { fooExtension: true, bracketMatching: false } );
 		mockUserPreferences( { bracketMatching: 1 } );
 		const preferences = getCodeMirrorPreferences( {
 			fooExtension: EditorView.theme(),
 			bracketMatching: EditorView.theme()
-		}, 'mediawiki', new CodeMirrorKeymap(), true );
-		expect( preferences.getPreference( 'bracketMatching' ) ).toBeFalsy();
+		} );
+		expect( preferences.getPreference( 'bracketMatching' ) ).toBeTruthy();
+		expect( preferences.getPreference( 'fooExtension' ) ).toBeTruthy();
 	} );
 
 	it( 'hasNonDefaultPreferences', () => {
 		mockDefaultPreferences();
 		mockUserPreferences( null );
 		expect( getCodeMirrorPreferences().hasNonDefaultPreferences() ).toBeFalsy();
-		mockUserPreferences( { fooExtension: 1 } );
+		mockDefaultPreferences( { fooExtension: 'default' } );
+		mockUserPreferences( { fooExtension: 'custom' } );
 		const preferences = getCodeMirrorPreferences();
 		expect( preferences.hasNonDefaultPreferences() ).toBeTruthy();
-		preferences.setPreference( 'fooExtension', false );
+		preferences.setPreference( 'fooExtension', 'default' );
 		expect( preferences.hasNonDefaultPreferences() ).toBeFalsy();
 	} );
 
@@ -178,18 +203,42 @@ describe( 'CodeMirrorPreferences', () => {
 		expect( preferences.extensionRegistry.isRegistered( 'bazExtension', view ) ).toBeTruthy();
 	} );
 
+	it( 'registerExtensionFromValueMap', () => {
+		mockDefaultPreferences( { fooExtension: false, bazExtension: 'default' } );
+		mockUserPreferences( { fooExtension: true, bazExtension: 'custom' } );
+		const preferences = getCodeMirrorPreferences();
+		const customExt = EditorView.theme();
+		preferences.extensionRegistry.reconfigValueMap.set( 'bazExtension',
+			new Map( [
+				[ 'default', EditorView.theme() ],
+				[ 'custom', customExt ]
+			] )
+		);
+		const view = new EditorView();
+		preferences.registerExtensionFromValueMap( 'bazExtension', view );
+		expect( preferences.extensionRegistry.get( 'bazExtension' ).inner ).toBe( customExt );
+		expect( () => preferences.registerExtensionFromValueMap( 'fooExtension', view ) )
+			.toThrow( '[CodeMirror] Registering "fooExtension" ' +
+				'from reconfig value map with a non-string value' );
+	} );
+
 	it( 'toggleExtension', () => {
-		mockDefaultPreferences();
+		mockDefaultPreferences( { fooExtension: false, barExtension: true, bazExtension: 'default' } );
 		mockUserPreferences( { fooExtension: 1, barExtension: 1 } );
 		const preferences = getCodeMirrorPreferences();
 		const view = new EditorView();
 		preferences.registerExtension( 'fooExtension', EditorView.theme(), view );
 		preferences.registerExtension( 'barExtension', EditorView.theme(), view );
+		preferences.registerExtension( 'bazExtension', EditorView.theme(), view );
 		preferences.toggleExtension( 'fooExtension', view );
 		expect( preferences.extensionRegistry.isEnabled( 'fooExtension', view ) ).toBeFalsy();
 		expect( preferences.extensionRegistry.isEnabled( 'barExtension', view ) ).toBeTruthy();
+		expect( preferences.extensionRegistry.isEnabled( 'bazExtension', view ) ).toBeTruthy();
 		preferences.toggleExtension( 'barExtension', view );
 		expect( preferences.extensionRegistry.isEnabled( 'barExtension', view ) ).toBeFalsy();
+		expect( () => preferences.toggleExtension( 'bazExtension', view ) )
+			.toThrow( '[CodeMirror] Toggling the non-boolean preference "default"' );
+		expect( preferences.extensionRegistry.isEnabled( 'bazExtension', view ) ).toBeTruthy();
 	} );
 
 	it( 'extension', () => {
@@ -203,22 +252,9 @@ describe( 'CodeMirrorPreferences', () => {
 		expect( hookSpy ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it( 'panel', () => {
-		mockDefaultPreferences();
-		mockUserPreferences( { fooExtension: 1, barExtension: 0, inapplicableExtension: 1 } );
-		const preferences = getCodeMirrorPreferences();
-		const panel = preferences.panel;
-		expect( panel.dom.className ).toStrictEqual( 'cm-mw-preferences-panel cm-mw-panel' );
-		const checkboxes = panel.dom.querySelectorAll( '.cdx-checkbox__input' );
-		expect( checkboxes.length ).toStrictEqual( 2 );
-		expect( checkboxes[ 0 ].name ).toStrictEqual( 'fooExtension' );
-		expect( checkboxes[ 1 ].name ).toStrictEqual( 'barExtension' );
-	} );
-
 	it( 'overriding namespace and mode preferences', () => {
 		const extCodeMirrorConfig = {
-			defaultPreferences: { lineNumbering: true, autocomplete: [ 0 /* NS_MAIN */ ] },
-			primaryPreferences: { lineNumbering: true, autocomplete: true }
+			defaultPreferences: { lineNumbering: true, autocomplete: [ 0 /* NS_MAIN */ ] }
 		};
 		mockUserPreferences( {} );
 
@@ -322,20 +358,17 @@ describe( 'CodeMirrorPreferences', () => {
 		expect( mw.user.options.set ).toHaveBeenCalledWith( 'codemirror-preferences', null );
 	} );
 
-	it( 'should toggle the preference checkbox when the preferences panel is open', () => {
+	it( 'should toggle the preference checkbox when the preferences dialog is open', () => {
 		mockDefaultPreferences( { fooExtension: false, barExtension: false } );
 		mockUserPreferences( { fooExtension: 0, barExtension: 1 } );
 		const preferences = getCodeMirrorPreferences();
 		const view = new EditorView();
-		preferences.toggle( view );
-		expect(
-			preferences.panel.dom.querySelector( 'input[name="fooExtension"]' ).checked
-		).toBe( false );
 		preferences.registerExtension( 'fooExtension', EditorView.theme(), view );
+		preferences.showPreferencesDialog( view );
+		const checkbox = preferences.dialog.querySelector( 'input[name="fooExtension"]' );
+		expect( checkbox.checked ).toBe( false );
 		preferences.setPreference( 'fooExtension', true );
-		expect(
-			preferences.panel.dom.querySelector( 'input[name="fooExtension"]' ).checked
-		).toBe( true );
+		expect( checkbox.checked ).toBe( true );
 	} );
 
 	describe( 'default preferences', () => {
@@ -390,8 +423,7 @@ describe( 'CodeMirrorPreferences', () => {
 				mockMwConfigGet( {
 					extCodeMirrorConfig: {
 						defaultPreferences,
-						defaultPreferencesCode: defaultPreferences,
-						primaryPreferences: defaultPreferences
+						defaultPreferencesCode: defaultPreferences
 					},
 					wgNamespaceNumber: nsId
 				} );
@@ -408,11 +440,11 @@ describe( 'CodeMirrorPreferences', () => {
 		);
 	} );
 
-	it( 'getCheckboxesFieldset', () => {
+	it( 'getFieldsetWithFields', () => {
 		mockDefaultPreferences();
 		mockUserPreferences( { fooExtension: 1, barExtension: 1 } );
 		const preferences = getCodeMirrorPreferences();
-		const fieldset = preferences.getCheckboxesFieldset(
+		const fieldset = preferences.getFieldsetWithFields(
 			[ 'fooExtension', 'barExtension', 'doesNotExistExtension' ]
 		);
 		const checkboxes = fieldset.querySelectorAll( '.cdx-checkbox__label' );
@@ -421,11 +453,23 @@ describe( 'CodeMirrorPreferences', () => {
 		expect( checkboxes[ 1 ].textContent ).toBe( 'codemirror-prefs-barextension' );
 	} );
 
-	it( 'primary preferences - panel / showPreferencesDialog', () => {
-		const realPreferences = {
+	it( 'should put the help links first in the dialog footer', () => {
+		mockDefaultPreferences();
+		mockUserPreferences( {} );
+		const preferences = getCodeMirrorPreferences();
+		preferences.showPreferencesDialog( new EditorView() );
+		const footer = preferences.dialog.querySelector( '.cdx-dialog__footer' );
+		const help = footer.children[ 0 ];
+		expect( help.className ).toBe( 'cm-mw-dialog__help' );
+		// Source order is Help then shortcuts; CSS reverses it in RTL.
+		expect( help.children[ 0 ].textContent ).toBe( 'codemirror-prefs-help' );
+		expect( help.children[ 1 ].textContent ).toBe( 'codemirror-prefs-keymap' );
+	} );
+
+	it( 'showPreferencesDialog', () => {
+		mockDefaultPreferences( {
 			lineNumbering: true, bracketMatching: true, autocomplete: true, openLinks: true
-		};
-		mockDefaultPreferences( realPreferences, { lineNumbering: true, bracketMatching: true } );
+		} );
 		mockUserPreferences( {
 			lineNumbering: 1, bracketMatching: 1, autocomplete: 1, openLinks: 1
 		} );
@@ -439,15 +483,9 @@ describe( 'CodeMirrorPreferences', () => {
 		} );
 		// openLinks is MW-specific, so we'll need to register it separately here in the test.
 		preferences.registerExtension( 'openLinks', openLinks, view );
-		// Panel should only show lineNumbering and bracketMatching.
-		const panelCheckboxes = preferences.panel.dom.querySelectorAll( '.cdx-checkbox__label' );
-		expect( panelCheckboxes.length ).toBe( 2 );
-		expect( panelCheckboxes[ 0 ].textContent ).toBe( 'codemirror-prefs-linenumbering' );
-		expect( panelCheckboxes[ 1 ].textContent ).toBe( 'codemirror-prefs-bracketmatching' );
-		// Show the full dialog.
 		preferences.showPreferencesDialog( view );
 		const dialog = preferences.dialog.querySelector( '.cm-mw-preferences-dialog' );
-		const fieldsets = dialog.querySelectorAll( '.cm-mw-panel--fieldset' );
+		const fieldsets = dialog.querySelectorAll( '.cm-mw-panel__fieldset' );
 		expect( fieldsets.length ).toBe( 3 );
 		expect( fieldsets[ 0 ].querySelector( 'legend' ).textContent )
 			.toBe( 'codemirror-prefs-section-lines' );
@@ -475,10 +513,28 @@ describe( 'CodeMirrorPreferences', () => {
 		const hookSpy = jest.spyOn( preferences, 'firePreferencesApplyHook' );
 		preferences.lockPreference( 'fooExtension', view, false );
 		expect( preferences.getPreference( 'fooExtension' ) ).toBe( false );
-		const panel = preferences.panel;
-		expect( panel.dom.querySelector( 'input[name="fooExtension"]' ).disabled ).toBe( true );
-		expect( panel.dom.querySelector( 'input[name="fooExtension"]' ).checked ).toBe( false );
+		preferences.showPreferencesDialog( view );
+		const input = preferences.dialog.querySelector( 'input[name="fooExtension"]' );
+		expect( input.disabled ).toBe( true );
+		expect( input.checked ).toBe( false );
 		expect( hookSpy ).toHaveBeenCalledWith( 'fooExtension', false );
+	} );
+
+	it( 'lockPreference leaves the stored value alone', () => {
+		mockDefaultPreferences();
+		// barExtension defaults to true, and the user turned it off elsewhere.
+		mockUserPreferences( { barExtension: 0 } );
+		const preferences = getCodeMirrorPreferences();
+		// Locking forces the in-memory value back to the default, so serializing that
+		// would drop the user's choice from storage entirely.
+		preferences.lockPreference( 'barExtension', undefined, true );
+		expect( preferences.preferences.barExtension ).toBe( true );
+
+		preferences.setPreference( 'fooExtension', true );
+		expect( JSON.parse( mw.Api.prototype.saveOption.mock.calls[ 0 ][ 1 ] ) ).toStrictEqual( {
+			fooExtension: 1,
+			barExtension: 0
+		} );
 	} );
 
 	it( 'registerCallback', () => {
@@ -504,5 +560,39 @@ describe( 'CodeMirrorPreferences', () => {
 		expect( preferences.slowPreferences.has( 'slowCallback' ) ).toBe( true );
 		preferences.showPreferencesDialog( view );
 		expect( preferences.dialog.querySelectorAll( '.cm-mw-slow-feature' ).length ).toBe( 2 );
+	} );
+
+	describe( 'persistPreferences', () => {
+		it( 'should save preferences to the user options by default', () => {
+			mockDefaultPreferences();
+			mockUserPreferences();
+			const preferences = getCodeMirrorPreferences();
+			preferences.api.saveOption = jest.fn();
+			preferences.setPreference( 'fooExtension', true );
+			expect( preferences.api.saveOption ).toHaveBeenCalled();
+			expect( preferences.getPreference( 'fooExtension' ) ).toEqual( true );
+		} );
+
+		it( 'should not save preferences when persistPreferences is false', () => {
+			mockDefaultPreferences();
+			mockUserPreferences();
+			const preferences = getCodeMirrorPreferences( undefined, 'mediawiki', false );
+			preferences.api.saveOption = jest.fn();
+			preferences.setPreference( 'fooExtension', true );
+			expect( preferences.api.saveOption ).not.toHaveBeenCalled();
+			expect( mw.user.options.set ).not.toHaveBeenCalled();
+			// The preference still applies for the life of the editor.
+			expect( preferences.getPreference( 'fooExtension' ) ).toEqual( true );
+		} );
+
+		it( 'should not save the usecodemirror option when persistPreferences is false', () => {
+			mockDefaultPreferences();
+			mockUserPreferences();
+			const preferences = getCodeMirrorPreferences( undefined, 'mediawiki', false );
+			preferences.api.saveOption = jest.fn();
+			preferences.saveUserOptionInternal( 'usecodemirror', 1 );
+			expect( preferences.api.saveOption ).not.toHaveBeenCalled();
+			expect( mw.user.options.set ).not.toHaveBeenCalled();
+		} );
 	} );
 } );

@@ -15,6 +15,7 @@ const {
 	StateEffect
 } = require( 'ext.CodeMirror.lib' );
 const CodeMirrorCodex = require( './codemirror.codex.js' );
+const CodeMirrorSortLines = require( './codemirror.sortLines.js' );
 
 /**
  * Key bindings for CodeMirror.
@@ -57,8 +58,24 @@ const CodeMirrorCodex = require( './codemirror.codex.js' );
  */
 class CodeMirrorKeymap extends CodeMirrorCodex {
 
-	constructor() {
+	/**
+	 * The constructor is internal. An instance can be accessed via {@link CodeMirror#keymap}.
+	 *
+	 * @param {CodeMirrorSortLines} sortLines
+	 * @hideconstructor
+	 * @internal
+	 */
+	constructor( sortLines ) {
 		super();
+
+		/**
+		 * Falling back to a new CodeMirrorSortLines instance is for
+		 * Jest test only. This class should never be instantiated normally
+		 * other than the property assignment in {@link CodeMirror#sortLines}.
+		 *
+		 * @type {CodeMirrorSortLines}
+		 */
+		this.sortLines = sortLines || new CodeMirrorSortLines();
 
 		/** @type {Function} */
 		this.keydownListener = null;
@@ -94,7 +111,16 @@ class CodeMirrorKeymap extends CodeMirrorCodex {
 		 * @private
 		 */
 		this.preferences = null;
-		mw.hook( 'ext.CodeMirror.preferences.ready' ).add( ( preferences ) => {
+		/**
+		 * Handlers this instance added to mw.hook, keyed by hook name. mw.hook holds a
+		 * reference to every handler for the life of the page, so
+		 * {@link CodeMirrorKeymap#destroy destroy()} has to take them off again.
+		 *
+		 * @type {Object<Function>}
+		 * @private
+		 */
+		this.hookHandlers = {};
+		this.addHook( 'ext.CodeMirror.preferences.ready', ( preferences ) => {
 			this.preferences = preferences;
 		} );
 
@@ -103,6 +129,10 @@ class CodeMirrorKeymap extends CodeMirrorCodex {
 		 * The outer keys are the section within the dialog. The objects therein are for
 		 * each mapping (command) we want to show, keyed by tool. The value for each is
 		 * a {@link CodeMirrorKeyBinding} object, or an array of them.
+		 *
+		 * Note that the key names given for each section, as well as individual items/commands,
+		 * may be the same as a preference name. In such cases, the item or section will
+		 * be shown or hidden based on if the corresponding preference/extension is enabled.
 		 *
 		 * @type {Object<Object<CodeMirrorKeyBinding>>|Object<Object<CodeMirrorKeyBinding[]>>}
 		 * @property {Object<CodeMirrorKeyBinding>|Object<CodeMirrorKeyBinding[]>} textStyling
@@ -207,14 +237,20 @@ class CodeMirrorKeymap extends CodeMirrorCodex {
 					key: 'Alt-Shift-↑/↓',
 					msg: mw.msg( 'codemirror-keymap-copyline' )
 				},
+				sortLines: {
+					key: 'Mod-s',
+					run: this.sortLines.sortAscending.bind( this.sortLines ),
+					preventDefault: true
+				},
+				sortLinesDescending: {
+					key: 'Shift-Mod-s',
+					run: this.sortLines.sortDescending.bind( this.sortLines ),
+					preventDefault: true
+				},
 				direction: { key: 'Mod-Shift-x' },
 				preferences: {
 					key: 'Mod-Shift-,',
 					msg: mw.msg( 'codemirror-keymap-preferences' )
-				},
-				fullPreferences: {
-					key: 'Alt-Shift-,',
-					msg: mw.msg( 'codemirror-keymap-full-preferences' )
 				},
 				help: {
 					key: 'Ctrl-Shift-/',
@@ -237,15 +273,39 @@ class CodeMirrorKeymap extends CodeMirrorCodex {
 			[ 'crosshair', mw.msg( 'codemirror-keymap-crosshair', this.getShortcutHtml( 'Alt' ).outerHTML ) ]
 		] );
 
-		// Use mw.hook to add only one click listener to the keymap help button.
-		mw.hook( 'ext.CodeMirror.preferences.display' ).add( ( container ) => {
-			if ( container && !container.dataset.kbdHelpListener ) {
-				container.dataset.kbdHelpListener = '1';
-				container.querySelector( '.cm-mw-panel--kbd-help' ).addEventListener( 'click',
-					() => this.showHelpDialog()
-				);
-			}
+		// Clear the help dialog when preferences change (T424173).
+		this.addHook( 'ext.CodeMirror.preferences.apply', () => {
+			this.dialog = null;
 		} );
+	}
+
+	/**
+	 * Add a handler for the given {@link Hook}, keeping the reference that
+	 * {@link CodeMirrorKeymap#destroy destroy()} needs to remove it again.
+	 *
+	 * These outlive {@link CodeMirror#deactivate deactivation}, so they cannot go through
+	 * {@link CodeMirror#addMwHook}, which exists to drop its handlers on the way out.
+	 *
+	 * @param {string} hook
+	 * @param {Function} handler
+	 * @private
+	 */
+	addHook( hook, handler ) {
+		this.hookHandlers[ hook ] = handler;
+		mw.hook( hook ).add( handler );
+	}
+
+	/**
+	 * Detach from mw.hook. Called by {@link CodeMirror#destroy}, since an instance is otherwise
+	 * kept alive by the handlers it registered.
+	 *
+	 * @internal
+	 */
+	destroy() {
+		for ( const hook in this.hookHandlers ) {
+			mw.hook( hook ).remove( this.hookHandlers[ hook ] );
+		}
+		this.hookHandlers = {};
 	}
 
 	/**
@@ -428,8 +488,10 @@ class CodeMirrorKeymap extends CodeMirrorCodex {
 	}
 
 	/**
-	 * Set the display of an HTMLElement based on a preference. This uses the
-	 * `ext.CodeMirror.preferences.apply` hook to update the display when the preference changes.
+	 * Set the display of an HTMLElement based on a preference, if applicable. This gets called
+	 * for every item in `this.keymapHelpRegistry`. When the `ext.CodeMirror.preferences.apply`
+	 * hook is fired, `this.dialog` is reset to `null`, and this method gets called again for
+	 * each item as the new help dialog is built.
 	 *
 	 * @param {string} prefName
 	 * @param {HTMLElement} el
@@ -437,22 +499,17 @@ class CodeMirrorKeymap extends CodeMirrorCodex {
 	 * @private
 	 */
 	setDisplayFromPreference( prefName, el ) {
-		if ( !this.preferences ) {
-			// Can happen in Jest tests.
+		// this.preferrences may not be set in some Jest tests.
+		if ( !this.preferences ||
+			// Short-circuit if there's no extension for this preference.
+			this.preferences.extensionRegistry.get( prefName ) === undefined
+		) {
 			return;
 		}
 		// We don't have an EditorView, so directly check against the extension registry.
 		const isRegistered = !!this.preferences.extensionRegistry.compartments[ prefName ];
 		const shouldDisplay = !isRegistered || this.preferences.getPreference( prefName );
 		el.style.display = shouldDisplay ? '' : 'none';
-
-		if ( shouldDisplay ) {
-			mw.hook( 'ext.CodeMirror.preferences.apply' ).add( ( pref, enabled ) => {
-				if ( pref === prefName ) {
-					el.style.display = enabled ? '' : 'none';
-				}
-			} );
-		}
 	}
 
 	/**

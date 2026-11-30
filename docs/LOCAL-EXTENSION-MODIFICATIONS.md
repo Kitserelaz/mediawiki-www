@@ -26,11 +26,12 @@ These edits were uncommitted when this inventory was written. Their presence in 
 | ExternalData | Its Lua library imports that base and returns the result of `registerInterface`. |
 | UnlinkedWikibase | Its Lua library imports the namespaced Scribunto engine and base class. |
 | Comments | `includes/notifications/EchoMentionCommentPresentationModel.php` uses namespaced Echo classes and the current formatter interface. |
+| Drafts | The beta hook port from upstream `68e0255af3c1` replaces the removed `EditFilter` hook with `MultiContentSave`. The non-JavaScript draft handler requires a posted Save Draft action with a valid edit token. |
 | DynamicPageList3 | `maintenance/CreateTemplate.php` and `CreateView.php` expose `updateSkippedMessage` publicly to match core. |
 | Maps | `src/SemanticMW/{AreaDescription,CoordinateDescription,CoordinateValue,KmlPrinter}.php` adapt Semantic MediaWiki return types and preserve coordinate-query parsing through a separate helper. |
 | MobileFrontend | `includes/specials/SpecialMobileEditWatchlist.php` declares the `outputSubtitle` return type expected by core. |
 | PageProperties | `includes/aliases/Html.php` uses the exact `MediaWiki` namespace casing. The bundled EasyRdf RDF/XML parser uses callable handlers for PHP 8.5 compatibility. |
-| RatePage | `RatePageMmvHooks.php` supplies the PageProps service and optional MobileFrontend context required by MultimediaViewer's click-handling hook. |
+| RatePage | `RatePageMmvHooks.php` supplies the PageProps service and optional MobileFrontend context required by MultimediaViewer's click-handling hook. The beta display hooks use MobileFrontend's context to determine the view. |
 | Translate | `src/MessageBundleTranslation/MalformedBundle.php` implements the current message-interface return types. |
 | WikimediaIncubator | Its manifest and handler use `GetMagicVariableIDs` in place of the removed magic-word hook. |
 | Wikibase, WikibaseLexeme | Ported to pinned 1.46 sources with local translations reconciled and missing frontend source trees restored. Their root Composer dependencies were regenerated; the earlier partial client-hook edits are replaced by the corresponding upstream implementation. The data-bridge dependency audit and remaining release gates are recorded in [migration evidence](upgrade-wikibase-migration.json). |

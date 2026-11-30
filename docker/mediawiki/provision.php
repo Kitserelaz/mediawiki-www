@@ -4,7 +4,8 @@ require_once __DIR__ . '/process.php';
 require __DIR__ . '/runtime.php';
 $wiki = $argv[1] ?? '';
 if (!preg_match('/^[a-z0-9][a-z0-9_]{0,63}$/D', $wiki)) { exit(1); }
-$pending = "/var/www/mediawiki/cw_cache/.provision-$wiki";
+$installPath = rtrim(farmEnv('MW_INSTALL_PATH', '/var/www/mediawiki'), '/');
+$pending = "$installPath/cw_cache/.provision-$wiki";
 if (!is_file($pending)) { exit(0); }
 $lock = fopen($pending . '.lock', 'c');
 if (!flock($lock, LOCK_EX | LOCK_NB)) { exit(1); }
@@ -33,7 +34,7 @@ if (!$metadataReady) {
     $process = proc_open(['php', 'maintenance/run.php', (rtrim(getenv('MW_FARM_HELPERS') ?: '/opt/farm', '/') . '/prepare-wiki.php'),
         '--wiki=metawiki', '--target=' . $wiki],
         [0 => ['file', '/dev/null', 'r'], 1 => STDOUT, 2 => STDERR], $pipes,
-        (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/')), array_merge($env, ['MW_BOOTSTRAP_DB' => '']));
+        $installPath, array_merge($env, ['MW_BOOTSTRAP_DB' => '']));
     $status = is_resource($process) ? farmWaitProcess($process) : 1;
     $process = null;
     if ($stopping || $status !== 0 || !farmWikiMetadataIsComplete($wiki)) { exit(1); }
@@ -45,7 +46,7 @@ $env['MW_BOOTSTRAP_DB'] = '';
 $process = proc_open(['php', 'maintenance/run.php', 'update', '--quick', '--wiki=' . $wiki,
     '--conf=' . __DIR__ . '/provision-settings.php'],
     [0 => ['file', '/dev/null', 'r'], 1 => ['file', $pending . '.log', 'a'], 2 => ['file', $pending . '.log', 'a']],
-    $pipes, (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/')), $env);
+    $pipes, $installPath, $env);
 if (!is_resource($process)) { exit(1); }
 $status = farmWaitProcess($process);
 $process = null;

@@ -1,0 +1,9 @@
+composer.lock
+vendor/
+node_modules/
+*.swp
+*~
+\#*#
+.#*
+/.eslintcache
+/.stylelintcache

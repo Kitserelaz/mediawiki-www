@@ -1,0 +1,477 @@
+{
+	"name": "DataMaps",
+	"namemsg": "datamap-name",
+	"version": "0.17.12",
+
+	"author": [
+		"alex4401"
+	],
+	"url": "https://www.mediawiki.org/wiki/Extension:DataMaps",
+	"descriptionmsg": "datamap-desc",
+	"license-name": "GPL-2.0-or-later",
+	"type": "parserhook",
+
+	"requires": {
+		"MediaWiki": ">= 1.43.0",
+		"platform": {
+			"php": ">= 8.1"
+		}
+	},
+
+	"MessagesDirs": {
+		"DataMaps": [
+			"i18n/core",
+			"i18n/createmap",
+			"i18n/ve"
+		]
+	},
+	"ExtensionMessagesFiles": {
+		"DataMapsMagic": "i18n/Magic.php",
+		"DataMapsNamespaces": "i18n/Namespaces.php"
+	},
+
+	"TrackingCategories": [
+		"datamap-category-pages-including-maps",
+		"datamap-category-maps-failing-validation",
+		"datamap-category-pages-including-broken-maps"
+	],
+
+	"namespaces": [
+		{
+			"id": 2900,
+			"constant": "NS_MAP",
+			"name": "Map",
+			"defaultcontentmodel": "wikitext",
+			"subpages": true,
+			"conditional": true
+		},
+		{
+			"id": 2901,
+			"constant": "NS_MAP_TALK",
+			"name": "Map_talk",
+			"subpages": true,
+			"conditional": true
+		}
+	],
+
+	"ResourceFileModulePaths": {
+		"localBasePath": "modules",
+		"remoteExtPath": "DataMaps/modules"
+	},
+
+	"ResourceModules": {
+		"ext.datamaps.leaflet": {
+			"es6": true,
+			"packageFiles": [
+				"leafletPkg/index.js",
+				"vendor/leaflet/leaflet.js",
+				"leafletPkg/Popup.js",
+				"leafletPkg/KeybindInteraction.js",
+				"leafletPkg/SleepInteraction.js",
+				"leafletPkg/PinIcon.js",
+				"leafletPkg/TileManager.js"
+			],
+			"styles": [
+				"vendor/leaflet/leaflet.css"
+			],
+			"messages": [
+				"datamap-interact-touch",
+				"datamap-interact-scroll",
+				"datamap-interact-scroll-mac"
+			],
+			"targets": [ "desktop", "mobile" ]
+		},
+
+		"ext.datamaps.icons": {
+			"class": "MediaWiki\\ResourceLoader\\OOUIIconPackModule",
+			"icons": [
+				"exitFullscreen",
+				"fullScreen",
+				"imageLayoutFrame",
+				"alignCenter",
+				"expand",
+				"link",
+				"search",
+				"edit",
+				"funnel",
+				"info"
+			]
+		},
+
+		"ext.datamaps.core.styles": {
+			"styles": [
+				"core/css/early.less"
+			],
+			"targets": [ "desktop", "mobile" ]
+		},
+		"ext.datamaps.core": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexStyleOnly": true,
+			"codexComponents": [
+				"CdxButton",
+				"CdxIcon"
+			],
+			"dependencies": [
+				"mediawiki.api",
+				"ext.datamaps.icons"
+			],
+			"packageFiles": [
+				"core/index.js",
+				"core/enums.js",
+				"core/EventEmitter.js",
+				"core/MapStorage.js",
+				"core/CoordinateSystem.js",
+				"core/CoordinateSystemNew.js",
+				"core/MarkerStreamingManager.js",
+				"core/MarkerLayerManager.js",
+				"core/MarkerFactory.js",
+				"core/Background.js",
+				"core/Viewport.js",
+				"core/DataMap.js",
+				"core/controls.js",
+				"core/DebugControl.js",
+				"core/MarkerPopup.js",
+				"core/Util.js",
+
+				"core/legend/LegendTabber.js",
+				"core/legend/MarkerFilteringPanel.js",
+				"core/legend/CollectiblesPanel.js",
+
+				{
+					"name": "core/settings.json",
+					"callback": "MediaWiki\\Extension\\DataMaps\\HookHandler::getJsConfig"
+				},
+				{
+					"name": "core/icons.json",
+					"callback": "MediaWiki\\ResourceLoader\\CodexModule::getIcons",
+					"callbackParam": [
+						"cdxIconAdd",
+						"cdxIconAlignCenter",
+						"cdxIconClose",
+						"cdxIconEdit",
+						"cdxIconExitFullscreen",
+						"cdxIconExpand",
+						"cdxIconFullscreen",
+						"cdxIconFunnel",
+						"cdxIconImageLayoutFrame",
+						"cdxIconInfo",
+						"cdxIconLink",
+						"cdxIconSearch",
+						"cdxIconSubtract"
+					]
+				}
+			],
+			"styles": [
+				"core/css/interactive.less"
+			],
+			"messages": [
+				"datamap-loading-data",
+				"datamap-load-map",
+				"datamap-error-dataload",
+				"datamap-legend-label",
+				"datamap-legend-tab-locations",
+				"datamap-legend-tab-checklist",
+				"datamap-legend-tab-progress",
+				"datamap-toggle-show-all",
+				"datamap-toggle-hide-all",
+				"datamap-toggle-caves",
+				"datamap-layer-control",
+				"datamap-layer-surface",
+				"datamap-layer-cave",
+				"datamap-popup-close",
+				"datamap-popup-related-article",
+				"datamap-popup-dismissed",
+				"datamap-popup-mark-as-dismissed",
+				"datamap-popup-marker-link-get",
+				"datamap-popup-marker-link-copied",
+				"datamap-coordinate-control-text",
+				"datamap-coordinate-control-text-xy",
+				"datamap-coordinate-control-text-yx",
+				"datamap-background-name-fallback",
+				"datamap-control-zoom-in",
+				"datamap-control-zoom-out",
+				"datamap-control-toggle-legend",
+				"datamap-control-reset-view",
+				"datamap-control-centre-view",
+				"datamap-control-edit",
+				"datamap-control-fullscreen",
+				"datamap-control-search",
+				"datamap-checklist-prelude"
+			],
+			"targets": [ "desktop", "mobile" ]
+		},
+
+		"ext.datamaps.bootstrap": {
+			"es6": true,
+			"dependencies": [
+				"ext.datamaps.core"
+			],
+			"packageFiles": [
+				"bootstrap/main.js"
+			],
+			"targets": [ "desktop", "mobile" ]
+		},
+
+		"ext.datamaps.site": {
+			"class": "MediaWiki\\ResourceLoader\\WikiModule",
+			"dependencies": [
+				"ext.datamaps.core"
+			],
+			"scripts": [
+				"MediaWiki:DataMaps.js"
+			],
+			"targets": [ "desktop", "mobile" ]
+		},
+
+		"ext.datamaps.site.styles": {
+			"class": "MediaWiki\\ResourceLoader\\WikiModule",
+			"styles": [
+				"MediaWiki:DataMaps.css"
+			],
+			"targets": [ "desktop", "mobile" ]
+		},
+
+		"ext.datamaps.search": {
+			"es6": true,
+			"dependencies": [
+				"oojs-ui-core",
+				"oojs-ui-widgets",
+				"ext.datamaps.core",
+				"ext.datamaps.bootstrap",
+				"ext.datamaps.leaflet"
+			],
+			"packageFiles": [
+				"search/index.js",
+				"search/SearchController.js",
+				"search/SearchIndex.js",
+				"search/Util.js",
+				"vendor/fuzzysort/fuzzysort.min.js"
+			],
+			"styles": [
+				"search/css/styles.less"
+			],
+			"messages": [
+				"datamap-control-search-toggle-sharing",
+				"datamap-control-search-no-results"
+			],
+			"targets": [ "desktop", "mobile" ]
+		},
+		"ext.datamaps.createMap": {
+			"es6": true,
+			"dependencies": [
+				"oojs-ui-core",
+				"oojs-ui-widgets",
+				"oojs-ui-windows",
+				"mediawiki.widgets",
+				"mediawiki.Uri",
+				"ext.datamaps.ve.icons"
+			],
+			"packageFiles": [
+				"createMap/main.js",
+				"createMap/creationDialog.js",
+				"core/enums.js",
+
+				{
+					"name": "config.json",
+					"callback": "MediaWiki\\Extension\\DataMaps\\HookHandler::getCreateMapConfig"
+				}
+			],
+			"styles": [
+				"ve/css/collapsibles.less",
+				"createMap/css/all.less"
+			],
+			"messages": [
+				"datamap-vec-beta-notice",
+
+				"datamap-ve-cancel",
+				"datamap-ve-skip",
+				"datamap-vec-title",
+				"datamap-vec-intro",
+				"datamap-vec-select-crs-origin",
+				"datamap-vec-crs-top-left",
+				"datamap-vec-crs-bottom-left",
+				"datamap-vec-select-crs",
+				"datamap-vec-crs-percent",
+				"datamap-vec-crs-image",
+				"datamap-vec-crs-custom",
+				"datamap-vec-select-background",
+				"datamap-vec-note-image-size",
+				"datamap-vec-error-bad-file-type",
+				"datamap-vec-error-poor-file-type",
+				"datamap-vec-extra-options",
+				"datamap-vec-toggle-coord-display",
+				"datamap-vec-toggle-zoom",
+				"datamap-vec-toggle-search",
+				"datamap-vec-toggle-search-tabber",
+				"datamap-vec-toggle-uid-requirement",
+				"datamap-vec-submit",
+				"datamap-vec-example-group-id",
+    			"datamap-vec-example-group-name",
+    			"datamap-vec-example-marker"
+			],
+			"targets": [ "desktop" ]
+		},
+
+		"ext.datamaps.createMapLazy": {
+			"es6": true,
+			"packageFiles": [
+				"createMapLazy/main.js"
+			],
+			"targets": [ "desktop" ]
+		}
+	},
+
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\DataMaps\\": "includes/"
+	},
+	"ServiceWiringFiles": [
+		"includes/ServiceWiring.php"
+	],
+
+	"APIModules": {
+		"queryDataMap": {
+			"class": "MediaWiki\\Extension\\DataMaps\\API\\ApiQueryDataMapEndpoint",
+			"services": [
+				"DataMaps.Config",
+				"DataMaps.MarkerProcessorFactory"
+			]
+		}
+	},
+	"ContentHandlers": {
+		"datamap": "MediaWiki\\Extension\\DataMaps\\Content\\DataMapContentHandler"
+	},
+	
+	"callback": "MediaWiki\\Extension\\DataMaps\\Hooks\\ContentModelHooks::onRegistration",
+	"Hooks": {
+		"ParserFirstCallInit": "MainHandler",
+		"ContentHandlerDefaultModelFor": "ContentModelHooks",
+		"CanonicalNamespaces": "NamespaceHooks",
+		"GetPreferences": "MainHandler",
+		"UserGetDefaultOptions": "MainHandler",
+		"SkinTemplateNavigation::Universal": "MainHandler",
+		"ChangeTagsListActive": "MainHandler",
+		"ListDefinedTags": "MainHandler",
+		"RecentChange_save": "MainHandler",
+		"RevisionDataUpdates": "MainHandler",
+		"ArticlePurge": "ArticleMapCacheManagingHooks",
+		"CodeEditorGetPageLanguage": "ContentModelHooks",
+		"CodeMirrorGetMode": "ContentModelHooks"
+	},
+    "HookHandlers": {
+        "MainHandler": {
+            "class": "MediaWiki\\Extension\\DataMaps\\HookHandler",
+			"services": [
+				"DataMaps.Config"
+			]
+        },
+        "ContentModelHooks": {
+            "class": "MediaWiki\\Extension\\DataMaps\\Hooks\\ContentModelHooks",
+			"services": [
+				"DataMaps.Config"
+			]
+        },
+        "NamespaceHooks": {
+            "class": "MediaWiki\\Extension\\DataMaps\\Hooks\\NamespaceHooks",
+			"services": [
+				"DataMaps.Config"
+			]
+        },
+		"ArticleMapCacheManagingHooks": {
+            "class": "MediaWiki\\Extension\\DataMaps\\Hooks\\ArticleMapCacheManagingHooks",
+			"services": [
+				"DataMaps.Config"
+			]
+		}
+    },
+
+	"DefaultUserOptions": {
+		"datamaps-enable-visual-editor": true,
+		"datamaps-opt-in-visual-editor-beta": false
+	},
+
+	"config_prefix": "wgDataMaps",
+	"config": {
+		"NamespaceId": {
+			"description": "Namespace where data maps will be stored. Use 'managed' to use the built-in namespace.",
+			"value": "managed"
+		},
+		"ApiCaching": {
+			"value": {
+				"type": 1,
+				"ttl": 86400,
+				"ttlExtensionThreshold": 43200,
+				"ttlExtensionValue": 57600
+			}
+		},
+		"DefaultApiMarkerBatch": {
+			"value": 2500
+		},
+		"MaxApiMarkerBatch": {
+			"value": 5000
+		},
+		"MarkerParserExpansionLimit": {
+			"description": "Controls how big the parser output for a marker's description can get.",
+			"value": 800
+		},
+		"UseInProcessParserCache": {
+			"description": "If enabled, uses a simple wikitext parser cache inside the process handling the request.",
+			"value": true
+		},
+		"ReportTimingInfo": {
+			"description": "Attaches data map marker processing time in API requests.",
+			"value": false
+		},
+		"FullLinksUpdateBudget": {
+			"value": 0.5
+		},
+		"PublicSchemaPath": {
+			"description": [
+				"Public path (relative to the canonical server name) where JSON schema of the extension can be found.",
+				"Most people do not need to adjust this; this is relevant if your $wgExtensionAssetsPath has no",
+				"persistence guarantee.",
+				"",
+				"Changing this will most likely require updating all maps' $schema property, unless they're using any",
+				"of the universal schema links (wiki-gg-oss GitHub).",
+				"",
+				"By default (if set to null), this is set to $wgExtensionAssetsPath/DataMaps."
+			],
+			"value": null
+		},
+		"EnableMapLazyLoading": {
+			"description": "Temporary feature flag so it's easier to disable lazy-loading if the world gets set on fire",
+			"value": true
+		},
+		"EnableVisualEditor": {
+			"value": true
+		},
+		"EnableOnWikiFeatureFlags": {
+			"value": false
+		},
+		"EnableCreateMap": {
+			"value": false
+		},
+		"EnableTransclusionAlias": {
+			"value": true
+		},
+		"EnableFandomPortingTools": {
+			"value": false
+		},
+		"EnableLoadMapButton": {
+			"value": false
+		},
+		"UseCodeEditor": {
+			"description": "Whether to use the CodeEditor extension when editing map JSON. Takes precedence over $wgDataMapsUseCodeMirror.",
+			"value": true
+		},
+		"UseCodeMirror": {
+			"description": "Whether to use the CodeMirror extension when editing map JSON. Ignored if $wgDataMapsUseCodeEditor is true.",
+			"value": false
+		},
+		"AllowExperimentalFeatures": {
+			"description": "Whether to enable experimental features.",
+			"value": false
+		}
+	},
+
+	"manifest_version": 2
+}

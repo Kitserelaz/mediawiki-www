@@ -1,0 +1,12 @@
+{
+	"@metadata": {
+		"authors": [
+			"Daniel Vogel",
+			"Umherirrender"
+		]
+	},
+	"numberheadings-desc": "{{desc|name=NumberHeadings|url=https://www.mediawiki.org/wiki/Extension:NumberHeadings}}",
+	"numberheadings-conf-exlude-namespaces": "It is a description message. Exclude namespaces from heading numbering",
+	"numberheadings-conf-enable-numbering": "Label for config \"NumberHeadingsEnable\" at [[Special:BlueSpiceConfigManager]]",
+	"numberheadings-conf-enable-numbering-help": "Description for config variable \"NumberHeadingsEnable\""
+}

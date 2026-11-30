@@ -20,6 +20,20 @@ with `python3 docker/tests/creation.py`. They create three new local test wikis
 per invocation and leave them inspectable. See [WIKI-CREATION-TESTS.md](WIKI-CREATION-TESTS.md)
 for coverage and the worker identifier fix.
 
+Run the ManageWiki extension smoke suite with the local PHP image and development
+secrets from `scripts/farm setup`.
+
+```sh
+python3 scripts/test-testwiki-extensions.py --search
+```
+
+The suite creates a disposable Compose farm and boots its Test Wiki once per
+non-disabled catalog extension with its required dependencies. Each case checks
+registration and calls the siteinfo API. The suite exercises startup using the
+ManageWiki cache. Schema installation and extension-specific features need their
+own tests. Repeat `--extension KEY` to select cases. Omit `--search` to use the
+default development profile, which disables CirrusSearch.
+
 ## First local start
 
 Playwright is a pinned development dependency of the repository root. Install

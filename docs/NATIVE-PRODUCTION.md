@@ -59,3 +59,36 @@ sudo -n MW_SECRETS_FILE=/etc/cloudwiki/secrets/farm.json php /var/www/mediawiki/
 Native network services bind to loopback. PHP-FPM and Caddy administration use permission-restricted Unix sockets, inaccessible to the editor and build accounts. HAProxy retains public ports 80/443; Caddy uses 18088/18443. Counter uses 3001, creation events 8091, and the editor 8085. Grafana and Prometheus retain their existing loopback ports.
 
 Code-server stays available with a 768 MiB ceiling. Builds have a 768 MiB memory ceiling and 80% of one CPU. The editor may restart if an extension exceeds its memory budget. Native service state and application heartbeat health are reported separately in the admin panel. The existing 4 GiB swap remains enabled.
+
+## Wildcard certificate renewal
+
+`cloudwiki-wildcard-renew.timer` invokes the native oneshot twice daily. The native unit bind-mounts the existing ACME tree at `/etc/letsencrypt` inside its service namespace so Certbot can read the Docker-issued lineage's absolute paths. It uses the native DNS credential path. The unit allows certificate writes to `/etc/cloudwiki/tls` and `/etc/haproxy/certs` under `ProtectSystem=strict`. The Python helper updates Caddy and the HAProxy admin and Grafana certificates, validates HAProxy's configuration, and reloads both proxies. Cutover archives the Docker-era `admin-tls.conf` drop-in.
+
+The offline verification runs from the checkout.
+
+```sh
+python3 -B -m unittest discover -s scripts/tests -p test_native_renewal.py
+```
+
+The tests use disposable certificate fixtures and stub external commands. They cover the staging Certbot arguments, the HAProxy write preflight, certificate replacement, and rollback on HAProxy validation failure.
+
+For an end-to-end dry run, use a disposable Ubuntu staging host with the native paths, a staging wildcard lineage, and DNS credentials scoped to a staging zone. Install a separate oneshot on that host.
+
+```sh
+sudo install -m 0644 deploy/native/renew.py /usr/local/libexec/cloudwiki-native-renew.py
+sed '/^ExecStart=/s/$/ --dry-run/' deploy/native/cloudwiki-wildcard-renew.service |
+  sudo tee /etc/systemd/system/cloudwiki-wildcard-renew-dry-run.service >/dev/null
+sudo systemd-analyze verify /etc/systemd/system/cloudwiki-wildcard-renew-dry-run.service
+```
+
+After reviewing the installed files, establish the staging host's accepted native configuration baseline, then run the oneshot.
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl start cloudwiki-wildcard-renew-dry-run.service
+sudo journalctl -u cloudwiki-wildcard-renew-dry-run.service -n 30
+```
+
+This exercises the service's mount namespace and Certbot against Let's Encrypt staging. Certbot writes staging state and logs and temporarily changes staging DNS challenge records. The helper skips certificate installation, proxy reloads, and baseline updates in this mode. [Certbot dry-run behavior](https://eff-certbot.readthedocs.io/en/stable/using.html#certbot-command-line-options)
+
+On an already-native host, the renewal-specific update consists of installing `deploy/native/renew.py` at `/usr/local/libexec/cloudwiki-native-renew.py` and `deploy/native/cloudwiki-wildcard-renew.service` at `/etc/systemd/system/cloudwiki-wildcard-renew.service`, then running `systemctl daemon-reload`. Review existing drift and reconcile the accepted native configuration baseline with the reviewed changes, including the two installed files. The existing timer picks up the updated unit on its next run.

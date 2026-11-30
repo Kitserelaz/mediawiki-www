@@ -1,0 +1,8 @@
+{
+	"@metadata": {
+		"authors": [
+			"BlankEclair"
+		]
+	},
+	"speciallycursed-desc": "Allow wiki admins to create special pages through Lua modules"
+}

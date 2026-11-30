@@ -18,7 +18,8 @@ class CreateIncidentAbuseFilters extends Maintenance {
 		$this->addOption( 'apply', 'Save changes after validation. The default is a dry run.' );
 		$this->addOption( 'enforce', 'Disallow matching edits. Without this option, create missing filters in log-only mode.' );
 		$this->addOption( 'shadow-repeated-abuse', 'Install only the private log-only evasion checks for repeated abuse.' );
-		$this->addOption( 'detoxify', 'Install only the private log-only Detoxify unbiased-small rule.' );
+		$this->addOption( 'detoxify', 'Install only the private Detoxify unbiased-small rule.' );
+		$this->addOption( 'warn', 'Warn on matching edits. Use with --detoxify.' );
 		$this->requireExtension( 'Abuse Filter' );
 	}
 
@@ -30,8 +31,12 @@ class CreateIncidentAbuseFilters extends Maintenance {
 		$shadow = $this->hasOption( 'shadow-repeated-abuse' );
 		$detoxify = $this->hasOption( 'detoxify' );
 		$enforce = $this->hasOption( 'enforce' );
-		if ( ( $shadow && $detoxify ) || ( ( $shadow || $detoxify ) && $enforce ) ) {
-			$this->fatalError( 'Choose one log-only mode at a time, without --enforce.' );
+		$warn = $this->hasOption( 'warn' );
+		if ( $shadow && ( $detoxify || $enforce ) ) {
+			$this->fatalError( 'The repeated-abuse evasion checks must run separately in log-only mode.' );
+		}
+		if ( $warn && ( !$detoxify || $enforce ) ) {
+			$this->fatalError( 'Use --warn with --detoxify and without --enforce.' );
 		}
 
 		$scope = 'action === "edit" & equals_to_any(wiki_name, "metawiki", "loginwiki", "testwiki")';
@@ -102,7 +107,14 @@ RULE,
 			$this->fatalError( 'Another filter installation is in progress.' );
 		}
 
-		$actions = $enforce ? [ 'disallow' => [ 'abusefilter-disallowed' ] ] : [];
+		$warning = [ 'warn' => [ 'abusefilter-warning' ] ];
+		$disallow = [ 'disallow' => [ 'abusefilter-disallowed' ] ];
+		$actions = match ( true ) {
+			$warn => $warning,
+			$enforce => $disallow,
+			default => [],
+		};
+		$knownActions = $detoxify ? [ [], $warning, $disallow ] : [ [], $actions ];
 		$changes = [];
 		foreach ( $filters as [ $filter, $previousRules ] ) {
 			$existing = $dbw->newSelectQueryBuilder()
@@ -114,7 +126,7 @@ RULE,
 				] ) )
 				->caller( __METHOD__ )
 				->fetchField();
-			if ( $existing !== false && !$enforce ) {
+			if ( $existing !== false && !$actions ) {
 				$this->output( "Filter $existing already exists.\n" );
 				continue;
 			}
@@ -126,7 +138,7 @@ RULE,
 				if ( $current->getComments() !== $filter->getComments() || !$current->isGlobal()
 					|| !$current->isEnabled() || $current->isDeleted() || !$current->isHidden()
 					|| !in_array( $current->getRules(), [ $previousRules, $filter->getRules() ], true )
-					|| !in_array( $current->getActions(), [ [], $actions ], true )
+					|| !in_array( $current->getActions(), $knownActions, true )
 				) {
 					$this->fatalError( "Filter $existing has changed. Review it before enforcing." );
 				}

@@ -116,6 +116,16 @@
     },
     {
       "type": "extensions",
+      "name": "Article Feedback",
+      "manifest": "mediawiki/extensions/ArticleFeedbackv5/extension.json",
+      "version": "5.7.0",
+      "sha256": "52ad8e36938b4a05bc9f03c53b673ba3a374fbd5e88e6a68c47270e92a959b07",
+      "requires": {
+        "MediaWiki": ">= 1.43.0"
+      }
+    },
+    {
+      "type": "extensions",
       "name": "ArticlePlaceholder",
       "manifest": "mediawiki/extensions/ArticlePlaceholder/extension.json",
       "version": null,
@@ -219,6 +229,16 @@
       "sha256": "59e8629d556dca3bd4788bfde56c20926b07e28eab4213c5e3e502306ce5c394",
       "requires": {
         "MediaWiki": ">= 1.39.0"
+      }
+    },
+    {
+      "type": "extensions",
+      "name": "BreadCrumbs2",
+      "manifest": "mediawiki/extensions/BreadCrumbs2/extension.json",
+      "version": "2.1.4",
+      "sha256": "5828e7a3187f42efb5b5de3f8124db8b86af017dc68b86c6b7356a5ef05d8f74",
+      "requires": {
+        "MediaWiki": ">= 1.43.0"
       }
     },
     {
@@ -482,6 +502,16 @@
     },
     {
       "type": "extensions",
+      "name": "CommunityConfiguration",
+      "manifest": "mediawiki/extensions/CommunityConfiguration/extension.json",
+      "version": null,
+      "sha256": "ebff919bf429129224cdee992933717351a7ebdeeec1e0d31508911f6bbdbf61",
+      "requires": {
+        "MediaWiki": ">= 1.46"
+      }
+    },
+    {
+      "type": "extensions",
       "name": "FancyCaptcha",
       "manifest": "mediawiki/extensions/ConfirmEdit/FancyCaptcha/extension.json",
       "version": null,
@@ -672,6 +702,19 @@
     },
     {
       "type": "extensions",
+      "name": "DataMaps",
+      "manifest": "mediawiki/extensions/DataMaps/extension.json",
+      "version": "0.17.12",
+      "sha256": "9993b9c60b0aa2e3a7c1154204c48b1fcc8db9246badb2b23f19545d75df1190",
+      "requires": {
+        "MediaWiki": ">= 1.43.0",
+        "platform": {
+          "php": ">= 8.1"
+        }
+      }
+    },
+    {
+      "type": "extensions",
       "name": "Data Transfer",
       "manifest": "mediawiki/extensions/DataTransfer/extension.json",
       "version": "1.6.1",
@@ -826,6 +869,26 @@
       "sha256": "ddf0b6d5af23f498a654e34b0ae00e78ddefee51d7ffdc918a4201bb32236784",
       "requires": {
         "MediaWiki": ">= 1.46"
+      }
+    },
+    {
+      "type": "extensions",
+      "name": "EditCountNeue",
+      "manifest": "mediawiki/extensions/EditCountNeue/extension.json",
+      "version": "0.4.3",
+      "sha256": "26bfa1e890dd54f352dc9ee782f7dc101560b92ae35c72289c8ffaf2527cf56d",
+      "requires": {
+        "MediaWiki": ">= 1.35.0"
+      }
+    },
+    {
+      "type": "extensions",
+      "name": "EditSimilar",
+      "manifest": "mediawiki/extensions/EditSimilar/extension.json",
+      "version": "1.3",
+      "sha256": "b280345940e2875b1f8617400d14edc8fb1c386ab4b0d155fe177f370a4cc81a",
+      "requires": {
+        "MediaWiki": ">= 1.43.0"
       }
     },
     {
@@ -1931,6 +1994,16 @@
     },
     {
       "type": "extensions",
+      "name": "NumberHeadings",
+      "manifest": "mediawiki/extensions/NumberHeadings/extension.json",
+      "version": "3.0.0-alpha",
+      "sha256": "ef24e8e0ded292abea9f0522611880334417d66053dfb646624b00d870e4e400",
+      "requires": {
+        "MediaWiki": ">= 1.43.0"
+      }
+    },
+    {
+      "type": "extensions",
       "name": "OATHAuth",
       "manifest": "mediawiki/extensions/OATHAuth/extension.json",
       "version": null,
@@ -2321,6 +2394,16 @@
     },
     {
       "type": "extensions",
+      "name": "RandomImageByCategory",
+      "manifest": "mediawiki/extensions/RandomImageByCategory/extension.json",
+      "version": "1.4.0",
+      "sha256": "e3cc01d5dcf2c2040dc72010be09c06a6f1dd101c41e5c4ca805870b889f4363",
+      "requires": {
+        "MediaWiki": ">= 1.39.4"
+      }
+    },
+    {
+      "type": "extensions",
       "name": "RandomSelection",
       "manifest": "mediawiki/extensions/RandomSelection/extension.json",
       "version": "2.4.0",
@@ -2347,6 +2430,16 @@
       "sha256": "75fbff6fa9d4b4ea6df762139674accb7088c80769b3180c48077219e07b925a",
       "requires": {
         "MediaWiki": ">= 1.46"
+      }
+    },
+    {
+      "type": "extensions",
+      "name": "RefreshSpecial",
+      "manifest": "mediawiki/extensions/RefreshSpecial/extension.json",
+      "version": "1.6.0",
+      "sha256": "2c4aef83ca1a80bb0432354b8d22477ae36212dbaf5754050126c077bc75bb3a",
+      "requires": {
+        "MediaWiki": ">= 1.43"
       }
     },
     {
@@ -2450,6 +2543,16 @@
       "sha256": "1945f1996195870951236e731e130ec58e734f408da639c51848330f3833f937",
       "requires": {
         "MediaWiki": ">= 1.39.4"
+      }
+    },
+    {
+      "type": "extensions",
+      "name": "RobloxAPI",
+      "manifest": "mediawiki/extensions/RobloxAPI/extension.json",
+      "version": "1.7.0",
+      "sha256": "18f0a9150761b6c23f9d936dea75555a9b4f9cf4a8ca014532652569fc0475bd",
+      "requires": {
+        "MediaWiki": ">= 1.43.0"
       }
     },
     {
@@ -2625,6 +2728,16 @@
     },
     {
       "type": "extensions",
+      "name": "SimpleCalendar",
+      "manifest": "mediawiki/extensions/SimpleCalendar/extension.json",
+      "version": "1.4.0",
+      "sha256": "428c5e3b773298e2f22b2313087b75ed53dd3efa328de18c82c2930eaf412189",
+      "requires": {
+        "MediaWiki": ">= 1.40.0"
+      }
+    },
+    {
+      "type": "extensions",
       "name": "SimpleChanges",
       "manifest": "mediawiki/extensions/SimpleChanges/extension.json",
       "version": "1.1",
@@ -2750,6 +2863,19 @@
       "sha256": "920ee955b97c6a0109f3c11e932965c398093887086b54e3c9df3e6128ffe7db",
       "requires": {
         "MediaWiki": ">= 1.46"
+      }
+    },
+    {
+      "type": "extensions",
+      "name": "SpeciallyCursed",
+      "manifest": "mediawiki/extensions/SpeciallyCursed/extension.json",
+      "version": null,
+      "sha256": "b5683ac11c958b6e524cace097e3bac04f74258070105911831afb1541325f56",
+      "requires": {
+        "MediaWiki": ">= 1.43.0",
+        "extensions": {
+          "Scribunto": "*"
+        }
       }
     },
     {
@@ -2940,6 +3066,19 @@
     },
     {
       "type": "extensions",
+      "name": "Theme Toggle",
+      "manifest": "mediawiki/extensions/ThemeToggle/extension.json",
+      "version": "1.9.1",
+      "sha256": "e911576d52044919c64b98a11b5b5fd1570be91a6fe0df18445319eca10d5598",
+      "requires": {
+        "MediaWiki": ">= 1.43.0",
+        "platform": {
+          "php": ">= 8.1"
+        }
+      }
+    },
+    {
+      "type": "extensions",
       "name": "Tilesheets",
       "manifest": "mediawiki/extensions/Tilesheets/extension.json",
       "version": "5.0.4",
@@ -2996,6 +3135,16 @@
       "sha256": "2961e881dfb214e2a34c328fb27f15c5c914f59a8b8ca61df2c27049f882f4ce",
       "requires": {
         "MediaWiki": ">= 1.46"
+      }
+    },
+    {
+      "type": "extensions",
+      "name": "Title Icon",
+      "manifest": "mediawiki/extensions/TitleIcon/extension.json",
+      "version": "6.3.0",
+      "sha256": "74723797bb66bb56a70f871462ffa41fb4c50e1f317dc7b479840d20725d1111",
+      "requires": {
+        "MediaWiki": ">= 1.43.0"
       }
     },
     {

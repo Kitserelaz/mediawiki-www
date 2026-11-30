@@ -1,0 +1,45 @@
+{
+	"name": "mediawiki/article-feedbackv5",
+	"type": "mediawiki-extension",
+	"description": "The Article Feedback Tool, Version 5 is a MediaWiki extension designed to engage readers in the assessment of article quality.",
+	"homepage": "https://www.mediawiki.org/wiki/Extension:ArticleFeedbackv5",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"composer/installers": "*"
+	},
+	"suggest": {
+		"mediawiki/abuse-filter": "dev-master"
+	},
+	"require-dev": {
+		"mediawiki/mediawiki-codesniffer": "51.0.1",
+		"mediawiki/mediawiki-phan-config": "0.20.0",
+		"mediawiki/minus-x": "2.0.1",
+		"php-parallel-lint/php-console-highlighter": "1.0.0",
+		"php-parallel-lint/php-parallel-lint": "1.4.0"
+	},
+	"scripts": {
+		"test": [
+			"parallel-lint . --exclude node_modules --exclude vendor",
+			"minus-x check .",
+			"@phpcs"
+		],
+		"fix": [
+			"phpcbf",
+			"minus-x fix .",
+			"phpcbf"
+		],
+		"phan": "phan -d . --long-progress-bar",
+		"seccheck": "seccheck-mwext",
+		"seccheck-fast": "seccheck-fast-mwext",
+		"phpcs": "phpcs -sp"
+	},
+	"config": {
+		"allow-plugins": {
+			"composer/installers": true,
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		},
+		"audit": {
+			"block-insecure": false
+		}
+	}
+}

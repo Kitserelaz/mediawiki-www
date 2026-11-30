@@ -1,0 +1,57 @@
+{
+	"name": "mediawiki/simple-calendar",
+	"extra": {
+		"installer-name": "SimpleCalendar"
+	},
+	"license": "GPL-2.0+",
+	"type": "mediawiki-extension",
+	"homepage": "https://www.mediawiki.org/wiki/Extension:SimpleCalendar",
+	"description": "Adds a simple calendar to MediaWiki",
+	"keywords": [
+		"extension",
+		"wiki",
+		"mediawiki"
+	],
+	"authors": [
+		{
+			"name": "Aran Dunkley",
+			"homepage": "http://www.organicdesign.co.nz/aran",
+			"role": "Developer"
+		},
+		{
+			"name": "Robert Vogel",
+			"email": "vogel@hallowelt.com",
+			"role": "Developer"
+		}
+	],
+	"require": {
+		"composer/installers": "~1.0|~2"
+	},
+	"require-dev": {
+		"mediawiki/mediawiki-codesniffer": "51.0.1",
+		"mediawiki/minus-x": "2.0.1",
+		"php-parallel-lint/php-console-highlighter": "1.0.0",
+		"php-parallel-lint/php-parallel-lint": "1.4.0"
+	},
+	"scripts": {
+		"test": [
+			"parallel-lint . --exclude vendor --exclude node_modules",
+			"minus-x check .",
+			"@phpcs"
+		],
+		"fix": [
+			"minus-x fix .",
+			"phpcbf"
+		],
+		"phpcs": "phpcs -sp"
+	},
+	"config": {
+		"allow-plugins": {
+			"composer/installers": true,
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		},
+		"audit": {
+			"block-insecure": false
+		}
+	}
+}

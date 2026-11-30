@@ -1,0 +1,35 @@
+{
+	"name": "SpeciallyCursed",
+	"author": [
+		"BlankEclair"
+	],
+	"url": "https://www.mediawiki.org/wiki/Extension:SpeciallyCursed",
+	"descriptionmsg": "speciallycursed-desc",
+	"license-name": "GPL-2.0-or-later",
+	"type": "specialpage",
+	"requires": {
+		"MediaWiki": ">= 1.43.0",
+		"extensions": {
+			"Scribunto": "*"
+		}
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\SpeciallyCursed\\": "src/"
+	},
+	"HookHandlers": {
+		"SpeciallyCursedHooks": {
+			"class": "MediaWiki\\Extension\\SpeciallyCursed\\Hooks",
+			"services": ["ParserFactory", "TitleParser"]
+		}
+	},
+	"Hooks": {
+		"ScribuntoExternalLibraries": "SpeciallyCursedHooks",
+		"SpecialPage_initList": "SpeciallyCursedHooks"
+	},
+	"MessagesDirs": {
+		"SpeciallyCursed": [
+			"i18n"
+		]
+	},
+	"manifest_version": 2
+}

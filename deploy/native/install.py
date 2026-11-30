@@ -279,8 +279,8 @@ request_terminate_timeout=5s
         if path.exists(): shutil.copy2(path,Path('/usr/local/libexec')/('cloudwiki-native-'+helper+'.py'))
     write('/etc/systemd/system/cloudwiki-native-health.service', '[Unit]\nDescription=Collect CloudWiki application health\n[Service]\nType=oneshot\nExecStart=/usr/bin/python3 /usr/local/libexec/cloudwiki-native-health.py\nMemoryMax=64M\nCPUQuota=10%\n')
     write('/etc/systemd/system/cloudwiki-native-health.timer','[Unit]\nDescription=Refresh native application health\n[Timer]\nOnBootSec=30s\nOnUnitActiveSec=30s\n[Install]\nWantedBy=timers.target\n')
-    write('/etc/cloudwiki/native-wildcard-renew.service','[Unit]\nDescription=Renew native CloudWiki wildcard certificate\nAfter=network-online.target\n[Service]\nType=oneshot\nExecStart=/usr/bin/python3 /usr/local/libexec/cloudwiki-native-renew.py\nTimeoutStartSec=600\nUMask=0077\n')
     # Replace the Docker-era renewal command only at cutover, not during staging.
+    write(c.CONFIG/'native-wildcard-renew.service', (HERE/'cloudwiki-wildcard-renew.service').read_text())
     write('/etc/cloudwiki/native-retention.service','[Unit]\nDescription=Retain CloudWiki recovery artifacts and retire old Docker state\n[Service]\nType=oneshot\nExecStart=/usr/bin/python3 /usr/local/libexec/cloudwiki-native-retention.py\nTimeoutStartSec=1200\n')
     write('/etc/cloudwiki/native-retention.timer','[Unit]\nDescription=Maintain native CloudWiki recovery retention\n[Timer]\nOnBootSec=30min\nOnUnitActiveSec=24h\n[Install]\nWantedBy=timers.target\n')
     c.run(['systemctl','daemon-reload'])

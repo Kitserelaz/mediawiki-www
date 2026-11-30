@@ -38,7 +38,9 @@ def main():
         if name.startswith(('docker/secrets/', 'docker/secrets-')) and file.name != '.gitkeep':
             raise RuntimeError('Local credential file is tracked: ' + name)
     baseline = json.loads((ROOT / 'docs/upgrade-catalogue-baseline.json').read_text())
-    for component in baseline['components']:
+    retired = set(baseline.get('retired_components', []))
+    preserved = [component for component in baseline['components'] if component['path'] not in retired]
+    for component in preserved:
         folder = ROOT / component['path']
         manifest = folder / ('skin.json' if component['type'] == 'skins' else 'extension.json')
         if not manifest.is_file():
@@ -77,7 +79,7 @@ def main():
         name = 'mediawiki' + path
         if name not in indexed:
             raise RuntimeError('Core autoloader path is not indexed with exact case: ' + name)
-    print(f'Checkout supplies core {version}, {len(baseline["components"])} preserved catalogue entries, and ordinary tracked dependencies.')
+    print(f'Checkout supplies core {version}, {len(preserved)} preserved catalogue entries, and ordinary tracked dependencies.')
 
 
 if __name__ == '__main__':

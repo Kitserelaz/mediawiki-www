@@ -1,0 +1,11 @@
+{
+	"@metadata": {
+		"authors": [
+			"BivutiChakma",
+			"Sarojchakma"
+		]
+	},
+	"communityconfiguration-editor-array-remove-element-label-screen-reader": "𑄄𑄣𑄨𑄟𑄬𑄚𑄴𑄑𑄴 𑄛𑄪𑄏𑄨𑄜𑄬𑄣𑄬𑄭 𑄘𑄬",
+	"communityconfiguration-editor-array-fallback-add-element-button-label": "𑄎𑄪𑄘𑄮 𑄄𑄣𑄨𑄟𑄬𑄚𑄴𑄑𑄴 𑄃𑄬𑄉𑄧𑄖𑄴𑄧𑄢𑄴 𑄉𑄧𑄢𑄴",
+	"communityconfiguration-editor-error-validation-string-too-long": "𑄝𑄬𑄉𑄧𑄖𑄴𑄖𑄪𑄚𑄴 𑄝𑄬𑄌𑄴 𑄃𑄧𑄠𑄴 𑄛𑄬𑄝𑄬 {{PLURAL:$1|$1 𑄃𑄧𑄢𑄧𑄇𑄴|$1 𑄃𑄧𑄢𑄧𑄇𑄴𑄇𑄪𑄚𑄴}} 𑄣𑄟𑄴𑄝"
+}

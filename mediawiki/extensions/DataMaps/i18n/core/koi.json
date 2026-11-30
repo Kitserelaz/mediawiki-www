@@ -1,0 +1,43 @@
+{
+	"@metadata": {
+		"authors": [
+			"Римма"
+		]
+	},
+	"content-model-datamap": "Даннӧйезлӧн интерактивнӧй карта",
+	"datamap-doc-page-does-not-exist": "Эта карталӧ кабалаэз позьӧ лӧсьӧтны [[$1]] адрес сьӧрті",
+	"datamap-category-maps-failing-validation": "Картаэз,кӧдна эз прӧдитӧ юортӧммезлісь прӧверитӧм",
+	"datamap-mapsrcinfo-internal-page": "Эта листбок вылын карталӧн медодзза кодыс.Сэтчӧ оз позь веськыта пырны и сія оз ло петкӧтлӧма ӧтуввезлӧн кошшан системаын. Эта пыдди сійӧ колӧ сюйыштны статьяӧ.",
+	"datamap-mapsrcinfo-status-ok": "Эта карталӧн подув кодас абу адззӧмась некытшӧм проблема",
+	"datamap-mapsrcinfo-status-meh": "Эта карталӧн подув кодас адззӧмась неыджыт  проблема",
+	"datamap-mapsrcinfo-status-errors": "Эта карта оз прӧдит подув кодлісь проверитӧм",
+	"datamap-mapsrcinfo-heading-errors": "Сорсьӧм $1",
+	"datamap-mapsrcinfo-heading-warnings": "Одзжык висьталӧммез: $1",
+	"datamap-mapsrcinfo-docslink": "Колӧ кӧ, ті верматӧ шыӧтчыны [$1 паськӧтӧм кабала] или[$2 лӧсьӧтны корӧм], лыддят кӧ, что колӧны вежсьӧммез",
+	"datamap-error-validate-invalid-json": "Эта ковтӧм кабала JSON форматын",
+	"datamap-error-pf-max-width-invalid": "Лӧсьӧтӧм карталӧн медыджыт пасьтаыслӧ колӧ лоныдзонь числоӧн, нолись ыджытжыкӧн.",
+	"datamap-error-map-validation-fail": "[[$1 вӧдитчисьӧс мыччалан карталӧн пыртӧм код] ] оз лэдз сійӧ проверитны. Корам бырӧтны сорсьӧм.",
+	"datamap-legend-label": "Пытшкӧс",
+	"datamap-javascript-required": "Медбы уджаліс карта,колӧ пыртны JavaScript.Тійӧ кӧ одӧ адззӧ сійӧ уліас, вермас лоны, тіян JavaScript пӧдналӧм.",
+	"datamap-loading-js": "Веськӧтлӧммез кӧрталӧм",
+	"datamap-loading-data": "Петкӧтлӧм понда даннӧйез кӧрталӧм",
+	"datamap-error-dataload": "<b>Эз артмы кӧртавны юӧррез</b><br/>корам вильмӧтны юӧррез либо серӧнжык керны пондӧтӧмсӧ",
+	"datamap-lazy-click-to-load": "Личкы, медбы пыртны вӧдитчисьӧс мыччалан  карта",
+	"datamap-legend-tab-locations": "Пас",
+	"datamap-toggle-hide-all": "Быдӧс дзебны",
+	"datamap-legend-tab-checklist": "Лыддьӧг",
+	"datamap-interact-touch": "Вуджӧтӧ картасӧ кык чуньӧн",
+	"datamap-interact-scroll-mac": "Пыртӧ уджӧ ⌘ +бергӧтӧм картасӧ ыждӧтӧм понда",
+	"datamap-layer-surface": "Выв",
+	"datamap-layer-cave": "Гырк",
+	"datamap-popup-related-article": "Паськытжыка",
+	"datamap-popup-marker-link-get": "Босьтӧ осьта ыстісьӧм",
+	"datamap-popup-marker-link-copied": "Ыстісьӧм копируйтӧм вуджанінӧ",
+	"datamap-control-zoom-out": "Чинтны",
+	"datamap-control-reset-view": "Бӧр вайӧтны мыччалӧмсӧ одзті лӧсьӧтӧм сьӧрті",
+	"datamap-control-edit": "Веськӧтны карталісь юӧррез",
+	"datamap-control-search": "Пыртӧ татчӧ маркеррез кошшӧм понда",
+	"datamap-control-search-toggle-sharing": "Быдӧс картаэз",
+	"datamap-control-search-no-results": "Результат абу",
+	"datamap-control-fullscreen": "Тыр экран вылӧ вуджӧм"
+}

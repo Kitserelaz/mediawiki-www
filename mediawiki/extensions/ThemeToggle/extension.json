@@ -1,0 +1,150 @@
+{
+	"name": "Theme Toggle",
+	"version": "1.9.1",
+	"author": [
+		"wiki.gg development",
+		"alex4401 <alex@wiki.gg>"
+	],
+	"url": "https://github.com/wiki-gg-oss/mediawiki-extensions-ThemeToggle.git",
+	"descriptionmsg": "themetoggle-desc",
+	"license-name": "GPL-3.0-or-later",
+	"type": "other",
+	"requires": {
+		"MediaWiki": ">= 1.43.0",
+		"platform": {
+			"php": ">= 8.1"
+		}
+	},
+	"MessagesDirs": {
+		"ThemeToggle": [
+			"i18n"
+		]
+	},
+	"ExtensionMessagesFiles": {
+		"ThemeToggleAlias": "ThemeToggle.alias.php"
+	},
+	"ResourceFileModulePaths": {
+		"localBasePath": "modules",
+		"remoteExtPath": "ThemeToggle/modules"
+	},
+	"ResourceModules": {
+		"ext.themes.apply": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\ResourceLoader\\ThemeApplyModule"
+		},
+		"ext.themes.jsapi": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\ResourceLoader\\SharedJsModule",
+			"dependencies": [
+				"mediawiki.user"
+			],
+			"packageFiles": [
+				"shared.js",
+				"skinSupport/default.js",
+				"skinSupport/vector-2022.js",
+				{
+					"name": "config.json",
+					"callback": "MediaWiki\\Extension\\ThemeToggle\\ResourceLoader\\SharedJsModule::makeConfigArray"
+				}
+			],
+			"messages": [
+				"themetoggle-skinprefs"
+			]
+		}
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\ThemeToggle\\": "includes/"
+	},
+	"ServiceWiringFiles": [
+		"includes/ServiceWiring.php"
+	],
+	"SpecialPages": {
+		"ThemeUsage": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\SpecialPages\\SpecialThemeUsage",
+			"services": [
+				"ThemeToggle.Config",
+				"ThemeToggle.ThemeAndFeatureRegistry"
+			]
+		}
+	},
+	"HookHandlers": {
+		"CacheManagement": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\Hooks\\CacheManagementHooks",
+			"services": [
+				"ThemeToggle.ThemeAndFeatureRegistry"
+			]
+		},
+		"outputpage": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\Handlers\\OutputPageHandler",
+			"services": [
+				"ThemeToggle.Config",
+				"ThemeToggle.ThemeAndFeatureRegistry"
+			]
+		},
+		"resourceloader": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\Handlers\\ResourceLoaderHandler",
+			"services": [
+				"ThemeToggle.Config",
+				"ThemeToggle.ThemeAndFeatureRegistry"
+			]
+		},
+		"Preferences": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\Hooks\\PreferencesHooks",
+			"services": [
+				"ThemeToggle.Config",
+				"ThemeToggle.ThemeAndFeatureRegistry"
+			]
+		},
+		"ThemeLinks": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\Hooks\\ThemeLinksHooks",
+			"services": [
+				"LinkRenderer",
+				"ThemeToggle.ThemeAndFeatureRegistry"
+			]
+		},
+		"QueryPage": {
+			"class": "MediaWiki\\Extension\\ThemeToggle\\Hooks\\QueryPageHooks"
+		}
+	},
+	"Hooks": {
+		"PageDeleteComplete": "CacheManagement",
+		"PageSaveComplete": "CacheManagement",
+		"BeforePageDisplay": "outputpage",
+		"OutputPageAfterGetHeadLinksArray": "outputpage",
+		"ResourceLoaderRegisterModules": "resourceloader",
+		"GetPreferences": "Preferences",
+		"UserGetDefaultOptions": "Preferences",
+		"OutputPageParserOutput": "ThemeLinks",
+		"wgQueryPages": "QueryPage"
+	},
+	"config_prefix": "wgThemeToggle",
+	"config": {
+		"Default": {
+			"value": null
+		},
+		"DisableAutoDetection": {
+			"value": false
+		},
+		"SwitcherStyle": {
+			"value": "auto"
+		},
+		"EnableForAnonymousUsers": {
+			"value": true
+		},
+		"PreferenceGroup": {
+			"description": "Deprecated, to be removed once we switch to SharedPreferences across all wikis",
+			"value": null
+		},
+		"LoadScriptOverride": {
+			"value": null
+		},
+		"DisallowedSkins": {
+			"value": [
+				"citizen"
+			]
+		},
+		"EnableFeatures": {
+			"description": "EXPERIMENTAL!!!!",
+			"value": false
+		}
+	},
+	"manifest_version": 2
+}

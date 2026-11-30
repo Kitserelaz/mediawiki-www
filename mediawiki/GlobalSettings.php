@@ -11,6 +11,9 @@ if ($wi->isExtensionActive('SocialProfile')) {
         require_once "$IP/extensions/SocialProfile/SocialProfile.php";
 
         #$wgSocialProfileFileBackend = 'miraheze-swift';
+        if ($wi->isExtensionActive('UserWelcome')) {
+                wfLoadExtension('SocialProfile/UserWelcome');
+        }
 }
 
 if ($wi->isExtensionActive('chameleon')) {
@@ -30,6 +33,10 @@ if ($wi->isExtensionActive('EasyTimeline')) {
 
 if ( $wi->isAnyOfExtensionsActive( 'SimpleBlogPage', 'StandardDialogs', 'EnhancedUpload' ) ) {
         wfLoadExtension( 'OOJSPlus' );
+}
+
+if ( $wi->isExtensionActive( 'GrowthExperiments' ) ) {
+        wfLoadExtension( 'CommunityConfiguration' );
 }
 
 // UniversalLanguageSelector (2026-02-25) still reads VectorLanguageInMainMenu,

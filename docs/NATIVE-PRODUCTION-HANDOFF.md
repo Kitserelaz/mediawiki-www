@@ -67,11 +67,11 @@ Consequences: browser-editor edits under `/var/www` go live immediately with no 
 mktemp: Read-only file system (os error 30) at path "/etc/haproxy/certs/.admin.dWjco8"
 ```
 
-`cloudwiki-admin-refresh-tls` cannot write the HAProxy admin/Grafana certificate files, so the renew unit exits 1. Failures observed 2026-11-23 14:22 and 2026-11-26 02:18.
+The November 23 journal records the failure in the Docker-era unit's control process. The archived `legacy-admin-tls.conf` confirms that the helper ran as `ExecStartPost`. That command inherited `ProtectSystem=strict` and the unit allowed writes only under `/var/lib/cloudwiki`. Its `mktemp` in `/etc/haproxy/certs` therefore failed with `EROFS`.
 
-- Not yet an outage: the wildcard certificate is valid until **2027-01-21**.
-- Certbot's renewal window opens around **2026-12-22**, so a real renewal will attempt this path in roughly four weeks.
-- The `cloudwiki-admin-refresh-tls` helper was not found under `/usr/local/bin`, `/opt`, or `/srv`; the hook may be stale as well as unable to write. Investigate before the December window.
+- Read-only checks on **2026-11-29** found that the active unit definition uses the native Python helper and has no drop-ins. The latest invocation still failed. The host certificate directory is on a writable mount.
+- The Docker-issued Certbot lineage still references `/etc/letsencrypt` for its archive and live files, which are stored under `/var/lib/cloudwiki/wildcard/acme` on the host. Certbot logs report a broken lineage. The accepted native configuration also differs from the current configuration at eight paths, which must be reviewed before activation.
+- The wildcard certificate is valid until **2027-01-21**. The renewal window opens around **2026-12-22**. See [native wildcard renewal verification](NATIVE-PRODUCTION.md#wildcard-certificate-renewal) for the tracked fix and pre-window checks.
 
 ### 3. Minor
 
@@ -172,7 +172,7 @@ Kept for context; these are resolved.
 ## Next actions, in priority order
 
 1. Decide which commit should be live, then re-stage and let the deploy set `/srv/cloudwiki/current` to that release. Do not repoint to `033bc8d`.
-2. Fix `cloudwiki-admin-refresh-tls` so `/etc/haproxy/certs` can be written, then run `certbot renew --dry-run` (or the native renew unit) before the ~2026-12-22 window.
+2. Verify the native wildcard renewal fix on staging and review production configuration drift before the ~2026-12-22 window.
 3. Watch free space until Docker retirement on ~2026-11-30; confirm the retention run afterwards.
 4. Remove the stray `cloudwiki-database-1` container during retirement review.
 5. After retirement, confirm monitoring, editor, tunnel, queues and public routes again and record the final state.

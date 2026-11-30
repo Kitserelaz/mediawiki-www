@@ -68,3 +68,32 @@ it does not imply that the candidate has been committed or pushed.
 
 Build commands, recorded tree identity, image identities and the limits of this
 validation are documented in `UPGRADE-BUILD-VERIFICATION.md`.
+
+## Sources restored for ManageWiki
+
+These extensions are tracked from the upstream commits below. The third-party
+extensions without a MediaWiki release branch declare support for MediaWiki 1.43
+and later. The Test Wiki smoke suite checks their registration on MediaWiki 1.46.
+
+| Extension | Upstream ref | Commit |
+| --- | --- | --- |
+| ArticleFeedbackv5 | `REL1_46` | [`83def49392f7`](https://github.com/wikimedia/mediawiki-extensions-ArticleFeedbackv5/commit/83def49392f74fe91d8de1ce4ae26c865b594a19) |
+| BreadCrumbs2 | `REL1_46` | [`be6effb9039d`](https://github.com/wikimedia/mediawiki-extensions-BreadCrumbs2/commit/be6effb9039d0aa70aab329686a7264b280c99a0) |
+| CommunityConfiguration | `REL1_46` | [`9784a5dd63ca`](https://github.com/wikimedia/mediawiki-extensions-CommunityConfiguration/commit/9784a5dd63ca39c6ea8fd266ba7f192e9a896fe0) |
+| DataMaps | `REL1_46` | [`1a8d30716035`](https://github.com/wikimedia/mediawiki-extensions-DataMaps/commit/1a8d307160356be259efd73572fc72bb103ec7a5) |
+| EditCountNeue | `REL1_46` | [`e5127797015d`](https://github.com/AlPha5130/mediawiki-extensions-EditCountNeue/commit/e5127797015d10f6581bf6bc3ee3c01955631fdd) |
+| EditSimilar | `REL1_46` | [`547691faab59`](https://github.com/wikimedia/mediawiki-extensions-EditSimilar/commit/547691faab597be11f537b3309b55cf9dc5557bf) |
+| NumberHeadings | `REL1_46` | [`71a06170d502`](https://github.com/wikimedia/mediawiki-extensions-NumberHeadings/commit/71a06170d502e9c8d359200e81b9ca59c222dc76) |
+| RandomImageByCategory | `REL1_46` | [`c0d18e784e19`](https://github.com/wikimedia/mediawiki-extensions-RandomImageByCategory/commit/c0d18e784e19d0347ba319d52aa0a31b61419ba4) |
+| RefreshSpecial | `REL1_46` | [`48c786da7201`](https://github.com/wikimedia/mediawiki-extensions-RefreshSpecial/commit/48c786da720151c1fdaca25bf2727b4db9f39338) |
+| RobloxAPI | `master` | [`96ac32da21d6`](https://github.com/Roblox-Indie-Wikis/mediawiki-extensions-RobloxAPI/commit/96ac32da21d65edb0e88057e342483a9d74dfc3d) |
+| SimpleCalendar | `REL1_46` | [`18df7179d7a9`](https://github.com/wikimedia/mediawiki-extensions-SimpleCalendar/commit/18df7179d7a92fd81ba07d98ea121e78f1ebd13f) |
+| SpeciallyCursed | `main` | [`7fbb50c73bd5`](https://git.average.name/BlankEclair/SpeciallyCursed/src/commit/7fbb50c73bd56d9f99ca6b655dfa769a8197efa9) |
+| ThemeToggle | `REL1_46` | [`2c07d1aaa0bb`](https://github.com/wikimedia/mediawiki-extensions-ThemeToggle/commit/2c07d1aaa0bbca2bbf730e4a60e61669091b6efe) |
+| TitleIcon | `REL1_46` | [`e329050dc492`](https://github.com/wikimedia/mediawiki-extensions-TitleIcon/commit/e329050dc49219a14a59cc59b3f93a82dec67371) |
+
+TitleIcon’s upstream lockfile is tracked here. The nested ignore rule was
+removed so the lockfile is included in clean checkouts.
+
+Run `scripts/farm refresh` after deploying these catalog changes so the
+extension index and per-wiki metadata use the restored manifests and their names.

@@ -1,0 +1,31 @@
+{
+	"@metadata": {
+		"authors": [
+			"Eleassar"
+		]
+	},
+	"datamap-vec-title": "Ustvari zemljevid",
+	"datamap-ve-skip": "Preskoči",
+	"datamap-vec-intro": "Naslednje podatke prilagodite svojim potrebam, da bomo lahko pripravili osnovni zemljevid, preden ga začnete urejati.",
+	"datamap-vec-select-crs-origin": "(0, 0) koordinatni kot",
+	"datamap-vec-crs-top-left": "Zgoraj levo",
+	"datamap-vec-crs-bottom-left": "Spodaj levo",
+	"datamap-vec-select-crs": "Koordinatni sistem",
+	"datamap-vec-crs-percent": "Odstotek (0–100 %)",
+	"datamap-vec-crs-image": "Poravnaj koordinate slike",
+	"datamap-vec-crs-custom": "Po meri",
+	"datamap-vec-select-background": "Slika ozadja",
+	"datamap-vec-note-image-size": "Velikost: $1 × $2",
+	"datamap-vec-error-bad-file-type": "Vrsta datoteke ($1) ni podprta; izberite datoteko JPEG, PNG, GIF ali SVG.",
+	"datamap-vec-error-poor-file-type": "Ta vrsta datoteke lahko v omejenih omrežjih slabo deluje. Kadar koli je to mogoče, uporabite JPEG.",
+	"datamap-vec-extra-options": "Dodatne možnosti",
+	"datamap-vec-toggle-coord-display": "Prikaz koordinat pod kazalcem",
+	"datamap-vec-toggle-zoom": "Omogoči povečavo",
+	"datamap-vec-toggle-search": "Omogoči iskanje označevalcev",
+	"datamap-vec-toggle-search-tabber": "Skupna raba iskalnih podatkov v tabeli",
+	"datamap-vec-toggle-uid-requirement": "Potreben je edinstven ID označevalca",
+	"datamap-vec-submit": "Nadaljuj",
+	"datamap-vec-example-group-id": "zgled",
+	"datamap-vec-example-group-name": "Zgled skupine",
+	"datamap-vec-example-marker": "Zgled označevalca"
+}

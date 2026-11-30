@@ -79,7 +79,7 @@ $wgManageWikiExtensions = [
 
 	// Media handlers
 	'3d' => [
-		'name' => '3d',
+		'name' => '3D',
 		'displayname' => '3D',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:3D',
 		'conflicts' => false,
@@ -832,7 +832,8 @@ $wgManageWikiExtensions = [
 		'section' => 'parserhooks',
 	],
 	'portableinfobox' => [
-		'name' => 'Portable Infobox',
+		'name' => 'PortableInfobox',
+		'displayname' => 'Portable Infobox',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:PortableInfobox',
 		'conflicts' => false,
 		'requires' => [],
@@ -1366,7 +1367,7 @@ $wgManageWikiExtensions = [
 		'name' => 'Editcount',
 		'displayname' => 'EditCount',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:Editcount',
-		'conflicts' => false,
+		'conflicts' => 'editcountneue',
 		'requires' => [],
 		'section' => 'specialpages',
 	],
@@ -1374,7 +1375,7 @@ $wgManageWikiExtensions = [
 		'name' => 'EditCountNeue',
 		'displayname' => 'EditCountNeue',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:EditCountNeue',
-		'conflicts' => false,
+		'conflicts' => 'editcount',
 		'requires' => [],
 		'section' => 'specialpages',
 	],
@@ -2029,7 +2030,7 @@ $wgManageWikiExtensions = [
 		'section' => 'other',
 	],
 	'articlefeedbackv5' => [
-		'name' => 'ArticleFeedbackv5',
+		'name' => 'Article Feedback',
 		'displayname' => 'ArticleFeedbackv5',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:ArticleFeedbackv5',
 		'conflicts' => false,
@@ -2234,7 +2235,8 @@ $wgManageWikiExtensions = [
 		'section' => 'other',
 	],
 	'datamaps' => [
-		'name' => 'Interactive Data Maps',
+		'name' => 'DataMaps',
+		'displayname' => 'Interactive Data Maps',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:DataMaps',
 		'conflicts' => false,
 		'requires' => [],

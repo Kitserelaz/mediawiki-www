@@ -1,0 +1,40 @@
+{
+	"root": true,
+	"extends": [
+		"wikimedia/client-es6",
+		"wikimedia/mediawiki",
+        "wikimedia/jquery"
+	],
+	"globals": {
+		"require": "readonly",
+		"module": "readonly",
+        "VARS": "readonly",
+        "RLCONF": "readonly",
+        "MwSkinTheme": "readonly"
+	},
+	"rules": {
+        "arrow-parens": [ "error", "as-needed" ],
+		"indent": [ "off", 4, {
+            "SwitchCase": 1
+        } ],
+		"max-len": [ "off", {
+			"code": 129
+        } ],
+        "no-bitwise": "off",
+		"no-implicit-globals": "off",
+        "no-jquery/no-parse-html-literal": "warn",
+        "no-multiple-empty-lines": [ "error", {
+            "max": 2
+        } ],
+        "no-underscore-dangle": [
+            "off",
+            "Private/internal/protected methods."
+        ],
+		"operator-linebreak": [ "error", "before" ],
+		"one-var": "off",
+		"no-var": "off",
+		"no-undef": "off",
+		"compat/compat": "off",
+		"es-x/no-array-prototype-includes": "off"
+	}
+}

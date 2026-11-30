@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg
+   xmlns="http://www.w3.org/2000/svg"
+   width="20"
+   height="20">
+  <g
+     transform="translate(0,-1032.3622)">
+    <g
+       transform="translate(15.602315,-407.61491)">
+      <g
+         transform="matrix(1.5248997,0,0,1.5248997,-3150.5704,1061.3683)">
+        <path
+           d="m 2057.6454,250.4274 0,6.82653 4.7447,0 2.0347,2.00309 0.5184,-2.00309 2.231,0 0,-6.82653 z"
+           style="fill:#99aae5" />
+      </g>
+      <rect
+         width="1.9785534"
+         height="7.5"
+         x="-6.1495743"
+         y="1444.8129"
+         style="fill:#3152c0" />
+      <rect
+         width="1.9785534"
+         height="7.5"
+         x="1447.5736"
+         y="1.4102974"
+         transform="matrix(0,1,-1,0,0,0)"
+         style="fill:#3152c0" />
+    </g>
+  </g>
+</svg>

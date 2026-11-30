@@ -138,6 +138,11 @@
 		"upgrade-mediawiki"
 	],
 	"Hooks": {
+		"PageSaveComplete": "SitemapDirty",
+		"PageMoveComplete": "SitemapDirty",
+		"PageDeleteComplete": "SitemapDirty",
+		"PageUndeleteComplete": "SitemapDirty",
+		"LinksUpdateComplete": "SitemapDirty",
 		"LoadExtensionSchemaUpdates": "CustomDomainSchema",
 		"CreateWikiTables": {
 			"handler": "Main"
@@ -191,6 +196,10 @@
 		}
 	},
 	"HookHandlers": {
+		"SitemapDirty": {
+			"class": "WikiOasis\\WikiOasisMagic\\HookHandlers\\SitemapDirty",
+			"services": [ "MainConfig", "DBLoadBalancerFactory" ]
+		},
 		"CustomDomainSchema": {
 			"class": "WikiOasis\\WikiOasisMagic\\HookHandlers\\CustomDomainSchema"
 		},

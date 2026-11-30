@@ -1,0 +1,20 @@
+[Unit]
+Description=Generate changed CloudWiki sitemaps
+After=network-online.target cloudwiki-mariadb.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+EnvironmentFile=/etc/cloudwiki/production.env
+ExecStart=/usr/bin/php8.5 /srv/cloudwiki/current/docker/mediawiki/generate-farm-sitemaps.php
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/cloudwiki-native /run/cloudwiki-native
+MemoryHigh=320M
+MemoryMax=512M
+CPUQuota=75%
+TimeoutStartSec=20min

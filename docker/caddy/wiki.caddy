@@ -27,6 +27,20 @@
         }
         @creationEvents path /wiki-creation/events
         reverse_proxy @creationEvents creation-events:8080
+        @cloudwikiSitemap {
+            method GET HEAD
+            path_regexp sitemapPath ^/(robots[.]txt|sitemap[.]xml|sitemap-[a-f0-9]{16}-[0-9]+[.]xml[.]gz)$
+            expression `'{$MW_FARM_RUNTIME:}' == 'native'`
+        }
+        handle @cloudwikiSitemap {
+            reverse_proxy php:9000 {
+                transport fastcgi {
+                    env SCRIPT_FILENAME /var/www/mediawiki/docker/mediawiki/sitemap.php
+                    env CLOUDWIKI_SITEMAP_HOST {http.request.host}
+                    env REQUEST_URI {http.request.orig_uri}
+                }
+            }
+        }
         # Only public assets and known entrypoints are exposed. Caddy ignores .htaccess.
         @private path_regexp private (?i)(^/\.|/\.|^/(vendor|includes|maintenance|tests|sql|cache|cw_cache|docker|image-imports|sitemaps|mw-config)(/|$)|^/(LocalSettings|PrivateSettings|GlobalSettings|GlobalCache|GlobalExtensions|ConfigSettings|SkyWikiFunctions|ManageWikiSettings|ManageWikiNamespaces|ManageWikiExtensions|LocalWiki|SetupCreateWiki|db-health|redis-health|smtp-health|honeypot)\.php|\.(key|pem|log|sql|db|rdb|ya?ml|lock|bak|save|tar\.gz)$)
         respond @private 404

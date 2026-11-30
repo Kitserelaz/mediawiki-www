@@ -14,6 +14,7 @@ class TestWikiExtensions extends Maintenance {
         parent::__construct();
         $this->addOption( 'extension', 'ManageWiki key to test', false, true, false, true );
         $this->addOption( 'check', 'Component names to verify in a child process', false, true );
+        $this->addOption( 'expect-absent', 'A component that must stay unloaded', false, true );
     }
 
     public function execute() {
@@ -23,7 +24,10 @@ class TestWikiExtensions extends Maintenance {
             $this->fatalError( 'This suite requires a disposable Compose development Test Wiki.' );
         }
         if ( $this->hasOption( 'check' ) ) {
-            $this->checkLoaded( json_decode( $this->getOption( 'check' ), true, 512, JSON_THROW_ON_ERROR ) );
+            $this->checkLoaded(
+                json_decode( $this->getOption( 'check' ), true, 512, JSON_THROW_ON_ERROR ),
+                $this->getOption( 'expect-absent' )
+            );
             return;
         }
 
@@ -71,6 +75,13 @@ class TestWikiExtensions extends Maintenance {
                     $this->error( "FAIL $key: " . $error->getMessage() );
                     $failed++;
                 }
+            }
+            if ( array_intersect( $selected, [ 'editcount', 'editcountneue' ] ) ) {
+                $cache = $baseline;
+                $cache['extensions'] = array_merge( $baseline['extensions'], [ 'Editcount', 'EditCountNeue' ] );
+                $this->writeCache( $path, '<?php return ' . var_export( $cache, true ) . ';' );
+                $this->runCase( [ 'Editcount' ], 'EditCountNeue' );
+                $this->output( "PASS existing wikis with both EditCount variants\n" );
             }
         } finally {
             $this->writeCache( $path, $original );
@@ -134,7 +145,7 @@ class TestWikiExtensions extends Maintenance {
         return $selected;
     }
 
-    private function runCase( array $names ): void {
+    private function runCase( array $names, ?string $absent = null ): void {
         $output = tmpfile();
         if ( $output === false ) {
             throw new RuntimeException( 'Could not create a log for the child process' );
@@ -143,10 +154,16 @@ class TestWikiExtensions extends Maintenance {
         // Search is globally loaded when its profile is active. Keep it out
         // of unrelated cases, including the mutually exclusive TitleKey case.
         $env['MW_SEARCH'] = isset( $names['cirrussearch'] ) ? '1' : '0';
+        $command = [
+            'timeout', '--kill-after=5s', '90s', PHP_BINARY, '-d', 'opcache.enable_cli=0',
+            MW_INSTALL_PATH . '/maintenance/run.php', __FILE__, '--wiki=testwiki',
+            '--check=' . json_encode( array_values( $names ), JSON_THROW_ON_ERROR ),
+        ];
+        if ( $absent !== null ) {
+            $command[] = '--expect-absent=' . $absent;
+        }
         $process = proc_open(
-            [ 'timeout', '--kill-after=5s', '90s', PHP_BINARY, '-d', 'opcache.enable_cli=0',
-                MW_INSTALL_PATH . '/maintenance/run.php', __FILE__, '--wiki=testwiki',
-                '--check=' . json_encode( array_values( $names ), JSON_THROW_ON_ERROR ) ],
+            $command,
             [ STDIN, $output, $output ],
             $pipes,
             MW_INSTALL_PATH,
@@ -165,7 +182,7 @@ class TestWikiExtensions extends Maintenance {
         }
     }
 
-    private function checkLoaded( array $names ): void {
+    private function checkLoaded( array $names, ?string $absent ): void {
         $registered = ExtensionRegistry::getInstance()->getAllThings();
         foreach ( $GLOBALS['wgExtensionCredits'] ?? [] as $credits ) {
             foreach ( $credits as $credit ) {
@@ -175,6 +192,9 @@ class TestWikiExtensions extends Maintenance {
         $missing = array_diff( $names, array_keys( $registered ) );
         if ( $missing ) {
             $this->fatalError( 'Missing registered components: ' . implode( ', ', $missing ) );
+        }
+        if ( $absent !== null && isset( $registered[$absent] ) ) {
+            $this->fatalError( 'Unexpected registered component: ' . $absent );
         }
 
         $context = new RequestContext();

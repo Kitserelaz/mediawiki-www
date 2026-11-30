@@ -969,7 +969,7 @@ class MirahezeFunctions {
 		);
 
 		if ( $extensions ) {
-			return $extensions;
+			return self::filterLegacyExtensionConflicts( $extensions );
 		}
 
 		static $cacheArray = null;
@@ -990,10 +990,19 @@ class MirahezeFunctions {
 			array_diff( $allExtensions, array_keys( static::$disabledExtensions ) )
 		);
 
-		return array_values( array_intersect(
+		return self::filterLegacyExtensionConflicts( array_intersect(
 			$cacheArray['extensions'] ?? [],
 			$enabledExtensions
 		) );
+	}
+
+	private static function filterLegacyExtensionConflicts( array $extensions ): array {
+		// Both versions register Special:EditCount. Keep the existing provider
+		// on wikis that saved both keys before EditCountNeue was available.
+		if ( in_array( 'Editcount', $extensions, true ) ) {
+			$extensions = array_diff( $extensions, [ 'EditCountNeue' ] );
+		}
+		return array_values( $extensions );
 	}
 
 	public static function handleDisabledExtensions() {

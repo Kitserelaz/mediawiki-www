@@ -1,6 +1,6 @@
 {
   "core": {
-    "version": "1.47.0-rc.1",
+    "version": "1.47.0",
     "bundled_extensions": [
       "AbuseFilter",
       "CategoryTree",
@@ -37,8 +37,8 @@
       "VisualEditor",
       "WikiEditor"
     ],
-    "archive_url": "https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.0-rc.1.tar.gz",
-    "sha256": "cb6ae6bab4cd7413c8706d736ce794e35b256b4c784e603091e8ecdd42c2b361"
+    "archive_url": "https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.0.tar.gz",
+    "sha256": "28b4b22324e3104bf066debcd59ca81c7d486644c9aa88e746936a7509722879"
   },
   "php": {
     "version": "8.4.28",
@@ -1389,10 +1389,6 @@
     "source": "https://getcomposer.org/download/"
   },
   "dependency_overrides": {
-    "symfony/mailer": {
-      "version": "7.4.24",
-      "reason": "Fix CVE-2026-133751 and CVE-2026-133755 in the 1.47.0-rc.1 Mailer dependency"
-    },
     "squizlabs/php_codesniffer": {
       "version": "3.13.6 as 3.13.5",
       "reason": "Fix PKSA-rdkp-vv9z-mjkg while satisfying MediaWiki codesniffer exact patch constraint"

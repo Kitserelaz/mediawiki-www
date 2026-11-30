@@ -15,8 +15,8 @@
 			"Исмаил Садуев",
 			"Рустам Нурыев",
 			"Умар",
-			"아라",
 			"Хтосьці",
+			"아라",
 			"Nintendofan885"
 		]
 	},
@@ -245,7 +245,6 @@
 	"userlogin-joinproject": "{{SITENAME}} лейхасына къошулынъыз",
 	"createaccount": "Къайд олув",
 	"createacct-emailrequired": "E-mail adresi",
-	"createacct-emailoptional": "E-mail адреси (меджбурий дегиль)",
 	"createacct-email-ph": "E-mail адресинъизни язынъыз",
 	"createacct-another-email-ph": "E-mail адресинъизни язынъыз",
 	"createaccountmail": "Автоматик оларакъ мейдангъа кетирильген мувакъкъат бир пароль къуллана билир ве бу парольни бильдирильген e-mail адресине ёллай билирсинъиз",
@@ -254,10 +253,6 @@
 	"createacct-reason-ph": "Башкъа бир эсап язысы неден себеп яратасынъыз",
 	"createacct-submit": "Эсап язынъызны яратынъыз",
 	"createacct-another-submit": "Башкъа бир эсап язысы яратынъыз",
-	"createacct-benefit-heading": "{{SITENAME}} сизинъ киби адамлар тарафындан языла.",
-	"createacct-benefit-text1": "денъиштирме",
-	"createacct-benefit-text2": "$2 {{PLURAL:$1|саифе|саифе}}",
-	"createacct-benefit-text3": "$2 сонъки вакъытларда {{PLURAL:$1|иссесини къошкъан къулланыджы|иссесини къошкъан къулланыджы}}",
 	"badretype": "Кирсеткен пароллеринъиз айны дегиль.",
 	"userexists": "Кирсеткен къулланыджы адынъыз энди къулланыла.\nЛютфен, башкъа бир къулланыджы ады сайланъыз.",
 	"loginerror": "Отурым ачма хатасы",

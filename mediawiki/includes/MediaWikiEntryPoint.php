@@ -33,10 +33,10 @@ use Wikimedia\Rdbms\ChronologyProtector;
 use Wikimedia\Rdbms\LBFactory;
 use Wikimedia\Rdbms\ReadOnlyMode;
 use Wikimedia\ScopedCallback;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
 use Wikimedia\Stats\StatsFactory;
 use Wikimedia\Telemetry\SpanInterface;
 use Wikimedia\Telemetry\TracerState;
+use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
  * @defgroup entrypoint Entry points
@@ -351,6 +351,14 @@ abstract class MediaWikiEntryPoint {
 						$config->get( MainConfigNames::DataCenterUpdateStickTTL )
 					);
 				$options = [ 'prefix' => '' ];
+				// SameSite none requires the Secure attribute, and that means https. If
+				// $wgCookieSecure is set to true for a site using http only, this won't work.
+				// maybe we shouldn't even try to set the cookie in that case. oh well
+				if ( $config->get( MainConfigNames::CookieSecure ) ||
+					$config->get( MainConfigNames::ForceHTTPS ) ) {
+					$options[ 'sameSite' ] = 'none';
+					$options[ 'secure' ] = true;
+				}
 				$request->response()->setCookie( 'UseDC', 'master', $expires, $options );
 			}
 
@@ -776,9 +784,9 @@ abstract class MediaWikiEntryPoint {
 			} else {
 				// Do not wait for the response (the script should handle client aborts).
 				// Make sure that we don't close before that script reaches ignore_user_abort().
-				$start = microtime( true );
+				$start = ConvertibleTimestamp::hrtime();
 				$status = fgets( $sock );
-				$sec = microtime( true ) - $start;
+				$sec = ( ConvertibleTimestamp::hrtime() - $start ) / 1e9;
 				if ( !preg_match( '#^HTTP/\d\.\d 202 #', $status ) ) {
 					$invokedWithSuccess = false;
 					$runJobsLogger->error( "Failed to start cron API: received '$status' ($sec)" );
@@ -830,10 +838,6 @@ abstract class MediaWikiEntryPoint {
 
 	protected function getStatsFactory(): StatsFactory {
 		return $this->mediaWikiServices->getStatsFactory();
-	}
-
-	protected function getStatsdDataFactory(): IBufferingStatsdDataFactory {
-		return $this->mediaWikiServices->getStatsdDataFactory();
 	}
 
 	protected function getJobQueueGroupFactory(): JobQueueGroupFactory {

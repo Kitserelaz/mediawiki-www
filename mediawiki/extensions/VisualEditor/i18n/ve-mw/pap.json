@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Irus",
-			"ObaTango",
-			"Kallmemel"
+			"Kallmemel",
+			"ObaTango"
 		]
 	},
 	"collabpad-import-subtitle": "Importá for di $1",
@@ -138,7 +138,6 @@
 	"visualeditor-savedialog-label-publish-short": "Publiká",
 	"visualeditor-savedialog-label-publish-short-start": "Publiká…",
 	"visualeditor-savedialog-label-resolve-conflict": "Resolvé konflikto",
-	"visualeditor-savedialog-label-review": "Revisá bo kambionan",
 	"visualeditor-savedialog-label-save-short": "Warda",
 	"visualeditor-savedialog-label-save-short-start": "Warda…",
 	"visualeditor-savedialog-review-nosummary": "Sin resúmen di adaptashon",
@@ -155,5 +154,6 @@
 	"visualeditor-title-error": "Título inbálido.",
 	"visualeditor-version-label": "Vershon",
 	"visualeditor-wikitext-progress": "Kombertí wikiteksto",
-	"visualeditor-wikitextconvert-convert": "Kombertí pa wikiteksto"
+	"visualeditor-wikitextconvert-convert": "Kombertí pa wikiteksto",
+	"visualeditor-savedialog-label-review": "Revisá bo kambionan"
 }

@@ -31,8 +31,8 @@
 			"Tumm1",
 			"Valtlai",
 			"Veikk0.ma",
-			"Wix",
-			"Wikipeedikko"
+			"Wikipeedikko",
+			"Wix"
 		]
 	},
 	"preferences": "Asetukset",
@@ -74,6 +74,7 @@
 	"prefs-user-downloaddata-info": "Tilitietoni tästä hankkeesta",
 	"prefs-user-restoreprefs-label": "Palauta asetukset:",
 	"prefs-user-restoreprefs-info": "Palauta kaikki oletusasetukset (kaikissa osioissa)",
+	"prefs-accountsecurity": "Tilin turvallisuus",
 	"prefs-i18n": "Kieli",
 	"yourlanguage": "Käyttöliittymän kieli:",
 	"yourgender": "Mikä seuraavista kuvaa sinua?",
@@ -159,6 +160,10 @@
 	"prefs-files": "Tiedostot",
 	"imagemaxsize": "Kuvien enimmäiskoko tiedostokuvaussivuilla",
 	"thumbsize": "Pienoiskuvien koko",
+	"thumbsize-small": "Pieni",
+	"thumbsize-regular": "Normaali",
+	"thumbsize-large": "Suuri",
+	"thumbsize-help": "Jotkut käyttäjät saattavat pitää tavallista pienemmistä tai suuremmista pienoiskuvista. Tavallinen koko on $1 pikseliä.",
 	"prefs-diffs": "Eroavaisuudet",
 	"tog-diffonly": "Älä näytä sivun sisältöä eroavaisuusvertailun alapuolella",
 	"tog-norollbackdiff": "Älä näytä eroavaisuuksia, kun olet palauttanut muokkauksen pikapalautustyökalulla",

@@ -3,7 +3,7 @@ namespace MediaWiki\Extension\Phonos;
 
 use File;
 use JobQueueGroup;
-use Liuggio\StatsdClient\Factory\StatsdDataFactoryInterface;
+use Wikimedia\Stats\StatsFactory;
 use MediaWiki\Config\Config;
 use MediaWiki\Extension\Phonos\Engine\AudioParams;
 use MediaWiki\Extension\Phonos\Engine\Engine;
@@ -39,7 +39,7 @@ class Phonos implements ParserFirstCallInitHook {
 	protected LinkRenderer $linkRenderer;
 	protected Engine $engine;
 	protected WikibaseEntityAndLexemeFetcher $wikibaseEntityAndLexemeFetcher;
-	private StatsdDataFactoryInterface $statsdDataFactory;
+	private StatsFactory $statsFactory;
 	private JobQueueGroup $jobQueueGroup;
 	private bool $renderingEnabled;
 	protected LoggerInterface $logger;
@@ -50,7 +50,7 @@ class Phonos implements ParserFirstCallInitHook {
 		RepoGroup $repoGroup,
 		Engine $engine,
 		WikibaseEntityAndLexemeFetcher $wikibaseEntityAndLexemeFetcher,
-		StatsdDataFactoryInterface $statsdDataFactory,
+		StatsFactory $statsFactory,
 		JobQueueGroup $jobQueueGroup,
 		LinkRenderer $linkRenderer,
 		Config $config
@@ -58,7 +58,7 @@ class Phonos implements ParserFirstCallInitHook {
 		$this->repoGroup = $repoGroup;
 		$this->engine = $engine;
 		$this->wikibaseEntityAndLexemeFetcher = $wikibaseEntityAndLexemeFetcher;
-		$this->statsdDataFactory = $statsdDataFactory;
+		$this->statsFactory = $statsFactory;
 		$this->jobQueueGroup = $jobQueueGroup;
 		$this->linkRenderer = $linkRenderer;
 		$this->renderingEnabled = $config->get( 'PhonosIPARenderingEnabled' );
@@ -389,7 +389,7 @@ class Phonos implements ParserFirstCallInitHook {
 			]
 		);
 
-		$job = new PhonosIPAFilePersistJob( $jobParams, $this->engine, $this->statsdDataFactory );
+		$job = new PhonosIPAFilePersistJob( $jobParams, $this->engine, $this->statsFactory );
 		$this->jobQueueGroup->push( $job );
 	}
 
@@ -401,6 +401,7 @@ class Phonos implements ParserFirstCallInitHook {
 	 */
 	private function recordError( PhonosException $e ): void {
 		$key = $e->getStatsdKey();
-		$this->statsdDataFactory->increment( "extension.Phonos.error.$key" );
+		$this->statsFactory
+			->withComponent( 'Phonos' )->getCounter( 'error_total' )->setLabel( 'type', $key )->increment();
 	}
 }

@@ -4,6 +4,7 @@
 			"Bdijkstra",
 			"HanV",
 			"Kars",
+			"Kippenvlees1",
 			"Mainframe98",
 			"Mar(c)",
 			"MarkvA",
@@ -13,8 +14,7 @@
 			"Siebrand",
 			"Southparkfan",
 			"Tedjuh10",
-			"Woytecr",
-			"Kippenvlees1"
+			"Woytecr"
 		]
 	},
 	"search-ignored-headings": " #<!-- leave this line exactly as it is --> <pre>\n# Koppen die worden genegeerd tijdens het zoeken.\n# Wijzigingen worden van kracht als een kop wordt geïndexeerd.\n# Je kunt opnieuw indexeren afdwingen door een nulbewerking te maken.\n# De syntaxis is als volgt:\n#   * Alle tekst vanaf het teken \"#\" tot het einde van de regel wordt gezien als een opmerking;\n#   * Iedere niet-lege regel is de precieze te negeren kop, met het juiste hoofdlettergebruik en degelijke.\nReferenties\nExterne koppelingen\nZie ook\n #</pre> <!-- leave this line exactly as it is -->",
@@ -56,7 +56,6 @@
 	"userlogin-yourname-ph": "Geef je gebruikersnaam op",
 	"userlogin-yourpassword-ph": "Geef je wachtwoord op",
 	"yourpasswordagain": "Typ je wachtwoord nog eens:",
-	"createacct-useuniquepass": "Gebruik liefst een uniek wachtwoord dat je niet op een andere website gebruikt.",
 	"yourdomainname": "Je domein:",
 	"password-change-forbidden": "Je kunt je wachtwoord niet wijzigen in deze wiki.",
 	"externaldberror": "Er is een fout opgetreden bij het aanmelden bij de database of je hebt geen toestemming je externe account bij te werken.",
@@ -67,7 +66,6 @@
 	"createacct-reason-ph": "Waarom je een ander account aanmaakt",
 	"createacct-reason-confirm": "De opgegeven reden is een e-mailadres. Klik nog een keer op \"account aanmaken\" als je dit echt zo bedoelde.",
 	"createacct-submit": "Je account aanmaken",
-	"createacct-benefit-heading": "{{SITENAME}} wordt gemaakt door mensen zoals jij.",
 	"badretype": "De wachtwoorden die je hebt ingevoerd verschillen van elkaar.",
 	"createacct-normalization": "Je gebruikersnaam wordt bijgesteld naar \"$2\" om technische beperkingen.",
 	"nocookieslogin": "{{SITENAME}} gebruikt cookies voor het aanmelden van gebruikers.\nCookies zijn uitgeschakeld in jouw browser.\nZet deze optie aan en probeer het dan nog eens.",

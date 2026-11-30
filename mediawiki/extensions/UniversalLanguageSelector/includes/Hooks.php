@@ -45,7 +45,7 @@ use MediaWiki\Skins\Hook\SkinAfterPortletHook;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\User;
 use Wikimedia\LanguageData\LanguageUtil;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
+use Wikimedia\Stats\StatsFactory;
 
 class Hooks implements
 	BeforePageDisplayHook,
@@ -60,7 +60,7 @@ class Hooks implements
 	public function __construct(
 		private readonly Config $config,
 		private readonly UserOptionsLookup $userOptionsLookup,
-		private readonly IBufferingStatsdDataFactory $statsdDataFactory,
+		private readonly StatsFactory $statsFactory,
 		private readonly LanguageNameUtils $languageNameUtils,
 	) {
 	}
@@ -215,7 +215,9 @@ class Hooks implements
 			return;
 		}
 
-		$this->statsdDataFactory->increment( 'uls.setlang_used' );
+		$this->statsFactory
+			->withComponent( 'UniversalLanguageSelector' )
+			->getCounter( 'setlang_used_total' )->increment();
 
 		$user = $out->getUser();
 		if ( !$user->isRegistered() && !$out->getConfig()->get( 'ULSAnonCanChangeLanguage' ) ) {

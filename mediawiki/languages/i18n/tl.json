@@ -337,7 +337,6 @@
 	"userlogin-yourpassword-ph": "Ilagay ang password mo",
 	"createacct-yourpassword-ph": "Maglagay ng password",
 	"yourpasswordagain": "Password mo uli:",
-	"createacct-useuniquepass": "Nirerekomenda na gumamit ng kakaibang password na hindi mo ginagamit sa ibang website.",
 	"createacct-yourpasswordagain": "Kumpirmahin ang password",
 	"createacct-yourpasswordagain-ph": "Ilagay muli ang password",
 	"userlogin-remembermypassword": "Panatilihin akong naka-login",
@@ -368,7 +367,6 @@
 	"userlogin-reauth": "Kailangan mong mag-log in muli para mapatunayan na ikaw si {{GENDER:$1|$1}}.",
 	"userlogin-createanother": "Gumawa pa ng account",
 	"createacct-emailrequired": "Email address",
-	"createacct-emailoptional": "Email (di kailangan)",
 	"createacct-email-ph": "Ilagay ang iyong email address",
 	"createacct-another-email-ph": "Ipasok ang email address",
 	"createaccountmail": "Gumamit ng pansamantalang random na password at ipadala ito sa email na nakasaad sa baba",
@@ -382,10 +380,6 @@
 	"createacct-another-submit": "Gumawa ng account",
 	"createacct-continue-submit": "Ituloy ang paggawa ng account",
 	"createacct-another-continue-submit": "Ituloy ang paggawa ng account",
-	"createacct-benefit-heading": "Ginawa ng mga taong tulad mo ang {{SITENAME}}.",
-	"createacct-benefit-text1": "$2 {{PLURAL:$1|binago|(na) binago}}",
-	"createacct-benefit-text2": "$2 {{PLURAL:$1|pahina|(na) pahina}}",
-	"createacct-benefit-text3": "$2 kamakailang {{PLURAL:$1|nag-ambag}}",
 	"badretype": "Hindi magkatugma ang ipinasok mong mga password.",
 	"usernameinprogress": "Ginagawa na ang account ng tagagamit na ito. Maghintay.",
 	"userexists": "Ginagamit na ang pangalang ito. Magbigay ng iba.",
@@ -1033,8 +1027,6 @@
 	"lockmanager-fail-acquirelock": "Hindi makamtan ang kandado para sa \"$1\".",
 	"lockmanager-fail-openlock": "Hindi mabuksan ang talaksan ng kandado para sa \"$1\".",
 	"lockmanager-fail-releaselock": "Hindi mapakawalan ang kandado para sa \"$1\".",
-	"lockmanager-fail-db-bucket": "Hindi sapat na makaugnay sa mga kalipunang pandato ng kandado sa timba na $1.",
-	"lockmanager-fail-db-release": "Hindi mapakawalan ang mga kandado sa kalipunan ng dato na $1.",
 	"lockmanager-fail-svr-acquire": "Hindi magawang kunin ang mga kandado sa tagapaghain na $1.",
 	"lockmanager-fail-svr-release": "Hindi mapakawalan ang mga kandado sa tagapaghain na $1.",
 	"zip-file-open-error": "Nakaranas ng isang kamalian habang binubuksan ang talaksan para sa mga pagsusuri ng ZIP.",
@@ -2373,6 +2365,5 @@
 	"renameuser-page-unmoved": "Hindi mailipat ang pahinang $1 patungo sa $2.",
 	"log-name-renameuser": "Talaan ng muling pagpapangalan ng tagagamit",
 	"renameuser-move-log": "Kusang inilipat ang pahina habang muling pinapangalanan ang tagagamit na si \"[[User:$1|$1]]\" patungo sa \"[[User:$2|$2]]\"",
-	"renameuser-renamed-notice": "Napangalanan nang muli ang tagagamit na ito.\nIbinigay sa ibaba ang talaan ng pagpapangalang muli para masangguni.",
-	"benefit-1-description": "Mga talabantayan na nagpapasunod sa iyo sa mga pahinang interestado ka."
+	"renameuser-renamed-notice": "Napangalanan nang muli ang tagagamit na ito.\nIbinigay sa ibaba ang talaan ng pagpapangalang muli para masangguni."
 }

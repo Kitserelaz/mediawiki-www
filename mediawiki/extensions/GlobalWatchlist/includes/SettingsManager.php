@@ -27,7 +27,7 @@ use MediaWiki\Json\FormatJson;
 use MediaWiki\User\Options\UserOptionsManager;
 use MediaWiki\User\UserIdentity;
 use Psr\Log\LoggerInterface;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * @author DannyS712
@@ -61,7 +61,7 @@ class SettingsManager {
 	public function __construct(
 		private readonly LoggerInterface $logger,
 		private readonly UserOptionsManager $userOptionsManager,
-		private readonly IBufferingStatsdDataFactory $statsdDataFactory,
+		private readonly StatsFactory $statsFactory,
 	) {
 	}
 
@@ -98,9 +98,9 @@ class SettingsManager {
 		// $currentOptions is `false` if the user is saving their settings for the
 		// first time, or a string with the user's option otherwise
 		if ( $currentOptions === false ) {
-			$this->statsdDataFactory->increment( 'globalwatchlist.settings.new' );
+			$this->statsFactory->getCounter( 'globalwatchlist_settings_new_total' )->increment();
 		} else {
-			$this->statsdDataFactory->increment( 'globalwatchlist.settings.change' );
+			$this->statsFactory->getCounter( 'globalwatchlist_settings_change_total' )->increment();
 		}
 	}
 

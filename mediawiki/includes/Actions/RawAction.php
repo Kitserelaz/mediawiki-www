@@ -19,6 +19,7 @@ use MediaWiki\Context\IContextSource;
 use MediaWiki\Exception\HttpError;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\Article;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserOptions;
@@ -27,6 +28,7 @@ use MediaWiki\Permissions\RestrictionStore;
 use MediaWiki\Request\ContentSecurityPolicy;
 use MediaWiki\Revision\RevisionLookup;
 use MediaWiki\Revision\SlotRecord;
+use MediaWiki\Title\Title;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserRigorOptions;
 use Wikimedia\Timestamp\TimestampFormat as TS;
@@ -87,8 +89,12 @@ class RawAction extends FormlessAction {
 		$contentType = $this->getContentType();
 
 		$maxage = $request->getInt( 'maxage', $config->get( MainConfigNames::CdnMaxAge ) );
+		if ( $maxage < 0 ) {
+			// Cache-Control does not allow negative values (T345609), so use the default
+			$maxage = $config->get( MainConfigNames::CdnMaxAge );
+		}
 		$smaxage = $request->getIntOrNull( 'smaxage' );
-		if ( $smaxage === null ) {
+		if ( $smaxage === null || $smaxage < 0 ) {
 			if (
 				$contentType === 'text/css' ||
 				$contentType === 'application/json' ||
@@ -151,39 +157,60 @@ class RawAction extends FormlessAction {
 		// but for now be more permissive. Allowing protected pages outside
 		// NS_USER and NS_MEDIAWIKI in particular should be considered a temporary
 		// allowance.
-		$pageRestrictions = $this->restrictionStore->getRestrictions( $title, 'edit' );
 		if (
 			$contentType === 'text/javascript' &&
 			!$title->isUserJsConfigPage() &&
-			!$title->inNamespace( NS_MEDIAWIKI ) &&
-			!in_array( 'sysop', $pageRestrictions ) &&
-			!in_array( 'editprotected', $pageRestrictions )
+			!$title->inNamespace( NS_MEDIAWIKI )
 		) {
-
-			$log = LoggerFactory::getInstance( "security" );
-			$log->info( "Blocked loading unprotected JS {title} for {user}",
-				[
-					'user' => $this->getUser()->getName(),
-					'title' => $title->getPrefixedDBkey(),
-				]
-			);
-			throw new HttpError( 403, wfMessage( 'unprotected-js' ) );
+			$pageRestrictions = $this->restrictionStore->getRestrictions( $title, 'edit' );
+			if ( !in_array( 'sysop', $pageRestrictions ) &&
+				!in_array( 'editprotected', $pageRestrictions )
+			) {
+				$log = LoggerFactory::getInstance( "security" );
+				$log->info( "Blocked loading unprotected JS {title} for {user}",
+					[
+						'user' => $this->getUser()->getName(),
+						'title' => $title->getPrefixedDBkey(),
+					]
+				);
+				throw new HttpError( 403, wfMessage( 'unprotected-js' ) );
+			}
 		}
 
 		// Content-Type: text/javascript should only work when the following are true:
 		// page is in User subpage or Mediawiki namespace
 		// page title ends in .js or .vue
 		// page content type is CONTENT_MODEL_JAVASCRIPT or CONTENT_MODEL_VUE
-		// currntly only logging to determine how many pages would be impacted by this change
-		if ( $contentType === 'text/javascript' ) {
+		// currently only logging to determine how many pages would be impacted by this change
+		// checking only for pages that exist
+		if ( $contentType === 'text/javascript' && $title->exists() ) {
 			if ( !( $title->isSiteJsConfigPage() || $title->isUserJsConfigPage() ) ) {
+				$redirectTarget = MediaWikiServices::getInstance()
+					->getRedirectLookup()
+					->getRedirectTarget( $title );
+				$redirectTitle = $redirectTarget ? Title::newFromLinkTarget( $redirectTarget ) : null;
+				$isRedirectToJsConfigPage = $redirectTitle &&
+					( $redirectTitle->isSiteJsConfigPage() || $redirectTitle->isUserJsConfigPage() );
+
 				$log = LoggerFactory::getInstance( "security" );
-				$log->info( "Did not block loading unprotected JS {title} for {user} with more restrictions",
-					[
-						'user' => $this->getUser()->getName(),
-						'title' => $title->getPrefixedDBkey(),
-					]
-				);
+				if ( $isRedirectToJsConfigPage ) {
+					$log->info(
+						"Did not block loading JS redirect {title} to {redirectTarget} "
+							. "for {user} with more restrictions",
+						[
+							'user' => $this->getUser()->getName(),
+							'title' => $title->getPrefixedDBkey(),
+							'redirectTarget' => $redirectTitle->getPrefixedDBkey(),
+						]
+					);
+				} else {
+					$log->info( "Did not block loading unprotected JS {title} for {user} with more restrictions",
+						[
+							'user' => $this->getUser()->getName(),
+							'title' => $title->getPrefixedDBkey(),
+						]
+					);
+				}
 			}
 		}
 

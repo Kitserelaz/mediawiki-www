@@ -13,7 +13,7 @@ use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use MediaWikiUnitTestCase;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * Tests for the hook handler
@@ -26,24 +26,24 @@ class GlobalWatchlistHooksTest extends MediaWikiUnitTestCase {
 	private function getHookHandler( $options = [] ) {
 		$specialPageFactory = $options['specialPageFactory'] ??
 			$this->createNoOpMock( SpecialPageFactory::class );
-		$statsdDataFactory = $options['statsdDataFactory'] ??
-			$this->createMock( IBufferingStatsdDataFactory::class );
+		$statsFactory = $options['statsFactory'] ??
+			$this->createMock( StatsFactory::class );
 
 		return new GlobalWatchlistHooks(
 			$specialPageFactory,
-			$statsdDataFactory
+			$statsFactory
 		);
 	}
 
 	public function testApiOptions() {
-		$statsdDataFactory = $this->createMock( IBufferingStatsdDataFactory::class );
-		$statsdDataFactory->expects( $this->once() )
-			->method( 'increment' )
+		$statsFactory = $this->createMock( StatsFactory::class );
+		$statsFactory->expects( $this->once() )
+			->method( 'getCounter' )
 			->with(
-				'globalwatchlist.settings.manualchange'
+				'globalwatchlist_settings_manual_change_total'
 			);
 		$hookHandler = $this->getHookHandler( [
-			'statsdDataFactory' => $statsdDataFactory
+			'statsFactory' => $statsFactory
 		] );
 
 		$apiModule = $this->createMock( ApiOptions::class );

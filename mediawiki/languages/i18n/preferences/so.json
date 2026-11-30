@@ -3,10 +3,10 @@
 		"authors": [
 			"Abdullahi",
 			"Abshirdheere",
+			"AhmedG612",
 			"Maax",
 			"Mimursal",
-			"Yariiska",
-			"AhmedG612"
+			"Yariiska"
 		]
 	},
 	"preferences": "Dooqyada",
@@ -48,6 +48,7 @@
 	"prefs-user-downloaddata-info": "Xogta akoonkayga ee mashruucan",
 	"prefs-user-restoreprefs-label": "Dib u deji dejimaha:",
 	"prefs-user-restoreprefs-info": "Soo celi dhammaan dookhyada caadiga ah (dhammaan qaybaha)",
+	"prefs-accountsecurity": "Amniga akoonka",
 	"prefs-i18n": "Caalamiyeen",
 	"yourlanguage": "luqad:",
 	"yourgender": "Qaabkee baad doonayssaa in laguu qeeqo?",
@@ -133,6 +134,10 @@
 	"prefs-files": "Faylasha",
 	"imagemaxsize": "Xadka cabbirka sawirka ee bogagga sharaxaadda faylka:",
 	"thumbsize": "Cabirka muuqaal la yareeyay:",
+	"thumbsize-small": "Yar",
+	"thumbsize-regular": "Caadi",
+	"thumbsize-large": "Weyn",
+	"thumbsize-help": "Qaar ka mid ah isticmaalayaasha waxaa laga yaabaa inay door bidaan sawir-yaryar ka yar ama ka weyn kan caadiga ah. Cabbirka caadiga ah waa $1 pixels.",
 	"prefs-diffs": "Farqiga",
 	"tog-diffonly": "Kaladuwanaanshaha hoostooda qari qoraalka bogga",
 	"tog-norollbackdiff": "Ha muujin isbeddelka kadib marka la sameeyo dib u celin",

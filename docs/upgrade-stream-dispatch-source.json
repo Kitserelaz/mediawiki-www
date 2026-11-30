@@ -4,8 +4,8 @@
   "vendor_patches": [
     {
       "path": "mediawiki/includes/JobQueue/JobQueueRedis.php",
-      "upstream_sha256": "29f772dc793742004b38c3897db567d03e681ce55609b01d5ef572c1d39e6b0c",
-      "patched_sha256": "84f1f714f66e23ca1085c78010d00cd073991a560a35bc49c46088bd97eff012",
+      "upstream_sha256": "23cf3ab639fb9816febfc9d73456f701f8f12be301c33d61cbe6daa23dbfcaaa",
+      "patched_sha256": "affd1031e1ade365569d42f1edd2ad7cd03002d167e3f96244e733a732247607",
       "reason": "Atomic durable dispatch signals; default remains off outside farm configuration."
     }
   ]

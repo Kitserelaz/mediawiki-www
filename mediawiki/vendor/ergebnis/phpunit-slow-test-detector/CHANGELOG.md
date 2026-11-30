@@ -6,7 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## Unreleased
 
-For a full diff see [`2.24.0...main`][2.24.0...main].
+For a full diff see [`2.26.0...main`][2.26.0...main].
+
+## [`2.26.0`][2.26.0]
+
+For a full diff see [`2.25.0...2.26.0`][2.25.0...2.26.0].
+
+### Changed
+
+- Allowed installation on PHP 8.6 ([#912]), by [@localheinz]
+
+## [`2.25.0`][2.25.0]
+
+For a full diff see [`2.24.0...2.25.0`][2.24.0...2.25.0].
+
+### Added
+
+- Allowed configuring the maximum width of the slow test report via `maximum-width` parameter ([#891]), by [@localheinz]
 
 ## [`2.24.0`][2.24.0]
 
@@ -388,6 +404,7 @@ For a full diff see [`7afa59c...1.0.0`][7afa59c...1.0.0].
 [2.22.2]: https://github.com/ergebnis/phpunit-slow-test-detector/releases/tag/2.22.2
 [2.23.0]: https://github.com/ergebnis/phpunit-slow-test-detector/releases/tag/2.23.0
 [2.24.0]: https://github.com/ergebnis/phpunit-slow-test-detector/releases/tag/2.24.0
+[2.25.0]: https://github.com/ergebnis/phpunit-slow-test-detector/releases/tag/2.25.0
 
 [7afa59c...1.0.0]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/7afa59c...1.0.0
 [1.0.0...2.0.0]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/1.0.0...2.0.0
@@ -421,8 +438,11 @@ For a full diff see [`7afa59c...1.0.0`][7afa59c...1.0.0].
 [2.21.0...2.22.0]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.21.0...2.22.0
 [2.22.0...2.22.1]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.22.0...2.22.1
 [2.22.1...2.22.2]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.22.1...2.22.2
-[2.24.0...main]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.24.0...main
 [2.23.0...2.24.0]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.23.0...2.24.0
+[2.24.0...2.25.0]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.24.0...2.25.0
+[2.25.0...2.26.0]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.25.0...2.26.0
+[2.26.0]: https://github.com/ergebnis/phpunit-slow-test-detector/releases/tag/2.26.0
+[2.26.0...main]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.26.0...main
 [2.22.2...2.23.0]: https://github.com/ergebnis/phpunit-slow-test-detector/compare/2.22.2...2.23.0
 
 [#6]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/6
@@ -471,6 +491,7 @@ For a full diff see [`7afa59c...1.0.0`][7afa59c...1.0.0].
 [#357]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/357
 [#367]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/367
 [#375]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/375
+[#380]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/380
 [#390]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/390
 [#393]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/393
 [#394]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/394
@@ -489,9 +510,12 @@ For a full diff see [`7afa59c...1.0.0`][7afa59c...1.0.0].
 [#559]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/559
 [#598]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/598
 [#604]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/604
+[#621]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/621
 [#635]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/635
 [#651]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/651
 [#664]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/664
+[#675]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/675
+[#687]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/687
 [#704]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/704
 [#713]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/713
 [#754]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/754
@@ -501,6 +525,8 @@ For a full diff see [`7afa59c...1.0.0`][7afa59c...1.0.0].
 [#768]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/768
 [#773]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/773
 [#788]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/788
+[#891]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/891
+[#912]: https://github.com/ergebnis/phpunit-slow-test-detector/pull/912
 
 [@courtney-miles]: https://github.com/courtney-miles
 [@dantleech]: https://github.com/dantleech

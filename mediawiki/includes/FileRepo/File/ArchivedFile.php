@@ -423,6 +423,7 @@ class ArchivedFile {
 	 * @return string
 	 */
 	public function getMetadata() {
+		wfDeprecated( __METHOD__, '1.37' ); // since 1.47
 		$data = $this->getMetadataArray();
 		if ( !$data ) {
 			return '';
@@ -576,7 +577,7 @@ class ArchivedFile {
 			}
 		} else {
 			// phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
-			$data = @unserialize( $metadataString );
+			$data = @unserialize( $metadataString, [ 'allowed_classes' => false ] );
 			if ( !is_array( $data ) ) {
 				// Legacy error encoding
 				$data = [ '_error' => $metadataString ];

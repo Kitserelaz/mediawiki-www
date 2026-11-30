@@ -65,17 +65,17 @@ class DatabaseMySQL extends Database {
 	 *   - sslKeyPath : path to key file [default: null]
 	 *   - sslCertPath : path to certificate file [default: null]
 	 *   - sslCAFile: path to a single certificate authority PEM file [default: null]
-	 *   - sslCAPath : parth to certificate authority PEM directory [default: null]
+	 *   - sslCAPath : path to certificate authority PEM directory [default: null]
 	 *   - sslCiphers : array list of allowable ciphers [default: null]
 	 * @param array $params
 	 */
 	public function __construct( array $params ) {
-		foreach ( [ 'KeyPath', 'CertPath', 'CAFile', 'CAPath', 'Ciphers' ] as $name ) {
-			$var = "ssl{$name}";
-			if ( isset( $params[$var] ) ) {
-				$this->$var = $params[$var];
-			}
-		}
+		$this->sslKeyPath = $params['sslKeyPath'] ?? null;
+		$this->sslCertPath = $params['sslCertPath'] ?? null;
+		$this->sslCAFile = $params['sslCAFile'] ?? null;
+		$this->sslCAPath = $params['sslCAPath'] ?? null;
+		$this->sslCiphers = $params['sslCiphers'] ?? null;
+
 		$this->utf8Mode = !empty( $params['utf8Mode'] );
 		parent::__construct( $params );
 		$this->platform = new MySQLPlatform(
@@ -485,15 +485,6 @@ class DatabaseMySQL extends Database {
 		}
 
 		return parent::streamStatementEnd( $sql, $newLine );
-	}
-
-	/** @inheritDoc */
-	public function doLockIsFree( string $lockName, string $method ) {
-		$query = new Query( $this->platform->lockIsFreeSQLText( $lockName ), self::QUERY_CHANGE_LOCKS, 'SELECT' );
-		$res = $this->query( $query, $method );
-		$row = $res->fetchObject();
-
-		return ( $row->unlocked == 1 );
 	}
 
 	/** @inheritDoc */

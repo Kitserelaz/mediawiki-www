@@ -48,6 +48,7 @@
 	"discussiontools-pageframe-latestcomment-notopic": "Posljednji komentar: $2, $1",
 	"discussiontools-pagetitle-newtopic": "Započinjanje nove teme na $1",
 	"discussiontools-pagetitle-reply": "Odgovor na $1",
+	"discussiontools-permalink-button": "Kopiraj vezu",
 	"discussiontools-permalink-comment-copied": "Veza do komentara je kopirana.",
 	"discussiontools-postedit-confirmation-published": "Komentar je objavljen.",
 	"discussiontools-postedit-confirmation-topicadded": "Vaša je tema dodana.",

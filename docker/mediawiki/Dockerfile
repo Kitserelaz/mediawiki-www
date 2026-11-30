@@ -40,7 +40,7 @@ COPY --link mediawiki/sql/ ./sql/
 COPY --link mediawiki/ErrorPages/ ./ErrorPages/
 COPY --link mediawiki/docs/ ./docs/
 COPY --link mediawiki/*.php ./
-COPY --link mediawiki/composer.json mediawiki/composer.local.json mediawiki/composer.lock mediawiki/README.md mediawiki/INSTALL mediawiki/UPGRADE mediawiki/FAQ mediawiki/COPYING mediawiki/CREDITS mediawiki/HISTORY mediawiki/SECURITY mediawiki/RELEASE-NOTES-1.46 ./
+COPY --link mediawiki/composer.json mediawiki/composer.local.json mediawiki/composer.lock mediawiki/README.md mediawiki/INSTALL mediawiki/UPGRADE mediawiki/FAQ mediawiki/COPYING mediawiki/CREDITS mediawiki/HISTORY mediawiki/SECURITY mediawiki/RELEASE-NOTES-1.47 ./
 COPY --link docker/mediawiki/ /opt/farm/
 COPY --link docker/mediawiki/custom-domain-fpm.conf /usr/local/etc/php-fpm.d/
 COPY --link docker/mediawiki/private.php ./PrivateSettings.php

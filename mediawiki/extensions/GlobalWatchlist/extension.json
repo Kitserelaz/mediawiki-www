@@ -14,7 +14,7 @@
 		"GlobalWatchlist": {
 			"class": "MediaWiki\\Extension\\GlobalWatchlist\\SpecialGlobalWatchlist",
 			"services": [
-				"StatsdDataFactory"
+				"StatsFactory"
 			]
 		},
 		"GlobalWatchlistSettings": {
@@ -32,7 +32,7 @@
 			"class": "MediaWiki\\Extension\\GlobalWatchlist\\GlobalWatchlistHooks",
 			"services": [
 				"SpecialPageFactory",
-				"StatsdDataFactory"
+				"StatsFactory"
 			]
 		},
 		"GlobalWatchlistGuidedTourHooks": {

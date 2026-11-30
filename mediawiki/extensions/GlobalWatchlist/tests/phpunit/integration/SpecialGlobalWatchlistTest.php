@@ -9,7 +9,7 @@ use MediaWiki\Output\OutputPage;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\User\User;
 use MediaWikiIntegrationTestCase;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
+use Wikimedia\Stats\StatsFactory;
 use Wikimedia\TestingAccessWrapper;
 
 /**
@@ -19,9 +19,9 @@ use Wikimedia\TestingAccessWrapper;
 class SpecialGlobalWatchlistTest extends MediaWikiIntegrationTestCase {
 
 	public function testUserNotLoggedIn() {
-		$statsdDataFactory = $this->createMock( IBufferingStatsdDataFactory::class );
+		$statsFactory = $this->createMock( StatsFactory::class );
 
-		$specialPage = new SpecialGlobalWatchlist( $statsdDataFactory );
+		$specialPage = new SpecialGlobalWatchlist( $statsFactory );
 
 		$testContext = new DerivativeContext( $specialPage->getContext() );
 
@@ -41,12 +41,12 @@ class SpecialGlobalWatchlistTest extends MediaWikiIntegrationTestCase {
 			'GlobalWatchlistDevMode' => true,
 		] );
 
-		$statsdDataFactory = $this->createMock( IBufferingStatsdDataFactory::class );
-		$statsdDataFactory->expects( $this->once() )
-			->method( 'increment' )
-			->with( 'globalwatchlist.load_special_page' );
+		$statsFactory = $this->createMock( StatsFactory::class );
+		$statsFactory->expects( $this->once() )
+			->method( 'getCounter' )
+			->with( 'globalwatchlist_load_special_page_total' );
 
-		$specialPage = new SpecialGlobalWatchlist( $statsdDataFactory );
+		$specialPage = new SpecialGlobalWatchlist( $statsFactory );
 
 		$testContext = new DerivativeContext( $specialPage->getContext() );
 
@@ -79,9 +79,9 @@ class SpecialGlobalWatchlistTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testInfo() {
-		$statsdDataFactory = $this->createMock( IBufferingStatsdDataFactory::class );
+		$statsFactory = $this->createMock( StatsFactory::class );
 
-		$specialPage = new SpecialGlobalWatchlist( $statsdDataFactory );
+		$specialPage = new SpecialGlobalWatchlist( $statsFactory );
 
 		$testContext = new DerivativeContext( $specialPage->getContext() );
 

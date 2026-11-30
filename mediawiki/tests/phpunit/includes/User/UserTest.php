@@ -13,6 +13,7 @@ use MediaWiki\Request\WebRequest;
 use MediaWiki\Tests\Unit\DummyServicesTrait;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
+use MediaWiki\User\ActorStore;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\Utils\MWTimestamp;
@@ -625,6 +626,20 @@ class UserTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
+	public function testLoadByNameUsesActorStore() {
+		$testUser = $this->getTestUser()->getUser();
+		$actorStore = $this->createMock( ActorStore::class );
+		$actorStore->expects( $this->once() )
+			->method( 'getUserIdentityByName' )
+			->with( $testUser->getName(), $this->anything() )
+			->willReturn( new UserIdentityValue( $testUser->getId(), $testUser->getName() ) );
+		$this->setService( 'ActorStore', $actorStore );
+
+		$user = $this->getServiceContainer()->getUserFactory()->newFromName( $testUser->getName() );
+		$this->assertNotNull( $user );
+		$this->assertSame( $testUser->getId(), $user->getId() );
+	}
+
 	public function testActorId() {
 		$this->filterDeprecated( '/Passing a parameter to getActorId\(\) is deprecated/', '1.36' );
 
@@ -897,7 +912,6 @@ class UserTest extends MediaWikiIntegrationTestCase {
 		$this->hideDeprecated( User::class . '::isBlockedFrom' );
 		// First, check the user isn't blocked
 		$user = $this->getMutableTestUser()->getUser();
-		$ut = Title::makeTitle( NS_USER_TALK, $user->getName() );
 		$this->assertNull( $user->getBlock( false ) );
 		$this->assertFalse( $user->isHidden() );
 
@@ -1223,7 +1237,7 @@ class UserTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame(
 			'DannyS712',
 			$user->getName(),
-			'Santiy check: Users created using ::newFromName should return the name used'
+			'Sanity check: Users created using ::newFromName should return the name used'
 		);
 
 		$user->setName( 'FooBarBaz' );

@@ -8,8 +8,8 @@
 			"MRidhaAJ",
 			"Mohammdaon",
 			"SaldırganSincap",
-			"محمد أحمد عبد الفتاح",
-			"أبو هشام"
+			"أبو هشام",
+			"محمد أحمد عبد الفتاح"
 		]
 	},
 	"pagecategories": "{{PLURAL:$1|صنف|صنوف}}",
@@ -302,7 +302,6 @@
 	"userlogin-yourpassword-ph": "إكتب باسوردك",
 	"createacct-yourpassword-ph": "إكتب باسورد",
 	"yourpasswordagain": "اكتب الباسورد مره ثانيه:",
-	"createacct-useuniquepass": "ننصحك تستخدم باسورد فريد ما تستخدمه على أي موقع شبكي ثاني.",
 	"createacct-yourpasswordagain": "أكد الباسورد",
 	"createacct-yourpasswordagain-ph": "إكتب الباسورد مرة ثانية",
 	"userlogin-remembermypassword": "خليني مسجل دخول",
@@ -338,7 +337,6 @@
 	"createacct-loggedin-continue-as": "كمل بـ{{GENDER:$1|$1}}",
 	"createacct-loggedin-heading": "سوي حساب ثاني",
 	"createacct-emailrequired": "عنوان الايميل",
-	"createacct-emailoptional": "الإيميل (إختياري)",
 	"createacct-email-ph": "إكتب الإيميل مالك",
 	"createacct-another-email-ph": "إكتب عنوان الإيميل",
 	"createaccountmail": "استخدم باسورد عشوائي مؤقت ودزها إلى عنوان الايميل المحدد جوا",
@@ -352,10 +350,6 @@
 	"createacct-another-submit": "سوي حساب",
 	"createacct-continue-submit": "كمل سوي الحساب",
 	"createacct-another-continue-submit": "كمل سوي حساب",
-	"createacct-benefit-heading": "{{SITENAME}} موقع ساهم بيه ناس مثلك.",
-	"createacct-benefit-text1": "$2 {{PLURAL:$1|تعديل|تعديلات}}",
-	"createacct-benefit-text2": "$2 {{PLURAL:$1|مقاله|مقالات}}",
-	"createacct-benefit-text3": "$2 اخير {{PLURAL:$1|مساهم|مساهمين}}",
 	"badretype": "الباسوردات اللي كتبتها ما تتطابق.",
 	"usernameinprogress": "عملية إنشاء حساب لاسم المستخدم هاذ جاي تصير. اوكف شويه.",
 	"userexists": "اسم المستخدم اللي كتبته مستعمل.\nرجاءا اختار اسم مختلف.",

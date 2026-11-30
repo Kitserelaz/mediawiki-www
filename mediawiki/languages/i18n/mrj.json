@@ -1,14 +1,14 @@
 {
 	"@metadata": {
 		"authors": [
+			"1233qwer1234qwer4",
 			"Amdf",
 			"Andrijko Z.",
 			"Angelika",
 			"Matma Rex",
 			"Nadezhda",
 			"SaldırganSincap",
-			"아라",
-			"1233qwer1234qwer4"
+			"아라"
 		]
 	},
 	"pagecategories": "{{PLURAL:$1|1=Категори|Категоривлӓ}}",
@@ -296,7 +296,6 @@
 	"userlogin-yourpassword-ph": "Ӹшке паролетӹм сирӹ",
 	"createacct-yourpassword-ph": "Ӹшке паролетӹм сирӹ",
 	"yourpasswordagain": "Парольым эче ик гӓнӓ сирӹ:",
-	"createacct-useuniquepass": "Вес сайтвлӓштӹ кычылтдымы ӹшке статян парольым кычылташ ядына.",
 	"createacct-yourpasswordagain": "Парольым пингӹдемдӹ",
 	"createacct-yourpasswordagain-ph": "Парольым эче ик гӓнӓ сирӹ",
 	"userlogin-remembermypassword": "Системӹштӹ кодаш",
@@ -326,7 +325,6 @@
 	"userlogin-reauth": "Тӹнь {{GENDER:$1|$1}} ылметӹм пингӹдемдӓш манын, системӹш угӹц пырышашлык ылат.",
 	"userlogin-createanother": "Вес аккаунтым ӹштӓш",
 	"createacct-emailrequired": "Электронный почтын адресшӹ",
-	"createacct-emailoptional": "Электронный почтын адресшӹ (когонжок керӓл агыл)",
 	"createacct-email-ph": "Ӹшкӹметӹн электронный почта адресетӹм сирӹ",
 	"createacct-another-email-ph": "Электронный почтын адресшӹм сирӹ",
 	"createaccountmail": "Жеплӓн ӹштӹмӹ, иктӓ-махань парольым кычылт дӓ тӹдӹм анжыктымы электронный почтын адресӹш колты.",
@@ -340,10 +338,6 @@
 	"createacct-another-submit": "Аккаунтым ӹштӓш",
 	"createacct-continue-submit": "Аккаунтым пакыла ӹштӓш",
 	"createacct-another-continue-submit": "Аккаунтым пакыла ӹштӓш",
-	"createacct-benefit-heading": "{{SITENAME}} сайтым тӹнь ганет эдемвлӓ ӹштенӹт.",
-	"createacct-benefit-text1": "$2 {{PLURAL:$1|тӧрлӓтӹмӓш|тӧрлатӹмӓшвлӓ}}",
-	"createacct-benefit-text2": "$2 {{PLURAL:$1|страницӓ|страницӓвлӓ}}",
-	"createacct-benefit-text3": "$2 лешӓнгшӹ {{PLURAL:$1|ушнышы|ушнышывлӓ}}",
 	"badretype": "Сирӹмӹ парольвлӓ икань агылеп.",
 	"usernameinprogress": "Ти пользовательӹн лӹмжӹлӓн аккаунт уже ӹштӓлтеш.\nПожалуйста, вычал.",
 	"userexists": "Сирӹмӹ пользовательӹн лӹмжӹ уже кычылталтеш.\nПожалуйста, вес лӹмӹм айыры.",
@@ -1304,8 +1298,6 @@
 	"lockmanager-fail-acquirelock": "«$1» корнылан питӹрӹмӓшӹм нӓлӓш ӹш ли.",
 	"lockmanager-fail-openlock": "«$1» корнылан питӹрӹмӓшӹн файлжым пачаш ӹш ли. Тӹньӹн вӓрӓнгдӹмӓш каталогетӹм тӧр шагалтымы дӓ тӹньӹн веб-серверетӹн ти каталогыш сирӓш праважы улы манын, ӹнянӹ. Ситӓртӹш информацим https://www.mediawiki.org/wiki/Special:MyLanguage/Manual:$wgUploadDirectory анжы.",
 	"lockmanager-fail-releaselock": "«$1» корнылан питӹрӹмӓшӹм карангдаш ӹш ли.",
-	"lockmanager-fail-db-bucket": "$1 кӹдежӹштӹ ситӹшӹ чотан питӹрӹмӓшӹн данныйвлӓн базыжы доно кӹлдӓлтӓш ӹш ли.",
-	"lockmanager-fail-db-release": "$1 данныйвлӓн базы гӹц питӹрӹмӓшӹм карангдаш ӹш ли.",
 	"lockmanager-fail-svr-acquire": "$1 серверӹштӹ питӹрӹмӓшвлӓм нӓлӓш ӹш ли.",
 	"lockmanager-fail-svr-release": "$1 серверӹм питӹрӹмӓш гӹц лыкташ ӹш ли.",
 	"lockmanager-fail-conflict": "Питӹрӹмӓшӹм нӓлӓш ӹш ли. Тӓгӱ эче тамам-ӓнят ти файл доно ӹштӓ.",
@@ -2907,7 +2899,6 @@
 	"tags-apply-not-allowed-one": "«$1» пӓлӹм кид доно кычылташ ак ли.",
 	"tags-apply-not-allowed-multi": "Техень {{PLURAL:$2|пӓлӹм|пӓлӹвлӓм}} кид доно кычылташ ак ли: $1",
 	"tags-update-no-permission": "Тӹньӹн пасна версивлӓ ӓли журналын сирӹмӓшвлӓжӹ гӹц вашталтмашвлӓн тегвлӓштӹм уштараш ӓли карангдаш праваэт уке.",
-	"tags-update-blocked": "{{GENDER:$1|Тӹнь}}, питӹрӹмӓштӹ ылмет годым, вашталтмашвлӓн тегвлӓштӹм уштарен ӓли карангден ат керд.",
 	"tags-update-add-not-allowed-one": "«$1» пӓлӹм кид доно уштараш ак ли.",
 	"tags-update-add-not-allowed-multi": "Техень {{PLURAL:$2|пӓлӹм|пӓлӹвлӓм}} кид доно уштараш ак ли: $1",
 	"tags-update-remove-not-allowed-one": "«$1» пӓлӹм карангдаш ак ли.",
@@ -3534,10 +3525,5 @@
 	"renameuser-move-log": "\"[[User:$1|$1]]\" {{GENDER:$2|пользовательӹм}} \"[[User:$2|$2]]\" семӹнь лӹмдӹмӹ годым страницӓм тӧрӧк вес семӹнь лӹмдӹмӹ",
 	"renameuser-renamed-notice": "Ти пользовательӹн лӹмжӹм вашталтымы.\nӰлнӹ ынгылдарымаш семӹнь лӹмӹм вашталтымы журналым анжыктымы.",
 	"log-unknown-action": "[[$1]] страницӓштӹ «$2» пӓлӹдӹмӹ действим ӹштӹмӹ",
-	"createacct-benefit-heading-temp-user": "{{SITENAME}} проектӹш вкладым пиштӹметлӓн тау.\nМолы функцим кычылт кердӓш манын, аккаунтым ӹштӹ.",
-	"createacct-benefit-subheading-temp-user": "{{SITENAME}} сайтым тӹнь ганет эдемвлӓ ӹштенӹт. Аккаунт палшымы доно тӹнь соок ылшы, лӱдӹкшӹ агыл идентификациӓн лин кердӓт, техень функцивлӓм кычылт кердӓт:",
-	"benefit-1-description": "Тӹлӓт келшӹшӹ страницӓвлӓм тӹшлӓш правам пушы тӹшлӹмӓш спискӹвлӓ.",
-	"benefit-2-description": "Тӹньӹн проектӹш пыртымы соок ылшы вкладвлӓэтӹн спискӹштӹ.",
-	"benefit-3-description": "Тӹньӹн ӹшке опытетӹм йӧнештӓрӓш правам пушы настройкывлӓ.",
 	"temp-user-unable-to-acquire": "Жеплӓн ӹштӹмӹ аккаунтлан пользовательӹн лӹмжӹм нӓлӓш ӹш ли. \nПожалуйста, эче ик гӓнӓ цацен анжы."
 }

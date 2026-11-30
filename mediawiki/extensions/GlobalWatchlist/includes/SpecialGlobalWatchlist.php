@@ -28,7 +28,7 @@ namespace MediaWiki\Extension\GlobalWatchlist;
 
 use MediaWiki\Html\Html;
 use MediaWiki\SpecialPage\SpecialPage;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * @ingroup SpecialPage
@@ -37,7 +37,7 @@ use Wikimedia\Stats\IBufferingStatsdDataFactory;
 class SpecialGlobalWatchlist extends SpecialPage {
 
 	public function __construct(
-		private readonly IBufferingStatsdDataFactory $statsdDataFactory,
+		private readonly StatsFactory $statsFactory,
 	) {
 		parent::__construct( 'GlobalWatchlist' );
 	}
@@ -76,7 +76,7 @@ class SpecialGlobalWatchlist extends SpecialPage {
 		);
 		$out->addHTML( $message );
 
-		$this->statsdDataFactory->increment( 'globalwatchlist.load_special_page' );
+		$this->statsFactory->getCounter( 'globalwatchlist_load_special_page_total' )->increment();
 	}
 
 	protected function getGroupName(): string {

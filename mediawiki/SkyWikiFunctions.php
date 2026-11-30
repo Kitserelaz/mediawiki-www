@@ -75,7 +75,7 @@ class MirahezeFunctions {
 
 	public const MEDIAWIKI_VERSIONS = [
 		'alpha' => '1.46',
-		'beta' => '1.46',
+		'beta' => '1.47',
 		'stable' => '1.46',
 	];
 

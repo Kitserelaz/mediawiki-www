@@ -5,7 +5,7 @@ namespace MediaWiki\Extension\CFCachePurge;
 use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
 use OOUI\ButtonInputWidget;
-use SpecialPage;
+use MediaWiki\SpecialPage\SpecialPage;
 
 class SpecialCFCachePurge extends SpecialPage {
 
@@ -13,7 +13,11 @@ class SpecialCFCachePurge extends SpecialPage {
     private const RATE_LIMIT_MAX_PURGES = 3;
 
     public function __construct() {
-        parent::__construct( 'CFCachePurge', 'cloudflarepurge' );
+        parent::__construct( 'CFCachePurge' );
+    }
+
+    public function getRestriction(): string {
+        return 'cloudflarepurge';
     }
 
     public function execute( $subPage ) {
@@ -89,10 +93,9 @@ class SpecialCFCachePurge extends SpecialPage {
             throw new \ErrorPageError( 'sessionfailure-title', 'sessionfailure' );
         }
 
-        $zoneId = $this->getConfig()->get( 'CFCachePurgeZoneId' );
-        $apiToken = $this->getConfig()->get( 'CFCachePurgeApiToken' );
+        $purger = CachePurger::fromConfig( $this->getConfig() );
 
-        if ( !$zoneId || !$apiToken ) {
+        if ( $purger === null ) {
             $out->addHTML(
                 Html::element(
                     'div',
@@ -130,7 +133,7 @@ class SpecialCFCachePurge extends SpecialPage {
             return;
         }
 
-        $result = $this->purgeHost( $zoneId, $apiToken );
+        $result = $this->purgeHost( $purger );
 
         if ( $result['ok'] ) {
             $this->recordPurge();
@@ -168,10 +171,7 @@ class SpecialCFCachePurge extends SpecialPage {
         }
     }
 
-    private function purgeHost( string $zoneId, string $apiToken ): array {
-        $httpRequestFactory = MediaWikiServices::getInstance()->getHttpRequestFactory();
-        $client = $httpRequestFactory->createGuzzleClient();
-
+    private function purgeHost( CachePurger $purger ): array {
         $host = parse_url( $this->getConfig()->get( 'Server' ), PHP_URL_HOST );
         if ( !$host ) {
             $host = $this->getRequest()->getHeader( 'Host' );
@@ -187,41 +187,8 @@ class SpecialCFCachePurge extends SpecialPage {
             ];
         }
 
-        $url = "https://api.cloudflare.com/client/v4/zones/{$zoneId}/purge_cache";
-
         try {
-            $response = $client->request( 'POST', $url, [
-                'headers' => [
-                    'Authorization' => 'Bearer ' . trim( $apiToken ),
-                    'Accept' => 'application/json',
-                ],
-                'json' => [
-                    'hosts' => [ $host ]
-                ],
-                'timeout' => 15,
-                'http_errors' => false,
-            ] );
-
-            $body = (string)$response->getBody();
-            $data = json_decode( $body, true );
-
-            if ( $response->getStatusCode() !== 200 ) {
-                return [
-                    'ok' => false,
-                    'error' => $this->msg(
-                        'cfcachepurge-http-error',
-                        $response->getStatusCode(),
-                        $body
-                    )->text(),
-                ];
-            }
-
-            if ( !is_array( $data ) || empty( $data['success'] ) ) {
-                return [
-                    'ok' => false,
-                    'error' => $body ?: $this->msg( 'cfcachepurge-unknown-api-error' )->text(),
-                ];
-            }
+            $purger->purgeHost( $host );
 
             return [
                 'ok' => true,

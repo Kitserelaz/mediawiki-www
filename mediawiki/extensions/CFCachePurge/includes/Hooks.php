@@ -2,7 +2,8 @@
 
 namespace MediaWiki\Extension\CFCachePurge;
 
-use DeferredUpdates;
+use MediaWiki\Config\Config;
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
 
@@ -35,6 +36,25 @@ final class Hooks {
 		return true;
 	}
 
+	public static function onLocalFilePurgeThumbnails( $file, $archiveName, $urls ): void {
+		$services = MediaWikiServices::getInstance();
+		$config = $services->getMainConfig();
+		if ( !$config->get( 'UseCdn' ) || CachePurger::fromConfig( $config ) === null ) {
+			return;
+		}
+
+		$purgeUrls = [];
+		foreach ( $urls as $url ) {
+			$purgeUrls[] = $services->getUrlUtils()->expand( $url, PROTO_CANONICAL );
+		}
+		if ( $archiveName === false ) {
+			$purgeUrls[] = $file->getCanonicalUrl();
+			$purgeUrls[] = $file->getTitle()->getFullURL();
+		}
+
+		self::queueUrls( $config, $purgeUrls );
+	}
+
 	private static function queue( ?Title $title ): void {
 		if ( !$title instanceof Title || !$title->canExist() ) {
 			return;
@@ -64,7 +84,10 @@ final class Hooks {
 			return;
 		}
 
-		$urls = [ $title->getFullURL() ];
+		self::queueUrls( $config, [ $title->getFullURL() ] );
+	}
+
+	private static function queueUrls( Config $config, array $urls ): void {
 		DeferredUpdates::addCallableUpdate( static function () use ( $config, $urls ): void {
 			$purger = CachePurger::fromConfig( $config );
 			if ( $purger === null ) {

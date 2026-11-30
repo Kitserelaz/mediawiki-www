@@ -141,6 +141,8 @@ function farmRuntime(): void {
     if (farmEnv('MW_NOTIFICATIONS', '0') !== '1') { $wgDiscordIncomingWebhookUrl = ''; }
     if (farmEnv('MW_CACHE_PURGE', '0') !== '1') {
         $wgCFCachePurgeApiToken = '';
+    } elseif (farmEnv('MW_FARM_RUNTIME', '') === 'native-beta') {
+        $GLOBALS['wgCFCachePurgeSocket'] = '/run/wiki-beta-cache-purge.sock';
     } else {
         // Prefer cloudflare_token from the farm secrets; otherwise use the zone-scoped
         // Cloudflare SaaS credential that also serves custom hostnames. That token must

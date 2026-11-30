@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import secrets
 import shutil
 import subprocess
@@ -188,7 +189,8 @@ $wgPingback = false;
         MW_PHP_CLI='/usr/bin/php8.5', MW_UPLOAD_ROOT=DATA / 'uploads',
         MW_DUMP_DIRECTORY=DATA / 'dumps', MW_HEARTBEAT_DIRECTORY=DATA / 'runtime',
         MW_FPM_SOCKET='/run/wiki-beta-php/wiki.sock', MW_LEGACY_BRANDING=0,
-        MW_S3_ENABLED=0, MW_EMAIL_ENABLED=0, MW_CACHE_PURGE=0, MW_ANALYTICS=0,
+        MW_S3_ENABLED=0, MW_EMAIL_ENABLED=0,
+        MW_CACHE_PURGE=int((CONFIG / 'cache-purge.env').is_file()), MW_ANALYTICS=0,
         MW_NOTIFICATIONS=0, MW_CUSTOM_DOMAINS_ROUTING=0, MW_NUMERIC_WIKI_IDS=0,
         MW_CREATION_EVENTS_BIND='127.0.0.1', MW_CREATION_EVENTS_PORT=8191,
         MW_CREATION_PROBE_URL='http://127.0.0.1:8183/wiki-creation/probe',
@@ -368,12 +370,45 @@ def edge():
                    lambda: run('systemctl', 'reload', 'cloudwiki-caddy'))
 
 
+def enable_cache_purge():
+    farm_env = CONFIG / 'farm.env'
+    original = farm_env.read_text()
+    if not all(setting in original.splitlines() for setting in (
+        'MW_FARM_RUNTIME=native-beta', 'MW_DB_PORT=3507',
+    )):
+        raise RuntimeError('Expected the isolated beta farm')
+    stable_env = Path('/etc/cloudwiki/production.env').read_text()
+    zone = re.search(r'^MW_CLOUDFLARE_SAAS_ZONE_ID="?([a-f0-9]{32})"?$', stable_env, re.M)
+    token = Path('/etc/cloudwiki/secrets/cloudflare-saas-token')
+    if zone is None or not token.is_file():
+        raise RuntimeError('Cloudflare zone and existing purge credential are required')
+    enabled, changes = re.subn(r'^MW_CACHE_PURGE=[01]$', 'MW_CACHE_PURGE=1', original, flags=re.M)
+    if changes != 1:
+        raise RuntimeError('Expected one beta cache purge setting')
+    write(CONFIG / 'cache-purge.env', f'CLOUDFLARE_ZONE={zone[1]}\n', 0o600)
+    for unit in ('wiki-beta-cache-purge.socket', 'wiki-beta-cache-purge@.service'):
+        write(UNITS / unit, (SOURCE / 'deploy/native' / unit).read_bytes())
+    run('systemctl', 'daemon-reload')
+    run('systemctl', 'enable', '--now', 'wiki-beta-cache-purge.socket')
+    services = ['wiki-beta-' + role for role in ('php', 'worker', 'provisioner', 'jobchron', 'scheduler')]
+    try:
+        write(farm_env, enabled, 0o600)
+        run('systemctl', 'restart', *services)
+    except Exception:
+        write(farm_env, original, 0o600)
+        run('systemctl', 'restart', *services)
+        if enabled != original:
+            run('systemctl', 'disable', '--now', 'wiki-beta-cache-purge.socket')
+            (CONFIG / 'cache-purge.env').unlink(missing_ok=True)
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('install', 'edge'))
+    parser.add_argument('action', choices=('install', 'edge', 'cache-purge'))
     if os.geteuid() != 0:
         raise SystemExit('Run as root')
-    {'install': install, 'edge': edge}[parser.parse_args().action]()
+    {'install': install, 'edge': edge, 'cache-purge': enable_cache_purge}[parser.parse_args().action]()
 
 
 if __name__ == '__main__':

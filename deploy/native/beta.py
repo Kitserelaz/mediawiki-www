@@ -179,6 +179,12 @@ $wgUseQuickInstantCommons = false;
 $wgForeignFileRepos = [];
 $wgPingback = false;
 ''')
+    farm_env = CONFIG / 'farm.env'
+    prior_settings = set(farm_env.read_text().splitlines()) if farm_env.is_file() else set()
+    s3_enabled = 'MW_S3_ENABLED=1' in prior_settings
+    s3_settings = dict(MW_S3_BUCKET='cloudwiki01', MW_S3_REGION='us-east-2', MW_S3_PREFIX='beta')
+    if s3_enabled and not all(f'{key}={value}' in prior_settings for key, value in s3_settings.items()):
+        raise RuntimeError('Expected the isolated Beta S3 destination')
     env = dict(
         MW_FARM_RUNTIME='native-beta', MW_ENV='production', MW_DOMAIN=DOMAIN, MW_REALM='default',
         MW_WIKI_HOST_SUFFIX=SUFFIX,
@@ -189,13 +195,15 @@ $wgPingback = false;
         MW_PHP_CLI='/usr/bin/php8.5', MW_UPLOAD_ROOT=DATA / 'uploads',
         MW_DUMP_DIRECTORY=DATA / 'dumps', MW_HEARTBEAT_DIRECTORY=DATA / 'runtime',
         MW_FPM_SOCKET='/run/wiki-beta-php/wiki.sock', MW_LEGACY_BRANDING=0,
-        MW_S3_ENABLED=0, MW_EMAIL_ENABLED=0,
+        MW_S3_ENABLED=int(s3_enabled), MW_EMAIL_ENABLED=0,
         MW_CACHE_PURGE=int((CONFIG / 'cache-purge.env').is_file()), MW_ANALYTICS=0,
         MW_NOTIFICATIONS=0, MW_CUSTOM_DOMAINS_ROUTING=0, MW_NUMERIC_WIKI_IDS=0,
         MW_CREATION_EVENTS_BIND='127.0.0.1', MW_CREATION_EVENTS_PORT=8191,
         MW_CREATION_PROBE_URL='http://127.0.0.1:8183/wiki-creation/probe',
     )
-    write(CONFIG / 'farm.env', ''.join(f'{k}={v}\n' for k, v in env.items()), 0o600)
+    if s3_enabled:
+        env.update(s3_settings)
+    write(farm_env, ''.join(f'{k}={v}\n' for k, v in env.items()), 0o600)
     write(CONFIG / 'mysql.cnf', f'''[mysqld]
 bind-address=127.0.0.1
 port=3507

@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Test\Integration\Services;
 
@@ -10,6 +11,7 @@ use MediaWiki\Extension\GlobalBlocking\Services\GlobalBlockingLinkBuilder;
 use MediaWiki\Extension\GlobalBlocking\Services\GlobalBlockLookup;
 use MediaWiki\Linker\LinkTarget;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Site\HashSiteStore;
 use MediaWiki\Site\MediaWikiSite;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
@@ -34,14 +36,13 @@ class GlobalBlockingLinkBuilderTest extends MediaWikiIntegrationTestCase {
 		// We don't want to test specifically the CentralAuth implementation of the CentralIdLookup. As such, force it
 		// to be the local provider.
 		$this->overrideConfigValue( 'CentralIdLookupProvider', 'local' );
+
 		// Add the current site to the SiteStore so that we can get a URL for the site.
-		$sitesTable = $this->getServiceContainer()->getSiteStore();
 		$site = new MediaWikiSite();
 		$site->setGlobalId( 'enwiki' );
-		// We need to set a page path, otherwise this is not considered a valid site. Use enwiki's path as a mock value.
-		$site->setPath( MediaWikiSite::PATH_PAGE, "https://en.wikipedia.org/wiki/$1" );
+		$site->setPath( MediaWikiSite::PATH_PAGE, 'https://en.wikipedia.org/wiki/$1' );
 		$site->setPath( MediaWikiSite::PATH_FILE, "https://en.wikipedia.org/w/$1" );
-		$sitesTable->saveSite( $site );
+		$this->setService( 'SiteLookup', new HashSiteStore( [ $site ] ) );
 	}
 
 	/** @dataProvider provideMaybeLinkUserpage */
@@ -109,7 +110,7 @@ class GlobalBlockingLinkBuilderTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	public function testBuildSubtitleLinksWithGlobalBlockWhitelistRight() {
+	public function testBuildSubtitleLinksWithGlobalBlockLocalStatusRight() {
 		// Call the method under test
 		$globalBlockingLinkBuilder = GlobalBlockingServices::wrap( $this->getServiceContainer() )
 			->getGlobalBlockingLinkBuilder();
@@ -141,7 +142,7 @@ class GlobalBlockingLinkBuilderTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	public function testBuildSubtitleLinksWithGlobalBlockAndGlobalBlockWhitelistRights() {
+	public function testBuildSubtitleLinksWithGlobalBlockAndGlobalBlockLocalStatusRights() {
 		// Call the method under test
 		$globalBlockingLinkBuilder = GlobalBlockingServices::wrap( $this->getServiceContainer() )
 			->getGlobalBlockingLinkBuilder();
@@ -222,13 +223,13 @@ class GlobalBlockingLinkBuilderTest extends MediaWikiIntegrationTestCase {
 		// Perform assertions to verify that the expected action links are present in the returned HTML
 		if ( $shouldDisplayLocalDisableActionLink ) {
 			$this->assertStringContainsString(
-				'(globalblocking-list-whitelist)',
+				'(globalblocking-list-local-status)',
 				$actualActionLinks,
 				'Expected ::getActionLinks to return a link to Special:GlobalBlockStatus'
 			);
 		} else {
 			$this->assertStringNotContainsString(
-				'(globalblocking-list-whitelist)',
+				'(globalblocking-list-local-status)',
 				$actualActionLinks,
 				'Expected ::getActionLinks to not have a link to Special:GlobalBlockStatus'
 			);
@@ -280,7 +281,7 @@ class GlobalBlockingLinkBuilderTest extends MediaWikiIntegrationTestCase {
 		);
 		// Perform assertions to verify that the expected action links are present in the returned HTML
 		$this->assertStringNotContainsString(
-			'(globalblocking-list-whitelist)',
+			'(globalblocking-list-local-status)',
 			$actualActionLinks,
 			'Expected ::getActionLinks to not return a link to Special:GlobalBlockStatus as the authority ' .
 			'not have the right to use that special page.'
@@ -421,7 +422,7 @@ class GlobalBlockingLinkBuilderTest extends MediaWikiIntegrationTestCase {
 		$globalBlockingServices = GlobalBlockingServices::wrap( $this->getServiceContainer() );
 		$globallyBlockedTestUser = $this->getMutableTestUser()->getUserIdentity();
 		$globalBlockStatus = $globalBlockingServices->getGlobalBlockManager()->block(
-			$globallyBlockedTestUser, 'test', 'indefinite', $this->getTestUser( [ 'steward' ] )->getUser()
+			$globallyBlockedTestUser->getName(), 'test', 'indefinite', $this->getTestUser( [ 'steward' ] )->getUser()
 		);
 		$this->assertStatusGood( $globalBlockStatus );
 		self::$testGloballyBlockedUserGlobalBlockId = $globalBlockStatus->getValue()['id'];

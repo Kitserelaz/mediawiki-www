@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Test\Integration;
 
@@ -72,7 +73,7 @@ class CentralAuthHooksTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'globalblocking-centralauth-admin-info-globalblock', $attribs['globalblock']['label'] );
 		if ( $shouldBeBlocked ) {
 			$this->assertStringContainsString( 'centralauth-admin-yes', $attribs['globalblock']['data'] );
-			$this->assertStringContainsString( 'globalblocking-list-whitelist', $attribs['globalblock']['data'] );
+			$this->assertStringContainsString( 'globalblocking-list-local-status', $attribs['globalblock']['data'] );
 		} else {
 			$this->assertStringContainsString( 'centralauth-admin-no', $attribs['globalblock']['data'] );
 			$this->assertStringContainsString( 'globalblocking-list-block', $attribs['globalblock']['data'] );
@@ -95,7 +96,8 @@ class CentralAuthHooksTest extends MediaWikiIntegrationTestCase {
 		$testGloballyBlockedUser = $this->getMutableTestUser()->getUserIdentity();
 		$testUnblockedUser = $this->getTestUser()->getUserIdentity();
 		$this->assertStatusGood( $globalBlockManager->block(
-			$testGloballyBlockedUser, 'Test reason3', '3 days', $this->getTestUser( [ 'steward' ] )->getUser()
+			$testGloballyBlockedUser->getName(), 'Test reason3', '3 days',
+			$this->getTestUser( [ 'steward' ] )->getUser()
 		) );
 		self::$testGloballyBlockedUser = $testGloballyBlockedUser;
 		self::$testUnblockedUser = $testUnblockedUser;

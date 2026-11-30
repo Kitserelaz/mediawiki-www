@@ -1,7 +1,10 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Services;
 
+use MediaWiki\Extension\GlobalBlocking\Hooks\HookRunner;
+use MediaWiki\HookContainer\HookContainer;
 use MediaWiki\Linker\LinkTarget;
 use MediaWiki\Logging\ManualLogEntry;
 use MediaWiki\Title\Title;
@@ -12,13 +15,17 @@ use Wikimedia\Rdbms\IConnectionProvider;
 
 class GlobalBlockLocalStatusManager {
 
+	private readonly HookRunner $hookRunner;
+
 	public function __construct(
 		private readonly GlobalBlockLocalStatusLookup $globalBlockLocalStatusLookup,
 		private readonly GlobalBlockLookup $globalBlockLookup,
 		private readonly GlobalBlockingBlockPurger $globalBlockingBlockPurger,
 		private readonly GlobalBlockingConnectionProvider $globalBlockingConnectionProvider,
 		private readonly IConnectionProvider $localDbProvider,
+		HookContainer $hookContainer,
 	) {
+		$this->hookRunner = new HookRunner( $hookContainer );
 	}
 
 	/**
@@ -59,10 +66,10 @@ class GlobalBlockLocalStatusManager {
 		}
 
 		// Assert that the block is not already locally disabled.
-		$localWhitelistInfo = $this->globalBlockLocalStatusLookup
+		$localStatusInfo = $this->globalBlockLocalStatusLookup
 			->getLocalStatusInfo( $globalBlockId, $wikiId );
-		if ( $localWhitelistInfo !== false ) {
-			return StatusValue::newFatal( 'globalblocking-whitelist-nochange', $target );
+		if ( $localStatusInfo !== false ) {
+			return StatusValue::newFatal( 'globalblocking-local-status-nochange', $target );
 		}
 
 		// Find the expiry of the block. This is important so that we can store it in the
@@ -87,6 +94,7 @@ class GlobalBlockLocalStatusManager {
 			->execute();
 
 		$this->addLogEntry( 'whitelist', $target, $reason, $performer );
+		$this->runLocalStatusChangeHook( $globalBlockId, true, $wikiId );
 		return StatusValue::newGood( [ 'id' => $globalBlockId ] );
 	}
 
@@ -109,10 +117,10 @@ class GlobalBlockLocalStatusManager {
 		}
 
 		// Assert that the block is locally disabled.
-		$localWhitelistInfo = $this->globalBlockLocalStatusLookup
+		$localStatusInfo = $this->globalBlockLocalStatusLookup
 			->getLocalStatusInfo( $globalBlockId, $wikiId );
-		if ( $localWhitelistInfo === false ) {
-			return StatusValue::newFatal( 'globalblocking-whitelist-nochange', $target );
+		if ( $localStatusInfo === false ) {
+			return StatusValue::newFatal( 'globalblocking-local-status-nochange', $target );
 		}
 
 		// Locally re-enable the block by removing the associated global_block_whitelist row.
@@ -123,7 +131,19 @@ class GlobalBlockLocalStatusManager {
 			->execute();
 
 		$this->addLogEntry( 'dwhitelist', $target, $reason, $performer );
+		$this->runLocalStatusChangeHook( $globalBlockId, false, $wikiId );
 		return StatusValue::newGood( [ 'id' => $globalBlockId ] );
+	}
+
+	private function runLocalStatusChangeHook(
+		int $globalBlockId, bool $isLocallyDisabled, string|false $wikiId
+	): void {
+		$globalBlock = $this->globalBlockLookup->newFromId( $globalBlockId );
+		if ( $globalBlock !== null ) {
+			$this->hookRunner->onGlobalBlockingGlobalBlockLocalStatusChangeAudit(
+				$globalBlock, $isLocallyDisabled, $wikiId
+			);
+		}
 	}
 
 	/**

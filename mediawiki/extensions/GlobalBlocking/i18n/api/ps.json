@@ -18,6 +18,8 @@
 	"apihelp-globalblock-param-enable-autoblock": "دا څرگنده کړئ که چېرې ټوليز بنديز ښايي يوازې خپلکاري ‌بنديزونه پيل کړي.",
 	"apihelp-globalblock-param-modify": "دا څرگنده کړئ که چېرې په موخه کې شته بنديز بدل شي",
 	"apihelp-globalblock-example-1": "د \"ټول ويکي ناوړه گټه اخيستنې\" له کبله پر ۱۹۲.۰.۲.۱ تر نامعلومې نېټې بنديز لگول",
+	"apihelp-query+globalblocks-summary": "ټول ټوليز بنديز لگېدلو وېب‌پتو او گڼونونو لړليک.",
+	"apihelp-query+globalblocks-summary-with-central-auth": "ټول ټوليز بنديز لگېدلې وېبپاڼې او گڼونونه لړليک کړئ. يادونه: هغه کارنان چې CentralAuth سره تاله شوي دې لړليک کې شامل نه دي ؛ مگر دا چې ټوليز بنديز پرې هم لگېدلی وي.",
 	"apihelp-query+globalblocks-param-start": "د شمېرنې پيلولو وخت‌ټاپه.",
 	"apihelp-query+globalblocks-param-end": "د شمېرنې بندولو وخت‌ټاپه.",
 	"apihelp-query+globalblocks-param-ids": "لړليکولو لپاره پايپ نښې سره جلا شويو بنديز پېژندونو لړليک.",

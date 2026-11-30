@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Test\Integration\Services;
 
@@ -310,6 +311,43 @@ class GlobalBlockLookupTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
+	/** @dataProvider provideGetUserBlockForUnregisteredUserOnAnonOnlyBlock */
+	public function testGetUserBlockForUnregisteredUserOnAnonOnlyBlock(
+		bool $hasGlobalAccount, bool $exemptGlobalAccounts, bool $expectBlock
+	): void {
+		$this->overrideConfigValue( 'GlobalBlockingExemptGlobalAccountsFromAnonOnlyBlocks', $exemptGlobalAccounts );
+		$userMock = $this->createMock( User::class );
+		$userMock->method( 'isRegistered' )->willReturn( false );
+		$userMock->method( 'isNamed' )->willReturn( false );
+		$userMock->method( 'getName' )->willReturn(
+			$hasGlobalAccount ? $this->getTestSysop()->getUser()->getName() : 'No such global account'
+		);
+		$block = GlobalBlockingServices::wrap( $this->getServiceContainer() )
+			->getGlobalBlockLookup()
+			->getUserBlock( $userMock, '192.0.2.1' );
+		$this->assertSame( $expectBlock, $block !== null );
+	}
+
+	public static function provideGetUserBlockForUnregisteredUserOnAnonOnlyBlock(): array {
+		return [
+			'Global account, exempt config true, should not block' => [
+				'hasGlobalAccount' => true,
+				'exemptGlobalAccounts' => true,
+				'expectBlock' => false,
+			],
+			'Global account, exempt config false, should block' => [
+				'hasGlobalAccount' => true,
+				'exemptGlobalAccounts' => false,
+				'expectBlock' => true,
+			],
+			'No global account, exempt config true, should block' => [
+				'hasGlobalAccount' => false,
+				'exemptGlobalAccounts' => true,
+				'expectBlock' => true,
+			],
+		];
+	}
+
 	/** @dataProvider provideGetUserBlockOnNoBlock */
 	public function testGetUserBlockOnNoBlock( $userIdentity, $ip, $message = null ) {
 		$this->assertNull(
@@ -397,7 +435,7 @@ class GlobalBlockLookupTest extends MediaWikiIntegrationTestCase {
 	public static function provideGetGlobalBlockingBlock() {
 		return [
 			'Single IP target is subject to two blocks, but $flags disable checking for soft blocks ' .
-			'and local whitelist status' => [
+			'and local status' => [
 				// The target IP or IP range provided as the $ip argument to ::getGlobalBlockingBlock
 				'127.0.0.1',
 				// The $centralId argument provided to ::getGlobalBlockingBlock
@@ -763,6 +801,25 @@ class GlobalBlockLookupTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
+	public function testNewFromIdReturnsBlockWhenFound(): void {
+		$factory = GlobalBlockingServices::wrap( $this->getServiceContainer() );
+		$globalBlockLookup = $factory->getGlobalBlockLookup();
+
+		$block = $globalBlockLookup->newFromId( 1 );
+
+		$this->assertNotNull( $block );
+		$this->assertSame( 1, $block->getId() );
+	}
+
+	public function testNewFromIdReturnsNullWhenNotFound(): void {
+		$factory = GlobalBlockingServices::wrap( $this->getServiceContainer() );
+		$globalBlockLookup = $factory->getGlobalBlockLookup();
+
+		$block = $globalBlockLookup->newFromId( 9999 );
+
+		$this->assertNull( $block );
+	}
+
 	public function addDBDataOnce() {
 		// We don't want to test specifically the CentralAuth implementation of the CentralIdLookup. As such, force it
 		// to be the local provider.
@@ -997,7 +1054,7 @@ class GlobalBlockLookupTest extends MediaWikiIntegrationTestCase {
 			] )
 			->caller( __METHOD__ )
 			->execute();
-		// Insert a whitelist entry for the range block and second user block
+		// Locally disable the range block and second user block
 		$this->getDb()->newInsertQueryBuilder()
 			->insertInto( 'global_block_whitelist' )
 			->row( [

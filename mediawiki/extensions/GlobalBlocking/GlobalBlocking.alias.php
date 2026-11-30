@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 /**
  * Aliases for Special:GlobalBlock
  *
@@ -13,7 +14,7 @@ $specialPageAliases['en'] = [
 	'GlobalBlock' => [ 'GlobalBlock' ],
 	'GlobalBlockList' => [ 'GlobalBlockList', 'ListGlobalBlocks' ],
 	'RemoveGlobalBlock' => [ 'GlobalUnblock', 'RemoveGlobalBlock' ],
-	'GlobalBlockStatus' => [ 'GlobalBlockWhitelist', 'GlobalBlockStatus', 'DisableGlobalBlock' ],
+	'GlobalBlockStatus' => [ 'GlobalBlockStatus', 'GlobalBlockWhitelist', 'DisableGlobalBlock' ],
 	'MassGlobalBlock' => [ 'MassGlobalBlock', 'MultiGlobalBlock' ],
 ];
 
@@ -535,6 +536,7 @@ $specialPageAliases['uk'] = [
 	'GlobalBlock' => [ 'Глобальне_блокування', 'Глобальная_блокировка' ],
 	'GlobalBlockList' => [ 'Перелік_глобальних_блокувань', 'Список_глобальных_блокировок', 'Глобальные_блокировки' ],
 	'RemoveGlobalBlock' => [ 'Глобальне_розблокування', 'Глобальная_разблокировка' ],
+	'GlobalBlockStatus' => [ 'Локальний_стан_глобальних_блокувань', 'Локальне_відключення_глобального_блокування' ],
 ];
 
 /** Urdu (اردو) */

@@ -37,6 +37,15 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticleCreationWorkflow",
       "ref": "REL1_47"
     },
+    "ArticlePlaceholder": {
+      "component": "mediawiki/extensions/ArticlePlaceholder",
+      "baseline": "0fba6b849fc13237b5088ba8f74b1f88ee5ff8ae",
+      "target": "068ce7e340d023c88422fbbf5f3b4d6a945ba998",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticlePlaceholder",
+      "ref": "REL1_47"
+    },
     "ArticleRatings": {
       "component": "mediawiki/extensions/ArticleRatings",
       "baseline": "2dfa0fb760c8eeedf103c66a409fe5e04201f202",
@@ -62,6 +71,33 @@
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-AuthorProtect",
+      "ref": "REL1_47"
+    },
+    "AutoCreateCategoryPages": {
+      "component": "mediawiki/extensions/AutoCreateCategoryPages",
+      "baseline": "a3d37eed3e3d0f8d457d26381d72caac3b83e4b4",
+      "target": "674bbddc6f44661bd523e50708881e814fe264bc",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-AutoCreateCategoryPages",
+      "ref": "REL1_47"
+    },
+    "BlogPage": {
+      "component": "mediawiki/extensions/BlogPage",
+      "baseline": "376552d9a1d30e1cbc297c95c111bfcf96d153c0",
+      "target": "7c7c04ce51948ab48d939a2a32b91bb8a30003d1",
+      "preserved_changes": [
+        {
+          "path": "i18n/fa.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "package-lock.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-BlogPage",
       "ref": "REL1_47"
     },
     "Calendar": {
@@ -98,960 +134,6 @@
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-CategoryTests",
-      "ref": "REL1_47"
-    },
-    "CharInsert": {
-      "component": "mediawiki/extensions/CharInsert",
-      "baseline": "85b9f439f95d25634f377211c526781d5b8be523",
-      "target": "7f419f87b8a45ded504b4a27b8e62594ce28ecbd",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-CharInsert",
-      "ref": "REL1_47"
-    },
-    "CollapsibleVector": {
-      "component": "mediawiki/extensions/CollapsibleVector",
-      "baseline": "3b25f47eea07391bc913af40a8a1620f8bdc4cea",
-      "target": "4a66654569d6bd7cc6e10db4a226de7fe68c0ca5",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-CollapsibleVector",
-      "ref": "REL1_47"
-    },
-    "ContactPage": {
-      "component": "mediawiki/extensions/ContactPage",
-      "baseline": "d590c2fe1621be7bbae3dfff7a2b05d639147d24",
-      "target": "f2c9d6cb96040e1f800b28daf1945a7f79815335",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-ContactPage",
-      "ref": "REL1_47"
-    },
-    "CookieWarning": {
-      "component": "mediawiki/extensions/CookieWarning",
-      "baseline": "8de2b800a848634d597dd201d2203a139f64189e",
-      "target": "666242649d093fc1a88304c42b8f007f28999081",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-CookieWarning",
-      "ref": "REL1_47"
-    },
-    "CreatePageUw": {
-      "component": "mediawiki/extensions/CreatePageUw",
-      "baseline": "bb1dc58e9d43842ef072c731b0e54b6c17af7454",
-      "target": "32447fd9456cab11b2acb50180cee700722e7050",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-CreatePageUw",
-      "ref": "REL1_47"
-    },
-    "CreatedPagesList": {
-      "component": "mediawiki/extensions/CreatedPagesList",
-      "baseline": "6216398b2485491e58734a0db50770b6d16fa94b",
-      "target": "e5c649ae30b2387380130fe47832fe2b918ee8a4",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-CreatedPagesList",
-      "ref": "REL1_47"
-    },
-    "DPLForum": {
-      "component": "mediawiki/extensions/DPLForum",
-      "baseline": "5f3f836dff1b8bd64a958404b4bf058c8a37b2e8",
-      "target": "40864f8b5aee96ae8608293d07499b1d963398b7",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-DPLForum",
-      "ref": "REL1_47"
-    },
-    "DeleteUserPages": {
-      "component": "mediawiki/extensions/DeleteUserPages",
-      "baseline": "da9941c2d5dea9dfdf09457ed1f6291b9268e931",
-      "target": "a9095e7b8c7fcd8ccf469550b2eed66db867c2ee",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-DeleteUserPages",
-      "ref": "master"
-    },
-    "Description2": {
-      "component": "mediawiki/extensions/Description2",
-      "baseline": "47ea4c992f2349fe06f65f965703b8d08a229d8e",
-      "target": "fe19f68d9aa19b7b54f411d2d5bab8719157d034",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Description2",
-      "ref": "master"
-    },
-    "Disambiguator": {
-      "component": "mediawiki/extensions/Disambiguator",
-      "baseline": "93f56d049431263f1b5b62f3abc126f0090afcb7",
-      "target": "acedf78ff461595a8c765987bddba1a294d43595",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Disambiguator",
-      "ref": "REL1_47"
-    },
-    "DisplayTitle": {
-      "component": "mediawiki/extensions/DisplayTitle",
-      "baseline": "c86cc11f857486375d8d0375fbf648c7929a6961",
-      "target": "606e6dc14d11faaeac5bc3dc73a78781eb32b84f",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-DisplayTitle",
-      "ref": "REL1_47"
-    },
-    "DynamicPageList": {
-      "component": "mediawiki/extensions/DynamicPageList",
-      "baseline": "70c70ab6c7c1aa302fb97193d24c60f579940c57",
-      "target": "81577cd1740e86d29e7a1d5a7aac4ee8d4e11bb9",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-intersection",
-      "ref": "REL1_47"
-    },
-    "DynamicSidebar": {
-      "component": "mediawiki/extensions/DynamicSidebar",
-      "baseline": "24ff8352517ab9b6e6e6c6795b49bcb6818ef4f1",
-      "target": "8286cbbe0514463113ec7e479f10766724f68ed5",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-DynamicSidebar",
-      "ref": "REL1_47"
-    },
-    "EditSubpages": {
-      "component": "mediawiki/extensions/EditSubpages",
-      "baseline": "b8155bb149ec638305a6204532a3b111232bea67",
-      "target": "57467360fc63f74f16b503d84cf778946710c38b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-EditSubpages",
-      "ref": "REL1_47"
-    },
-    "Editcount": {
-      "component": "mediawiki/extensions/Editcount",
-      "baseline": "f1d30db83acae9e5b13ada7d58718b91dcb821e3",
-      "target": "3817de3081dd77b717cfebe2c45c0d1efbf31ece",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Editcount",
-      "ref": "REL1_47"
-    },
-    "FeaturedFeeds": {
-      "component": "mediawiki/extensions/FeaturedFeeds",
-      "baseline": "1208e156591831e2780d392c233ee855551bc7a6",
-      "target": "1e793fc404bc1f4128d573791ed8442a57bd4911",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-FeaturedFeeds",
-      "ref": "REL1_47"
-    },
-    "FlaggedRevs": {
-      "component": "mediawiki/extensions/FlaggedRevs",
-      "baseline": "baa959db092d0baeb83387af2841f94cc99f7aba",
-      "target": "517385cc58769af86664d72261c29a0fd198a284",
-      "preserved_changes": [
-        {
-          "path": "i18n/flaggedrevs/fr.json",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "i18n/flaggedrevs/he.json",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "i18n/flaggedrevs/qqq.json",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-FlaggedRevs",
-      "ref": "REL1_47"
-    },
-    "FlexDiagrams": {
-      "component": "mediawiki/extensions/FlexDiagrams",
-      "baseline": "df5c82fea7d2b20640dbfdb8b3c83bb8e9e20b2b",
-      "target": "14af8e93e4317f0f67a8e4b105b3edef2f699f78",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-FlexDiagrams",
-      "ref": "REL1_47"
-    },
-    "ForcePreview": {
-      "component": "mediawiki/extensions/ForcePreview",
-      "baseline": "3d90390d93176fea0fe87f22418d949e2ac4e00e",
-      "target": "ec7ae85505f5d397dfedc7a4be09f1c3555470c6",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-ForcePreview",
-      "ref": "REL1_47"
-    },
-    "Genealogy": {
-      "component": "mediawiki/extensions/Genealogy",
-      "baseline": "4c90263214b3ca57bcb36979b41e6c2ae81e5219",
-      "target": "e9e990b9a96113831d881738aab6118b8039ceaf",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Genealogy",
-      "ref": "REL1_47"
-    },
-    "GeoCrumbs": {
-      "component": "mediawiki/extensions/GeoCrumbs",
-      "baseline": "e62ce85b5d9c34c5a0e5de467cb9dae25569edba",
-      "target": "e30c8deaf9d37a939cb9373c0c1a0b864c6fdd9f",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoCrumbs",
-      "ref": "REL1_47"
-    },
-    "GeoData": {
-      "component": "mediawiki/extensions/GeoData",
-      "baseline": "7729d9528c7b1eef717551eed37a655a676317ce",
-      "target": "191581a9c86d57d36a5593c9bd8cbc7df4a254fc",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoData",
-      "ref": "REL1_47"
-    },
-    "GeoGebra": {
-      "component": "mediawiki/extensions/GeoGebra",
-      "baseline": "7361f1e0a23ef90edaba7807f009752017a510f2",
-      "target": "c1f7b158ac8da95beac60dd657286e27b86f671d",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoGebra",
-      "ref": "REL1_47"
-    },
-    "GlobalUsage": {
-      "component": "mediawiki/extensions/GlobalUsage",
-      "baseline": "62e40b25ab59b67016d238cb9da1b4443279d1ec",
-      "target": "6b2bb4edc8924f8a63e432bf2af7e15951f7ff24",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalUsage",
-      "ref": "REL1_47"
-    },
-    "GoogleDocs4MW": {
-      "component": "mediawiki/extensions/GoogleDocs4MW",
-      "baseline": "e953be569397c8427b10e5ba9246da8407e6fec6",
-      "target": "6a660359bd894ab7a995bb86daa0838fb375855b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-GoogleDocs4MW",
-      "ref": "REL1_47"
-    },
-    "GoogleNewsSitemap": {
-      "component": "mediawiki/extensions/GoogleNewsSitemap",
-      "baseline": "b2971e10a3a317c757699476edf3387eb4bdb0f6",
-      "target": "e47cb77ffb8f05192db2443aa34093347d677e10",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-GoogleNewsSitemap",
-      "ref": "REL1_47"
-    },
-    "HAWelcome": {
-      "component": "mediawiki/extensions/HAWelcome",
-      "baseline": "41f00640ddd848dfd9e42a82ce7b1e6035b1cc09",
-      "target": "63f10e73cac42c0840daba0e78e08a3de96cfbbf",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-HAWelcome",
-      "ref": "REL1_47"
-    },
-    "HeaderTabs": {
-      "component": "mediawiki/extensions/HeaderTabs",
-      "baseline": "cdb465a0e10a03b700b509ed1062eb95009cf5a2",
-      "target": "58438a0ae08fd4cfb9f539ef7754564561f14453",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-HeaderTabs",
-      "ref": "2.4.1"
-    },
-    "InterwikiSorting": {
-      "component": "mediawiki/extensions/InterwikiSorting",
-      "baseline": "0ed12d6b58c1bf664812582d3df1f211698643bb",
-      "target": "3d06c197bf8a4c57f0a871f1c1d8b2f8312e5e4f",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-InterwikiSorting",
-      "ref": "REL1_47"
-    },
-    "JSBreadCrumbs": {
-      "component": "mediawiki/extensions/JSBreadCrumbs",
-      "baseline": "5bf7749853fa1205d2c443bcce83702e6dcc81ca",
-      "target": "2e8777028452ec63510d236b9da3c6473c2bf9cf",
-      "preserved_changes": [
-        {
-          "path": "test/phpunit/structure/BundleSizeTest.php",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-JSBreadCrumbs",
-      "ref": "REL1_47"
-    },
-    "Josa": {
-      "component": "mediawiki/extensions/Josa",
-      "baseline": "dc4ecd8f8f0a58dcb25ebf76334504b7f801fc04",
-      "target": "b265fd62b202a6619a045a98120c0c9019a18360",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Josa",
-      "ref": "REL1_47"
-    },
-    "LanguageSelector": {
-      "component": "mediawiki/extensions/LanguageSelector",
-      "baseline": "53d1f2c038bcfdf371ac3e4165fe59c744193ab9",
-      "target": "e5c930e94d6687faf81a2b739dbb61cbd812b87b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-LanguageSelector",
-      "ref": "REL1_47"
-    },
-    "LastModified": {
-      "component": "mediawiki/extensions/LastModified",
-      "baseline": "2da8a9a3e97da496d5729cd6b84f3ac6f65893ba",
-      "target": "dd2424413994004b35d65daaee36d323a74c9a50",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-LastModified",
-      "ref": "REL1_47"
-    },
-    "LinkSuggest": {
-      "component": "mediawiki/extensions/LinkSuggest",
-      "baseline": "b2f4491fc4c8290a5dfaed1e3f9fc37c1081fa31",
-      "target": "5a2a33e13695a9a249682be70723d6b39d233626",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-LinkSuggest",
-      "ref": "REL1_47"
-    },
-    "LinkTarget": {
-      "component": "mediawiki/extensions/LinkTarget",
-      "baseline": "27565a276c4142dab0d62f4be7420c3e5407c355",
-      "target": "1ce6fc4d16cd1879256af9808f70db18b7168850",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-LinkTarget",
-      "ref": "REL1_47"
-    },
-    "LockAuthor": {
-      "component": "mediawiki/extensions/LockAuthor",
-      "baseline": "5db7bccfec2b3c4bc9e76d9b41c58e46fa2c4567",
-      "target": "3e993c12dc3f95f5efba0e9ff715ade426a99ece",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-LockAuthor",
-      "ref": "REL1_47"
-    },
-    "LogoFunctions": {
-      "component": "mediawiki/extensions/LogoFunctions",
-      "baseline": "0d6e2a3fd2a73d867060a54a5fc78237a23cb990",
-      "target": "b8b85dbb0211ed69bbbe386a9e82a6b0a0443831",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-LogoFunctions",
-      "ref": "REL1_47"
-    },
-    "Loops": {
-      "component": "mediawiki/extensions/Loops",
-      "baseline": "cb8d91d8d6eb4e47e53da2a562371aed4df7ee9d",
-      "target": "7d0f37bfe3bad02069d0171a4b4831b808edf220",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Loops",
-      "ref": "REL1_47"
-    },
-    "MagicNoCache": {
-      "component": "mediawiki/extensions/MagicNoCache",
-      "baseline": "b7739341aad46c6ba2f8d38d76e1f728221036ac",
-      "target": "252722adc4e4269154b91c892128bef612c1d9ca",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MagicNoCache",
-      "ref": "REL1_47"
-    },
-    "MassEditRegex": {
-      "component": "mediawiki/extensions/MassEditRegex",
-      "baseline": "0105bee34e3d99011664e8977c456a6597790c12",
-      "target": "c64ce11810abc8c0e16b726cd84d290a9579bb6b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MassEditRegex",
-      "ref": "REL1_47"
-    },
-    "MintyDocs": {
-      "component": "mediawiki/extensions/MintyDocs",
-      "baseline": "3942b70a70f45ad28bfcde829de00d358c1e6188",
-      "target": "fbfc8f35ee85bb6169e09b2819335e8d6678243b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MintyDocs",
-      "ref": "REL1_47"
-    },
-    "MobileDetect": {
-      "component": "mediawiki/extensions/MobileDetect",
-      "baseline": "721911f255263378ab634010f9bd5f8fbe1b2db7",
-      "target": "20f0a04fd34dacf8a2389968b4fbdf25537b9ce8",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MobileDetect",
-      "ref": "REL1_47"
-    },
-    "MsCalendar": {
-      "component": "mediawiki/extensions/MsCalendar",
-      "baseline": "6e5e00a662627a0d7333ec979393b07f2dd6f318",
-      "target": "a80596aa4c996fe00859330b12d8a2927162d479",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsCalendar",
-      "ref": "REL1_47"
-    },
-    "MsCatSelect": {
-      "component": "mediawiki/extensions/MsCatSelect",
-      "baseline": "f57e80b5f18ab2d2be1ed03025ca818a78ce0100",
-      "target": "e83ece3c88f507f53791a4c05d9068b3047da0e5",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsCatSelect",
-      "ref": "REL1_47"
-    },
-    "MsLinks": {
-      "component": "mediawiki/extensions/MsLinks",
-      "baseline": "69448e541bc798a99d28e202a620a712251118e5",
-      "target": "19181a99feb92f80bf85d0d6a17f19f46f7b2e47",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsLinks",
-      "ref": "REL1_47"
-    },
-    "MultiBoilerplate": {
-      "component": "mediawiki/extensions/MultiBoilerplate",
-      "baseline": "42886fea493fbb396eed4eb866cc732ac89058e6",
-      "target": "052aaad89ff2f57ddde58be797cf9ee2119d32e0",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MultiBoilerplate",
-      "ref": "REL1_47"
-    },
-    "MyVariables": {
-      "component": "mediawiki/extensions/MyVariables",
-      "baseline": "25daca4f6b207524e7d7985cd690b2994766190c",
-      "target": "66ec2c09c509fd95066126133d890e8ae9621e8c",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-MyVariables",
-      "ref": "REL1_47"
-    },
-    "NewestPages": {
-      "component": "mediawiki/extensions/NewestPages",
-      "baseline": "37bbe342507097962d4a9cd49f2f85891403b17a",
-      "target": "c6d5f105a833bcac97e58f2191e5c549f28b705e",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewestPages",
-      "ref": "REL1_47"
-    },
-    "Newsletter": {
-      "component": "mediawiki/extensions/Newsletter",
-      "baseline": "06484dd8d2eb18f54c574e21774567d4cc0ea82c",
-      "target": "bc2fe96ef9a770b5cc84e9fa821425054e35ddcf",
-      "preserved_changes": [
-        {
-          "path": "i18n/id.json",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Newsletter",
-      "ref": "REL1_47"
-    },
-    "NoTitle": {
-      "component": "mediawiki/extensions/NoTitle",
-      "baseline": "8d7b076ab87bce7c1480d3d2dd64b17d0d407a86",
-      "target": "ac2770df84e4f2b9186d24d674d7cd5937e8fc86",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-NoTitle",
-      "ref": "REL1_47"
-    },
-    "OrphanedTalkPages": {
-      "component": "mediawiki/extensions/OrphanedTalkPages",
-      "baseline": "c285efd8357f5c51adf8ac5cca345f62e37fa03c",
-      "target": "453d4e92cdb3dc58bcde9281ee9aeb1d12252fb7",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-OrphanedTalkPages",
-      "ref": "REL1_47"
-    },
-    "PageAssessments": {
-      "component": "mediawiki/extensions/PageAssessments",
-      "baseline": "42a3811521aed0e6fc6c8ec5b20983af77ee4f40",
-      "target": "d194c78137c2541df14de003090b770c18bc57eb",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageAssessments",
-      "ref": "REL1_47"
-    },
-    "PageForms": {
-      "component": "mediawiki/extensions/PageForms",
-      "baseline": "5892f6be0d9ee51ff2a691c806cc350e50d77948",
-      "target": "e2e876eee139e43cff589cf04e17eb53a6c1889b",
-      "preserved_changes": [
-        {
-          "path": "libs/foreign/foreign-resources.cdx.json",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "libs/foreign/foreign-resources.yaml",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "libs/foreign/jsuites/jsuites.css",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "libs/foreign/jsuites/jsuites.js",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageForms",
-      "ref": "REL1_47"
-    },
-    "PageLanguage": {
-      "component": "mediawiki/extensions/PageLanguage",
-      "baseline": "0be32a9ebb7e796c682be067361e1e243d953223",
-      "target": "b785f9844bbc37a144ae7ff3004bb883fc1bd047",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageLanguage",
-      "ref": "REL1_47"
-    },
-    "PageNotice": {
-      "component": "mediawiki/extensions/PageNotice",
-      "baseline": "17c2fa8fee021e0b5aa98a5e734ee30f8ebd54ce",
-      "target": "9efb6ae154a0bf6f2a025fd4e4715080a412a993",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageNotice",
-      "ref": "REL1_47"
-    },
-    "PerPageLanguage": {
-      "component": "mediawiki/extensions/PerPageLanguage",
-      "baseline": "189fb7e9c481add651533f93bd6bb36064cbf39b",
-      "target": "fc8181f43204e3632cfcd0a0522209951830e764",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-PerPageLanguage",
-      "ref": "REL1_47"
-    },
-    "PollNY": {
-      "component": "mediawiki/extensions/PollNY",
-      "baseline": "a9bf781bdc78e66a66afd74a777187d52a8d4413",
-      "target": "ddab373c92fcd7cd5a9d7240480ddd6dc16e99c9",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-PollNY",
-      "ref": "REL1_47"
-    },
-    "ProofreadPage": {
-      "component": "mediawiki/extensions/ProofreadPage",
-      "baseline": "7025b56503bc8ad4484be58cf912e2b3344077cc",
-      "target": "58b2cf5f0fbc3fa05124834d4e4be0283f9f8680",
-      "preserved_changes": [
-        {
-          "path": "i18n/ps.json",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "i18n/zgh.json",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-ProofreadPage",
-      "ref": "REL1_47"
-    },
-    "ProtectionIndicator": {
-      "component": "mediawiki/extensions/ProtectionIndicator",
-      "baseline": "6b433def90ad2e16d8fadd88467b4002a14356db",
-      "target": "a9716b9161bc1727707386920366b830cbe3b053",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-ProtectionIndicator",
-      "ref": "master"
-    },
-    "QuickInstantCommons": {
-      "component": "mediawiki/extensions/QuickInstantCommons",
-      "baseline": "b9969b18950c51e6f9a676b885fcd101815075df",
-      "target": "3626536535f57ad4d6ff7bac1b43b5c5d3b5fbd2",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-QuickInstantCommons",
-      "ref": "REL1_47"
-    },
-    "Quiz": {
-      "component": "mediawiki/extensions/Quiz",
-      "baseline": "7c907e0ea1dbf3bee8b363750737f28fa0f0299c",
-      "target": "66df7f1e9ad049db53f053ec12bd53f98c6dc6dd",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Quiz",
-      "ref": "REL1_47"
-    },
-    "QuizGame": {
-      "component": "mediawiki/extensions/QuizGame",
-      "baseline": "8e8e9bf8f0c1f8881dd48dc8e003bf8796d41108",
-      "target": "3cab2fa142c41f2cff43849059fe4c965875877b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-QuizGame",
-      "ref": "REL1_47"
-    },
-    "RSS": {
-      "component": "mediawiki/extensions/RSS",
-      "baseline": "791f68e1e4cf78b7dd90cd29063e91580a9af2fd",
-      "target": "3dee5ba0f54b51ac20ee94961645e223ce1820cb",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-RSS",
-      "ref": "REL1_47"
-    },
-    "RandomGameUnit": {
-      "component": "mediawiki/extensions/RandomGameUnit",
-      "baseline": "2d2303b4035756b4db516b8cc86afdd0b9d61c1e",
-      "target": "3aafc230a5c01a80e0d083551fbe60efcb5c3791",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-RandomGameUnit",
-      "ref": "REL1_47"
-    },
-    "RegexFunctions": {
-      "component": "mediawiki/extensions/RegexFunctions",
-      "baseline": "7b58170cb2f1d6beb062f97d2411cf6843620bb3",
-      "target": "fa54c01a525ddce1a314b1108f2a2418d94a9ad4",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-RegexFunctions",
-      "ref": "REL1_47"
-    },
-    "RevisionSlider": {
-      "component": "mediawiki/extensions/RevisionSlider",
-      "baseline": "81ce181e0b5e9028777e8cc1eadcf63a6a86a742",
-      "target": "a0819ebedf359e53e152224c9290ebb6853fc3bc",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-RevisionSlider",
-      "ref": "REL1_47"
-    },
-    "RightFunctions": {
-      "component": "mediawiki/extensions/RightFunctions",
-      "baseline": "8fa40bf55d325a46f03e2244d82c57c61507612a",
-      "target": "aebded7f186858107612f288e9f76b1e6d995404",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-RightFunctions",
-      "ref": "REL1_47"
-    },
-    "SandboxLink": {
-      "component": "mediawiki/extensions/SandboxLink",
-      "baseline": "d156a9b50fe492dca977204ef2886599f406c957",
-      "target": "2dbe734b95da9ffa80ce538a462b6317c7b94c4b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-SandboxLink",
-      "ref": "REL1_47"
-    },
-    "Screenplay": {
-      "component": "mediawiki/extensions/Screenplay",
-      "baseline": "d3abe9cb2292adb3bdeb2bfb4b7793824eff80c9",
-      "target": "c7dc0ebd41404071da1c802499b9e20cb7159d4d",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Screenplay",
-      "ref": "REL1_47"
-    },
-    "SkinPerPage": {
-      "component": "mediawiki/extensions/SkinPerPage",
-      "baseline": "c152f11a9dbd1dc8b32b3644c10ba2cb19de92e5",
-      "target": "89cc4374636613d4bd0e23dbda703c2cd7e22c93",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-SkinPerPage",
-      "ref": "REL1_47"
-    },
-    "SoftRedirector": {
-      "component": "mediawiki/extensions/SoftRedirector",
-      "baseline": "e10518aaf729451aadce784d22559fc916b96419",
-      "target": "a6e31b7e61886e18a7f579058b205ff6f0e7d551",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-SoftRedirector",
-      "ref": "REL1_47"
-    },
-    "StandardDialogs": {
-      "component": "mediawiki/extensions/StandardDialogs",
-      "baseline": "7ca3619a2a0beb7fccafc84e4fdee353b5e54772",
-      "target": "a13143151cc0cc2147643246121b0fa15c0fdea4",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-StandardDialogs",
-      "ref": "REL1_47"
-    },
-    "StructuredNavigation": {
-      "component": "mediawiki/extensions/StructuredNavigation",
-      "baseline": "de143ef847835852096d17e5b4df6e1f4fa1030c",
-      "target": "78a12cf5f6471ce764a1dd24007ba1d66faf00fa",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-StructuredNavigation",
-      "ref": "master"
-    },
-    "SubPageList3": {
-      "component": "mediawiki/extensions/SubPageList3",
-      "baseline": "d5cd894c9e603e7fa6cb7e1581216ede0202f6e3",
-      "target": "92c42850b8c1ca0880ac13bad658cbd649228bbf",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-SubPageList3",
-      "ref": "REL1_47"
-    },
-    "SubpageFun": {
-      "component": "mediawiki/extensions/SubpageFun",
-      "baseline": "e3cd3e803ca13e389f88f9ccb262c8ac3d4bc23f",
-      "target": "d0773fce036cb935129edcf1d73159390ea5eec2",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-SubpageFun",
-      "ref": "REL1_47"
-    },
-    "Tabs": {
-      "component": "mediawiki/extensions/Tabs",
-      "baseline": "a5bdf6e55cdeaef4bee86ef126db631c4b0e7f99",
-      "target": "142257c7c9becfbfc41914f18c1c1718f41d78ae",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Tabs",
-      "ref": "REL1_47"
-    },
-    "Theme": {
-      "component": "mediawiki/extensions/Theme",
-      "baseline": "22bbb442b071419e641903fb48e4610a6f8ea6cb",
-      "target": "9beeb1ae603d90c8cb2c1e98878876905cc3197d",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Theme",
-      "ref": "REL1_47"
-    },
-    "TitleKey": {
-      "component": "mediawiki/extensions/TitleKey",
-      "baseline": "3dc1d8bf28b5f7ad549b4aa2b2c0e3a00a2f7288",
-      "target": "d7ace7a361320398de76a9f55433b151af47f9b4",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleKey",
-      "ref": "REL1_47"
-    },
-    "TocTree": {
-      "component": "mediawiki/extensions/TocTree",
-      "baseline": "57003a1324cf602bef2c6b396f8c6162d0860a81",
-      "target": "9ac0bde5be3708590def4a0a3284335541088394",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TocTree",
-      "ref": "REL1_47"
-    },
-    "TorBlock": {
-      "component": "mediawiki/extensions/TorBlock",
-      "baseline": "716529f51075db07d524097add7195fc8c4e8878",
-      "target": "c555c5a2e8377a51881800cf15f4bda3d48536c0",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TorBlock",
-      "ref": "REL1_47"
-    },
-    "UploadWizard": {
-      "component": "mediawiki/extensions/UploadWizard",
-      "baseline": "44e330ef8900a650abb409d6f9c0380e0dad4a81",
-      "target": "d5db308a39b468410d3d5a82b7b98e8b58e1748d",
-      "preserved_changes": [
-        {
-          "path": "i18n/he.json",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "i18n/ru.json",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadWizard",
-      "ref": "REL1_47"
-    },
-    "UploadsLink": {
-      "component": "mediawiki/extensions/UploadsLink",
-      "baseline": "637e9e42311af00dd0ff7efb0703198e25f7c8ac",
-      "target": "75461bf3ccf2e2bf382c85ae3d1e8a062ed83d09",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadsLink",
-      "ref": "REL1_47"
-    },
-    "UrlGetParameters": {
-      "component": "mediawiki/extensions/UrlGetParameters",
-      "baseline": "849b67e56871fdd5bc6a2a5ed15fa8b6e7b8896b",
-      "target": "c15fdb2244aa0e8d25d8b5d3953fc0481907281f",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-UrlGetParameters",
-      "ref": "REL1_47"
-    },
-    "UserFunctions": {
-      "component": "mediawiki/extensions/UserFunctions",
-      "baseline": "6ed7145fc40801066caf99f07b21757862fea1c3",
-      "target": "7f8fb11da1874e5e7e1a3db8cd05840723b04b91",
-      "preserved_changes": [
-        {
-          "path": "package-lock.json",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserFunctions",
-      "ref": "REL1_47"
-    },
-    "Variables": {
-      "component": "mediawiki/extensions/Variables",
-      "baseline": "e1d84b3d53a6ef5ff34ff990b4cfb3612be1fd5d",
-      "target": "5af47b48793ddeb21af116c71edc3dd41b9d0584",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-Variables",
-      "ref": "REL1_47"
-    },
-    "WebChat": {
-      "component": "mediawiki/extensions/WebChat",
-      "baseline": "5d84f916f4204f5495b67275e265bf4677d86937",
-      "target": "0783d9728a69f93ae04d0ff8dd7a72884487bfba",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WebChat",
-      "ref": "REL1_47"
-    },
-    "WikiCategoryTagCloud": {
-      "component": "mediawiki/extensions/WikiCategoryTagCloud",
-      "baseline": "509900917f767b6b7e2834eda6ef645116869f01",
-      "target": "3bbda47e06616988f0dda0c34dacc73f09db0965",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiCategoryTagCloud",
-      "ref": "master"
-    },
-    "WikiForum": {
-      "component": "mediawiki/extensions/WikiForum",
-      "baseline": "b19f8b41684b14cc92205873ad298f776249a477",
-      "target": "6ebd1dd9c659c1a5c05c320f6ad2bf6c817b3b57",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiForum",
-      "ref": "REL1_47"
-    },
-    "WikiLove": {
-      "component": "mediawiki/extensions/WikiLove",
-      "baseline": "15697904c68f3b53be205b6dc3235a36eb67c71d",
-      "target": "4177371fe0777e96244a7e400dcac9dbfd239b61",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiLove",
-      "ref": "REL1_47"
-    },
-    "WikiSEO": {
-      "component": "mediawiki/extensions/WikiSEO",
-      "baseline": "a9fe0f4b7a68521b27db6e1d0a56334890630c3d",
-      "target": "25302acbefe846debf762409dc175bfb8a0689af",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiSEO",
-      "ref": "REL1_47"
-    },
-    "WikiTextLoggedInOut": {
-      "component": "mediawiki/extensions/WikiTextLoggedInOut",
-      "baseline": "96602bf239ee075659cca55b1f4d3a9b53779186",
-      "target": "190bcc8256b9d939f5b0bc7bef6019b3063a6ec7",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiTextLoggedInOut",
-      "ref": "REL1_47"
-    },
-    "WikibaseLexemeCirrusSearch": {
-      "component": "mediawiki/extensions/WikibaseLexemeCirrusSearch",
-      "baseline": "43736baa9e212d2afc5f45695456a71bcc70f94b",
-      "target": "1dbcbe23b0261123e18c829569a51682a1191241",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseLexemeCirrusSearch",
-      "ref": "REL1_47"
-    },
-    "AutoCreateCategoryPages": {
-      "component": "mediawiki/extensions/AutoCreateCategoryPages",
-      "baseline": "a3d37eed3e3d0f8d457d26381d72caac3b83e4b4",
-      "target": "674bbddc6f44661bd523e50708881e814fe264bc",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-AutoCreateCategoryPages",
-      "ref": "REL1_47"
-    },
-    "NewUserNotif": {
-      "component": "mediawiki/extensions/NewUserNotif",
-      "baseline": "fe24547464174f9de7d3477e46d4beeb31e6e912",
-      "target": "d06c960dfc0620bd80afafdcfe2ba2a573a3cdbc",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewUserNotif",
-      "ref": "REL1_47"
-    },
-    "PipeEscape": {
-      "component": "mediawiki/extensions/PipeEscape",
-      "baseline": "322dafc9dd0bd1765089f2c9bee30cfe665d9a56",
-      "target": "700f63f681f1ba6583298fea8883816bdc35eed9",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-PipeEscape",
-      "ref": "REL1_47"
-    },
-    "TwitterTag": {
-      "component": "mediawiki/extensions/TwitterTag",
-      "baseline": "053aa4727c1d1ee1655d39f24113247286e2a275",
-      "target": "6917fd658cee88b15207b5824082c5ab7e7a8151",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwitterTag",
-      "ref": "REL1_47"
-    },
-    "ArticlePlaceholder": {
-      "component": "mediawiki/extensions/ArticlePlaceholder",
-      "baseline": "0fba6b849fc13237b5088ba8f74b1f88ee5ff8ae",
-      "target": "068ce7e340d023c88422fbbf5f3b4d6a945ba998",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticlePlaceholder",
-      "ref": "REL1_47"
-    },
-    "BlogPage": {
-      "component": "mediawiki/extensions/BlogPage",
-      "baseline": "376552d9a1d30e1cbc297c95c111bfcf96d153c0",
-      "target": "7c7c04ce51948ab48d939a2a32b91bb8a30003d1",
-      "preserved_changes": [
-        {
-          "path": "i18n/fa.json",
-          "change": "local-source-edit"
-        },
-        {
-          "path": "package-lock.json",
-          "change": "local-source-edit"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-BlogPage",
       "ref": "REL1_47"
     },
     "CentralAuth": {
@@ -1172,6 +254,39 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-CentralAuth",
       "ref": "REL1_47"
     },
+    "CharInsert": {
+      "component": "mediawiki/extensions/CharInsert",
+      "baseline": "85b9f439f95d25634f377211c526781d5b8be523",
+      "target": "7f419f87b8a45ded504b4a27b8e62594ce28ecbd",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CharInsert",
+      "ref": "REL1_47"
+    },
+    "CheckUser": {
+      "component": "mediawiki/extensions/CheckUser",
+      "target": "8ffcfbd5d02ae2b663971da240cba4ceae5acfad",
+      "baseline": "1.47.0-rc.1 release archive",
+      "release_archive_sha256": "cb6ae6bab4cd7413c8706d736ce794e35b256b4c784e603091e8ecdd42c2b361",
+      "preserved_changes": [],
+      "archive_delta_paths": [
+        "i18n/api/he.json",
+        "i18n/api/ps.json",
+        "i18n/api/sl.json"
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CheckUser",
+      "ref": "REL1_47"
+    },
+    "CollapsibleVector": {
+      "component": "mediawiki/extensions/CollapsibleVector",
+      "baseline": "3b25f47eea07391bc913af40a8a1620f8bdc4cea",
+      "target": "4a66654569d6bd7cc6e10db4a226de7fe68c0ca5",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CollapsibleVector",
+      "ref": "REL1_47"
+    },
     "CommentStreams": {
       "component": "mediawiki/extensions/CommentStreams",
       "baseline": "b346608f716ae31992e8effa04a7dc0fe0fd6c4c",
@@ -1202,6 +317,123 @@
       ],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Comments",
+      "ref": "REL1_47"
+    },
+    "ContactPage": {
+      "component": "mediawiki/extensions/ContactPage",
+      "baseline": "d590c2fe1621be7bbae3dfff7a2b05d639147d24",
+      "target": "f2c9d6cb96040e1f800b28daf1945a7f79815335",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ContactPage",
+      "ref": "REL1_47"
+    },
+    "CookieWarning": {
+      "component": "mediawiki/extensions/CookieWarning",
+      "baseline": "8de2b800a848634d597dd201d2203a139f64189e",
+      "target": "666242649d093fc1a88304c42b8f007f28999081",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CookieWarning",
+      "ref": "REL1_47"
+    },
+    "CreatePageUw": {
+      "component": "mediawiki/extensions/CreatePageUw",
+      "baseline": "bb1dc58e9d43842ef072c731b0e54b6c17af7454",
+      "target": "32447fd9456cab11b2acb50180cee700722e7050",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CreatePageUw",
+      "ref": "REL1_47"
+    },
+    "CreatedPagesList": {
+      "component": "mediawiki/extensions/CreatedPagesList",
+      "baseline": "6216398b2485491e58734a0db50770b6d16fa94b",
+      "target": "e5c649ae30b2387380130fe47832fe2b918ee8a4",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CreatedPagesList",
+      "ref": "REL1_47"
+    },
+    "DPLForum": {
+      "component": "mediawiki/extensions/DPLForum",
+      "baseline": "5f3f836dff1b8bd64a958404b4bf058c8a37b2e8",
+      "target": "40864f8b5aee96ae8608293d07499b1d963398b7",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DPLForum",
+      "ref": "REL1_47"
+    },
+    "DeleteUserPages": {
+      "component": "mediawiki/extensions/DeleteUserPages",
+      "baseline": "da9941c2d5dea9dfdf09457ed1f6291b9268e931",
+      "target": "a9095e7b8c7fcd8ccf469550b2eed66db867c2ee",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DeleteUserPages",
+      "ref": "master"
+    },
+    "Description2": {
+      "component": "mediawiki/extensions/Description2",
+      "baseline": "47ea4c992f2349fe06f65f965703b8d08a229d8e",
+      "target": "fe19f68d9aa19b7b54f411d2d5bab8719157d034",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Description2",
+      "ref": "master"
+    },
+    "Disambiguator": {
+      "component": "mediawiki/extensions/Disambiguator",
+      "baseline": "93f56d049431263f1b5b62f3abc126f0090afcb7",
+      "target": "acedf78ff461595a8c765987bddba1a294d43595",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Disambiguator",
+      "ref": "REL1_47"
+    },
+    "DisplayTitle": {
+      "component": "mediawiki/extensions/DisplayTitle",
+      "baseline": "c86cc11f857486375d8d0375fbf648c7929a6961",
+      "target": "606e6dc14d11faaeac5bc3dc73a78781eb32b84f",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DisplayTitle",
+      "ref": "REL1_47"
+    },
+    "DynamicPageList": {
+      "component": "mediawiki/extensions/DynamicPageList",
+      "baseline": "70c70ab6c7c1aa302fb97193d24c60f579940c57",
+      "target": "81577cd1740e86d29e7a1d5a7aac4ee8d4e11bb9",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-intersection",
+      "ref": "REL1_47"
+    },
+    "DynamicSidebar": {
+      "component": "mediawiki/extensions/DynamicSidebar",
+      "baseline": "24ff8352517ab9b6e6e6c6795b49bcb6818ef4f1",
+      "target": "8286cbbe0514463113ec7e479f10766724f68ed5",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DynamicSidebar",
+      "ref": "REL1_47"
+    },
+    "EditSubpages": {
+      "component": "mediawiki/extensions/EditSubpages",
+      "baseline": "b8155bb149ec638305a6204532a3b111232bea67",
+      "target": "57467360fc63f74f16b503d84cf778946710c38b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EditSubpages",
+      "ref": "REL1_47"
+    },
+    "Editcount": {
+      "component": "mediawiki/extensions/Editcount",
+      "baseline": "f1d30db83acae9e5b13ada7d58718b91dcb821e3",
+      "target": "3817de3081dd77b717cfebe2c45c0d1efbf31ece",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Editcount",
       "ref": "REL1_47"
     },
     "Elastica": {
@@ -1250,6 +482,142 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-EventStreamConfig",
       "ref": "REL1_47"
     },
+    "FeaturedFeeds": {
+      "component": "mediawiki/extensions/FeaturedFeeds",
+      "baseline": "1208e156591831e2780d392c233ee855551bc7a6",
+      "target": "1e793fc404bc1f4128d573791ed8442a57bd4911",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-FeaturedFeeds",
+      "ref": "REL1_47"
+    },
+    "FlaggedRevs": {
+      "component": "mediawiki/extensions/FlaggedRevs",
+      "baseline": "baa959db092d0baeb83387af2841f94cc99f7aba",
+      "target": "517385cc58769af86664d72261c29a0fd198a284",
+      "preserved_changes": [
+        {
+          "path": "i18n/flaggedrevs/fr.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/flaggedrevs/he.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/flaggedrevs/qqq.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-FlaggedRevs",
+      "ref": "REL1_47"
+    },
+    "FlexDiagrams": {
+      "component": "mediawiki/extensions/FlexDiagrams",
+      "baseline": "df5c82fea7d2b20640dbfdb8b3c83bb8e9e20b2b",
+      "target": "14af8e93e4317f0f67a8e4b105b3edef2f699f78",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-FlexDiagrams",
+      "ref": "REL1_47"
+    },
+    "ForcePreview": {
+      "component": "mediawiki/extensions/ForcePreview",
+      "baseline": "3d90390d93176fea0fe87f22418d949e2ac4e00e",
+      "target": "ec7ae85505f5d397dfedc7a4be09f1c3555470c6",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ForcePreview",
+      "ref": "REL1_47"
+    },
+    "Genealogy": {
+      "component": "mediawiki/extensions/Genealogy",
+      "baseline": "4c90263214b3ca57bcb36979b41e6c2ae81e5219",
+      "target": "e9e990b9a96113831d881738aab6118b8039ceaf",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Genealogy",
+      "ref": "REL1_47"
+    },
+    "GeoCrumbs": {
+      "component": "mediawiki/extensions/GeoCrumbs",
+      "baseline": "e62ce85b5d9c34c5a0e5de467cb9dae25569edba",
+      "target": "e30c8deaf9d37a939cb9373c0c1a0b864c6fdd9f",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoCrumbs",
+      "ref": "REL1_47"
+    },
+    "GeoData": {
+      "component": "mediawiki/extensions/GeoData",
+      "baseline": "7729d9528c7b1eef717551eed37a655a676317ce",
+      "target": "191581a9c86d57d36a5593c9bd8cbc7df4a254fc",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoData",
+      "ref": "REL1_47"
+    },
+    "GeoGebra": {
+      "component": "mediawiki/extensions/GeoGebra",
+      "baseline": "7361f1e0a23ef90edaba7807f009752017a510f2",
+      "target": "c1f7b158ac8da95beac60dd657286e27b86f671d",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoGebra",
+      "ref": "REL1_47"
+    },
+    "GlobalBlocking": {
+      "component": "mediawiki/extensions/GlobalBlocking",
+      "baseline": "d735182577a4777ccfe31438586dbf64ab911f0d",
+      "target": "79be5e3e3d1b19ab77103e2c8f9ab6fcb2f2ff27",
+      "preserved_changes": [
+        {
+          "path": "extension.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/en.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/qqq.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/sl.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/GlobalBlockLogFormatter.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/GlobalBlockingHooks.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/Integration/GlobalBlockLogFormatterTest.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/Integration/GlobalBlockingHooksModifiesDatabaseTest.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/Integration/GlobalBlockingHooksTest.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/unit/GlobalBlockingHooksTest.php",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Only an uninstalled development tool constraint changed. Runtime dependency inputs and tracked locks are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalBlocking",
+      "ref": "REL1_47",
+      "local_compatibility": "Retained the viewglobalblocks policy and existing globalblock-whitelist permission key for stored farm grants."
+    },
     "GlobalCssJs": {
       "component": "mediawiki/extensions/GlobalCssJs",
       "baseline": "44984ab8b63251e54df4d53c790f3f128bc4f129",
@@ -1257,6 +625,33 @@
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalCssJs",
+      "ref": "REL1_47"
+    },
+    "GlobalUsage": {
+      "component": "mediawiki/extensions/GlobalUsage",
+      "baseline": "62e40b25ab59b67016d238cb9da1b4443279d1ec",
+      "target": "6b2bb4edc8924f8a63e432bf2af7e15951f7ff24",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalUsage",
+      "ref": "REL1_47"
+    },
+    "GoogleDocs4MW": {
+      "component": "mediawiki/extensions/GoogleDocs4MW",
+      "baseline": "e953be569397c8427b10e5ba9246da8407e6fec6",
+      "target": "6a660359bd894ab7a995bb86daa0838fb375855b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GoogleDocs4MW",
+      "ref": "REL1_47"
+    },
+    "GoogleNewsSitemap": {
+      "component": "mediawiki/extensions/GoogleNewsSitemap",
+      "baseline": "b2971e10a3a317c757699476edf3387eb4bdb0f6",
+      "target": "e47cb77ffb8f05192db2443aa34093347d677e10",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GoogleNewsSitemap",
       "ref": "REL1_47"
     },
     "GrowthExperiments": {
@@ -1333,6 +728,24 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-GrowthExperiments",
       "ref": "REL1_47"
     },
+    "HAWelcome": {
+      "component": "mediawiki/extensions/HAWelcome",
+      "baseline": "41f00640ddd848dfd9e42a82ce7b1e6035b1cc09",
+      "target": "63f10e73cac42c0840daba0e78e08a3de96cfbbf",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-HAWelcome",
+      "ref": "REL1_47"
+    },
+    "HeaderTabs": {
+      "component": "mediawiki/extensions/HeaderTabs",
+      "baseline": "cdb465a0e10a03b700b509ed1062eb95009cf5a2",
+      "target": "58438a0ae08fd4cfb9f539ef7754564561f14453",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-HeaderTabs",
+      "ref": "2.4.1"
+    },
     "IPInfo": {
       "component": "mediawiki/extensions/IPInfo",
       "baseline": "a68611dd86fdb766dde36b54909c6a8999f86e9f",
@@ -1345,6 +758,60 @@
       ],
       "dependency_status": "Developer lock regenerated with identical production package pins.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-IPInfo",
+      "ref": "REL1_47"
+    },
+    "ImportDump": {
+      "component": "mediawiki/extensions/ImportDump",
+      "baseline": "e9d3f8aa3d4c3e2913ecd34be383e2a19347bc42",
+      "target": "bd80cf4f57bd043053287d61e176033575379ae7",
+      "preserved_changes": [
+        {
+          "path": ".github/renovate.json",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/dependencies",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/mediawiki-tests.yml",
+          "change": "local-deletion"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/miraheze/ImportDump",
+      "ref": "main"
+    },
+    "InterwikiSorting": {
+      "component": "mediawiki/extensions/InterwikiSorting",
+      "baseline": "0ed12d6b58c1bf664812582d3df1f211698643bb",
+      "target": "3d06c197bf8a4c57f0a871f1c1d8b2f8312e5e4f",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-InterwikiSorting",
+      "ref": "REL1_47"
+    },
+    "JSBreadCrumbs": {
+      "component": "mediawiki/extensions/JSBreadCrumbs",
+      "baseline": "5bf7749853fa1205d2c443bcce83702e6dcc81ca",
+      "target": "2e8777028452ec63510d236b9da3c6473c2bf9cf",
+      "preserved_changes": [
+        {
+          "path": "test/phpunit/structure/BundleSizeTest.php",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-JSBreadCrumbs",
+      "ref": "REL1_47"
+    },
+    "Josa": {
+      "component": "mediawiki/extensions/Josa",
+      "baseline": "dc4ecd8f8f0a58dcb25ebf76334504b7f801fc04",
+      "target": "b265fd62b202a6619a045a98120c0c9019a18360",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Josa",
       "ref": "REL1_47"
     },
     "Kartographer": {
@@ -1361,6 +828,87 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Kartographer",
       "ref": "REL1_47"
     },
+    "LanguageSelector": {
+      "component": "mediawiki/extensions/LanguageSelector",
+      "baseline": "53d1f2c038bcfdf371ac3e4165fe59c744193ab9",
+      "target": "e5c930e94d6687faf81a2b739dbb61cbd812b87b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LanguageSelector",
+      "ref": "REL1_47"
+    },
+    "LastModified": {
+      "component": "mediawiki/extensions/LastModified",
+      "baseline": "2da8a9a3e97da496d5729cd6b84f3ac6f65893ba",
+      "target": "dd2424413994004b35d65daaee36d323a74c9a50",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LastModified",
+      "ref": "REL1_47"
+    },
+    "LinkSuggest": {
+      "component": "mediawiki/extensions/LinkSuggest",
+      "baseline": "b2f4491fc4c8290a5dfaed1e3f9fc37c1081fa31",
+      "target": "5a2a33e13695a9a249682be70723d6b39d233626",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LinkSuggest",
+      "ref": "REL1_47"
+    },
+    "LinkTarget": {
+      "component": "mediawiki/extensions/LinkTarget",
+      "baseline": "27565a276c4142dab0d62f4be7420c3e5407c355",
+      "target": "1ce6fc4d16cd1879256af9808f70db18b7168850",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LinkTarget",
+      "ref": "REL1_47"
+    },
+    "LockAuthor": {
+      "component": "mediawiki/extensions/LockAuthor",
+      "baseline": "5db7bccfec2b3c4bc9e76d9b41c58e46fa2c4567",
+      "target": "3e993c12dc3f95f5efba0e9ff715ade426a99ece",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LockAuthor",
+      "ref": "REL1_47"
+    },
+    "LogoFunctions": {
+      "component": "mediawiki/extensions/LogoFunctions",
+      "baseline": "0d6e2a3fd2a73d867060a54a5fc78237a23cb990",
+      "target": "b8b85dbb0211ed69bbbe386a9e82a6b0a0443831",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LogoFunctions",
+      "ref": "REL1_47"
+    },
+    "Loops": {
+      "component": "mediawiki/extensions/Loops",
+      "baseline": "cb8d91d8d6eb4e47e53da2a562371aed4df7ee9d",
+      "target": "7d0f37bfe3bad02069d0171a4b4831b808edf220",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Loops",
+      "ref": "REL1_47"
+    },
+    "MagicNoCache": {
+      "component": "mediawiki/extensions/MagicNoCache",
+      "baseline": "b7739341aad46c6ba2f8d38d76e1f728221036ac",
+      "target": "252722adc4e4269154b91c892128bef612c1d9ca",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MagicNoCache",
+      "ref": "REL1_47"
+    },
+    "MassEditRegex": {
+      "component": "mediawiki/extensions/MassEditRegex",
+      "baseline": "0105bee34e3d99011664e8977c456a6597790c12",
+      "target": "c64ce11810abc8c0e16b726cd84d290a9579bb6b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MassEditRegex",
+      "ref": "REL1_47"
+    },
     "MediaSearch": {
       "component": "mediawiki/extensions/MediaSearch",
       "baseline": "d42f17feb3fdc1c214b3e7b9293ff6eff3b0158e",
@@ -1368,6 +916,110 @@
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-MediaSearch",
+      "ref": "REL1_47"
+    },
+    "MintyDocs": {
+      "component": "mediawiki/extensions/MintyDocs",
+      "baseline": "3942b70a70f45ad28bfcde829de00d358c1e6188",
+      "target": "fbfc8f35ee85bb6169e09b2819335e8d6678243b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MintyDocs",
+      "ref": "REL1_47"
+    },
+    "MobileDetect": {
+      "component": "mediawiki/extensions/MobileDetect",
+      "baseline": "721911f255263378ab634010f9bd5f8fbe1b2db7",
+      "target": "20f0a04fd34dacf8a2389968b4fbdf25537b9ce8",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MobileDetect",
+      "ref": "REL1_47"
+    },
+    "MsCalendar": {
+      "component": "mediawiki/extensions/MsCalendar",
+      "baseline": "6e5e00a662627a0d7333ec979393b07f2dd6f318",
+      "target": "a80596aa4c996fe00859330b12d8a2927162d479",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsCalendar",
+      "ref": "REL1_47"
+    },
+    "MsCatSelect": {
+      "component": "mediawiki/extensions/MsCatSelect",
+      "baseline": "f57e80b5f18ab2d2be1ed03025ca818a78ce0100",
+      "target": "e83ece3c88f507f53791a4c05d9068b3047da0e5",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsCatSelect",
+      "ref": "REL1_47"
+    },
+    "MsLinks": {
+      "component": "mediawiki/extensions/MsLinks",
+      "baseline": "69448e541bc798a99d28e202a620a712251118e5",
+      "target": "19181a99feb92f80bf85d0d6a17f19f46f7b2e47",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsLinks",
+      "ref": "REL1_47"
+    },
+    "MultiBoilerplate": {
+      "component": "mediawiki/extensions/MultiBoilerplate",
+      "baseline": "42886fea493fbb396eed4eb866cc732ac89058e6",
+      "target": "052aaad89ff2f57ddde58be797cf9ee2119d32e0",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MultiBoilerplate",
+      "ref": "REL1_47"
+    },
+    "MyVariables": {
+      "component": "mediawiki/extensions/MyVariables",
+      "baseline": "25daca4f6b207524e7d7985cd690b2994766190c",
+      "target": "66ec2c09c509fd95066126133d890e8ae9621e8c",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MyVariables",
+      "ref": "REL1_47"
+    },
+    "NewUserNotif": {
+      "component": "mediawiki/extensions/NewUserNotif",
+      "baseline": "fe24547464174f9de7d3477e46d4beeb31e6e912",
+      "target": "d06c960dfc0620bd80afafdcfe2ba2a573a3cdbc",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewUserNotif",
+      "ref": "REL1_47"
+    },
+    "NewestPages": {
+      "component": "mediawiki/extensions/NewestPages",
+      "baseline": "37bbe342507097962d4a9cd49f2f85891403b17a",
+      "target": "c6d5f105a833bcac97e58f2191e5c549f28b705e",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewestPages",
+      "ref": "REL1_47"
+    },
+    "Newsletter": {
+      "component": "mediawiki/extensions/Newsletter",
+      "baseline": "06484dd8d2eb18f54c574e21774567d4cc0ea82c",
+      "target": "bc2fe96ef9a770b5cc84e9fa821425054e35ddcf",
+      "preserved_changes": [
+        {
+          "path": "i18n/id.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Newsletter",
+      "ref": "REL1_47"
+    },
+    "NoTitle": {
+      "component": "mediawiki/extensions/NoTitle",
+      "baseline": "8d7b076ab87bce7c1480d3d2dd64b17d0d407a86",
+      "target": "ac2770df84e4f2b9186d24d674d7cd5937e8fc86",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NoTitle",
       "ref": "REL1_47"
     },
     "OAuth": {
@@ -1386,6 +1038,68 @@
       ],
       "dependency_status": "Developer lock regenerated with identical production package pins.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-OAuth",
+      "ref": "REL1_47"
+    },
+    "OrphanedTalkPages": {
+      "component": "mediawiki/extensions/OrphanedTalkPages",
+      "baseline": "c285efd8357f5c51adf8ac5cca345f62e37fa03c",
+      "target": "453d4e92cdb3dc58bcde9281ee9aeb1d12252fb7",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-OrphanedTalkPages",
+      "ref": "REL1_47"
+    },
+    "PageAssessments": {
+      "component": "mediawiki/extensions/PageAssessments",
+      "baseline": "42a3811521aed0e6fc6c8ec5b20983af77ee4f40",
+      "target": "d194c78137c2541df14de003090b770c18bc57eb",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageAssessments",
+      "ref": "REL1_47"
+    },
+    "PageForms": {
+      "component": "mediawiki/extensions/PageForms",
+      "baseline": "5892f6be0d9ee51ff2a691c806cc350e50d77948",
+      "target": "e2e876eee139e43cff589cf04e17eb53a6c1889b",
+      "preserved_changes": [
+        {
+          "path": "libs/foreign/foreign-resources.cdx.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "libs/foreign/foreign-resources.yaml",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "libs/foreign/jsuites/jsuites.css",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "libs/foreign/jsuites/jsuites.js",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageForms",
+      "ref": "REL1_47"
+    },
+    "PageLanguage": {
+      "component": "mediawiki/extensions/PageLanguage",
+      "baseline": "0be32a9ebb7e796c682be067361e1e243d953223",
+      "target": "b785f9844bbc37a144ae7ff3004bb883fc1bd047",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageLanguage",
+      "ref": "REL1_47"
+    },
+    "PageNotice": {
+      "component": "mediawiki/extensions/PageNotice",
+      "baseline": "17c2fa8fee021e0b5aa98a5e734ee30f8ebd54ce",
+      "target": "9efb6ae154a0bf6f2a025fd4e4715080a412a993",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageNotice",
       "ref": "REL1_47"
     },
     "PageTriage": {
@@ -1419,6 +1133,114 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ParserMigration",
       "ref": "REL1_47"
     },
+    "PerPageLanguage": {
+      "component": "mediawiki/extensions/PerPageLanguage",
+      "baseline": "189fb7e9c481add651533f93bd6bb36064cbf39b",
+      "target": "fc8181f43204e3632cfcd0a0522209951830e764",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PerPageLanguage",
+      "ref": "REL1_47"
+    },
+    "PipeEscape": {
+      "component": "mediawiki/extensions/PipeEscape",
+      "baseline": "322dafc9dd0bd1765089f2c9bee30cfe665d9a56",
+      "target": "700f63f681f1ba6583298fea8883816bdc35eed9",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PipeEscape",
+      "ref": "REL1_47"
+    },
+    "PollNY": {
+      "component": "mediawiki/extensions/PollNY",
+      "baseline": "a9bf781bdc78e66a66afd74a777187d52a8d4413",
+      "target": "ddab373c92fcd7cd5a9d7240480ddd6dc16e99c9",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PollNY",
+      "ref": "REL1_47"
+    },
+    "ProofreadPage": {
+      "component": "mediawiki/extensions/ProofreadPage",
+      "baseline": "7025b56503bc8ad4484be58cf912e2b3344077cc",
+      "target": "58b2cf5f0fbc3fa05124834d4e4be0283f9f8680",
+      "preserved_changes": [
+        {
+          "path": "i18n/ps.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/zgh.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ProofreadPage",
+      "ref": "REL1_47"
+    },
+    "ProtectionIndicator": {
+      "component": "mediawiki/extensions/ProtectionIndicator",
+      "baseline": "6b433def90ad2e16d8fadd88467b4002a14356db",
+      "target": "a9716b9161bc1727707386920366b830cbe3b053",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ProtectionIndicator",
+      "ref": "master"
+    },
+    "QuickInstantCommons": {
+      "component": "mediawiki/extensions/QuickInstantCommons",
+      "baseline": "b9969b18950c51e6f9a676b885fcd101815075df",
+      "target": "3626536535f57ad4d6ff7bac1b43b5c5d3b5fbd2",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-QuickInstantCommons",
+      "ref": "REL1_47"
+    },
+    "Quiz": {
+      "component": "mediawiki/extensions/Quiz",
+      "baseline": "7c907e0ea1dbf3bee8b363750737f28fa0f0299c",
+      "target": "66df7f1e9ad049db53f053ec12bd53f98c6dc6dd",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Quiz",
+      "ref": "REL1_47"
+    },
+    "QuizGame": {
+      "component": "mediawiki/extensions/QuizGame",
+      "baseline": "8e8e9bf8f0c1f8881dd48dc8e003bf8796d41108",
+      "target": "3cab2fa142c41f2cff43849059fe4c965875877b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-QuizGame",
+      "ref": "REL1_47"
+    },
+    "RSS": {
+      "component": "mediawiki/extensions/RSS",
+      "baseline": "791f68e1e4cf78b7dd90cd29063e91580a9af2fd",
+      "target": "3dee5ba0f54b51ac20ee94961645e223ce1820cb",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RSS",
+      "ref": "REL1_47"
+    },
+    "RandomGameUnit": {
+      "component": "mediawiki/extensions/RandomGameUnit",
+      "baseline": "2d2303b4035756b4db516b8cc86afdd0b9d61c1e",
+      "target": "3aafc230a5c01a80e0d083551fbe60efcb5c3791",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RandomGameUnit",
+      "ref": "REL1_47"
+    },
+    "RegexFunctions": {
+      "component": "mediawiki/extensions/RegexFunctions",
+      "baseline": "7b58170cb2f1d6beb062f97d2411cf6843620bb3",
+      "target": "fa54c01a525ddce1a314b1108f2a2418d94a9ad4",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RegexFunctions",
+      "ref": "REL1_47"
+    },
     "ReportIncident": {
       "component": "mediawiki/extensions/ReportIncident",
       "baseline": "673c56cc2e5bab152d09b09cea2dc5ac419e22f8",
@@ -1427,124 +1249,6 @@
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ReportIncident",
       "ref": "REL1_47"
-    },
-    "SecurePoll": {
-      "component": "mediawiki/extensions/SecurePoll",
-      "baseline": "3709c12e80727614c904216974860a2b71f43b56",
-      "target": "98603532efec25d99d1fca8b70c729426cf583b3",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-SecurePoll",
-      "ref": "REL1_47"
-    },
-    "StopForumSpam": {
-      "component": "mediawiki/extensions/StopForumSpam",
-      "baseline": "6cea8f3fb9e4c27e6ed71e902b2c540f2b66c346",
-      "target": "fe9ba515185bedff51452aab9bb0bdebc72e728b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-StopForumSpam",
-      "ref": "REL1_47"
-    },
-    "TemplateSandbox": {
-      "component": "mediawiki/extensions/TemplateSandbox",
-      "baseline": "94955b3c7de5b637a69c05a45c37dd459a0d6000",
-      "target": "7b0f3389f54d8c4f88ba5dedf85632468d82722f",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateSandbox",
-      "ref": "REL1_47"
-    },
-    "TemplateWizard": {
-      "component": "mediawiki/extensions/TemplateWizard",
-      "baseline": "b07edeae9f1011aec490eb2ff60aaac4c876a83b",
-      "target": "2d33d88793625700909df099a1bb2771b085a77c",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateWizard",
-      "ref": "REL1_47"
-    },
-    "TranslationNotifications": {
-      "component": "mediawiki/extensions/TranslationNotifications",
-      "baseline": "962e599f0c8dbf74b61589f68fe67c8206f563b5",
-      "target": "00ffd6a46856849a39dc726580ab275b838d263b",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TranslationNotifications",
-      "ref": "REL1_47"
-    },
-    "TwoColConflict": {
-      "component": "mediawiki/extensions/TwoColConflict",
-      "baseline": "f7bb9fb7112006d2f3b8be8c6786a052944d1187",
-      "target": "59e62fdeceafd9353ba4ab48dbf3b4b2f9acc0f3",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwoColConflict",
-      "ref": "REL1_47"
-    },
-    "UserPageEditProtection": {
-      "component": "mediawiki/extensions/UserPageEditProtection",
-      "baseline": "91836dc488b2f41185dd182dfaa9ccaae23726dc",
-      "target": "ec66e6a00c9cc650c180bfbcf875c5776b92eefa",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserPageEditProtection",
-      "ref": "REL1_47"
-    },
-    "WikibaseCirrusSearch": {
-      "component": "mediawiki/extensions/WikibaseCirrusSearch",
-      "baseline": "c0e9eec7ebce110077fb7e492095b4ee85e58f8b",
-      "target": "753e081e26dee3d9a77b99b5bdb265488ec133f2",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseCirrusSearch",
-      "ref": "REL1_47"
-    },
-    "WikimediaIncubator": {
-      "component": "mediawiki/extensions/WikimediaIncubator",
-      "baseline": "6065c0e6f5e8e0d9355a61d1d1633e8f5ba6c413",
-      "target": "60bf02650186a0cfee622051e986914aa894741d",
-      "preserved_changes": [],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikimediaIncubator",
-      "ref": "REL1_47"
-    },
-    "CheckUser": {
-      "component": "mediawiki/extensions/CheckUser",
-      "target": "8ffcfbd5d02ae2b663971da240cba4ceae5acfad",
-      "baseline": "1.47.0-rc.1 release archive",
-      "release_archive_sha256": "cb6ae6bab4cd7413c8706d736ce794e35b256b4c784e603091e8ecdd42c2b361",
-      "preserved_changes": [],
-      "archive_delta_paths": [
-        "i18n/api/he.json",
-        "i18n/api/ps.json",
-        "i18n/api/sl.json"
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-CheckUser",
-      "ref": "REL1_47"
-    },
-    "ImportDump": {
-      "component": "mediawiki/extensions/ImportDump",
-      "baseline": "e9d3f8aa3d4c3e2913ecd34be383e2a19347bc42",
-      "target": "bd80cf4f57bd043053287d61e176033575379ae7",
-      "preserved_changes": [
-        {
-          "path": ".github/renovate.json",
-          "change": "local-deletion"
-        },
-        {
-          "path": ".github/workflows/dependencies",
-          "change": "local-deletion"
-        },
-        {
-          "path": ".github/workflows/mediawiki-tests.yml",
-          "change": "local-deletion"
-        }
-      ],
-      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
-      "repository": "https://github.com/miraheze/ImportDump",
-      "ref": "main"
     },
     "RequestSSL": {
       "component": "mediawiki/extensions/RequestSSL",
@@ -1568,6 +1272,290 @@
       "repository": "https://github.com/miraheze/RequestCustomDomain",
       "ref": "main"
     },
+    "RevisionSlider": {
+      "component": "mediawiki/extensions/RevisionSlider",
+      "baseline": "81ce181e0b5e9028777e8cc1eadcf63a6a86a742",
+      "target": "a0819ebedf359e53e152224c9290ebb6853fc3bc",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RevisionSlider",
+      "ref": "REL1_47"
+    },
+    "RightFunctions": {
+      "component": "mediawiki/extensions/RightFunctions",
+      "baseline": "8fa40bf55d325a46f03e2244d82c57c61507612a",
+      "target": "aebded7f186858107612f288e9f76b1e6d995404",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RightFunctions",
+      "ref": "REL1_47"
+    },
+    "SandboxLink": {
+      "component": "mediawiki/extensions/SandboxLink",
+      "baseline": "d156a9b50fe492dca977204ef2886599f406c957",
+      "target": "2dbe734b95da9ffa80ce538a462b6317c7b94c4b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SandboxLink",
+      "ref": "REL1_47"
+    },
+    "Screenplay": {
+      "component": "mediawiki/extensions/Screenplay",
+      "baseline": "d3abe9cb2292adb3bdeb2bfb4b7793824eff80c9",
+      "target": "c7dc0ebd41404071da1c802499b9e20cb7159d4d",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Screenplay",
+      "ref": "REL1_47"
+    },
+    "SecurePoll": {
+      "component": "mediawiki/extensions/SecurePoll",
+      "baseline": "3709c12e80727614c904216974860a2b71f43b56",
+      "target": "98603532efec25d99d1fca8b70c729426cf583b3",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SecurePoll",
+      "ref": "REL1_47"
+    },
+    "SkinPerPage": {
+      "component": "mediawiki/extensions/SkinPerPage",
+      "baseline": "c152f11a9dbd1dc8b32b3644c10ba2cb19de92e5",
+      "target": "89cc4374636613d4bd0e23dbda703c2cd7e22c93",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SkinPerPage",
+      "ref": "REL1_47"
+    },
+    "SoftRedirector": {
+      "component": "mediawiki/extensions/SoftRedirector",
+      "baseline": "e10518aaf729451aadce784d22559fc916b96419",
+      "target": "a6e31b7e61886e18a7f579058b205ff6f0e7d551",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SoftRedirector",
+      "ref": "REL1_47"
+    },
+    "StandardDialogs": {
+      "component": "mediawiki/extensions/StandardDialogs",
+      "baseline": "7ca3619a2a0beb7fccafc84e4fdee353b5e54772",
+      "target": "a13143151cc0cc2147643246121b0fa15c0fdea4",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StandardDialogs",
+      "ref": "REL1_47"
+    },
+    "StopForumSpam": {
+      "component": "mediawiki/extensions/StopForumSpam",
+      "baseline": "6cea8f3fb9e4c27e6ed71e902b2c540f2b66c346",
+      "target": "fe9ba515185bedff51452aab9bb0bdebc72e728b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StopForumSpam",
+      "ref": "REL1_47"
+    },
+    "StructuredNavigation": {
+      "component": "mediawiki/extensions/StructuredNavigation",
+      "baseline": "de143ef847835852096d17e5b4df6e1f4fa1030c",
+      "target": "78a12cf5f6471ce764a1dd24007ba1d66faf00fa",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StructuredNavigation",
+      "ref": "master"
+    },
+    "SubPageList3": {
+      "component": "mediawiki/extensions/SubPageList3",
+      "baseline": "d5cd894c9e603e7fa6cb7e1581216ede0202f6e3",
+      "target": "92c42850b8c1ca0880ac13bad658cbd649228bbf",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SubPageList3",
+      "ref": "REL1_47"
+    },
+    "SubpageFun": {
+      "component": "mediawiki/extensions/SubpageFun",
+      "baseline": "e3cd3e803ca13e389f88f9ccb262c8ac3d4bc23f",
+      "target": "d0773fce036cb935129edcf1d73159390ea5eec2",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SubpageFun",
+      "ref": "REL1_47"
+    },
+    "Tabs": {
+      "component": "mediawiki/extensions/Tabs",
+      "baseline": "a5bdf6e55cdeaef4bee86ef126db631c4b0e7f99",
+      "target": "142257c7c9becfbfc41914f18c1c1718f41d78ae",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Tabs",
+      "ref": "REL1_47"
+    },
+    "TemplateSandbox": {
+      "component": "mediawiki/extensions/TemplateSandbox",
+      "baseline": "94955b3c7de5b637a69c05a45c37dd459a0d6000",
+      "target": "7b0f3389f54d8c4f88ba5dedf85632468d82722f",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateSandbox",
+      "ref": "REL1_47"
+    },
+    "TemplateWizard": {
+      "component": "mediawiki/extensions/TemplateWizard",
+      "baseline": "b07edeae9f1011aec490eb2ff60aaac4c876a83b",
+      "target": "2d33d88793625700909df099a1bb2771b085a77c",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateWizard",
+      "ref": "REL1_47"
+    },
+    "Theme": {
+      "component": "mediawiki/extensions/Theme",
+      "baseline": "22bbb442b071419e641903fb48e4610a6f8ea6cb",
+      "target": "9beeb1ae603d90c8cb2c1e98878876905cc3197d",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Theme",
+      "ref": "REL1_47"
+    },
+    "TitleKey": {
+      "component": "mediawiki/extensions/TitleKey",
+      "baseline": "3dc1d8bf28b5f7ad549b4aa2b2c0e3a00a2f7288",
+      "target": "d7ace7a361320398de76a9f55433b151af47f9b4",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleKey",
+      "ref": "REL1_47"
+    },
+    "TocTree": {
+      "component": "mediawiki/extensions/TocTree",
+      "baseline": "57003a1324cf602bef2c6b396f8c6162d0860a81",
+      "target": "9ac0bde5be3708590def4a0a3284335541088394",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TocTree",
+      "ref": "REL1_47"
+    },
+    "TorBlock": {
+      "component": "mediawiki/extensions/TorBlock",
+      "baseline": "716529f51075db07d524097add7195fc8c4e8878",
+      "target": "c555c5a2e8377a51881800cf15f4bda3d48536c0",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TorBlock",
+      "ref": "REL1_47"
+    },
+    "TranslationNotifications": {
+      "component": "mediawiki/extensions/TranslationNotifications",
+      "baseline": "962e599f0c8dbf74b61589f68fe67c8206f563b5",
+      "target": "00ffd6a46856849a39dc726580ab275b838d263b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TranslationNotifications",
+      "ref": "REL1_47"
+    },
+    "TwitterTag": {
+      "component": "mediawiki/extensions/TwitterTag",
+      "baseline": "053aa4727c1d1ee1655d39f24113247286e2a275",
+      "target": "6917fd658cee88b15207b5824082c5ab7e7a8151",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwitterTag",
+      "ref": "REL1_47"
+    },
+    "TwoColConflict": {
+      "component": "mediawiki/extensions/TwoColConflict",
+      "baseline": "f7bb9fb7112006d2f3b8be8c6786a052944d1187",
+      "target": "59e62fdeceafd9353ba4ab48dbf3b4b2f9acc0f3",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwoColConflict",
+      "ref": "REL1_47"
+    },
+    "UploadWizard": {
+      "component": "mediawiki/extensions/UploadWizard",
+      "baseline": "44e330ef8900a650abb409d6f9c0380e0dad4a81",
+      "target": "d5db308a39b468410d3d5a82b7b98e8b58e1748d",
+      "preserved_changes": [
+        {
+          "path": "i18n/he.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/ru.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadWizard",
+      "ref": "REL1_47"
+    },
+    "UploadsLink": {
+      "component": "mediawiki/extensions/UploadsLink",
+      "baseline": "637e9e42311af00dd0ff7efb0703198e25f7c8ac",
+      "target": "75461bf3ccf2e2bf382c85ae3d1e8a062ed83d09",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadsLink",
+      "ref": "REL1_47"
+    },
+    "UrlGetParameters": {
+      "component": "mediawiki/extensions/UrlGetParameters",
+      "baseline": "849b67e56871fdd5bc6a2a5ed15fa8b6e7b8896b",
+      "target": "c15fdb2244aa0e8d25d8b5d3953fc0481907281f",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UrlGetParameters",
+      "ref": "REL1_47"
+    },
+    "UserFunctions": {
+      "component": "mediawiki/extensions/UserFunctions",
+      "baseline": "6ed7145fc40801066caf99f07b21757862fea1c3",
+      "target": "7f8fb11da1874e5e7e1a3db8cd05840723b04b91",
+      "preserved_changes": [
+        {
+          "path": "package-lock.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserFunctions",
+      "ref": "REL1_47"
+    },
+    "UserPageEditProtection": {
+      "component": "mediawiki/extensions/UserPageEditProtection",
+      "baseline": "91836dc488b2f41185dd182dfaa9ccaae23726dc",
+      "target": "ec66e6a00c9cc650c180bfbcf875c5776b92eefa",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserPageEditProtection",
+      "ref": "REL1_47"
+    },
+    "Variables": {
+      "component": "mediawiki/extensions/Variables",
+      "baseline": "e1d84b3d53a6ef5ff34ff990b4cfb3612be1fd5d",
+      "target": "5af47b48793ddeb21af116c71edc3dd41b9d0584",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Variables",
+      "ref": "REL1_47"
+    },
+    "WebChat": {
+      "component": "mediawiki/extensions/WebChat",
+      "baseline": "5d84f916f4204f5495b67275e265bf4677d86937",
+      "target": "0783d9728a69f93ae04d0ff8dd7a72884487bfba",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WebChat",
+      "ref": "REL1_47"
+    },
+    "WikiCategoryTagCloud": {
+      "component": "mediawiki/extensions/WikiCategoryTagCloud",
+      "baseline": "509900917f767b6b7e2834eda6ef645116869f01",
+      "target": "3bbda47e06616988f0dda0c34dacc73f09db0965",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiCategoryTagCloud",
+      "ref": "master"
+    },
     "WikiDiscover": {
       "component": "mediawiki/extensions/WikiDiscover",
       "baseline": "e6caa39ab1cfdb5b3aa9637ddaea122673502dcb",
@@ -1589,6 +1577,69 @@
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/miraheze/WikiDiscover",
       "ref": "main"
+    },
+    "WikiForum": {
+      "component": "mediawiki/extensions/WikiForum",
+      "baseline": "b19f8b41684b14cc92205873ad298f776249a477",
+      "target": "6ebd1dd9c659c1a5c05c320f6ad2bf6c817b3b57",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiForum",
+      "ref": "REL1_47"
+    },
+    "WikiLove": {
+      "component": "mediawiki/extensions/WikiLove",
+      "baseline": "15697904c68f3b53be205b6dc3235a36eb67c71d",
+      "target": "4177371fe0777e96244a7e400dcac9dbfd239b61",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiLove",
+      "ref": "REL1_47"
+    },
+    "WikiSEO": {
+      "component": "mediawiki/extensions/WikiSEO",
+      "baseline": "a9fe0f4b7a68521b27db6e1d0a56334890630c3d",
+      "target": "25302acbefe846debf762409dc175bfb8a0689af",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiSEO",
+      "ref": "REL1_47"
+    },
+    "WikiTextLoggedInOut": {
+      "component": "mediawiki/extensions/WikiTextLoggedInOut",
+      "baseline": "96602bf239ee075659cca55b1f4d3a9b53779186",
+      "target": "190bcc8256b9d939f5b0bc7bef6019b3063a6ec7",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiTextLoggedInOut",
+      "ref": "REL1_47"
+    },
+    "WikibaseCirrusSearch": {
+      "component": "mediawiki/extensions/WikibaseCirrusSearch",
+      "baseline": "c0e9eec7ebce110077fb7e492095b4ee85e58f8b",
+      "target": "753e081e26dee3d9a77b99b5bdb265488ec133f2",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseCirrusSearch",
+      "ref": "REL1_47"
+    },
+    "WikibaseLexemeCirrusSearch": {
+      "component": "mediawiki/extensions/WikibaseLexemeCirrusSearch",
+      "baseline": "43736baa9e212d2afc5f45695456a71bcc70f94b",
+      "target": "1dbcbe23b0261123e18c829569a51682a1191241",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseLexemeCirrusSearch",
+      "ref": "REL1_47"
+    },
+    "WikimediaIncubator": {
+      "component": "mediawiki/extensions/WikimediaIncubator",
+      "baseline": "6065c0e6f5e8e0d9355a61d1d1633e8f5ba6c413",
+      "target": "60bf02650186a0cfee622051e986914aa894741d",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikimediaIncubator",
+      "ref": "REL1_47"
     },
     "mw-ScratchBlocks4": {
       "component": "mediawiki/extensions/mw-ScratchBlocks4",
@@ -1764,11 +1815,6 @@
         "extension": "Gadgets",
         "audit_status": "update available",
         "reason": "Source overlap needs review: package-lock.json"
-      },
-      {
-        "extension": "GlobalBlocking",
-        "audit_status": "update available",
-        "reason": "RuntimeError: Conflicting local source edit: extension.json"
       },
       {
         "extension": "GlobalPreferences",

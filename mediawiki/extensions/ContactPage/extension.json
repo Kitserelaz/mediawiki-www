@@ -10,7 +10,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"ExtensionMessagesFiles": {
 		"ContactPageAliases": "ContactPage.alias.php"
@@ -59,8 +59,19 @@
 			"services": [
 				"UserOptionsLookup",
 				"UserFactory"
+			],
+			"optional_services": [
+				"ConfirmEditCaptchaFactory"
 			]
 		}
+	},
+	"HookHandlers": {
+		"ConfirmEditHooks": {
+			"class": "MediaWiki\\Extension\\ContactPage\\Hooks\\Handlers\\ConfirmEditHandler"
+		}
+	},
+	"Hooks": {
+		"ConfirmEditGetGlobalInstanceFromContext": "ConfirmEditHooks"
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\ContactPage\\": "includes/"

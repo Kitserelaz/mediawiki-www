@@ -1,12 +1,12 @@
 {
 	"name": "CharInsert",
-	"author": "Brion Vibber",
+	"author": "Brooke Vibber",
 	"url": "https://www.mediawiki.org/wiki/Extension:CharInsert",
 	"descriptionmsg": "charinsert-desc",
 	"license-name": "GPL-2.0-or-later",
 	"type": "parserhook",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"Hooks": {
 		"ParserFirstCallInit": "CharInsertHookHandler",

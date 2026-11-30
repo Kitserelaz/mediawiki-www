@@ -6,7 +6,9 @@ use MediaWiki\Extension\FlaggedRevs\Backend\FlaggedRevsParserCacheFactory;
 use MediaWiki\JobQueue\Jobs\HTMLCacheUpdateJob;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\PageIdentity;
+use MediaWiki\Page\PageRecord;
 use MediaWiki\Page\PageReference;
+use MediaWiki\Page\ParserOutputAccess;
 use MediaWiki\Page\WikiPage;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserOptions;
@@ -14,7 +16,6 @@ use MediaWiki\Parser\ParserOutput;
 use MediaWiki\PoolCounter\PoolCounterWorkViaCallback;
 use MediaWiki\Revision\RenderedRevision;
 use MediaWiki\Revision\RevisionRecord;
-use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Status\Status;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
@@ -74,19 +75,6 @@ class FlaggedRevs {
 	 */
 	public static function autoReviewEnabled() {
 		return self::autoReviewEdits() || self::autoReviewNewPages();
-	}
-
-	/**
-	 * Get the maximum level that can be autoreviewed
-	 * @return int
-	 */
-	private static function maxAutoReviewLevel() {
-		global $wgFlaggedRevsTagsAuto;
-		if ( !self::autoReviewEnabled() ) {
-			return 0; // shouldn't happen
-		}
-		// B/C (before $wgFlaggedRevsTagsAuto)
-		return (int)( $wgFlaggedRevsTagsAuto[self::getTagName()] ?? 1 );
 	}
 
 	/**
@@ -250,17 +238,16 @@ class FlaggedRevs {
 	# ################ Parsing functions #################
 
 	/**
-	 * Get the HTML output of a revision, using PoolCounter in the process
+	 * Get the HTML output of a revision, using PoolCounter in the process.
+	 * The result will be written back to the stable parser cache.
 	 *
-	 * @param FlaggedRevision $frev
-	 * @param ParserOptions $pOpts
-	 * @return Status Fatal if the pool is full. Otherwise good with an optional ParserOutput, or
-	 *  null if the revision is missing.
+	 * @return Status<?ParserOutput> Fatal if the pool is full. Otherwise good with a ParserOutput.
 	 */
 	public static function parseStableRevisionPooled(
-		FlaggedRevision $frev, ParserOptions $pOpts
-	) {
+		FlaggedRevision $frev, ParserOptions $pOpts,
+	): Status {
 		$services = MediaWikiServices::getInstance();
+		$pipeline = $services->getDefaultOutputPipeline();
 		$page = $services->getWikiPageFactory()->newFromTitle( $frev->getTitle() );
 		$stableParserCache = $services->getService( FlaggedRevsParserCacheFactory::SERVICE_NAME )
 			->getParserCache( $pOpts );
@@ -275,12 +262,27 @@ class FlaggedRevs {
 			'ArticleView', // use standard parse PoolCounter config
 			$keyPrefix . ':revid:' . $frev->getRevId(),
 			[
-				'doWork' => function () use ( $frev, $pOpts ) {
-					return Status::newGood( self::parseStableRevision( $frev, $pOpts ) );
+				'doWork' => function () use ( $frev, $page, $pOpts, $stableParserCache, $pipeline ) {
+					if ( $pOpts->getPostproc() ) {
+						$preParserOptions = $pOpts->clearPostproc();
+						// Don't attempt to re-enter PoolCounter for canonical
+						// parse; that leads to deadlocks.
+						$parserOutput = self::parseStableRevisionCached( $frev, $page, $preParserOptions );
+						$parserOutput = ParserOutputAccess::postprocessInPipeline(
+							$pipeline, $parserOutput, $pOpts, $page,
+							static fn ( $used ) => $stableParserCache
+								->makeParserOutputKey( $page, $pOpts, $used )
+						);
+					} else {
+						$parserOutput = self::parseStableRevision( $frev, $pOpts );
+					}
+					$stableParserCache->save( $parserOutput, $page, $pOpts );
+					return Status::newGood( $parserOutput );
 				},
 				'doCachedWork' => static function () use ( $page, $pOpts, $stableParserCache ) {
 					// Use new cache value from other thread
-					return Status::newGood( $stableParserCache->get( $page, $pOpts ) ?: null );
+					$parserOutput = $stableParserCache->get( $page, $pOpts );
+					return $parserOutput ? Status::newGood( $parserOutput ) : false;
 				},
 				'fallback' => static function () use ( $page, $pOpts, $stableParserCache ) {
 					// Use stale cache if possible
@@ -300,11 +302,8 @@ class FlaggedRevs {
 
 	/**
 	 * Get the HTML output of a revision.
-	 * @param FlaggedRevision $frev
-	 * @param ParserOptions $pOpts
-	 * @return ParserOutput|null
 	 */
-	public static function parseStableRevision( FlaggedRevision $frev, ParserOptions $pOpts ) {
+	public static function parseStableRevision( FlaggedRevision $frev, ParserOptions $pOpts ): ParserOutput {
 		# Notify Parser if includes should be stabilized
 		$resetManager = false;
 		$incManager = FRInclusionManager::singleton();
@@ -317,10 +316,6 @@ class FlaggedRevs {
 			}
 		}
 		# Parse the new body
-		$content = $frev->getRevisionRecord()->getContent( SlotRecord::MAIN );
-		if ( $content === null ) {
-			return null; // missing revision
-		}
 
 		// Make this parse use reviewed/stable versions of templates
 		$oldCurrentRevisionRecordCallback = $pOpts->setCurrentRevisionRecordCallback(
@@ -338,11 +333,6 @@ class FlaggedRevs {
 					return $oldCurrentRevisionRecordCallback( $title, $parser );
 				}
 				$id = false; // current version
-				# Check for the version of this template used when reviewed...
-				$maybeId = $incManager->getReviewedTemplateVersion( $title );
-				if ( $maybeId !== null ) {
-					$id = (int)$maybeId; // use if specified (even 0)
-				}
 				# Check for stable version of template if this feature is enabled...
 				if ( self::inclusionSetting() == FR_INCLUDES_STABLE ) {
 					$maybeId = $incManager->getStableTemplateVersion( $title );
@@ -365,15 +355,41 @@ class FlaggedRevs {
 				return $oldCurrentRevisionRecordCallback( $title, $parser );
 			}
 		);
-		$contentRenderer = MediaWikiServices::getInstance()->getContentRenderer();
-		$parserOut = $contentRenderer->getParserOutput(
-			$content, $frev->getTitle(), $frev->getRevisionRecord(), $pOpts );
+		// This should match ParserOutputAccess::renderRevision(), although
+		// the audience is FOR_PUBLIC which matches the check done in
+		// ParserOutputAccess::checkPreconditions().
+		$revisionRenderer = MediaWikiServices::getInstance()->getRevisionRenderer();
+		$renderedRev = $revisionRenderer->getRenderedRevision(
+			$frev->getRevisionRecord(), $pOpts, null, [
+				'audience' => RevisionRecord::FOR_PUBLIC,
+				// XXX should pass 'previous-output' here for selective update
+			] );
+		$parserOut = $renderedRev->getRevisionParserOutput();
 		# Stable parse done!
 		if ( $resetManager ) {
 			$incManager->clear(); // reset the FRInclusionManager as needed
 		}
 		$pOpts->setCurrentRevisionRecordCallback( $oldCurrentRevisionRecordCallback );
 		return $parserOut;
+	}
+
+	/**
+	 * Get the HTML output of a revision from the cache, recomputing it if
+	 * needed.
+	 */
+	private static function parseStableRevisionCached(
+		FlaggedRevision $frev, PageRecord $page, ParserOptions $pOpts,
+	): ParserOutput {
+		$services = MediaWikiServices::getInstance();
+		$stableParserCache = $services->getService(
+			FlaggedRevsParserCacheFactory::SERVICE_NAME
+		)->getParserCache( $pOpts );
+		$parserOutput = $stableParserCache->get( $page, $pOpts );
+		if ( !$parserOutput ) {
+			$parserOutput = self::parseStableRevision( $frev, $pOpts );
+			$stableParserCache->save( $parserOutput, $page, $pOpts );
+		}
+		return $parserOutput;
 	}
 
 	# ################ Tracking/cache update update functions #################
@@ -539,9 +555,9 @@ class FlaggedRevs {
 			return [];
 		}
 		$tag = self::getTagName();
-		# Try to keep this tag val the same as the stable rev's
-		$val = $oldFlags[$tag] ?? 1;
-		$val = min( $val, self::maxAutoReviewLevel() );
+		# Try to keep this tag val the same as the stable rev's,
+		# but auto-review can never rate above the lowest level
+		$val = min( $oldFlags[$tag] ?? 1, 1 );
 		# Dial down the level to one the user has permission to set
 		while ( !self::userCanSetValue( $user, $val ) ) {
 			$val--;

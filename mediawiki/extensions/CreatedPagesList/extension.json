@@ -7,10 +7,15 @@
 	"license-name": "GPL-2.0+",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.40.0"
+		"MediaWiki": ">= 1.42"
 	},
 	"SpecialPages": {
-		"CreatedPagesList": "SpecialCreatedPagesList"
+		"CreatedPagesList": {
+			"class": "SpecialCreatedPagesList",
+			"services": [
+				"UserFactory"
+			]
+		}
 	},
 	"ExtensionMessagesFiles": {
 		"CreatedPagesListAlias": "CreatedPagesList.alias.php"
@@ -30,7 +35,8 @@
 		"main": {
 			"class": "CreatedPagesListHooks",
 			"services": [
-				"RevisionLookup"
+				"RevisionLookup",
+				"UserFactory"
 			]
 		},
 		"updater": {

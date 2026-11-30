@@ -5,16 +5,15 @@
 		"wikimedia/jquery",
 		"wikimedia/mediawiki"
 	],
+	"parserOptions": {
+		"sourceType": "commonjs"
+	},
 	"globals": {
 		"OOJSPlus": "readonly",
-		"ve": "readonly",
-		"VisualEditorSupportCheck": "readonly",
-		"unicodeJS": "readonly",
-		"RangeFix": "readonly",
-		"Papa": "readonly",
 		"StandardDialogs": "writable"
 	},
 	"rules": {
+		"es-x/no-object-hasown": "off",
 		"es-x/no-object-values": "off",
 		"max-len": "off",
 		"no-jquery/no-class-state": "off",

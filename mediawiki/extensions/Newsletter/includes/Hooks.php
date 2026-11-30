@@ -16,17 +16,17 @@ use MediaWiki\Extension\Newsletter\Notifications\EchoNewsletterPublisherRemovedP
 use MediaWiki\Extension\Newsletter\Notifications\EchoNewsletterSubscribedPresentationModel;
 use MediaWiki\Extension\Newsletter\Notifications\EchoNewsletterUnsubscribedPresentationModel;
 use MediaWiki\Extension\Newsletter\Notifications\EchoNewsletterUserLocator;
-use MediaWiki\Extension\Notifications\UserLocator;
 use MediaWiki\Hook\EditFilterMergedContentHook;
 use MediaWiki\Hook\TitleMoveHook;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\Article;
 use MediaWiki\Page\Hook\ArticleDeleteHook;
 use MediaWiki\Page\Hook\PageUndeleteHook;
 use MediaWiki\Page\ProperPageIdentity;
 use MediaWiki\Page\WikiPage;
+use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Permissions\Hook\GetUserPermissionsErrorsHook;
+use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Skin\Hook\SkinTemplateNavigation__UniversalHook;
 use MediaWiki\Skin\SkinTemplate;
 use MediaWiki\Specials\Hook\LoginFormValidErrorMessagesHook;
@@ -50,6 +50,12 @@ class Hooks implements
 	SkinTemplateNavigation__UniversalHook,
 	GetUserPermissionsErrorsHook
 {
+
+	public function __construct(
+		private readonly PermissionManager $permissionManager,
+		private readonly WikiPageFactory $wikiPageFactory,
+	) {
+	}
 
 	/**
 	 * Function to be called before EchoEvent
@@ -96,9 +102,6 @@ class Hooks implements
 				'message' => 'newsletter-notification-link-text-new-publisher',
 				'destination' => 'newsletter'
 			],
-			'user-locators' => [
-				[ [ UserLocator::class, 'locateFromEventExtra' ], [ 'new-publishers-id' ] ]
-			],
 			'presentation-model' => EchoNewsletterPublisherAddedPresentationModel::class,
 			'title-message' => 'newsletter-notification-new-publisher-title',
 			'title-params' => [ 'newsletter-name', 'agent' ],
@@ -110,9 +113,6 @@ class Hooks implements
 			'primary-link' => [
 				'message' => 'newsletter-notification-link-text-del-publisher',
 				'destination' => 'newsletter'
-			],
-			'user-locators' => [
-				[ [ UserLocator::class, 'locateFromEventExtra' ], [ 'del-publishers-id' ] ]
 			],
 			'presentation-model' => EchoNewsletterPublisherRemovedPresentationModel::class,
 			'title-message' => 'newsletter-notification-del-publisher-title',
@@ -126,9 +126,6 @@ class Hooks implements
 				'message' => 'newsletter-notification-subscribed',
 				'destination' => 'newsletter'
 			],
-			'user-locators' => [
-				[ [ UserLocator::class, 'locateFromEventExtra' ], [ 'new-subscribers-id' ] ]
-			],
 			'presentation-model' => EchoNewsletterSubscribedPresentationModel::class,
 			'title-message' => 'newsletter-notification-subscribed',
 			'title-params' => [ 'newsletter-name' ],
@@ -138,9 +135,6 @@ class Hooks implements
 			'primary-link' => [
 				'message' => 'newsletter-notification-unsubscribed',
 				'destination' => 'newsletter'
-			],
-			'user-locators' => [
-				[ [ UserLocator::class, 'locateFromEventExtra' ], [ 'removed-subscribers-id' ] ]
 			],
 			'presentation-model' => EchoNewsletterUnsubscribedPresentationModel::class,
 			'title-message' => 'newsletter-notification-unsubscribed',
@@ -239,7 +233,7 @@ class Hooks implements
 		array $fileVersions,
 		StatusValue $status
 	) {
-		$title = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle( $page )->getTitle();
+		$title = $this->wikiPageFactory->newFromTitle( $page )->getTitle();
 		if ( !$title->inNamespace( NS_NEWSLETTER ) ) {
 			return;
 		}
@@ -403,8 +397,7 @@ class Hooks implements
 				}
 			}
 		} elseif ( $action === 'create' ) {
-			$permissionManager = MediaWikiServices::getInstance()->getPermissionManager();
-			if ( !$permissionManager->userHasRight( $user, 'newsletter-create' ) ) {
+			if ( !$this->permissionManager->userHasRight( $user, 'newsletter-create' ) ) {
 				// This case can only trigger when using the API - the UI will display the standard
 				// "The action you have requested is limited to users in the group <groupnames>" error
 				$result = "newsletter-api-error-nocreate";

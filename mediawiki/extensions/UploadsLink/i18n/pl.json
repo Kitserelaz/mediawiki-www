@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Chrumps",
-			"Woytecr",
-			"PanWor"
+			"PanWor",
+			"Woytecr"
 		]
 	},
 	"uploadslink-desc": "Dodaje link do listy przesłanych przez obecnie zalogowanego użytkownika plików, umieszczony w linkach osobistych. Oprócz tego dodaje link w menu narzędzi podczas przeglądania strony użytkownika lub jego wkładu.",

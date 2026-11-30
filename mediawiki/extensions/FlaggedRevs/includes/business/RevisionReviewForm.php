@@ -1,13 +1,16 @@
 <?php
 
-use MediaWiki\Extension\Notifications\Model\Event;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Notification\RecipientSet;
+use MediaWiki\Notification\Types\WikiNotification;
 use MediaWiki\Page\WikiPage;
 use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
+use MediaWiki\User\UserIdentity;
+use MediaWiki\User\UserIdentityValue;
 use Wikimedia\Rdbms\IDBAccessObject;
 
 /**
@@ -29,8 +32,6 @@ class RevisionReviewForm extends FRGenericSubmitForm {
 	private $oldid = 0;
 	/** @var int Old, "last good", ID (used for rejection) */
 	private $refid = 0;
-	/** @var string Included template versions (flat string) */
-	private $templateParams = '';
 	/** @var string Parameter key */
 	private $validatedParams = '';
 	/** @var string Review comments */
@@ -122,13 +123,6 @@ class RevisionReviewForm extends FRGenericSubmitForm {
 	/**
 	 * @param string $value
 	 */
-	public function setTemplateParams( $value ) {
-		$this->trySet( $this->templateParams, $value );
-	}
-
-	/**
-	 * @param string $value
-	 */
 	public function setValidatedParams( $value ) {
 		$this->trySet( $this->validatedParams, $value );
 	}
@@ -145,14 +139,6 @@ class RevisionReviewForm extends FRGenericSubmitForm {
 	 */
 	public function setComment( $value ) {
 		$this->trySet( $this->comment, $value );
-	}
-
-	/**
-	 * @param int $value
-	 * @deprecated Use setTag() instead.
-	 */
-	public function setDim( $value ) {
-		$this->setTag( (int)$value );
 	}
 
 	public function setTag( ?int $value ): void {
@@ -244,7 +230,7 @@ class RevisionReviewForm extends FRGenericSubmitForm {
 			if ( $this->tag === 0 ) {
 				return 'review_too_low';
 			}
-			# Special token to discourage fiddling with templates...
+			# Special token to discourage fiddling...
 			if ( !$this->skipValidationKey ) {
 				$k = self::validationKey( $this->oldid, $this->sessionKey );
 				if ( $this->validatedParams !== $k ) {
@@ -392,19 +378,25 @@ class RevisionReviewForm extends FRGenericSubmitForm {
 
 			$status = $editStatus->isOK() ? true : 'review_cannot_undo';
 
-			// Notify Echo about the revert.
+			// Notify about the revert (e.g. via Echo, if installed).
 			// This is due to the lack of appropriate EditResult handling in Echo, in the
 			// future, when T153570 is merged, this entire code block should be removed.
 			if ( $status === true &&
 				$editStatus->value['revision-record'] &&
-				ExtensionRegistry::getInstance()->isLoaded( 'Echo' )
+				// Skip the DB query below if nothing is registered to consume the notification
+				ExtensionRegistry::getInstance()->getAttribute( 'NotificationHandlers' )
 			) {
-				$affectedRevisions = []; // revid -> userid
+				/** @var array<int,UserIdentity> revid -> identity */
+				$affectedRevisions = [];
 				$revQuery = $revStore->getQueryInfo();
 				$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 
 				$revisions = $dbr->newSelectQueryBuilder()
-					->select( [ 'rev_id', 'rev_user' => $revQuery['fields']['rev_user'] ] )
+					->select( [
+						'rev_id',
+						'rev_user' => $revQuery['fields']['rev_user'],
+						'rev_user_text' => $revQuery['fields']['rev_user_text'],
+					] )
 					->tables( $revQuery['tables'] )
 					->where( [
 						$dbr->expr( 'rev_id', '<=', $newRevRecord->getId() ),
@@ -417,20 +409,23 @@ class RevisionReviewForm extends FRGenericSubmitForm {
 					->caller( __METHOD__ )
 					->fetchResultSet();
 				foreach ( $revisions as $row ) {
-					$affectedRevisions[$row->rev_id] = $row->rev_user;
+					$affectedRevisions[$row->rev_id] = $row->rev_user === null
+						? UserIdentityValue::newAnonymous( $row->rev_user_text )
+						: UserIdentityValue::newRegistered( (int)$row->rev_user, $row->rev_user_text );
 				}
 
-				Event::create( [
-					'type' => 'reverted',
-					'title' => $this->title,
-					'extra' => [
+				$services->getNotificationService()->notify(
+					new WikiNotification( 'reverted', $this->title, $user, [
 						'revid' => $editStatus->value['revision-record']->getId(),
-						'reverted-users-ids' => array_values( $affectedRevisions ),
+						'reverted-users-ids' => array_map(
+							static fn ( UserIdentity $u ) => $u->getId(),
+							array_values( $affectedRevisions )
+						),
 						'reverted-revision-ids' => array_keys( $affectedRevisions ),
 						'method' => 'flaggedrevs-reject',
-					],
-					'agent' => $user,
-				] );
+					] ),
+					new RecipientSet( $affectedRevisions )
+				);
 			}
 		} else {
 			return 'review_param_missing';
@@ -547,7 +542,7 @@ class RevisionReviewForm extends FRGenericSubmitForm {
 	}
 
 	/**
-	 * Get a validation key from template versioning metadata
+	 * Get a validation key for a revision and user session
 	 * @param int $revisionId
 	 * @param string $sessKey Session key
 	 * @return string

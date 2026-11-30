@@ -50,7 +50,7 @@ trait PagelistTagRendererTrait {
 	abstract public function addImage( $title, $timestamp, $sha1 ): void;
 
 	/**
-	 * @param string|array $output
+	 * @param string[] $output
 	 * @return string|DocumentFragment
 	 */
 	abstract public function renderOutput( $output ): string|DocumentFragment;
@@ -104,6 +104,7 @@ trait PagelistTagRendererTrait {
 			$to = (int)$to;
 		}
 		if ( !FilePagination::isValidInterval( $from, $to, $count ) ) {
+			$this->addTrackingCategory( 'proofreadpage_invalid_interval_category' );
 			throw new ParserError( 'proofreadpage_invalid_interval' );
 		}
 		$return = [];

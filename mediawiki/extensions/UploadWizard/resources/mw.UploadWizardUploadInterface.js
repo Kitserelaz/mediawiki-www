@@ -40,6 +40,15 @@
 			)
 		);
 
+		this.retryCtrl = new OO.ui.ButtonWidget( {
+			label: mw.message( 'mwe-upwiz-retry' ).text(),
+			title: mw.message( 'mwe-upwiz-retry-upload' ).text(),
+			icon: 'reload',
+			framed: false
+		} ).on( 'click', () => {
+			this.emit( 'upload-retried' );
+		} );
+
 		this.removeCtrl = new OO.ui.ButtonWidget( {
 			label: mw.message( 'mwe-upwiz-remove' ).text(),
 			title: mw.message( 'mwe-upwiz-remove-upload' ).text(),
@@ -59,8 +68,10 @@
 				.append( this.$imagePicker );
 		}
 
-		this.$visibleFilenameDiv.find( '.mwe-upwiz-file-status-line' )
-			.append( this.removeCtrl.$element );
+		// A container of their own makes OOUI align the first button with the text above
+		this.$visibleFilenameDiv.find( '.mwe-upwiz-file-status-line' ).append(
+			$( '<div>' ).addClass( 'mwe-upwiz-file-actions' ).append( this.removeCtrl.$element )
+		);
 
 		this.$form = $( '<form>' )
 			.addClass( 'mwe-upwiz-form' )
@@ -89,6 +100,20 @@
 		this.$spinner.toggle( progress );
 		this.statusMessage.toggle( status && !progress ).setType( status );
 		this.$indicator.toggleClass( 'mwe-upwiz-file-indicator-visible', !!status );
+	};
+
+	/**
+	 * Add the retry button before the remove button.
+	 */
+	mw.UploadWizardUploadInterface.prototype.showRetryButton = function () {
+		this.retryCtrl.$element.insertBefore( this.removeCtrl.$element );
+	};
+
+	/**
+	 * Remove the retry button.
+	 */
+	mw.UploadWizardUploadInterface.prototype.removeRetryButton = function () {
+		this.retryCtrl.$element.detach();
 	};
 
 	/**
@@ -212,8 +237,9 @@
 		const $preview = this.$div.find( '.mwe-upwiz-file-preview' ),
 			deferred = $.Deferred();
 		// This must match the CSS dimensions of .mwe-upwiz-file-preview
-		this.upload.getThumbnail( 120, 120 ).done( ( thumb ) => {
+		this.upload.getThumbnail( 120, 120 ).then( ( thumb ) => {
 			mw.UploadWizard.placeThumbnail( $preview, thumb );
+			mw.UploadWizard.linkThumbnailToFullSize( $preview, this.upload );
 			deferred.resolve();
 		} );
 		return deferred.promise();

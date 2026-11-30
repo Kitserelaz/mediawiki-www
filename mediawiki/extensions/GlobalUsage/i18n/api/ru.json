@@ -1,11 +1,11 @@
 {
 	"@metadata": {
 		"authors": [
+			"Amire80",
 			"Movses",
 			"Okras",
 			"Putnik",
-			"Vlad5250",
-			"Amire80"
+			"Vlad5250"
 		]
 	},
 	"apihelp-query+globalusage-summary": "Возвращает информацию о глобальном использовании определённого изображения.",

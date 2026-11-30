@@ -10,7 +10,7 @@
 	"descriptionmsg": "newsletter-extension-desc",
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"type": "other",
 	"AvailableRights": [
@@ -42,9 +42,21 @@
 		}
 	},
 	"SpecialPages": {
-		"NewsletterCreate": "MediaWiki\\Extension\\Newsletter\\Specials\\SpecialNewsletterCreate",
+		"NewsletterCreate": {
+			"class": "MediaWiki\\Extension\\Newsletter\\Specials\\SpecialNewsletterCreate",
+			"services": [
+				"ConnectionProvider"
+			]
+		},
 		"Newsletters": "MediaWiki\\Extension\\Newsletter\\Specials\\SpecialNewsletters",
-		"Newsletter": "MediaWiki\\Extension\\Newsletter\\Specials\\SpecialNewsletter"
+		"Newsletter": {
+			"class": "MediaWiki\\Extension\\Newsletter\\Specials\\SpecialNewsletter",
+			"services": [
+				"SpamChecker",
+				"NotificationService",
+				"UserFactory"
+			]
+		}
 	},
 	"APIModules": {
 		"newslettersubscribe": "MediaWiki\\Extension\\Newsletter\\Api\\ApiNewsletterSubscribe"
@@ -85,7 +97,14 @@
 		"NewsletterNamespaces": "Newsletter.namespaces.php"
 	},
 	"ContentHandlers": {
-		"NewsletterContent": "MediaWiki\\Extension\\Newsletter\\Content\\NewsletterContentHandler"
+		"NewsletterContent": {
+			"class": "MediaWiki\\Extension\\Newsletter\\Content\\NewsletterContentHandler",
+			"services": [
+				"LinkBatchFactory",
+				"LinkRenderer",
+				"UserFactory"
+			]
+		}
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\Newsletter\\": "includes/"
@@ -139,7 +158,11 @@
 	},
 	"HookHandlers": {
 		"main": {
-			"class": "MediaWiki\\Extension\\Newsletter\\Hooks"
+			"class": "MediaWiki\\Extension\\Newsletter\\Hooks",
+			"services": [
+				"PermissionManager",
+				"WikiPageFactory"
+			]
 		},
 		"schema": {
 			"class": "MediaWiki\\Extension\\Newsletter\\SchemaHooks"

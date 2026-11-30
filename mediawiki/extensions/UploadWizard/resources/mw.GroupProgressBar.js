@@ -16,11 +16,12 @@
 		this.$selector.empty().append(
 			$( '<div>' ).addClass( 'mwe-upwiz-progress-inner' ).append(
 				$( '<div>' ).addClass( 'mwe-upwiz-progress-bar-etr-container' ).append(
-					$( '<div>' ).addClass( 'mwe-upwiz-progress-bar-etr' ).hide().append(
-						$( '<div>' ).addClass( 'mwe-upwiz-etr' )
-					)
+					$( '<div>' ).addClass( 'mwe-upwiz-progress-bar-etr mwe-upwiz-progress-hidden' )
 				),
-				$( '<div>' ).addClass( 'mwe-upwiz-count' )
+				$( '<div>' ).addClass( 'mwe-upwiz-progress-status' ).append(
+					$( '<div>' ).addClass( 'mwe-upwiz-count' ),
+					$( '<div>' ).addClass( 'mwe-upwiz-etr' )
+				)
 			)
 		);
 
@@ -40,15 +41,13 @@
 		this.beginTime = undefined;
 	};
 
-	mw.GroupProgressBar.prototype = {
+	mw.GroupProgressBar.prototype = /** @lends mw.GroupProgressBar.prototype */ {
 
 		/**
 		 * Show the progress bar
 		 */
 		showBar: function () {
-			// FIXME: Use CSS transition
-			// eslint-disable-next-line no-jquery/no-fade
-			this.$selector.find( '.mwe-upwiz-progress-bar-etr' ).fadeIn( 200 );
+			this.$selector.find( '.mwe-upwiz-progress-bar-etr' ).removeClass( 'mwe-upwiz-progress-hidden' );
 		},
 
 		/**
@@ -71,9 +70,6 @@
 				} );
 
 				this.uploads.forEach( ( upload ) => {
-					if ( upload.state === 'aborted' ) {
-						return;
-					}
 					if ( this.successStates.includes( upload.state ) ) {
 						successStateCount++;
 					}
@@ -99,7 +95,7 @@
 				}
 				this.showCount( successStateCount );
 
-				if ( successStateCount + errorStateCount < this.uploads.length - this.countRemoved() ) {
+				if ( successStateCount + errorStateCount < this.uploads.length ) {
 					setTimeout( displayer, 200 );
 				} else {
 					this.showProgress( 1.0 );
@@ -113,12 +109,11 @@
 		},
 
 		/**
-		 * Hide the progress bar with a slideup motion
+		 * Hide the progress bar and the count, which would only repeat the result
+		 * shown next to the buttons
 		 */
 		hideBar: function () {
-			// FIXME: Use CSS transition
-			// eslint-disable-next-line no-jquery/no-fade
-			this.$selector.find( '.mwe-upwiz-progress-bar-etr' ).fadeOut( 200 );
+			this.$selector.find( '.mwe-upwiz-progress-bar-etr, .mwe-upwiz-progress-status' ).addClass( 'mwe-upwiz-progress-hidden' );
 		},
 
 		/**
@@ -183,23 +178,13 @@
 		 */
 		showCount: function ( completed ) {
 			const formattedCompleted = mw.language.convertNumber( completed );
-			const total = this.uploads.length - this.countRemoved();
+			const total = this.uploads.length;
 			const formattedTotal = mw.language.convertNumber( total );
 			this.$selector
 				.find( '.mwe-upwiz-count' )
 				// Hide if there are no uploads, show otherwise
 				.toggle( total !== 0 )
 				.text( mw.msg( 'mwe-upwiz-upload-count', formattedCompleted, formattedTotal ) );
-		},
-
-		countRemoved: function () {
-			let count = 0;
-			this.uploads.forEach( ( upload ) => {
-				if ( !upload || upload.state === 'aborted' ) {
-					count += 1;
-				}
-			} );
-			return count;
 		}
 	};
 }() );

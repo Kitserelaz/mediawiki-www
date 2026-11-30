@@ -2,14 +2,14 @@
 	"@metadata": {
 		"authors": [
 			"Adriendelucca",
+			"Ar choler",
 			"Fohanno",
 			"Fulup",
 			"Gwendal",
 			"Huñvreüs",
 			"Reedy",
 			"VIGNERON",
-			"Y-M D",
-			"Ar choler"
+			"Y-M D"
 		]
 	},
 	"nstab-page": "Pajenn",
@@ -30,6 +30,8 @@
 	"proofreadpage_nosuch_file_for_index_category": "Pajennoù er meneger dezho merkoù \"pagelist\" hag a ra dave d'ur restr n'eus ket anezhi.",
 	"proofreadpage_nosuch_file_for_index_category-desc": "Ur merk <code><nowiki><pages/></nowiki></code> a zave d'ur restr n'eus ket anezhi.",
 	"proofreadpage_nosuch_file": "Fazi : n'eus restr ebet evel-se",
+	"proofreadpage_invalid_attributes_category": "Treuzenklozadurioù pajennoù gant doareennoù diwiriek",
+	"proofreadpage_invalid_attributes_category-desc": "Ur merk <code><nowiki><pages/></nowiki></code> a implij un doareenn na vez ket embreget.",
 	"proofreadpage_indexdupetext": "Ne c'hell ket ar pajennoù bezañ listennet muioc'h evit ur wech war ur bajenn meneger.",
 	"proofreadpage_nologin": "Digevreet",
 	"proofreadpage_nologintext": "Rankout a rit bezañ [[Special:UserLogin|kevreet]] evit kemmañ statud adlenn ar pajennoù.",
@@ -41,6 +43,8 @@
 	"proofreadpage_number_expected": "Fazi : gortozet e vez un dalvoud niverel",
 	"proofreadpage_interval_too_large": "Fazi : re vras eo an esaouenn",
 	"proofreadpage_invalid_interval": "Fazi : n'eo ket mat an esaouenn",
+	"proofreadpage_invalid_interval_category": "Pajennoù er meneger gant merkoù \"pagelist\" hedoù diwiriek enno",
+	"proofreadpage_invalid_interval_category-desc": "Ur merk <code><nowiki><pagelist/></nowiki></code> a implij un hed diwiriek pe a zave d'ur restr a rank bezañ spurjet.",
 	"proofreadpage_nextpage": "Pajenn war-lerc'h",
 	"proofreadpage_nextpage_label": "Mont d'ar bajenn da-heul",
 	"proofreadpage_prevpage": "Pajenn a-raok",
@@ -81,7 +85,7 @@
 	"proofreadpage_specialpage_label_sortascending": "Urzhiañ war-laez",
 	"proofreadpage_alphabeticalorder": "Dre urzh al lizherenneg",
 	"proofreadpage_index_listofpages": "Roll ar pajennoù",
-	"proofreadpage_image_message": "Liamm war-du ar meneger",
+	"proofreadpage_image_message": "Mont d'ar meneger",
 	"proofreadpage_page_status": "Statud ar bajenn",
 	"proofreadpage_page_status_logged_out": "Statud ar bajenn (ne c’hall nemet an implijerien kevreet kemmañ an dra-mañ)",
 	"proofreadpage_js_attributes": "Aozer Titl Bloaz Embanner",

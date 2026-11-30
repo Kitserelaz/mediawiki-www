@@ -3,8 +3,8 @@
 		"authors": [
 			"Namoroka",
 			"Revi",
-			"Ykhwong",
-			"Tensama0415"
+			"Tensama0415",
+			"Ykhwong"
 		]
 	},
 	"apihelp-query+imageforpage-summary": "\"페이지:\" 이름공간의 주어진 페이지의 그림에 대해 URL을 미리 렌더링하고 보여줍니다.",

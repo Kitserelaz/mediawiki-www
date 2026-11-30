@@ -3,7 +3,9 @@
 use MediaWiki\Context\ContextSource;
 use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
+use MediaWiki\User\User;
 
 class WFThread extends ContextSource {
 
@@ -150,7 +152,7 @@ class WFThread extends ContextSource {
 		}
 
 		// If no activity timestamp is available, cannot determine inactivity
-		if ( empty( $activityTimestamps ) ) {
+		if ( !$activityTimestamps ) {
 			return false;
 		}
 
@@ -190,9 +192,7 @@ class WFThread extends ContextSource {
 				'wft_closed_user_ip' => $userIp
 			],
 			[
-				'wft_thread' => $this->getId(),
-				// Double-check that the thread is still not locked (race condition protection)
-				'wft_closed_timestamp' => ''
+				'wft_thread' => $this->getId()
 			],
 			__METHOD__
 		);
@@ -290,8 +290,12 @@ class WFThread extends ContextSource {
 	/**
 	 * Get the URL to this thread
 	 *
+	 * NOTE: This returns an unescaped URL. When using in HTML, pass it to Html helpers
+	 * which will automatically escape it (e.g., Html::element with 'href' attribute).
+	 * For direct string concatenation in HTML, use htmlspecialchars().
+	 *
 	 * @param int $reply auto scroll to reply, optional
-	 * @return string
+	 * @return string URL (not HTML-escaped)
 	 */
 	function getURL( $reply = false ) {
 		$fragment = '';
@@ -300,16 +304,18 @@ class WFThread extends ContextSource {
 			$fragment = 'reply_' . $reply;
 		}
 
-		return htmlspecialchars( SpecialPage::getTitleFor( 'WikiForum', $this->getName(), $fragment )->getFullURL() );
+		return SpecialPage::getTitleFor( 'WikiForum', $this->getName(), $fragment )->getFullURL();
 	}
 
 	/**
 	 * Get the HTML for a link to this thread
 	 *
 	 * @param int|bool $reply Optional: Reply to scroll to (through url #fragment)
-	 * @return string HTML the link
+	 * @return string HTML the link (safe for output)
+	 * @return-taint escaped
 	 */
 	function showLink( $reply = false ) {
+		// getName() and getURL() return plain text, Html::element() will escape them
 		return Html::element(
 			'a',
 			[ 'href' => $this->getURL( $reply ) ],
@@ -365,7 +371,8 @@ class WFThread extends ContextSource {
 	/**
 	 * Get the name/title of this thread
 	 *
-	 * @return string
+	 * @return string Plain text (not HTML-escaped)
+	 * @return-taint tainted
 	 */
 	function getName() {
 		return $this->data->wft_thread_name;
@@ -374,7 +381,8 @@ class WFThread extends ContextSource {
 	/**
 	 * Get the actual text of this thread
 	 *
-	 * @return string
+	 * @return string Plain text (not HTML-escaped)
+	 * @return-taint tainted
 	 */
 	function getText() {
 		return $this->data->wft_text;
@@ -450,7 +458,7 @@ class WFThread extends ContextSource {
 			[ 'MAX(wfr_edit_timestamp) AS max_edit_timestamp' ],
 			[
 				'wfr_thread' => $this->getId(),
-				'wfr_edit_timestamp > 0'
+				'wfr_edit_timestamp > 0',
 			],
 			__METHOD__
 		);
@@ -465,9 +473,36 @@ class WFThread extends ContextSource {
 	/**
 	 * Gets an array of this thread's replies
 	 *
+	 * @param int|null $limit optional LIMIT (when set, result is not cached)
+	 * @param int|null $offset optional OFFSET (used only when $limit is set)
 	 * @return WFReply[]
 	 */
-	function getReplies() {
+	function getReplies( $limit = null, $offset = null ) {
+		$options = [ 'ORDER BY' => 'wfr_posted_timestamp ASC' ];
+		if ( $limit !== null ) {
+			$options['LIMIT'] = max( 1, (int)$limit );
+			$options['OFFSET'] = max( 0, (int)( $offset ?? 0 ) );
+		}
+
+		if ( $limit !== null ) {
+			// Paginated request: do not use cache, run fresh query
+			$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+			$sqlReplies = $dbr->select(
+				'wikiforum_replies',
+				'*',
+				[ 'wfr_thread' => $this->getId() ],
+				__METHOD__,
+				$options
+			);
+			$replies = [];
+			foreach ( $sqlReplies as $sql ) {
+				$reply = WFReply::newFromSQL( $sql );
+				$reply->thread = $this;
+				$replies[] = $reply;
+			}
+			return $replies;
+		}
+
 		if ( !$this->replies ) {
 			$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
 
@@ -476,7 +511,7 @@ class WFThread extends ContextSource {
 				'*',
 				[ 'wfr_thread' => $this->getId() ],
 				__METHOD__,
-				[ 'ORDER BY' => 'wfr_posted_timestamp ASC' ]
+				$options
 			);
 
 			$replies = [];
@@ -524,6 +559,8 @@ class WFThread extends ContextSource {
 			return $error . $this->show();
 		}
 
+		$threadName = $this->getName();
+
 		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
 		$dbw->delete(
 			'wikiforum_threads',
@@ -549,18 +586,33 @@ class WFThread extends ContextSource {
 		);
 
 		// Update the forum table so that the data shown on Special:WikiForum is up to date
+		$lastPostTimestamp = $row->wft_last_post_timestamp ?? null;
+		// Use set() with numeric keys for SQL expressions (safe because $replyCount is int)
 		$dbw->update(
 			'wikiforum_forums',
 			[
-				"wff_reply_count = wff_reply_count - $replyCount",
+				"wff_reply_count = wff_reply_count - " . (int)$replyCount,
 				'wff_thread_count = wff_thread_count - 1',
 				'wff_last_post_actor' => $row->wft_last_post_actor ?? null,
-				'wff_last_post_user_ip' => $row->wft_last_post_user_ip ?? null,
-				'wff_last_post_timestamp' => $dbw->timestampOrNull( $row->wft_last_post_timestamp ?? null )
+				'wff_last_post_user_ip' => $row->wft_last_post_user_ip ?? '',
+				'wff_last_post_timestamp' => $lastPostTimestamp ? $dbw->timestamp( $lastPostTimestamp ) : ''
 			],
 			[ 'wff_forum' => $this->getForum()->getId() ],
 			__METHOD__
 		);
+
+		// Log the deletion to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', 'delete-thread' );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		$logEntry->setParameters( [
+			'4::forum-name' => $this->getForum()->getName(),
+			'5::thread-name' => $threadName
+		] );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
 
 		return $this->getForum()->show();
 	}
@@ -598,6 +650,20 @@ class WFThread extends ContextSource {
 			__METHOD__
 		);
 
+		// Log the reopening to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', 'reopen-thread' );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		$logEntry->setParameters( [
+			'4::forum-name' => $this->getForum()->getName(),
+			'5::thread-name' => $this->getName(),
+			'6::thread-id' => $this->getId()
+		] );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
+
 		$this->data->wft_closed_timestamp = 0;
 		$this->data->wft_closed_actor = 0;
 		$this->data->wft_last_post_timestamp = $now;
@@ -628,6 +694,20 @@ class WFThread extends ContextSource {
 			$user->getActorId(),
 			$request->getIP()
 		);
+
+		// Log the closure to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', 'close-thread' );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		$logEntry->setParameters( [
+			'4::forum-name' => $this->getForum()->getName(),
+			'5::thread-name' => $this->getName(),
+			'6::thread-id' => $this->getId()
+		] );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
 
 		return $this->show();
 	}
@@ -682,6 +762,19 @@ class WFThread extends ContextSource {
 			__METHOD__
 		);
 
+		// Log the pinning to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', ( $value ? 'pin-thread' : 'unpin-thread' ) );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		$logEntry->setParameters( [
+			'4::thread-name' => $this->getName(),
+			'5::forum-name' => $this->getForum()->getName()
+		] );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
+
 		$this->data->wft_sticky = $value;
 
 		return $this->show();
@@ -698,6 +791,8 @@ class WFThread extends ContextSource {
 		$request = $this->getRequest();
 		$user = $this->getUser();
 
+		$title = trim( $title );
+
 		if (
 			( $text && $title && strlen( $text ) == 1 ) ||
 			strlen( $title ) == 1
@@ -708,6 +803,7 @@ class WFThread extends ContextSource {
 
 		// Catch characters that would be invalid for the purposes of a page title and prevent people from
 		// using those in thread titles, just as you'd prevent them elsewhere in MW.
+		// Thread titles are used in URLs via SpecialPage::getTitleFor(), so they must be valid page titles
 		// @see https://phabricator.wikimedia.org/T384146
 		$titleObj = Title::newFromText( $title );
 		if ( $titleObj === null ) {
@@ -715,7 +811,21 @@ class WFThread extends ContextSource {
 			return $error . $this->show();
 		}
 
-		if ( $this->getName() == $title && $this->getText() == $text ) {
+		$oldForum = $this->getForum();
+		$oldForumId = $oldForum->getId();
+		$newForumId = $request->getInt( 'forum', $oldForumId );
+		$isMovingThread = ( $newForumId != $oldForumId );
+
+		// Validate new forum exists if moving
+		if ( $isMovingThread ) {
+			$newForum = WFForum::newFromID( $newForumId );
+			if ( !$newForum ) {
+				$error = WikiForum::showErrorMessage( 'wikiforum-error-edit', 'wikiforum-forum-not-found' );
+				return $error . $this->show();
+			}
+		}
+
+		if ( $this->getName() == $title && $this->getText() == $text && !$isMovingThread ) {
 			return $this->show(); // nothing to do
 		}
 
@@ -730,24 +840,153 @@ class WFThread extends ContextSource {
 			return $error . $this->show();
 		}
 
+		// Security check: only moderators can move threads
+		// (prevents manual parameter manipulation even if dropdown is hidden)
+		if ( $isMovingThread && !$user->isAllowed( 'wikiforum-moderator' ) ) {
+			$error = WikiForum::showErrorMessage( 'wikiforum-error-edit', 'wikiforum-error-no-rights' );
+			return $error . $this->show();
+		}
+
 		if ( !$user->matchEditToken( $request->getVal( 'wpToken' ) ) ) {
 			$error = WikiForum::showErrorMessage( 'wikiforum-error-edit', 'sessionfailure' );
 			return $error . $this->show();
 		}
 
+		/**
+		 * Check for abusive text in the following sequence (cheapest
+		 * processing to most expensive, returning if we get a hit):
+		 * 1) Check SpamRegex
+		 * 2) Check SpamBlacklist
+		 * 3) Check AbuseFilter
+		 */
+		if ( WikiForum::validateSpamRegex( $text ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-edit', 'spamprotectiontext' );
+		} elseif ( WikiForum::validateSpamBlacklist( $text, $user ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-edit', 'spamprotectiontext' );
+		} else {
+			$error = WikiForum::validateAbuseFilter( $text, $user, 'wikiforum-thread-edit' );
+
+			if ( $error !== false ) {
+				$errMsg = '';
+				// $messages = [];
+				foreach ( $error as $message ) {
+					$errMsg = $message[1];
+					// $messages[] = $message[1];
+				}
+
+				return WikiForum::showErrorMessage( 'wikiforum-error-edit', $errMsg );
+			}
+		}
+
 		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+
+		// Update thread data
+		$updateData = [
+			'wft_thread_name' => $title,
+			'wft_text' => $text,
+			'wft_edit_timestamp' => $dbw->timestamp( wfTimestampNow() ),
+			'wft_edit_actor' => $user->getActorId(),
+			'wft_edit_user_ip' => $request->getIP(),
+		];
+
+		// If moving thread, update forum reference
+		if ( $isMovingThread ) {
+			$updateData['wft_forum'] = $newForumId;
+		}
+
 		$result = $dbw->update(
 			'wikiforum_threads',
-			[
-				'wft_thread_name' => $title,
-				'wft_text' => $text,
-				'wft_edit_timestamp' => $dbw->timestamp( wfTimestampNow() ),
-				'wft_edit_actor' => $user->getActorId(),
-				'wft_edit_user_ip' => $request->getIP(),
-			],
+			$updateData,
 			[ 'wft_thread' => $this->getId() ],
 			__METHOD__
 		);
+
+		// Update forum counters if thread was moved
+		if ( $isMovingThread ) {
+			$replyCount = $this->getReplyCount();
+
+			// Decrease counters in old forum (exclude the thread being moved)
+			$oldForumLastPost = $dbw->selectRow(
+				'wikiforum_threads',
+				[
+					'wft_last_post_actor',
+					'wft_last_post_user_ip',
+					'wft_last_post_timestamp',
+				],
+				[ 'wft_forum' => $oldForumId, 'wft_thread <> ' . $dbw->addQuotes( $this->getId() ) ],
+				__METHOD__,
+				[ 'ORDER BY' => 'wft_last_post_timestamp DESC', 'LIMIT' => 1 ]
+			);
+
+			$oldForumLastPostTimestamp = $oldForumLastPost ? $oldForumLastPost->wft_last_post_timestamp : null;
+			// Use set() with numeric keys for SQL expressions (safe because $replyCount is int)
+			$dbw->update(
+				'wikiforum_forums',
+				[
+					"wff_reply_count = wff_reply_count - " . (int)$replyCount,
+					'wff_thread_count = wff_thread_count - 1',
+					'wff_last_post_actor' => $oldForumLastPost ? $oldForumLastPost->wft_last_post_actor : null,
+					'wff_last_post_user_ip' => $oldForumLastPost ? $oldForumLastPost->wft_last_post_user_ip : '',
+					'wff_last_post_timestamp' => $oldForumLastPostTimestamp ? $dbw->timestamp( $oldForumLastPostTimestamp ) : ''
+				],
+				[ 'wff_forum' => $oldForumId ],
+				__METHOD__
+			);
+
+			// Increase counters in new forum (thread is already moved at this point)
+			$newForumLastPost = $dbw->selectRow(
+				'wikiforum_threads',
+				[
+					'wft_last_post_actor',
+					'wft_last_post_user_ip',
+					'wft_last_post_timestamp',
+				],
+				[ 'wft_forum' => $newForumId ],
+				__METHOD__,
+				[ 'ORDER BY' => 'wft_last_post_timestamp DESC', 'LIMIT' => 1 ]
+			);
+
+			$newForumLastPostTimestamp = $newForumLastPost ? $newForumLastPost->wft_last_post_timestamp : null;
+			// Use set() with numeric keys for SQL expressions (safe because $replyCount is int)
+			$dbw->update(
+				'wikiforum_forums',
+				[
+					"wff_reply_count = wff_reply_count + " . (int)$replyCount,
+					'wff_thread_count = wff_thread_count + 1',
+					'wff_last_post_actor' => $newForumLastPost ? $newForumLastPost->wft_last_post_actor : null,
+					'wff_last_post_user_ip' => $newForumLastPost ? $newForumLastPost->wft_last_post_user_ip : '',
+					'wff_last_post_timestamp' => $newForumLastPostTimestamp ? $dbw->timestamp( $newForumLastPostTimestamp ) : ''
+				],
+				[ 'wff_forum' => $newForumId ],
+				__METHOD__
+			);
+
+			// Update thread's forum reference in object
+			$this->data->wft_forum = $newForumId;
+			$this->forum = null; // Reset cached forum so it will be reloaded
+		}
+
+		// Log the modification to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', ( $isMovingThread ? 'move-thread' : 'edit-thread' ) );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		if ( $isMovingThread ) {
+			$logParams = [
+				'4::thread-name' => $this->getName(),
+				'5::old-forum-name' => $oldForum->getName(),
+				'6::new-forum-name' => $newForum->getName()
+			];
+		} else {
+			$logParams = [
+				'4::thread-name' => $this->getName(),
+				'5::forum-name' => $this->getForum()->getName()
+			];
+		}
+		$logEntry->setParameters( $logParams );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
 
 		$this->data->wft_thread_name = $title;
 		$this->data->wft_text = $text;
@@ -794,6 +1033,9 @@ class WFThread extends ContextSource {
 		$out = $this->getOutput();
 		$user = $this->getUser();
 
+		// Load JavaScript for close/reopen links (CSRF-safe POST submission)
+		$out->addModules( 'ext.wikiForum.close-reopen-links' );
+
 		$output = '';
 
 		$specialPage = SpecialPage::getTitleFor( 'WikiForum' );
@@ -835,7 +1077,9 @@ class WFThread extends ContextSource {
 			}
 		}
 
-		$icon = WikiForum::getIconHTML( 'wikiforum-write-reply' ) . ' ';
+		// Add delete links module for threads and replies
+		$out->addModules( 'ext.wikiForum.delete-links' );
+
 		// Replying is only possible to open threads
 		if ( !$this->isClosed() ) {
 			$menuLink .=
@@ -864,17 +1108,13 @@ class WFThread extends ContextSource {
 
 		// limiting
 		$maxPerPage = intval( $this->msg( 'wikiforum-max-replies-per-page' )->inContentLanguage()->plain() );
-
-		if ( is_numeric( $request->getVal( 'page' ) ) ) {
-			$limit_page = $request->getInt( 'page' ) - 1;
-		} else {
-			$limit_page = 0;
-		}
-
-		$replies = $this->getReplies();
+		$currentPage = max( 1, $request->getInt( 'page', 1 ) );
 
 		if ( $maxPerPage > 0 ) {
-			$replies = array_slice( $replies, $limit_page * $maxPerPage, $maxPerPage );
+			$offset = ( $currentPage - 1 ) * $maxPerPage;
+			$replies = $this->getReplies( $maxPerPage, $offset );
+		} else {
+			$replies = $this->getReplies();
 		}
 
 		foreach ( $replies as $reply ) {
@@ -884,16 +1124,10 @@ class WFThread extends ContextSource {
 		$output .= $this->showFooter();
 
 		if ( $maxPerPage > 0 ) {
-			$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
-			$countReplies = $dbr->selectRow(
-				'wikiforum_replies',
-				'COUNT(*) AS count',
-				[ 'wfr_thread' => $this->getId() ],
-				__METHOD__
-			);
+			$replyCount = (int)$this->getReplyCount();
 			$output .= WikiForumGui::showFooterRow(
-				$limit_page,
-				$countReplies->count,
+				$currentPage,
+				$replyCount,
 				$maxPerPage,
 				[ 'thread' => $this->getId() ]
 			);
@@ -954,12 +1188,12 @@ class WFThread extends ContextSource {
 			Html::element(
 				'td',
 				[ 'class' => 'mw-wikiforum-value' ],
-				$this->getReplyCount()
+				(string)$this->getReplyCount()
 			) .
 			Html::element(
 				'td',
 				[ 'class' => 'mw-wikiforum-value' ],
-				$this->getViewCount()
+				(string)$this->getViewCount()
 			) .
 			Html::rawElement(
 				'td',
@@ -989,7 +1223,7 @@ class WFThread extends ContextSource {
 		$categoryLink = $this->getForum()->getCategory()->showLink();
 		$forumLink = $this->getForum()->showPlainLink();
 
-		$extraInfo = '<br />' . $this->msg( 'wikiforum-forum', $categoryLink, $forumLink )->text();
+		$extraInfo = '<br />' . $this->msg( 'wikiforum-forum' )->rawParams( $categoryLink, $forumLink )->parse();
 
 		return $this->showListItemMain( true, $extraInfo );
 	}
@@ -1026,7 +1260,13 @@ class WFThread extends ContextSource {
 			);
 			$editButtons .= ' ' . Html::rawElement(
 				'a',
-				[ 'href' => $specialPage->getFullURL( [ 'wfaction' => 'deletethread', 'thread' => $this->getId() ] ) ],
+				[
+					'href' => '#',
+					'class' => 'wikiforum-delete-thread-link',
+					'data-wikiforum-thread-id' => $this->getId(),
+					'role' => 'button',
+					'title' => $this->msg( 'wikiforum-delete-thread' )->text()
+				],
 				WikiForum::getIconHTML( 'wikiforum-delete-thread' )
 			);
 
@@ -1035,13 +1275,25 @@ class WFThread extends ContextSource {
 				if ( !$this->isClosed() ) {
 					$editButtons .= ' ' . Html::rawElement(
 						'a',
-						[ 'href' => $specialPage->getFullURL( [ 'wfaction' => 'closethread', 'thread' => $this->getId() ] ) ],
+						[
+							'href' => $specialPage->getFullURL( [ 'wfaction' => 'closethread', 'thread' => $this->getId() ] ),
+							'class' => 'wikiforum-close-thread-link',
+							'data-wikiforum-thread-id' => $this->getId(),
+							'role' => 'button',
+							'title' => $this->msg( 'wikiforum-close-thread' )->text()
+						],
 						WikiForum::getIconHTML( 'wikiforum-close-thread' )
 					);
 				} else {
 					$editButtons .= ' ' . Html::rawElement(
 						'a',
-						[ 'href' => $specialPage->getFullURL( [ 'wfaction' => 'reopenthread', 'thread' => $this->getId() ] ) ],
+						[
+							'href' => $specialPage->getFullURL( [ 'wfaction' => 'reopenthread', 'thread' => $this->getId() ] ),
+							'class' => 'wikiforum-reopen-thread-link',
+							'data-wikiforum-thread-id' => $this->getId(),
+							'role' => 'button',
+							'title' => $this->msg( 'wikiforum-reopen-thread' )->text()
+						],
 						WikiForum::getIconHTML( 'wikiforum-reopen-thread' )
 					);
 				}
@@ -1079,6 +1331,8 @@ class WFThread extends ContextSource {
 			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-error-no-rights' );
 		}
 
+		$title = trim( $title );
+
 		if ( strlen( $text ) == 0 || strlen( $title ) == 0 ) { // show form again, return it
 			$error = WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-error-no-text-or-title' );
 			return $error . $forum->showNewThreadForm( $title, $text );
@@ -1088,8 +1342,8 @@ class WFThread extends ContextSource {
 			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-error-title-already-exists' );
 		}
 
-		$title = trim( $title );
-
+		// Thread titles are used in URLs via SpecialPage::getTitleFor(), so they must be valid page titles
+		// @see https://phabricator.wikimedia.org/T384146
 		if ( preg_replace( '/[' . Title::legalChars() . ']/', '', $title ) ) { // removes all legal chars, then sees if string has length
 			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-error-bad-title' );
 		}
@@ -1110,7 +1364,8 @@ class WFThread extends ContextSource {
 					[
 						'wfaction' => 'savenewthread',
 						'forum' => $forum->getId()
-					]
+					],
+					$user
 				);
 				return $output;
 			}
@@ -1118,6 +1373,32 @@ class WFThread extends ContextSource {
 
 		if ( !$user->matchEditToken( $request->getVal( 'wpToken' ) ) ) {
 			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'sessionfailure' );
+		}
+
+		/**
+		 * Check for abusive text in the following sequence (cheapest
+		 * processing to most expensive, returning if we get a hit):
+		 * 1) Check SpamRegex
+		 * 2) Check SpamBlacklist
+		 * 3) Check AbuseFilter
+		 */
+		if ( WikiForum::validateSpamRegex( $text ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'spamprotectiontext' );
+		} elseif ( WikiForum::validateSpamBlacklist( $text, $user ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'spamprotectiontext' );
+		} else {
+			$error = WikiForum::validateAbuseFilter( $text, $user, 'wikiforum-thread-add' );
+
+			if ( $error !== false ) {
+				$errMsg = '';
+				// $messages = [];
+				foreach ( $error as $message ) {
+					$errMsg = $message[1];
+					// $messages[] = $message[1];
+				}
+
+				return WikiForum::showErrorMessage( 'wikiforum-error-add', $errMsg );
+			}
 		}
 
 		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
@@ -1213,7 +1494,7 @@ class WFThread extends ContextSource {
 
 	function showHeaderForSearch() {
 		$posted = $this->showPostedInfo();
-		$posted .= '<br />' . $this->msg( 'wikiforum-search-thread', $this->showLink() )->text();
+		$posted .= '<br />' . $this->msg( 'wikiforum-search-thread' )->rawParams( $this->showLink() )->parse();
 
 		return '<tr>
 					<td class="mw-wikiforum-thread-main" colspan="2">' . WikiForum::showAvatar( $this->getPostedBy() ) .
@@ -1237,6 +1518,7 @@ class WFThread extends ContextSource {
 	 * @return string
 	 */
 	function showEditForm() {
+		$currentForum = $this->getForum();
 		return self::showGeneralEditor(
 			$this->getName(),
 			'',
@@ -1245,21 +1527,28 @@ class WFThread extends ContextSource {
 				'wfaction' => 'savethread',
 				'thread' => $this->getId()
 			],
-			$this->getUser()
+			$this->getUser(),
+			$currentForum ? $currentForum->getId() : null
 		);
 	}
 
 	/**
 	 * Show the editor for adding a thread/editing one
 	 *
-	 * @param string $titleValue value to preload the title input with
-	 * @param string $titlePlaceholder the placeholder element of the title input
-	 * @param string $textValue value to preload the text field with
-	 * @param array $params array of URL params to pass to the form
+	 * @param string $titleValue Value to preload the title input with. Will be escaped by Html::element().
+	 * @param-taint $titleValue escapes_html
+	 * @param string $titlePlaceholder The placeholder text for the title input. Will be escaped by Html::element().
+	 *                                  Should be plain text from a message, not pre-escaped HTML.
+	 * @param-taint $titlePlaceholder escapes_html
+	 * @param string $textValue Value to preload the text field with. Will be escaped by Html::element().
+	 * @param-taint $textValue escapes_html
+	 * @param array $params Array of URL params to pass to the form
 	 * @param User $user
-	 * @return string
+	 * @param int|null $currentForumId Current forum ID for thread (null for new threads)
+	 * @return string HTML content (safe for output)
+	 * @return-taint escaped
 	 */
-	static function showGeneralEditor( $titleValue, $titlePlaceholder, $textValue, $params, User $user ) {
+	static function showGeneralEditor( $titleValue, $titlePlaceholder, $textValue, $params, User $user, $currentForumId = null ) {
 		$input =
 			Html::rawElement( 'div', [],
 				Html::element(
@@ -1274,7 +1563,86 @@ class WFThread extends ContextSource {
 				)
 			);
 
+		// Add forum dropdown for moderators and administrators when editing existing thread
+		if ( $currentForumId !== null && ( $user->isAllowed( 'wikiforum-moderator' ) || $user->isAllowed( 'wikiforum-admin' ) ) ) {
+			$forumsGrouped = self::getAllForumsGrouped();
+			$optionElements = [];
+			foreach ( $forumsGrouped as $categoryId => $categoryData ) {
+				// Html::element() will escape the content automatically, so don't escape here
+				$categoryName = $categoryData['name'];
+				foreach ( $categoryData['forums'] as $forumId => $forumName ) {
+					$displayName = $categoryName . ' > ' . $forumName;
+					$optionAttrs = [ 'value' => $forumId ];
+					if ( $forumId == $currentForumId ) {
+						$optionAttrs['selected'] = 'selected';
+					}
+					$optionElements[] = Html::element( 'option', $optionAttrs, $displayName );
+				}
+			}
+
+			$forumSelect = Html::rawElement( 'div', [ 'class' => 'mw-wikiforum-forum-select' ],
+				Html::rawElement( 'label', [ 'for' => 'mw-wikiforum-forum-select' ],
+					wfMessage( 'wikiforum-move-thread' )->escaped() . ': '
+				) .
+				Html::rawElement( 'select',
+					[
+						'name' => 'forum',
+						'id' => 'mw-wikiforum-forum-select',
+						'class' => 'mw-wikiforum-forum-select'
+					],
+					implode( '', $optionElements )
+				)
+			);
+			$input .= $forumSelect;
+		}
+
 		return WikiForumGui::showWriteForm( true, $params, $input, 'mw-wikiforum-edit-thread', $textValue, 'wikiforum-save-thread', $user );
+	}
+
+	/**
+	 * Get all forums grouped by categories for dropdown selection
+	 *
+	 * @return array Array with structure: [category_id => ['name' => category_name, 'forums' => [forum_id => forum_name]]]
+	 */
+	static function getAllForumsGrouped() {
+		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+
+		// Get all categories
+		$sqlCategories = $dbr->select(
+			'wikiforum_category',
+			'*',
+			[],
+			__METHOD__,
+			[ 'ORDER BY' => 'wfc_sortkey ASC, wfc_category ASC' ]
+		);
+
+		$result = [];
+		foreach ( $sqlCategories as $catRow ) {
+			$category = WFCategory::newFromSQL( $catRow );
+			$result[$category->getId()] = [
+				'name' => $category->getName(),
+				'forums' => []
+			];
+		}
+
+		// Get all forums
+		$sqlForums = $dbr->select(
+			'wikiforum_forums',
+			'*',
+			[],
+			__METHOD__,
+			[ 'ORDER BY' => 'wff_sortkey ASC, wff_forum ASC' ]
+		);
+
+		foreach ( $sqlForums as $forumRow ) {
+			$forum = WFForum::newFromSQL( $forumRow );
+			$categoryId = $forum->getCategory()->getId();
+			if ( isset( $result[$categoryId] ) ) {
+				$result[$categoryId]['forums'][$forum->getId()] = $forum->getName();
+			}
+		}
+
+		return $result;
 	}
 
 	/**
@@ -1291,15 +1659,21 @@ class WFThread extends ContextSource {
 			$reply = WFReply::newFromID( $quoteReply );
 			if ( $reply ) {
 				$posted = $reply->showPlainPostedInfo();
+				// $textValue contains HTML from showPlainPostedInfo() and plain text from getText()
+				// showWriteForm will escape $text_prev parameter, so this is safe
 				$textValue = '[quote=' . $posted . ']' . $reply->getText() . '[/quote]';
 			}
 		} elseif ( $quoteThread ) {
 			$posted = $this->showPlainPostedInfo();
+			// $textValue contains HTML from showPlainPostedInfo() and plain text from getText()
+			// showWriteForm will escape $text_prev parameter, so this is safe
 			$textValue = '[quote=' . $posted . ']' . $this->getText() . '[/quote]';
 		} elseif ( $this->preloadText ) {
 			$textValue = $this->preloadText;
 		}
 
+		// showWriteForm escapes $text_prev parameter, so mixed HTML/text in $textValue is safe
+		// @phan-suppress-next-line SecurityCheck-DoubleEscaped showWriteForm escapes $text_prev
 		return WFReply::showGeneralEditor(
 			[
 				'wfaction' => 'savenewreply',

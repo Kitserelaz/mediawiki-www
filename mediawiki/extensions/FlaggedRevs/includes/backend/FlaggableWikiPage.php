@@ -7,7 +7,6 @@ use MediaWiki\Page\WikiPage;
 use MediaWiki\Storage\PreparedUpdate;
 use Wikimedia\Assert\PreconditionException;
 use Wikimedia\ObjectCache\MapCacheLRU;
-use Wikimedia\Rdbms\Database;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\IReadableDatabase;
@@ -29,8 +28,6 @@ class FlaggableWikiPage extends WikiPage {
 	private $pendingRevCount = null;
 	/** @var array|null */
 	private $pageConfig = null;
-	/** @var bool|null */
-	private $syncedInTracking = null;
 	/** @var PreparedUpdate|null */
 	private $preparedUpdate = null;
 	/** @var MapCacheLRU|null */
@@ -117,7 +114,6 @@ class FlaggableWikiPage extends WikiPage {
 		$this->revsArePending = null;
 		$this->pendingRevCount = null;
 		$this->pageConfig = null;
-		$this->syncedInTracking = null;
 		parent::clear(); // call super!
 	}
 
@@ -194,12 +190,8 @@ class FlaggableWikiPage extends WikiPage {
 			# cache expiry time (which is three weeks in Wikimedia production!).
 			$cache->makeKey( 'flaggedrevs-pending-count', $this->getLatest(), $sRevId ),
 			$wgParserCacheExpireTime,
-			function (
-				$oldValue = null, &$ttl = null, array &$setOpts = []
-			) use ( $srev, $fname ) {
+			function () use ( $srev, $fname ) {
 				$db = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
-				$setOpts += Database::getCacheSetOptions( $db );
-
 				return (int)$db->newSelectQueryBuilder()
 					->select( 'COUNT(*)' )
 					->from( 'revision' )
@@ -358,17 +350,6 @@ class FlaggableWikiPage extends WikiPage {
 	}
 
 	/**
-	 * Get the fp_reviewed value for this page
-	 * @return bool
-	 */
-	public function syncedInTracking() {
-		if ( !$this->mDataLoaded ) {
-			$this->loadPageData();
-		}
-		return $this->syncedInTracking;
-	}
-
-	/**
 	 * Fetch a page record with the given conditions
 	 * @param IReadableDatabase $dbr
 	 * @param array $conditions
@@ -422,7 +403,6 @@ class FlaggableWikiPage extends WikiPage {
 		$this->revsArePending = false; // false => "found nothing" or "none pending"
 		$this->pendingRevCount = null; // defer this one...
 		$this->pageConfig = FRPageConfig::getDefaultVisibilitySettings(); // default
-		$this->syncedInTracking = true; // false => "unreviewed" or "synced"
 
 		# Fetch data from DB as needed...
 		$from = WikiPage::convertSelectType( $data );
@@ -444,7 +424,6 @@ class FlaggableWikiPage extends WikiPage {
 			if ( $data->fp_stable !== null ) { // stable rev found
 				$this->stable = (int)$data->fp_stable;
 				$this->revsArePending = ( $data->fp_pending_since !== null ); // revs await review
-				$this->syncedInTracking = (bool)$data->fp_reviewed;
 			}
 		}
 	}

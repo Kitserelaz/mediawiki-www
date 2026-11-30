@@ -39,15 +39,16 @@ class HooksTest extends MediaWikiIntegrationTestCase {
 		$expected,
 		array &$errors
 	) {
-		$ret = ( new Hooks )->onTitleQuickPermissions( $title, $user, $action, $errors, false, false );
+		$ret = ( new Hooks( $this->getServiceContainer()->getConfigFactory() ) )
+			->onTitleQuickPermissions( $title, $user, $action, $errors, false, false );
 		self::assertEquals( !$expected, $ret,
 			'onTitleQuickPermissions() should return false on permission errors, true otherwise'
 		);
 	}
 
 	public static function provideOnTitleQuickPermissions() {
-		$mainspace = Title::newFromText( 'Mainspace page' );
-		$nonMainspace = Title::newFromText( 'MediaWiki:Non-mainspace page' );
+		$mainspace = Title::makeTitle( NS_MAIN, 'Mainspace page' );
+		$nonMainspace = Title::makeTitle( NS_MEDIAWIKI, 'Non-mainspace page' );
 
 		return [
 			// named account

@@ -6,56 +6,23 @@ use MediaWiki\Deferred\DataUpdate;
 use MediaWiki\Title\Title;
 use ProofreadPage\Page\PageQualityLevelLookup;
 use ProofreadPage\Pagination\Pagination;
+use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
-use Wikimedia\Rdbms\ILoadBalancer;
 
 /**
  * @license GPL-2.0-or-later
  */
 class UpdateIndexQualityStats extends DataUpdate {
 
-	/** @var ILoadBalancer */
-	private $loadBalancer;
-
-	/** @var PageQualityLevelLookup */
-	private $pageQualityLevelLookup;
-
-	/** @var Pagination */
-	private $pagination;
-
-	/** @var Title */
-	private $indexTitle;
-
-	/** @var Title|null */
-	private $overrideTitle;
-
-	/** @var int|null */
-	private $overrideLevel;
-
-	/**
-	 * @param ILoadBalancer $loadBalancer
-	 * @param PageQualityLevelLookup $pageQualityLevelLookup
-	 * @param Pagination $pagination
-	 * @param Title $indexTitle
-	 * @param Title|null $overrideTitle
-	 * @param int|null $overrideLevel
-	 */
 	public function __construct(
-		ILoadBalancer $loadBalancer,
-		PageQualityLevelLookup $pageQualityLevelLookup,
-		Pagination $pagination,
-		Title $indexTitle,
-		?Title $overrideTitle = null,
-		?int $overrideLevel = null
+		private readonly IConnectionProvider $dbProvider,
+		private readonly PageQualityLevelLookup $pageQualityLevelLookup,
+		private readonly Pagination $pagination,
+		private readonly Title $indexTitle,
+		private readonly ?Title $overrideTitle = null,
+		private readonly ?int $overrideLevel = null,
 	) {
 		parent::__construct();
-
-		$this->loadBalancer = $loadBalancer;
-		$this->pageQualityLevelLookup = $pageQualityLevelLookup;
-		$this->pagination = $pagination;
-		$this->indexTitle = $indexTitle;
-		$this->overrideTitle = $overrideTitle;
-		$this->overrideLevel = $overrideLevel;
 	}
 
 	/**
@@ -67,7 +34,7 @@ class UpdateIndexQualityStats extends DataUpdate {
 			$this->pagination, $this->overrideTitle, $this->overrideLevel
 		);
 
-		$this->loadBalancer->getConnection( ILoadBalancer::DB_PRIMARY )->newReplaceQueryBuilder()
+		$this->dbProvider->getPrimaryDatabase()->newReplaceQueryBuilder()
 			->replaceInto( 'pr_index' )
 			->uniqueIndexFields( 'pr_page_id' )
 			->row( [

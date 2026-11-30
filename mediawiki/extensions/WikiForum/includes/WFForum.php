@@ -1,13 +1,15 @@
 <?php
 
+use MediaWiki\Context\ContextSource;
 use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\User\User;
 
 class WFForum extends ContextSource {
 
 	public $category;
 	private $data;
-	private $threads;
 
 	/**
 	 * @param stdClass $sql
@@ -168,33 +170,35 @@ class WFForum extends ContextSource {
 	/**
 	 * Get an array of this forum's children threads
 	 *
-	 * @param array $orderBy SQL fragment for ordering by
-	 * @return multitype:WFThread array of threads
+	 * @param string $orderBy SQL fragment for ordering by
+	 * @param int|null $limit optional LIMIT
+	 * @param int|null $offset optional OFFSET (used only when $limit is set)
+	 * @return WFThread[] array of threads
 	 */
-	function getThreads( $orderBy = '' ) {
-		if ( !$this->threads ) {
-			$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
-
-			$sqlThreads = $dbr->select(
-				'wikiforum_threads',
-				'*',
-				[ 'wft_forum' => $this->getId() ],
-				__METHOD__,
-				[ 'ORDER BY' => [ 'wft_sticky DESC', $orderBy ] ]
-			);
-
-			$threads = [];
-
-			foreach ( $sqlThreads as $sql ) {
-				$thread = WFThread::newFromSQL( $sql );
-				$thread->forum = $this; // saves thread making DB query to find this
-				$threads[] = $thread;
-			}
-
-			$this->threads = $threads;
+	function getThreads( $orderBy = '', $limit = null, $offset = null ) {
+		$options = [ 'ORDER BY' => [ 'wft_sticky DESC', $orderBy ] ];
+		if ( $limit !== null ) {
+			$options['LIMIT'] = max( 1, (int)$limit );
+			$options['OFFSET'] = max( 0, (int)( $offset ?? 0 ) );
 		}
 
-		return $this->threads;
+		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$sqlThreads = $dbr->select(
+			'wikiforum_threads',
+			'*',
+			[ 'wft_forum' => $this->getId() ],
+			__METHOD__,
+			$options
+		);
+
+		$threads = [];
+		foreach ( $sqlThreads as $sql ) {
+			$thread = WFThread::newFromSQL( $sql );
+			$thread->forum = $this;
+			$threads[] = $thread;
+		}
+
+		return $threads;
 	}
 
 	/**
@@ -216,7 +220,11 @@ class WFForum extends ContextSource {
 	/**
 	 * Get the URL to this forum
 	 *
-	 * @return string the URL (properly escaped and thus HTML-safe)
+	 * NOTE: This returns an unescaped URL. When using in HTML, pass it to Html helpers
+	 * which will automatically escape it (e.g., Html::element with 'href' attribute).
+	 * For direct string concatenation in HTML, use htmlspecialchars().
+	 *
+	 * @return string URL (not HTML-escaped)
 	 */
 	function getURL() {
 		$page = SpecialPage::getTitleFor( 'WikiForum' );
@@ -256,9 +264,10 @@ class WFForum extends ContextSource {
 	 * @return string HTML, the row.
 	 */
 	function showListItem() {
-		$output = '<tr class="mw-wikiforum-marked"> <td class="mw-wikiforum-title">
-				<p class="mw-wikiforum-issue">' . $this->showLink() . '</p><p class="mw-wikiforum-descr">' .
-				htmlspecialchars( $this->getText(), ENT_QUOTES ) . '</p></td>';
+		$output = '<tr class="mw-wikiforum-marked"> <td class="mw-wikiforum-title">' .
+			Html::rawElement( 'p', [ 'class' => 'mw-wikiforum-issue' ], $this->showLink() ) .
+			Html::element( 'p', [ 'class' => 'mw-wikiforum-descr' ], $this->getText() ) .
+			'</td>';
 
 		$icons = $this->showAdminIcons( true );
 		if ( $icons ) {
@@ -266,8 +275,8 @@ class WFForum extends ContextSource {
 		}
 
 		$output .=
-			Html::element( 'td', [ 'class' => 'mw-wikiforum-value' ], $this->getThreadCount() ) .
-			Html::element( 'td', [ 'class' => 'mw-wikiforum-value' ], $this->getReplyCount() ) .
+			Html::element( 'td', [ 'class' => 'mw-wikiforum-value' ], (string)$this->getThreadCount() ) .
+			Html::element( 'td', [ 'class' => 'mw-wikiforum-value' ], (string)$this->getReplyCount() ) .
 			Html::rawElement( 'td', [ 'class' => 'mw-wikiforum-value' ], $this->showLastPostInfo() );
 
 		return $output;
@@ -297,9 +306,11 @@ class WFForum extends ContextSource {
 			$link .= ' ' . Html::rawElement(
 				'a',
 				[
-					'href' => $specialPage->getFullURL( [ 'wfaction' => 'deleteforum', 'forum' => $this->getId() ] ),
+					'href' => '#',
 					'class' => 'wikiforum-delete-forum-link',
-					'data-wikiforum-forum-id' => $this->getId()
+					'data-wikiforum-forum-id' => $this->getId(),
+					'role' => 'button',
+					'title' => $this->msg( 'wikiforum-delete-forum' )->text()
 				],
 				WikiForum::getIconHTML( 'wikiforum-delete-forum' )
 			);
@@ -353,6 +364,8 @@ class WFForum extends ContextSource {
 		$request = $this->getRequest();
 		$user = $this->getUser();
 
+		$forumName = trim( $forumName );
+
 		if ( !$user->isAllowed( 'wikiforum-admin' ) ) {
 			$error = WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-error-no-rights' );
 			return $error . $this->show();
@@ -368,35 +381,84 @@ class WFForum extends ContextSource {
 			return $error . $this->showEditForm();
 		}
 
+		$oldCategory = $this->getCategory();
+		$oldCategoryId = $oldCategory->getId();
+		// Get category from request - HTMLForm sends select values as strings
+		// Use getVal to get the raw value, then convert to int
+		$categoryParam = $request->getVal( 'category' );
+		if ( $categoryParam !== null && $categoryParam !== '' ) {
+			$newCategoryId = $categoryParam;
+		} else {
+			$newCategoryId = $oldCategoryId;
+		}
+		$isMovingForum = ( $newCategoryId !== $oldCategoryId && $newCategoryId > 0 );
+
+		// Validate new category exists if moving
+		if ( $isMovingForum ) {
+			$newCategory = WFCategory::newFromID( $newCategoryId );
+			if ( !$newCategory ) {
+				$error = WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-cat-not-found' );
+				return $error . $this->showEditForm();
+			}
+		}
+
 		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
 
-		if (
+		// Check if anything has changed
+		$hasChanges = (
 			$this->getName() != $forumName ||
 			$this->getText() != $description ||
-			$this->isAnnouncement() != $announcement
-		) { // only update DB if anything has been changed
+			$this->isAnnouncement() != $announcement ||
+			$isMovingForum
+		);
+
+		if ( $hasChanges ) { // only update DB if anything has been changed
 			$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+			$updateData = [
+				'wff_forum_name' => $forumName,
+				'wff_description' => $description,
+				'wff_edited_timestamp' => $dbw->timestamp( wfTimestampNow() ),
+				'wff_edited_actor' => $user->getActorId(),
+				'wff_edited_user_ip' => $request->getIP(),
+				'wff_announcement' => (bool)$announcement
+			];
+
+			// If moving forum, update category reference
+			if ( $isMovingForum ) {
+				$updateData['wff_category'] = $newCategoryId;
+			}
+
 			$dbw->update(
 				'wikiforum_forums',
-				[
-					'wff_forum_name' => $forumName,
-					'wff_description' => $description,
-					'wff_edited_timestamp' => $dbw->timestamp( wfTimestampNow() ),
-					'wff_edited_actor' => $user->getActorId(),
-					'wff_edited_user_ip' => $request->getIP(),
-					'wff_announcement' => (bool)$announcement
-				],
+				$updateData,
 				[ 'wff_forum' => $this->getId() ],
 				__METHOD__
 			);
+
+			// Update category reference in object
+			if ( $isMovingForum ) {
+				$this->data->wff_category = $newCategoryId;
+				$this->category = null; // Reset cached category so it will be reloaded
+			}
 		}
 
+		// Update object data (always update, even if DB wasn't changed)
 		$this->data->wff_forum_name = $forumName;
 		$this->data->wff_description = $description;
 		$this->data->wff_edited_timestamp = wfTimestampNow();
 		$this->data->wff_edited_actor = $user->getActorId();
 		$this->data->wff_edited_user_ip = $request->getIP();
 		$this->data->wff_announcement = $announcement;
+		// Ensure category is updated in object even if DB update didn't happen
+		if ( $isMovingForum ) {
+			$this->data->wff_category = $newCategoryId;
+			$this->category = null; // Reset cached category so it will be reloaded
+		}
+
+		// If forum was moved, show the new category to reflect the change
+		if ( $isMovingForum ) {
+			return $this->getCategory()->show();
+		}
 
 		return $this->show();
 	}
@@ -414,6 +476,8 @@ class WFForum extends ContextSource {
 			return $error . $this->show();
 		}
 
+		$forumName = $this->getName();
+
 		// @todo FIXME: anti-CSRF feature would go here but since the request is currently a GET
 		// request...
 
@@ -423,6 +487,19 @@ class WFForum extends ContextSource {
 			[ 'wff_forum' => $this->getId() ],
 			__METHOD__
 		);
+
+		// Log the deletion to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', 'delete-forum' );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		$logEntry->setParameters( [
+			'4::forum-name' => $forumName,
+			'5::category-name' => $this->getCategory()->getName()
+		] );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
 
 		return $this->show();
 	}
@@ -455,6 +532,9 @@ class WFForum extends ContextSource {
 					$this->msg( 'wikiforum-write-thread' )->text()
 				);
 		}
+
+		// Add delete links module for threads and replies
+		$this->getOutput()->addModules( 'ext.wikiForum.delete-links' );
 
 		$output .= WikiForumGui::showSearchbox();
 		$output .= WikiForumGui::showHeaderRow( $this->showHeaderLinks(), $this->getUser(), $write_thread );
@@ -540,12 +620,13 @@ class WFForum extends ContextSource {
 
 		// limiting
 		$maxPerPage = intval( $this->msg( 'wikiforum-max-threads-per-page' )->inContentLanguage()->plain() );
-		$thisPage = $request->getInt( 'page', 1 );
+		$thisPage = max( 1, $request->getInt( 'page', 1 ) );
 
-		$threads = $this->getThreads( $sort );
-
-		if ( $maxPerPage > 0 ) { // limiting
-			$threads = array_slice( $threads, ( $thisPage - 1 ) * $maxPerPage, $maxPerPage );
+		if ( $maxPerPage > 0 ) {
+			$offset = ( $thisPage - 1 ) * $maxPerPage;
+			$threads = $this->getThreads( $sort, $maxPerPage, $offset );
+		} else {
+			$threads = $this->getThreads( $sort );
 		}
 
 		foreach ( $threads as $thread ) {
@@ -559,7 +640,16 @@ class WFForum extends ContextSource {
 		$output .= '</table></div>';
 
 		if ( $maxPerPage > 0 ) {
-			$output .= $this->showFooterRow( $thisPage, $maxPerPage );
+			$footerParams = [];
+			$st = $request->getVal( 'st' );
+			$sd = $request->getVal( 'sd' );
+			if ( $st !== null && $st !== '' ) {
+				$footerParams['st'] = $st;
+			}
+			if ( $sd !== null && $sd !== '' ) {
+				$footerParams['sd'] = $sd;
+			}
+			$output .= $this->showFooterRow( $thisPage, $maxPerPage, $footerParams );
 		}
 
 		return $output;
@@ -652,6 +742,8 @@ class WFForum extends ContextSource {
 		$request = $category->getRequest();
 		$user = $category->getUser();
 
+		$forumName = trim( $forumName );
+
 		if ( strlen( $forumName ) == 0 ) {
 			$error = WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-error-no-text-or-title' );
 			return $error . $category->showAddForumForm();
@@ -736,6 +828,8 @@ class WFForum extends ContextSource {
 			return WikiForum::showErrorMessage( 'wikiforum-error-write', 'wikiforum-error-no-rights' );
 		}
 
+		$currentCategoryId = $new ? $categoryId : $this->getCategory()->getId();
+
 		$formDescriptor = [
 			'wfaction' => [
 				'type' => 'hidden',
@@ -772,14 +866,22 @@ class WFForum extends ContextSource {
 			]
 		];
 
-		if ( $new ) {
-			$formDescriptor['category'] = [
-				'type' => 'hidden',
-				'name' => 'category',
-				'default' => $categoryId,
-				'required' => true
-			];
+		// Add category dropdown for administrators (rights already checked above)
+		$categories = self::getAllCategories();
+		$categoryOptions = [];
+		foreach ( $categories as $catId => $catName ) {
+			// HTMLForm will escape option labels automatically, so don't escape here
+			$categoryOptions[$catName] = $catId;
 		}
+
+		$formDescriptor['category'] = [
+			'label-message' => 'wikiforum-category',
+			'type' => 'select',
+			'name' => 'category',
+			'options' => $categoryOptions,
+			'default' => $currentCategoryId,
+			'required' => true
+		];
 
 		$htmlForm = HTMLForm::factory( 'ooui', $formDescriptor, $this->getContext() );
 		$htmlForm->setFormIdentifier( 'edit-forum-form' )
@@ -789,6 +891,31 @@ class WFForum extends ContextSource {
 			->displayForm( false );
 
 		return '';
+	}
+
+	/**
+	 * Get all categories for dropdown selection
+	 *
+	 * @return array Array with structure: [category_id => category_name]
+	 */
+	static function getAllCategories() {
+		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+
+		$sqlCategories = $dbr->select(
+			'wikiforum_category',
+			'*',
+			[],
+			__METHOD__,
+			[ 'ORDER BY' => 'wfc_sortkey ASC, wfc_category ASC' ]
+		);
+
+		$result = [];
+		foreach ( $sqlCategories as $catRow ) {
+			$category = WFCategory::newFromSQL( $catRow );
+			$result[$category->getId()] = $category->getName();
+		}
+
+		return $result;
 	}
 
 	/**
@@ -813,7 +940,7 @@ class WFForum extends ContextSource {
 	function showNewThreadForm( $preloadTitle, $preloadText ) {
 		return WFThread::showGeneralEditor(
 			$preloadTitle,
-			$this->msg( 'wikiforum-thread-title' )->escaped(),
+			$this->msg( 'wikiforum-thread-title' )->text(),
 			$preloadText,
 			[
 				'wfaction' => 'savenewthread',
@@ -826,9 +953,11 @@ class WFForum extends ContextSource {
 	/**
 	 * @param int $page
 	 * @param int $limit
+	 * @param array $extraParams optional URL params to preserve (e.g. sort st/sd)
 	 * @return string HTML
 	 */
-	function showFooterRow( $page, $limit ) {
-		return WikiForumGui::showFooterRow( $page, $this->getThreadCount(), $limit, [ 'forum' => $this->getId() ] );
+	function showFooterRow( $page, $limit, $extraParams = [] ) {
+		$params = array_merge( [ 'forum' => $this->getId() ], $extraParams );
+		return WikiForumGui::showFooterRow( $page, $this->getThreadCount(), $limit, $params );
 	}
 }

@@ -5,21 +5,25 @@ namespace MediaWiki\Extension\PageAssessments\HookHandler;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Deferred\DeferrableUpdate;
+use MediaWiki\Extension\PageAssessments\PageAssessmentsProcessor;
 use MediaWiki\Extension\PageAssessments\PageAssessmentsStore;
+use MediaWiki\Page\WikiPageFactory;
+use MediaWiki\Parser\Hook\ParserAfterParseHook;
 use MediaWiki\Parser\Hook\ParserFirstCallInitHook;
 use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\StripState;
 use MediaWiki\Revision\RenderedRevision;
 use MediaWiki\Storage\Hook\RevisionDataUpdatesHook;
 use MediaWiki\Title\NamespaceInfo;
 use MediaWiki\Title\Title;
 
-class ParserHooks implements ParserFirstCallInitHook, RevisionDataUpdatesHook {
-
-	public const EXT_DATA_KEY = 'ext-pageassessment-assessmentdata';
+class ParserHooks implements ParserAfterParseHook, ParserFirstCallInitHook, RevisionDataUpdatesHook {
 
 	public function __construct(
 		private readonly PageAssessmentsStore $store,
 		private readonly NamespaceInfo $namespaceInfo,
+		private readonly WikiPageFactory $wikiPageFactory,
+		private readonly PageAssessmentsProcessor $assessmentsProcessor,
 		private readonly Config $config,
 	) {
 	}
@@ -38,7 +42,6 @@ class ParserHooks implements ParserFirstCallInitHook, RevisionDataUpdatesHook {
 	 * @param string $project Wikiproject name
 	 * @param string $class Class of article
 	 * @param string $importance Importance of article
-	 * @fixme Not Parsoid-compatible due to re-setting extension data, should use appendExtensionData instead.
 	 */
 	private function cacheAssessment(
 		Parser $parser,
@@ -46,15 +49,35 @@ class ParserHooks implements ParserFirstCallInitHook, RevisionDataUpdatesHook {
 		string $class = '',
 		string $importance = ''
 	): void {
-		$parserData = $parser->getOutput()->getExtensionData( self::EXT_DATA_KEY );
-		if ( $parserData == null ) {
-			$parserData = [];
+		PageAssessmentsProcessor::storeAssessmentDataInParserOutput(
+			$parser->getOutput(), $project, $class, $importance
+		);
+	}
+
+	/**
+	 * @param Parser $parser
+	 * @param string &$text
+	 * @param StripState $stripState
+	 */
+	public function onParserAfterParse( $parser, &$text, $stripState ): void {
+		$parserOptions = $parser->getOptions();
+
+		if ( $parserOptions && (
+			// Skip for parses of messages (T374761#12134375).
+			$parserOptions->isMessage() ||
+			// T435143: Don't run this for Parsoid because this hook
+			// is called for nested pipelines which is not what we want.
+			// For Parsoid, ParsoidAsssessmentsProcessor runs as a global
+			// pass on the final DOM to compute page assessments.
+			$parserOptions->getUseParsoid()
+		) ) {
+			return;
 		}
-		$parserData[ $project ] = [
-			'class' => $class,
-			'importance' => $importance
-		];
-		$parser->getOutput()->setExtensionData( self::EXT_DATA_KEY, $parserData );
+
+		$title = Title::newFromPageReference( $parser->getPage() );
+		$this->assessmentsProcessor->copyPageAssessmentsToParserOutput(
+			$title, $parser->getOutput()
+		);
 	}
 
 	/**
@@ -64,7 +87,7 @@ class ParserHooks implements ParserFirstCallInitHook, RevisionDataUpdatesHook {
 	 * @param RenderedRevision $renderedRevision
 	 * @param DeferrableUpdate[] &$updates
 	 */
-	public function onRevisionDataUpdates( $title, $renderedRevision, &$updates ): void {
+	public function onRevisionDataUpdates( $title, $renderedRevision, &$updates ) {
 		$isTalkPage = $title->isTalkPage();
 		$assessmentsOnTalkPages = $this->config->get( 'PageAssessmentsOnTalkPages' );
 
@@ -73,19 +96,25 @@ class ParserHooks implements ParserFirstCallInitHook, RevisionDataUpdatesHook {
 			( !$assessmentsOnTalkPages && !$isTalkPage )
 		) {
 			$parserOutput = $renderedRevision->getRevisionParserOutput();
-			if ( $parserOutput->getExtensionData( self::EXT_DATA_KEY ) !== null ) {
-				$assessmentData = $parserOutput->getExtensionData( self::EXT_DATA_KEY );
-			} else {
-				// Even if there is no assessment data, we still need to run doUpdates
-				// in case any assessment data was deleted from the page.
-				$assessmentData = [];
-			}
+			$assessmentData = $this->assessmentsProcessor->extractAssessmentDataFromParserOutput(
+				$parserOutput
+			);
+			// Even if there is no assessment data (it's []), we still
+			// need to run doUpdates in case any assessment data was
+			// deleted from the page.
+
 			// Assessment data should only be associated with subject pages regardless
 			// of whether it is recorded on talk pages or subject pages.
 			if ( $isTalkPage ) {
 				$title = Title::newFromLinkTarget( $this->namespaceInfo->getSubjectPage( $title ) );
 			}
-			$this->store->doUpdates( $title, $assessmentData );
+
+			$changed = $this->store->doUpdates( $title, $assessmentData );
+
+			// Refresh cache of subject page if applicable, so that $wgPageAssessments stays up to date.
+			if ( $changed && $isTalkPage ) {
+				$this->wikiPageFactory->newFromTitle( $title )->updateParserCache();
+			}
 		}
 	}
 }

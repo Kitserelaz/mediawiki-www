@@ -7,16 +7,20 @@
 
 namespace MediaWiki\Extension\UploadWizard\Specials;
 
+use Collator;
 use LogicException;
 use MediaWiki\ChangeTags\ChangeTags;
-use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Exception\UserBlockedError;
+use MediaWiki\Extension\ConfirmEdit\Services\CaptchaFactory;
 use MediaWiki\Extension\UploadWizard\Campaign;
 use MediaWiki\Extension\UploadWizard\Config;
 use MediaWiki\Extension\UploadWizard\Hooks;
+use MediaWiki\Extension\UploadWizard\PublishCaptchaHandler;
 use MediaWiki\Extension\UploadWizard\Tutorial;
+use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Html\Html;
+use MediaWiki\Language\LanguageNameUtils;
 use MediaWiki\Media\BitmapHandler;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
@@ -24,6 +28,7 @@ use MediaWiki\Upload\UploadBase;
 use MediaWiki\Upload\UploadFromUrl;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\User;
+use MediaWiki\Utils\UrlUtils;
 
 /**
  * Special:UploadWizard
@@ -38,11 +43,17 @@ class SpecialUploadWizard extends SpecialPage {
 	 * @var string|null
 	 */
 	protected $campaign = null;
+	private readonly Tutorial $tutorial;
 
 	public function __construct(
 		private readonly UserOptionsLookup $userOptionsLookup,
+		private readonly LanguageNameUtils $languageNameUtils,
+		RepoGroup $repoGroup,
+		UrlUtils $urlUtils,
+		private readonly ?CaptchaFactory $captchaFactory,
 	) {
 		parent::__construct( 'UploadWizard' );
+		$this->tutorial = new Tutorial( $languageNameUtils, $repoGroup, $urlUtils );
 	}
 
 	/** @inheritDoc */
@@ -111,23 +122,33 @@ class SpecialUploadWizard extends SpecialPage {
 		$this->handleCampaign();
 
 		$out = $this->getOutput();
+		$config = Config::getConfig( $this->campaign );
+
+		$altUploadForm = $this->getAltUploadFormTitle( $config );
 
 		// fallback for non-JS
 		$out->addHTML( '<div class="mwe-upwiz-unavailable">' );
+		$out->enableOOUI();
+
 		$out->addHTML(
 			Html::errorBox(
-				$this->msg( 'mwe-upwiz-unavailable' )->parse()
+				Html::rawElement(
+					'p',
+					[],
+					$this->msg( 'mwe-upwiz-unavailable' )->parse()
+				) .
+				( $altUploadForm !== null ? Html::rawElement(
+					'div',
+					[],
+					(string)new \OOUI\ButtonWidget( [
+						'label' => $this->msg( 'mwe-upwiz-subhead-alt-upload' )->text(),
+						'href' => $altUploadForm->getLocalURL(),
+						'flags' => [ 'progressive' ]
+					] )
+				) : '' )
 			)
 		);
-		// create a simple form for non-JS fallback, which targets the old Special:Upload page.
-		// at some point, if we completely subsume its functionality, change that to point here again,
-		// but then we'll need to process non-JS uploads in the same way Special:Upload does.
-		$derivativeContext = new DerivativeContext( $this->getContext() );
-		$derivativeContext->setTitle( SpecialPage::getTitleFor( 'Upload' ) );
-		$simpleForm = new UploadWizardSimpleForm( [], $derivativeContext, $this->getLinkRenderer() );
-		$simpleForm->show();
 		$out->addHTML( '</div>' );
-
 		// global javascript variables
 		$this->addJsVars( $subPage );
 
@@ -135,6 +156,13 @@ class SpecialUploadWizard extends SpecialPage {
 		$out->addModules( 'ext.uploadWizard.page' );
 		// load spinner styles early
 		$out->addModuleStyles( [ 'ext.uploadWizard.page.styles', 'jquery.spinner.styles' ] );
+
+		// If flickr uploading is enabled
+		if ( UploadFromUrl::isEnabled() && UploadFromUrl::isAllowed( $this->getUser() ) === true ) {
+			$out->getCSP()->addScriptSrc( Config::getSetting( 'flickrApiUrl' ) );
+			// TODO: Not sure which violation this is hitting, connect, script or media.
+			$out->getCSP()->addDefaultSrc( 'https://live.staticflickr.com' );
+		}
 
 		// where the uploadwizard will go
 		// TODO import more from UploadWizard's createInterface call.
@@ -152,8 +180,7 @@ class SpecialUploadWizard extends SpecialPage {
 
 		if ( $campaignName !== null && $campaignName !== '' ) {
 			$campaign = Campaign::newFromName( $campaignName );
-
-			if ( $campaign === false ) {
+			if ( !$campaign ) {
 				$this->displayError( $this->msg( 'mwe-upwiz-error-nosuchcampaign', $campaignName )->parse() );
 			} elseif ( $campaign->getIsEnabled() ) {
 				$this->campaign = $campaignName;
@@ -269,6 +296,14 @@ class SpecialUploadWizard extends SpecialPage {
 				->inContentLanguage()->plain()
 		];
 
+		$config += $this->getPublishCaptchaRequiredJsVars();
+
+		// Captions are Wikibase labels; unlike descriptions, they don't need a
+		// language template (see uwLanguages)
+		if ( $config['wikibase']['enabled'] && ( $config['wikibase']['captions'] ?? false ) ) {
+			$config['uwCaptionLanguages'] = $this->getCaptionLanguages();
+		}
+
 		$bitmapHandler = new BitmapHandler();
 		$this->getOutput()->addJsConfigVars(
 			[
@@ -276,6 +311,26 @@ class SpecialUploadWizard extends SpecialPage {
 				'wgFileCanRotate' => $bitmapHandler->canRotate(),
 			]
 		);
+	}
+
+	private function getPublishCaptchaRequiredJsVars(): array {
+		if ( $this->captchaFactory === null ) {
+			return [ 'publishCaptchaRequired' => false ];
+		}
+
+		$captcha = $this->captchaFactory->getGlobalInstance( PublishCaptchaHandler::TRIGGER );
+		if ( !$captcha->triggersCaptcha( PublishCaptchaHandler::TRIGGER ) ) {
+			return [ 'publishCaptchaRequired' => false ];
+		}
+
+		if ( $captcha->canSkipCaptcha( $this->getUser() ) ) {
+			return [ 'publishCaptchaRequired' => false ];
+		}
+
+		return [
+			'publishCaptchaRequired' => true,
+			'publishCaptchaType' => $captcha->describeCaptchaType( PublishCaptchaHandler::TRIGGER ),
+		];
 	}
 
 	/**
@@ -324,6 +379,31 @@ class SpecialUploadWizard extends SpecialPage {
 	}
 
 	/**
+	 * Resolve the campaign's configured alternative upload form into a title.
+	 *
+	 * The 'altUploadForm' setting holds a page title. It can also hold a map of
+	 * user language code to page title. The 'default' key of that map applies
+	 * to all languages which the map does not list.
+	 *
+	 * @param array $config
+	 * @return Title|null null if not configured or not a valid title
+	 */
+	private function getAltUploadFormTitle( array $config ): ?Title {
+		$altUploadFormValue = $config['altUploadForm'] ?? '';
+		if ( is_array( $altUploadFormValue ) ) {
+			// An empty entry counts as absent, as it does in the JavaScript.
+			$altUploadFormValue = ( $altUploadFormValue[ $this->getLanguage()->getCode() ] ?? '' )
+				?: ( $altUploadFormValue['default'] ?? '' );
+		}
+		if ( !is_string( $altUploadFormValue ) || $altUploadFormValue === '' ) {
+			return null;
+		}
+
+		$altUploadForm = Title::newFromText( $altUploadFormValue );
+		return $altUploadForm instanceof Title ? $altUploadForm : null;
+	}
+
+	/**
 	 * Return the basic HTML structure for the entire page
 	 * Will be enhanced by the javascript to actually do stuff
 	 * @return string html
@@ -338,16 +418,14 @@ class SpecialUploadWizard extends SpecialPage {
 		}
 
 		if ( array_key_exists( 'fallbackToAltUploadForm', $config )
-			&& array_key_exists( 'altUploadForm', $config )
-			&& $config['altUploadForm'] != ''
 			&& $config[ 'fallbackToAltUploadForm' ]
 		) {
 			$linkHtml = '';
-			$altUploadForm = Title::newFromText( $config[ 'altUploadForm' ] );
-			if ( $altUploadForm instanceof Title ) {
+			$altUploadForm = $this->getAltUploadFormTitle( $config );
+			if ( $altUploadForm !== null ) {
 				$linkHtml = Html::rawElement( 'p', [ 'style' => 'text-align: center;' ],
 					Html::element( 'a', [ 'href' => $altUploadForm->getLocalURL() ],
-						$config['altUploadForm']
+						$altUploadForm->getPrefixedText()
 					)
 				);
 			}
@@ -365,7 +443,7 @@ class SpecialUploadWizard extends SpecialPage {
 
 		// always load the html: even if the tutorial is skipped, users can
 		// still move back to view it
-		$tutorialHtml = Tutorial::getHtml( $this->getLanguage(), $this->campaign );
+		$tutorialHtml = $this->tutorial->getHtml( $this->getLanguage(), $this->campaign );
 
 		// TODO move this into UploadWizard.js or some other javascript resource so the upload wizard
 		// can be dynamically included ( for example the add media wizard )
@@ -384,5 +462,24 @@ class SpecialUploadWizard extends SpecialPage {
 	 */
 	protected function getGroupName() {
 		return 'media';
+	}
+
+	/**
+	 * Get the languages captions can be in.
+	 *
+	 * These are the languages defined in MediaWiki, which Wikibase bases its term languages on,
+	 * rather than all languages with known names, many of which Wikibase would reject.
+	 *
+	 * @return array<string,string> Language names by code, sorted by name
+	 */
+	private function getCaptionLanguages(): array {
+		$userLangCode = $this->getLanguage()->getCode();
+		$languages = $this->languageNameUtils->getLanguageNames( $userLangCode, LanguageNameUtils::DEFINED );
+
+		$collator = Collator::create( $userLangCode );
+		if ( !$collator || !$collator->asort( $languages ) ) {
+			natcasesort( $languages );
+		}
+		return $languages;
 	}
 }

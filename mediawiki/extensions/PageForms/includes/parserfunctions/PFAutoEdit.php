@@ -163,7 +163,8 @@ class PFAutoEdit {
 			if ( $inTooltip != null ) {
 				$attrs['title'] = $inTooltip;
 			}
-			PFFormUtils::enableOOUIForParser( $parser );
+			$parser->getOutput()->setEnableOOUI( true );
+			OutputPage::setupOOUI();
 			$linkElement = new OOUI\ButtonWidget( $attrs );
 		} elseif ( $linkType == 'link' ) {
 			$attrs = [ 'class' => $classString, 'href' => $linkToPage ];

@@ -30,6 +30,8 @@ use MediaWiki\Context\IContextSource;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Hook\EditFormPreloadTextHook;
 use MediaWiki\Hook\GetDoubleUnderscoreIDsHook;
+use MediaWiki\Html\Html;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Output\Hook\BeforePageDisplayHook;
 use MediaWiki\Output\Hook\OutputPageParserOutputHook;
@@ -270,10 +272,12 @@ class ProofreadPage implements
 		$name = $image->getTitle()->getText();
 		$title = Title::makeTitle( self::getIndexNamespaceId(), $name );
 		$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
+		$out->addModuleStyles( 'codex-styles' );
 		$link = $linkRenderer->makeKnownLink(
-			$title, $out->msg( 'proofreadpage_image_message' )->text()
+			$title, $out->msg( 'proofreadpage_image_message' )->text(),
+			[ 'class' => 'cdx-button cdx-button--fake-button cdx-button--fake-button--enabled' ]
 		);
-		$out->addHTML( $link );
+		$out->addHTML( Html::rawElement( 'p', [ 'class' => 'prp-indexpage-link' ], $link ) );
 	}
 
 	/**
@@ -813,7 +817,7 @@ class ProofreadPage implements
 	public static function onGetBetaFeaturePreferences( User $user, array &$betaPrefs ) {
 		$extensionAssetsPath = MediaWikiServices::getInstance()
 			->getMainConfig()
-			->get( 'ExtensionAssetsPath' );
+			->get( MainConfigNames::ExtensionAssetsPath );
 		$betaPrefs[ EditInSequence::BETA_FEATURE_NAME ] = [
 			// The first two are message keys
 			'label-message' => 'prp-editinsequence-beta-label',

@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Tacsipacsi",
-			"Dj"
+			"Dj",
+			"Tacsipacsi"
 		]
 	},
 	"apihelp-flagconfig-summary": "Alapvető információk lekérése a jelölt lapváltozatok konfigurációjáról ezen a wikin.",

@@ -20,30 +20,23 @@ use ProofreadPage\Pagination\PageNotInPaginationException;
 class PageDisplayHandler {
 
 	/**
-	 * @var integer default width for scan image
+	 * @var int Default width for scan image
 	 */
 	public const DEFAULT_IMAGE_WIDTH = 1280;
 
 	/**
-	 * @var Context
-	 */
-	private $context;
-
-	/**
 	 * Cache for image URLs
 	 *
-	 * @var array
+	 * @var array<string,array<string,?MediaTransformOutput>>
 	 */
-	private $imageUrlCache = [
+	private array $imageUrlCache = [
 		'thumb' => [],
 		'full' => []
 	];
 
-	/**
-	 * @param Context $context
-	 */
-	public function __construct( Context $context ) {
-		$this->context = $context;
+	public function __construct(
+		private readonly Context $context,
+	) {
 	}
 
 	/**
@@ -99,7 +92,7 @@ class PageDisplayHandler {
 	 *
 	 * @param Title $title the page title
 	 * @param PageContent $content the page's content
-	 * @return array the array of JS variables
+	 * @return array<string,mixed> the array of JS variables
 	 */
 	public function getPageJsConfigVars( Title $title, PageContent $content ): array {
 		$indexFields = $this->getIndexFieldsForJS( $title );
@@ -168,9 +161,9 @@ class PageDisplayHandler {
 	 */
 	public function buildPageContainerEnd( Title $pageTitle ) {
 		return Html::closeElement( 'div' ) .
-			Html::openElement( 'div', [ 'class' => 'prp-page-image' ] ) .
-			$this->buildImageHtml( $pageTitle ) .
-			Html::closeElement( 'div' ) .
+			Html::rawElement( 'div', [ 'class' => 'prp-page-image' ],
+				$this->buildImageHtml( $pageTitle )
+			) .
 			Html::closeElement( 'div' );
 	}
 

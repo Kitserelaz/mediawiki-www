@@ -47,10 +47,6 @@ class EditPagePage extends EditPage {
 	 */
 	private $readOnlyMode;
 
-	/**
-	 * @param Article $article
-	 * @param Context $context
-	 */
 	public function __construct( Article $article, Context $context ) {
 		parent::__construct( $article );
 
@@ -135,10 +131,10 @@ class EditPagePage extends EditPage {
 		$textareaName, $areaClass, $labelMsg, $content, array $textareaAttributes
 	) {
 		$out = $this->context->getOutput();
-		$label = Html::element(
-			'label',
-			[ 'for' => $textareaName, 'class' => 'prp-page-edit-area-label' ],
-			$this->context->msg( $labelMsg )->text()
+		$label = Html::label(
+			$this->context->msg( $labelMsg )->text(),
+			$textareaName,
+			[ 'class' => 'prp-page-edit-area-label' ],
 		);
 		$out->addHTML( Html::openElement( 'div', [ 'class' => "prp-edit-area $areaClass" ] ) . $label );
 		$this->showTextbox( $content, $textareaName, $textareaAttributes );
@@ -152,6 +148,15 @@ class EditPagePage extends EditPage {
 	 */
 	public function getCheckboxesWidget( &$tabindex, $checked ) {
 		$checkboxes = parent::getCheckboxesWidget( $tabindex, $checked );
+
+		$content = $this->toEditContent( $this->textbox1 );
+		if ( !$content instanceof PageContent ) {
+			// Whatever we are dealing with here is not in the proofreadPage-page content model
+			// as a result, we should not go any further and just give up and not show our
+			// page quality checkbox.
+			return $checkboxes;
+		}
+
 		if ( $this->isConflict ) {
 			// EditPage::showEditForm() does not call showContentForm() in case of a conflict
 			// because "conflicts can't be resolved […] using the custom edit ui." Don't show the
@@ -178,7 +183,7 @@ class EditPagePage extends EditPage {
 			'tabIndex' => ++$tabindex,
 			'disabled' => !$hasRight,
 			'levels' => $levels,
-			'value' => $this->toEditContent( $this->textbox1 )->getLevel()->getLevel(),
+			'value' => $content->getLevel()->getLevel(),
 		] );
 
 		$labelMsg = $pageQualityInputWidget->isDisabled()

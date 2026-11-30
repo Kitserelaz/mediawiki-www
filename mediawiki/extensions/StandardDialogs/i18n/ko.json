@@ -4,13 +4,14 @@
 			"Bisang",
 			"Dr1t jg",
 			"Suleiman the Magnificent Television",
+			"Tensama0415",
 			"YeBoy371",
 			"Ykhwong",
-			"렌즈",
-			"Tensama0415"
+			"解浪",
+			"렌즈"
 		]
 	},
-	"standarddialogs-desc": "공통 문서 동작을 위한 대화 상자 사용자 인터페이스를 제공합니다",
+	"standarddialogs-desc": "공통 문서 작업을 위한 대화 상자 사용자 인터페이스를 제공합니다",
 	"standarddialogs-copy-btn": "복사",
 	"standarddialogs-copy-title": "\"$1\" 문서 복사",
 	"standarddialogs-copy-page-legend": "복사",

@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Tacsipacsi",
-			"Dj"
+			"Dj",
+			"Tacsipacsi"
 		]
 	},
 	"apihelp-query+globalusage-summary": "Egy adott kép globális használatának lekérése.",

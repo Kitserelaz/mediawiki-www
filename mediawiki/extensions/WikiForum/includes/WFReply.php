@@ -1,7 +1,12 @@
 <?php
 
+use MediaWiki\Context\ContextSource;
 use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Parser\ParserOutputLinkTypes;
+use MediaWiki\Registration\ExtensionRegistry;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\User\User;
 
 class WFReply extends ContextSource {
 
@@ -211,6 +216,20 @@ class WFReply extends ContextSource {
 			return WikiForum::showErrorMessage( 'wikiforum-error-delete', 'wikiforum-error-general' );
 		}
 
+		// Log the deletion to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', 'delete-reply' );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		$logEntry->setParameters( [
+			'4::reply-id' => $this->getId(),
+			'5::thread-name' => $this->getThread()->getName(),
+			'6::reply-author' => $this->getPostedBy()->getName()
+		] );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
+
 		return $this->getThread()->show();
 	}
 
@@ -232,21 +251,45 @@ class WFReply extends ContextSource {
 			return true; // nothing to edit
 		}
 
-		if (
-			$user->isAnon() ||
+		// Check if user can edit: moderators can always edit, or user is author of reply and thread is not closed
+		$canEdit = $user->isAllowed( 'wikiforum-moderator' ) ||
 			(
-				(
-					$user->getActorId() != $this->getPostedById() &&
-					$this->getThread()->isClosed()
-				) ||
-				!$user->isAllowed( 'wikiforum-moderator' )
-			)
-		) {
+				$user->getActorId() == $this->getPostedById() &&
+				!$this->getThread()->isClosed()
+			);
+
+		if ( $user->isAnon() || !$canEdit ) {
 			return WikiForum::showErrorMessage( 'wikiforum-error-edit', 'wikiforum-error-no-rights' );
 		}
 
 		if ( !$user->matchEditToken( $request->getVal( 'wpToken' ) ) ) {
 			return WikiForum::showErrorMessage( 'wikiforum-error-edit', 'sessionfailure' );
+		}
+
+		/**
+		 * Check for abusive text in the following sequence (cheapest
+		 * processing to most expensive, returning if we get a hit):
+		 * 1) Check SpamRegex
+		 * 2) Check SpamBlacklist
+		 * 3) Check AbuseFilter
+		 */
+		if ( WikiForum::validateSpamRegex( $text ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-edit', 'spamprotectiontext' );
+		} elseif ( WikiForum::validateSpamBlacklist( $text, $user ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-edit', 'spamprotectiontext' );
+		} else {
+			$error = WikiForum::validateAbuseFilter( $text, $user, 'wikiforum-reply-edit' );
+
+			if ( $error !== false ) {
+				$errMsg = '';
+				// $messages = [];
+				foreach ( $error as $message ) {
+					$errMsg = $message[1];
+					// $messages[] = $message[1];
+				}
+
+				return WikiForum::showErrorMessage( 'wikiforum-error-edit', $errMsg );
+			}
 		}
 
 		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
@@ -261,6 +304,20 @@ class WFReply extends ContextSource {
 			[ 'wfr_reply_id' => $this->getId() ],
 			__METHOD__
 		);
+
+		// Log the modification to Special:Log/forum (T145987)
+		$logEntry = new ManualLogEntry( 'forum', 'edit-reply' );
+		$logEntry->setPerformer( $user );
+		$logEntry->setTarget( SpecialPage::getTitleFor( 'WikiForum' ) );
+		$logEntry->setParameters( [
+			'4::reply-id' => $this->getId(),
+			'5::thread-name' => $this->getThread()->getName(),
+			'6::reply-author' => $this->getPostedBy()->getName()
+		] );
+		$logId = $logEntry->insert();
+		if ( $this->getConfig()->get( 'WikiForumLogInRC' ) ) {
+			$logEntry->publish( $logId );
+		}
 
 		return $this->getThread()->show();
 	}
@@ -297,7 +354,7 @@ class WFReply extends ContextSource {
 	 */
 	function showForSearch() {
 		$posted = $this->showPostedInfo();
-		$posted .= '<br />' . $this->msg( 'wikiforum-search-thread', $this->getThread()->showLink( $this->getId() ) )->text();
+		$posted .= '<br />' . $this->msg( 'wikiforum-search-thread' )->rawParams( $this->getThread()->showLink( $this->getId() ) )->parse();
 		$avatar = WikiForum::showAvatar( $this->getPostedBy() );
 
 		return Html::openElement( 'tr' ) . Html::rawElement(
@@ -329,8 +386,8 @@ class WFReply extends ContextSource {
 
 		if (
 			(
-				( $user->getActorId() == $thread->getPostedById() || $user->getActorId() == $this->getPostedById() )
-				&& !$thread->isClosed()
+				$user->getActorId() == $this->getPostedById() &&
+				!$thread->isClosed()
 			)
 			||
 			$user->isAllowed( 'wikiforum-moderator' )
@@ -344,7 +401,13 @@ class WFReply extends ContextSource {
 			' ' .
 			Html::rawElement(
 				'a',
-				[ 'href' => $specialPage->getFullURL( [ 'wfaction' => 'deletereply', 'reply' => $this->getId() ] ) ],
+				[
+					'href' => '#',
+					'class' => 'wikiforum-delete-reply-link',
+					'data-wikiforum-reply-id' => $this->getId(),
+					'role' => 'button',
+					'title' => $this->msg( 'wikiforum-delete-reply' )->text()
+				],
 				WikiForum::getIconHTML( 'wikiforum-delete-reply' )
 			);
 		}
@@ -393,6 +456,32 @@ class WFReply extends ContextSource {
 			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'sessionfailure' );
 		}
 
+		/**
+		 * Check for abusive text in the following sequence (cheapest
+		 * processing to most expensive, returning if we get a hit):
+		 * 1) Check SpamRegex
+		 * 2) Check SpamBlacklist
+		 * 3) Check AbuseFilter
+		 */
+		if ( WikiForum::validateSpamRegex( $text ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'spamprotectionmatch' );
+		} elseif ( WikiForum::validateSpamBlacklist( $text, $user ) ) {
+			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'spamprotectionmatch' );
+		} else {
+			$error = WikiForum::validateAbuseFilter( $text, $user, 'wikiforum-reply-add' );
+
+			if ( $error !== false ) {
+				$errMsg = '';
+				// $messages = [];
+				foreach ( $error as $message ) {
+					$errMsg = $message[1];
+					// $messages[] = $message[1];
+				}
+
+				return WikiForum::showErrorMessage( 'wikiforum-error-add', $errMsg );
+			}
+		}
+
 		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
 		$doublepost = $dbr->newSelectQueryBuilder()
 			->select( 'wfr_reply_id' )
@@ -416,7 +505,8 @@ class WFReply extends ContextSource {
 				'wfr_reply_text' => $text,
 				'wfr_posted_timestamp' => $timestamp,
 				'wfr_actor' => $user->getActorId(),
-				'wfr_thread' => $thread->getId()
+				'wfr_thread' => $thread->getId(),
+				'wfr_user_ip' => $request->getIP(),
 			],
 			__METHOD__
 		);
@@ -424,6 +514,8 @@ class WFReply extends ContextSource {
 		if ( !$result ) {
 			return WikiForum::showErrorMessage( 'wikiforum-error-add', 'wikiforum-error-general' );
 		}
+
+		$replyId = $dbw->insertId();
 
 		$dbw->update(
 			'wikiforum_threads',
@@ -446,7 +538,8 @@ class WFReply extends ContextSource {
 
 		$logEntry = new ManualLogEntry( 'forum', 'add-reply' );
 		$logEntry->setPerformer( $user );
-		$logEntry->setTarget( SpeciaLPage::getTitleFor( 'WikiForum' ) );
+		$title = SpecialPage::getTitleFor( 'WikiForum' );
+		$logEntry->setTarget( $title );
 		$shortText = $thread->getLanguage()->truncateForDatabase( $text, 50 );
 		$logEntry->setComment( $shortText );
 		$logEntry->setParameters( [
@@ -455,6 +548,46 @@ class WFReply extends ContextSource {
 		$logid = $logEntry->insert();
 		if ( $wgWikiForumLogInRC ) {
 			$logEntry->publish( $logid );
+		}
+
+		// The following if block was originally copied from Comments
+		// @todo FIXME: could probably live elsewhere, eh
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'Echo' ) ) {
+			global $wgEchoMentionOnChanges;
+			if ( !$wgEchoMentionOnChanges ) {
+				// @phan-suppress-next-line PhanTypeMismatchReturnProbablyReal
+				return null;
+			}
+
+			// Modified copypasta of EchoDiscussionParser#generateEventsForRevision with less Revision-ism!
+			// (Awful pun is awful, sorry about that.)
+			// EchoDiscussionParser#getChangeInterpretationForRevision is *way*, way too Revision-ist for
+			// our tastes. DO NOT WANT!
+
+			// <s>EchoDiscussionParser#getUserLinks is private, because of course it is.</s>
+			// It no longer is since Echo repo 758e06aba16bea80f6ecf39821fddf987cb4829d,
+			// but we need this largely-duplicated lil' chunk of code anyway, as
+			// this calls our custom parseNonEditWikitext() method (Echo's expects the 2nd
+			// parameter to be an Article or an Article subclass; WFThread is neither but
+			// it's all we have and all we can use :-/ Maybe Echo could be refactored even
+			// further to accept an arbitrary string content or a Content object or something
+			// that we...*do* indeed have here?)
+			$getUserLinks = static function ( $content, $thread ) {
+				$parserOutput = WikiForumHooks::parseNonEditWikitext( $content, $thread );
+				$links = [];
+				foreach ( $parserOutput->getLinkList( ParserOutputLinkTypes::LOCAL, NS_USER ) as
+						[ 'link' => $link, 'pageid' => $pageid ] ) {
+					$links[$link->getDBkey()] = $pageid;
+				}
+				return $links;
+			};
+
+			$userLinks = $getUserLinks( $text, $thread );
+			$threadTitle = SpecialPage::getTitleFor( 'WikiForum', $thread->getName() );
+			WikiForumHooks::generateMentionEvents(
+				/* $header =*/$text, $userLinks, $text,
+				$threadTitle, $user, $thread, $replyId
+			);
 		}
 
 		return $thread->show();

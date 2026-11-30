@@ -51,8 +51,7 @@ class Hooks {
 			$out->addJsConfigVars( "wg$var", $config->get( $var ) );
 		}
 
-		// why the hell is this not passed on to frontend by MF?!
-		$out->addJsConfigVars( 'wgRPTarget', $out->getTarget() );
+		$out->addJsConfigVars( 'wgRPTarget', self::isMobileView() ? 'mobile' : 'desktop' );
 
 		if ( !$config->get( 'RPFrontendEnabled' ) ) {
 			return;
@@ -104,11 +103,16 @@ class Hooks {
 		$updater->addPostDatabaseUpdateMaintenance( AddMissingContests::class );
 	}
 
+	private static function isMobileView(): bool {
+		$services = MediaWikiServices::getInstance();
+		return $services->hasService( 'MobileFrontend.Context' ) &&
+			$services->getService( 'MobileFrontend.Context' )->shouldDisplayMobileView();
+	}
+
 	public static function onSidebarBeforeOutput( Skin $skin, &$bar ) {
 		global $wgRPAddSidebarSection, $wgRPSidebarPosition;
 
-		if ( !$wgRPAddSidebarSection || !Rating::canPageBeRated( $skin->getTitle() ) || $skin->getOutput()
-				->getTarget() === 'mobile' ) {
+		if ( !$wgRPAddSidebarSection || !Rating::canPageBeRated( $skin->getTitle() ) || self::isMobileView() ) {
 			return;
 		}
 

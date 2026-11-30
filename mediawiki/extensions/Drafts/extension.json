@@ -98,7 +98,7 @@
 	"Hooks": {
 		"UserGetDefaultOptions": "main",
 		"GetPreferences": "main",
-		"EditFilter": "main",
+		"MultiContentSave": "main",
 		"PageSaveComplete": "main",
 		"PageUndeleteComplete": "main",
 		"SpecialMovepageAfterMove": "main",

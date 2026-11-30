@@ -2,12 +2,12 @@
 	"@metadata": {
 		"authors": [
 			"Ainali",
+			"Boivie",
 			"Jopparn",
 			"Lokal Profil",
 			"Nirmos (Wikimedia)",
 			"Sabelöga",
-			"WikiPhoenix",
-			"Boivie"
+			"WikiPhoenix"
 		]
 	},
 	"disambig-desc": "Lägger till taggen <code><nowiki>__DISAMBIG__</nowiki></code> för att markera [[Special:DisambiguationPages|förgreningssidor]]",

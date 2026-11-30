@@ -1,6 +1,7 @@
 <?php
 
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\User\User;
 
 /**
@@ -18,16 +19,11 @@ class RatePageMmvHooks extends \MediaWiki\Extension\MultimediaViewer\Hooks {
 	 * @return bool
 	 */
 	public static function isMmvEnabled( User $user ) : bool {
-		$services = MediaWikiServices::getInstance();
-		$instance = new self(
-			$services->getMainConfig(),
-			$services->getSpecialPageFactory(),
-			$services->getUserOptionsLookup(),
-			$services->getPageProps(),
-			$services->hasService( 'MobileFrontend.Context' )
-				? $services->getService( 'MobileFrontend.Context' )
-				: null
-		);
+		$manifestPath = ExtensionRegistry::getInstance()->getAllThings()['MultimediaViewer']['path'];
+		$manifest = json_decode( file_get_contents( $manifestPath ), true, 512, JSON_THROW_ON_ERROR );
+		$spec = $manifest['HookHandlers']['main'];
+		$spec['class'] = self::class;
+		$instance = MediaWikiServices::getInstance()->getObjectFactory()->createObject( $spec );
 		return $instance->shouldHandleClicks( $user );
 	}
 }

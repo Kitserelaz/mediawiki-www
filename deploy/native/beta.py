@@ -20,7 +20,9 @@ WIKI = SOURCE / 'mediawiki'
 HELPERS = SOURCE / 'docker/mediawiki'
 CONFIG = Path('/etc/cloudwiki-beta')
 DATA = Path('/var/lib/cloudwiki-beta')
-DOMAIN = 'beta.cloudwiki.us'
+DOMAIN = 'cloudwiki.us'
+SUFFIX = '--beta'
+HOST_PATTERN = r'^[a-z0-9][a-z0-9-]{0,56}--beta[.]cloudwiki[.]us$'
 APP = 'wiki-beta'
 DB = 'wiki-beta-db'
 WEB = 'wiki-beta-web'
@@ -137,22 +139,6 @@ def database_profile():
                        lambda: run('apparmor_parser', '-r', str(profile)))
 
 
-def certificate():
-    live = DATA / 'acme/live' / DOMAIN
-    cert = live / 'cert.pem'
-    result = run('openssl', 'x509', '-in', str(cert), '-noout', '-ext', 'subjectAltName',
-                 capture_output=True, text=True)
-    if f'DNS:*.{DOMAIN}' not in result.stdout.split():
-        raise RuntimeError('Beta wildcard certificate is required')
-    run('openssl', 'x509', '-in', str(cert), '-noout', '-checkend', '86400', stdout=subprocess.DEVNULL)
-    tls = CONFIG / 'tls'
-    directory(tls, group=WEB)
-    write(tls / 'fullchain.pem', (live / 'fullchain.pem').read_bytes(), 0o640, WEB)
-    write(tls / 'privkey.pem', (live / 'privkey.pem').read_bytes(), 0o640, WEB)
-    if subprocess.run(['systemctl', 'is-active', '--quiet', 'wiki-beta-caddy']).returncode == 0:
-        run('systemctl', 'reload', 'wiki-beta-caddy')
-
-
 def configure():
     for name in (APP, DB, WEB):
         user(name)
@@ -194,6 +180,7 @@ $wgPingback = false;
 ''')
     env = dict(
         MW_FARM_RUNTIME='native-beta', MW_ENV='production', MW_DOMAIN=DOMAIN, MW_REALM='default',
+        MW_WIKI_HOST_SUFFIX=SUFFIX,
         MW_INSTALL_PATH=WIKI, MW_FARM_HELPERS=HELPERS, MW_CONFIG_FILE=CONFIG / 'LocalSettings.php',
         MW_DB_HOST='127.0.0.1', MW_DB_PORT=3507, MW_DB_USER='mediawiki',
         MW_REDIS='127.0.0.1:17379', MW_MEMCACHED='127.0.0.1:12211',
@@ -235,7 +222,8 @@ maxmemory-policy noeviction
             f'ReadWritePaths={DATA}/redis')
     service('memcached', APP, '/usr/bin/memcached -l 127.0.0.1 -p 12211 -U 0 -m 32', '64M')
     write(CONFIG / 'php-fpm.conf', f'''[global]
-error_log=/proc/self/fd/2
+error_log=syslog
+syslog.ident=wiki-beta-php
 [wiki]
 user={APP}
 group={APP}
@@ -275,28 +263,24 @@ php_admin_flag[display_errors]=off
     wiki = wiki[:start] + wiki[end:]
     wiki = wiki.replace('/var/www/mediawiki', str(WIKI)).replace('php:9000', 'unix//run/wiki-beta-php/wiki.sock')
     wiki = wiki.replace('creation-events:8080', '127.0.0.1:8191').replace('http://:8083', 'http://:8183')
+    wiki = wiki.replace('auth.{$MW_DOMAIN:localhost}', f'auth{SUFFIX}.{DOMAIN}')
     write(CONFIG / 'wiki.caddy', wiki)
     write(CONFIG / 'Caddyfile', f'''{{
     admin unix//run/wiki-beta-caddy/admin.sock
     default_bind 127.0.0.1
-    https_port 19443
-    auto_https disable_redirects
-    servers 127.0.0.1:19443 {{
-        strict_sni_host on
-        listener_wrappers {{
-            proxy_protocol {{
-                timeout 2s
-                allow 127.0.0.1/32
-                fallback_policy reject
-            }}
-            tls
-        }}
+    auto_https off
+    servers 127.0.0.1:19888 {{
+        trusted_proxies static 127.0.0.1/32
+        client_ip_headers X-CloudWiki-Beta-Client-IP
     }}
 }}
 import {CONFIG}/wiki.caddy
-https://*.{DOMAIN}:19443 {{
-    tls {CONFIG}/tls/fullchain.pem {CONFIG}/tls/privkey.pem
-    import wiki
+http://:19888 {{
+    @beta expression `{{http.request.host}}.matches('{HOST_PATTERN}')`
+    handle @beta {{
+        import wiki
+    }}
+    respond 404
 }}
 ''')
     service('caddy', WEB, f'/usr/bin/caddy run --config {CONFIG}/Caddyfile', '128M',
@@ -305,24 +289,6 @@ RuntimeDirectory=wiki-beta-caddy
 RuntimeDirectoryMode=0750
 ReadWritePaths={DATA}/caddy /run/wiki-beta-caddy
 ExecReload=/usr/bin/caddy reload --address unix//run/wiki-beta-caddy/admin.sock --config {CONFIG}/Caddyfile''')
-    write(UNITS / 'wiki-beta-renew.service', f'''[Unit]
-Description=Renew the CloudWiki beta wildcard certificate
-Wants=network-online.target
-After=network-online.target
-[Service]
-Type=oneshot
-UMask=0077
-ExecStart=/usr/bin/certbot renew --non-interactive --cert-name {DOMAIN} --config-dir {DATA}/acme --work-dir {DATA}/acme-work --logs-dir {DATA}/acme-logs --deploy-hook "/usr/bin/python3 {SOURCE}/deploy/native/beta.py certificate"
-''')
-    write(UNITS / 'wiki-beta-renew.timer', '''[Unit]
-Description=Check CloudWiki beta wildcard renewal twice daily
-[Timer]
-OnCalendar=*-*-* 01,13:00:00
-RandomizedDelaySec=1h
-Persistent=true
-[Install]
-WantedBy=timers.target
-''')
     return {k: str(v) for k, v in env.items()}
 
 
@@ -352,43 +318,62 @@ def initialize(env):
 
 def install():
     env = configure()
-    certificate()
     run('runuser', '-u', WEB, '--', 'env', f'MW_DOMAIN={DOMAIN}',
         f'XDG_DATA_HOME={DATA}/caddy', f'XDG_CONFIG_HOME={DATA}/caddy',
         'caddy', 'validate', '--config', str(CONFIG / 'Caddyfile'))
+    for suffix in ('service', 'timer'):
+        (UNITS / f'wiki-beta-renew.{suffix}').unlink(missing_ok=True)
     run('systemctl', 'daemon-reload')
     run('systemctl', 'enable', '--now', 'wiki-beta-mariadb', 'wiki-beta-redis', 'wiki-beta-memcached')
     initialize(env)
+    (CONFIG / 'secrets/admin-password').chmod(0o600)
+    # Rename only the three wikis seeded before switching to suffix-based hostnames.
+    sql = ''.join(
+        f"UPDATE wikidb.cw_wikis SET wiki_url='https://{name}{SUFFIX}.{DOMAIN}' "
+        f"WHERE wiki_dbname='{name}wiki' AND wiki_url='https://{name}.beta.cloudwiki.us';"
+        for name in ('meta', 'test', 'login')
+    )
+    run('mariadb', f'--socket={SOCKET}', input=sql, text=True)
+    run('runuser', '-u', APP, '--', 'env', *(f'{k}={v}' for k, v in env.items()),
+        '/usr/bin/php8.5', str(HELPERS / 'manage.php'), 'refresh', cwd=WIKI)
     app = ['php', 'caddy', 'worker', 'provisioner', 'jobchron', 'scheduler', 'creation-events']
-    run('systemctl', 'enable', '--now', *(f'wiki-beta-{name}' for name in app), 'wiki-beta-renew.timer')
+    units = [f'wiki-beta-{name}.service' for name in app]
+    run('systemctl', 'enable', *units)
+    run('systemctl', 'restart', *units)
 
 
 def edge():
-    path = Path('/etc/haproxy/haproxy.cfg')
+    path = Path('/etc/cloudwiki/caddy/wildcard.caddy')
     content = path.read_text()
-    if 'backend wiki_beta_tls\n' in content.splitlines(keepends=True):
+    if 'X-CloudWiki-Beta-Client-IP' in content:
         return
-    old = '    default_backend wiki_tls\n'
-    if content.count(old) != 1:
-        raise RuntimeError('Unexpected stable HTTPS configuration')
-    content = content.replace(old,
-        '    use_backend wiki_beta_tls if { req.ssl_sni -m reg -i ^[a-z0-9-]+[.]beta[.]cloudwiki[.]us$ }\n' + old)
-    old = '    default_backend wiki_http\n'
-    if content.count(old) != 1:
-        raise RuntimeError('Unexpected stable HTTP configuration')
-    content = content.replace(old,
-        '    http-request redirect scheme https code 308 if { hdr(host) -m reg -i ^[a-z0-9-]+[.]beta[.]cloudwiki[.]us(:80)?$ }\n' + old)
-    content += '\nbackend wiki_beta_tls\n    server caddy 127.0.0.1:19443 send-proxy-v2\n'
-    guarded_change(path, content, lambda: run('haproxy', '-c', '-f', str(path)),
-                   lambda: run('systemctl', 'reload', 'haproxy'))
+    anchor = '    import wiki\n'
+    if content.count(anchor) != 1:
+        raise RuntimeError('Unexpected stable wildcard configuration')
+    route = f'''    @beta expression `{{http.request.host}}.matches('{HOST_PATTERN}')`
+    handle @beta {{
+        reverse_proxy 127.0.0.1:19888 {{
+            header_up X-CloudWiki-Beta-Client-IP {{client_ip}}
+        }}
+    }}
+    handle {{
+        import wiki
+    }}
+'''
+    content = content.replace(anchor, route)
+    config = '/etc/cloudwiki/caddy/Caddyfile'
+    guarded_change(path, content,
+                   lambda: run('caddy', 'validate', '--config', config,
+                               env=dict(os.environ, **native().environment())),
+                   lambda: run('systemctl', 'reload', 'cloudwiki-caddy'))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('install', 'certificate', 'edge'))
+    parser.add_argument('action', choices=('install', 'edge'))
     if os.geteuid() != 0:
         raise SystemExit('Run as root')
-    {'install': install, 'certificate': certificate, 'edge': edge}[parser.parse_args().action]()
+    {'install': install, 'edge': edge}[parser.parse_args().action]()
 
 
 if __name__ == '__main__':

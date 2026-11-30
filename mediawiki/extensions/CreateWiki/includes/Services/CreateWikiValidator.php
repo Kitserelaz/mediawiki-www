@@ -25,6 +25,7 @@ class CreateWikiValidator {
 		ConfigNames::DisallowedSubdomains,
 		ConfigNames::RequestWikiMinimumLength,
 		ConfigNames::Subdomain,
+		ConfigNames::SubdomainSuffix,
 		MainConfigNames::LocalDatabases,
 	];
 
@@ -60,25 +61,28 @@ class CreateWikiValidator {
 		return in_array( $database, $this->options->get( MainConfigNames::LocalDatabases ), true );
 	}
 
+	public function getHostnameSuffix(): string {
+		return $this->options->get( ConfigNames::SubdomainSuffix ) . '.' .
+			$this->options->get( ConfigNames::Subdomain );
+	}
+
+	public function getHostname( string $subdomain ): string {
+		return $subdomain . $this->getHostnameSuffix();
+	}
+
 	public function getValidSubdomain( string $subdomain ): string {
 		$subdomain = strtolower( $subdomain );
-		$configSubdomain = $this->options->get( ConfigNames::Subdomain );
-
-		if ( str_ends_with( $subdomain, '.' . $configSubdomain ) ) {
-			$subdomain = str_replace( '.' . $configSubdomain, '', $subdomain );
-		}
-
-		return $subdomain;
+		$suffix = $this->getHostnameSuffix();
+		return str_ends_with( $subdomain, $suffix )
+			? substr( $subdomain, 0, -strlen( $suffix ) ) : $subdomain;
 	}
 
 	public function getValidUrl( string $dbname ): string {
-		$domain = $this->options->get( ConfigNames::Subdomain );
 		$subdomain = substr(
 			$dbname, 0,
 			-strlen( $this->options->get( ConfigNames::DatabaseSuffix ) )
 		);
-
-		return "https://$subdomain.$domain";
+		return 'https://' . $this->getHostname( $subdomain );
 	}
 
 	public function validateAgreement( bool $agreement ): bool|Message {

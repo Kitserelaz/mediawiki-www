@@ -70,7 +70,7 @@ class SpecialRequestWiki extends FormSpecialPage {
 				'buttontype' => 'button',
 				'buttonflags' => [],
 				'buttonid' => 'inline-subdomain',
-				'buttondefault' => '.' . $this->getConfig()->get( ConfigNames::Subdomain ),
+				'buttondefault' => $this->validator->getHostnameSuffix(),
 				'label-message' => 'requestwiki-label-subdomain',
 				'placeholder-message' => 'requestwiki-placeholder-subdomain',
 				'help-message' => 'createwiki-help-subdomain',

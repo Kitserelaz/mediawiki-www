@@ -51,7 +51,6 @@ class WikiRequestManager {
 		ConfigNames::DatabaseSuffix,
 		ConfigNames::OpenAIConfig,
 		ConfigNames::Purposes,
-		ConfigNames::Subdomain,
 		ConfigNames::UseJobQueue,
 	];
 
@@ -120,7 +119,7 @@ class WikiRequestManager {
 		$subdomain = $this->validator->getValidSubdomain( $data['subdomain'] );
 
 		$dbname = $subdomain . $this->options->get( ConfigNames::DatabaseSuffix );
-		$url = $subdomain . '.' . $this->options->get( ConfigNames::Subdomain );
+		$url = $this->validator->getHostname( $subdomain );
 
 		$comment = $data['reason'];
 		if ( $this->options->get( ConfigNames::Purposes ) && ( $data['purpose'] ?? '' ) ) {
@@ -923,7 +922,7 @@ class WikiRequestManager {
 
 		$subdomain = $this->validator->getValidSubdomain( $url );
 		$dbname = $subdomain . $this->options->get( ConfigNames::DatabaseSuffix );
-		$url = $subdomain . '.' . $this->options->get( ConfigNames::Subdomain );
+		$url = $this->validator->getHostname( $subdomain );
 
 		$this->trackChange( 'url', $this->getUrl(), $url );
 		$this->getQueryBuilder()->set( [

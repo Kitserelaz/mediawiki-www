@@ -5,6 +5,12 @@ function farmEnv(string $key, string $default): string {
     $value = getenv($key);
     return $value === false || $value === '' ? $default : $value;
 }
+function farmWikiHostSuffix(?string $domain = null): string {
+    return farmEnv('MW_WIKI_HOST_SUFFIX', '') . '.' . ($domain ?? farmEnv('MW_DOMAIN', 'localhost'));
+}
+function farmWikiHost(string $label, ?string $domain = null): string {
+    return $label . farmWikiHostSuffix($domain);
+}
 function farmUsesStockBranding(): bool {
     return farmEnv('MW_LEGACY_BRANDING', '1') === '0' || farmEnv('MW_ENV', 'development') !== 'production';
 }
@@ -19,7 +25,7 @@ $domain = farmEnv('MW_DOMAIN', 'localhost');
 $beta = farmEnv('MW_BETA_DOMAIN', 'beta.localhost');
 defined('FARM_DOMAINS') || define('FARM_DOMAINS', ['default' => [$domain], 'beta' => [$beta]]);
 defined('FARM_DEFAULT_SERVERS') || define('FARM_DEFAULT_SERVERS', ['default' => $domain, 'beta' => $beta]);
-defined('FARM_SHARED_DOMAINS') || define('FARM_SHARED_DOMAINS', ['default' => "auth.$domain", 'beta' => "auth.$beta"]);
+defined('FARM_SHARED_DOMAINS') || define('FARM_SHARED_DOMAINS', ['default' => farmWikiHost('auth'), 'beta' => "auth.$beta"]);
 
 function farmSiteConfiguration(): void {
     global $wgConf;
@@ -27,6 +33,7 @@ function farmSiteConfiguration(): void {
     $settings = [
         'wgCreateWikiDatabase' => 'wikidb', 'wgCreateWikiGlobalWiki' => farmWikiId('metawiki'),
         'wgCreateWikiSubdomain' => $domain,
+        'wgCreateWikiSubdomainSuffix' => farmEnv('MW_WIKI_HOST_SUFFIX', ''),
         'wgCreateWikiCacheDirectory' => (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cw_cache'),
         'wgManageWikiCacheDirectory' => (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cw_cache'),
         'wgManageWikiServers' => [],
@@ -80,10 +87,10 @@ function farmSiteConfiguration(): void {
         $settings['wgCentralAuthCookieDomain'] = '';
     }
     foreach ($settings as $key => $value) { $wgConf->settings[$key] = ['default' => $value]; }
-    $servers = ['default' => 'https://meta.' . $domain];
+    $servers = ['default' => 'https://' . farmWikiHost('meta')];
     if (class_exists('MirahezeFunctions')) {
         foreach (MirahezeFunctions::readDbListFile('databases', false) as $wiki => $metadata) {
-            $servers[$wiki] = $metadata['u'] ?? farmWikiBuiltinUrl($wiki) ?? 'https://' . preg_replace('/wiki$/', '', $wiki) . '.' . $domain;
+            $servers[$wiki] = $metadata['u'] ?? farmWikiBuiltinUrl($wiki) ?? 'https://' . farmWikiHost(preg_replace('/wiki$/', '', $wiki));
         }
         $customRoute = MirahezeFunctions::getCustomDomainRoute();
         if ($customRoute) {
@@ -246,9 +253,10 @@ function farmRuntime(): void {
     }
     if (farmEnv('MW_SEARCH', '0') === '1') { $wgCirrusSearchServers = ['search']; $wgSearchType = 'CirrusSearch'; }
     else { $wgSearchType = 'SearchMySQL'; }
-    $domain = farmEnv('MW_DOMAIN', 'localhost');
-    $GLOBALS['wmgUploadHostname'] = "meta.$domain";
-    $GLOBALS['wgDiscordAuthCallbackUrl'] = "https://auth.$domain/metawiki/wiki/Special:DiscordCallback";
+    $metaHost = farmWikiHost('meta');
+    $authHost = farmWikiHost('auth');
+    $GLOBALS['wmgUploadHostname'] = $metaHost;
+    $GLOBALS['wgDiscordAuthCallbackUrl'] = "https://$authHost/metawiki/wiki/Special:DiscordCallback";
     $discordRestrictions = &$GLOBALS['wgCentralAuthSul3SharedDomainRestrictions'];
     $discordRestrictions['allowedSpecialPages'] = array_values(array_unique(array_merge(
         $discordRestrictions['allowedSpecialPages'] ?? [], ['DiscordCallback', 'DiscordLogin', 'DiscordSignup']
@@ -260,19 +268,19 @@ function farmRuntime(): void {
         $discordRestrictions['centralSpecialPagesUnauthenticated'] ?? [], ['DiscordLogin', 'DiscordSignup']
     )));
     unset($discordRestrictions);
-    $GLOBALS['wgGlobalUserPageAPIUrl'] = "https://meta.$domain/api.php";
-    $GLOBALS['wgCentralHost'] = "https://meta.$domain";
-    $GLOBALS['wgCentralSelectedBannerDispatcher'] = "https://meta.$domain/wiki/Special:BannerLoader";
-    $GLOBALS['wgCentralBannerRecorder'] = "https://meta.$domain/wiki/Special:RecordImpression";
+    $GLOBALS['wgGlobalUserPageAPIUrl'] = "https://$metaHost/api.php";
+    $GLOBALS['wgCentralHost'] = "https://$metaHost";
+    $GLOBALS['wgCentralSelectedBannerDispatcher'] = "https://$metaHost/wiki/Special:BannerLoader";
+    $GLOBALS['wgCentralBannerRecorder'] = "https://$metaHost/wiki/Special:RecordImpression";
     $wgCentralAuthEnableSul3 = true;
     $wgCookieDomain = $wgCentralAuthCookieDomain = '';
     $GLOBALS['wgCentralAuthLoginWiki'] = false;
     $GLOBALS['wgCentralAuthAutoLoginWikis'] = [
-        "meta.$domain" => farmWikiId('metawiki'), "test.$domain" => farmWikiId('testwiki'), "login.$domain" => farmWikiId('loginwiki'),
+        $metaHost => farmWikiId('metawiki'), farmWikiHost('test') => farmWikiId('testwiki'), farmWikiHost('login') => farmWikiId('loginwiki'),
     ];
     if (farmEnv('MW_ENV', 'development') === 'production') {
-        $wgCanonicalServer = (($_SERVER['HTTP_HOST'] ?? '') === 'auth.' . farmEnv('MW_DOMAIN', 'localhost'))
-            ? 'https://auth.' . farmEnv('MW_DOMAIN', 'localhost') : $wgServer;
+        $wgCanonicalServer = (($_SERVER['HTTP_HOST'] ?? '') === $authHost)
+            ? 'https://' . $authHost : $wgServer;
     }
     if (farmEnv('MW_ENV', 'development') !== 'production') {
         $GLOBALS['wgOATHRequiredForGroups'] = [];
@@ -285,15 +293,15 @@ function farmRuntime(): void {
         $verifiedCustomHost = getenv('MW_CUSTOM_DOMAINS_ROUTING') === '1' &&
             $configuredHost && $configuredHost === ($_SERVER['CLOUDWIKI_CUSTOM_HOST'] ?? null);
         if (!$verifiedCustomHost && (!$configuredHost || ($configuredHost !== $domain && !str_ends_with($configuredHost, ".$domain")))) {
-            $wgServer = 'https://' . preg_replace('/wiki$/', '', $wgDBname ?? farmWikiId('metawiki')) . ".$domain";
+            $wgServer = 'https://' . farmWikiHost(preg_replace('/wiki$/', '', $wgDBname ?? farmWikiId('metawiki')));
         }
-        $wgCanonicalServer = (($_SERVER['HTTP_HOST'] ?? '') === "auth.$domain") ? "https://auth.$domain" : $wgServer;
+        $wgCanonicalServer = (($_SERVER['HTTP_HOST'] ?? '') === $authHost) ? "https://$authHost" : $wgServer;
         $wgCookieDomain = $wgCentralAuthCookieDomain = '';
         // CentralAuth uses redirects for host-only local cookies.
         $wgCentralAuthEnableSul3 = true;
         $GLOBALS['wgCentralAuthLoginWiki'] = false;
         $GLOBALS['wgCentralAuthAutoLoginWikis'] = [
-            "meta.$domain" => farmWikiId('metawiki'), "test.$domain" => farmWikiId('testwiki'), "login.$domain" => farmWikiId('loginwiki'),
+            $metaHost => farmWikiId('metawiki'), farmWikiHost('test') => farmWikiId('testwiki'), farmWikiHost('login') => farmWikiId('loginwiki'),
         ];
         if (farmEnv('MW_REMOTE_REPOSITORIES', '0') !== '1') {
             $GLOBALS['wgUseQuickInstantCommons'] = false;
@@ -301,13 +309,13 @@ function farmRuntime(): void {
             $GLOBALS['wgUseInstantCommons'] = false;
             $GLOBALS['wgForeignFileRepos'] = [];
         }
-        $GLOBALS['wgGlobalUserPageAPIUrl'] = "https://meta.$domain/api.php";
+        $GLOBALS['wgGlobalUserPageAPIUrl'] = "https://$metaHost/api.php";
         foreach (['generate-dump', 'view-dump', 'delete-dump'] as $right) {
             $GLOBALS['wgGroupPermissions']['sysop'][$right] = true;
         }
-        $GLOBALS['wgCentralHost'] = "https://meta.$domain";
-        $GLOBALS['wgCentralSelectedBannerDispatcher'] = "https://meta.$domain/wiki/Special:BannerLoader";
-        $GLOBALS['wgCentralBannerRecorder'] = "https://meta.$domain/wiki/Special:RecordImpression";
+        $GLOBALS['wgCentralHost'] = "https://$metaHost";
+        $GLOBALS['wgCentralSelectedBannerDispatcher'] = "https://$metaHost/wiki/Special:BannerLoader";
+        $GLOBALS['wgCentralBannerRecorder'] = "https://$metaHost/wiki/Special:RecordImpression";
         $GLOBALS['wgEventLoggingBaseUri'] = false;
         $GLOBALS['wgEventLoggingServiceUri'] = false;
         if (getenv('MW_AUTH_DEBUG') === '1') { $wgDebugLogGroups['authentication'] = (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cache/authentication-debug.log'); $wgDebugLogGroups['session'] = (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cache/session-debug.log'); }

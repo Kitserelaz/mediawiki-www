@@ -219,8 +219,8 @@ skip_name_resolve=1
 ''')
     database_profile()
     if not (DATA / 'mysql/mysql').exists():
-        run('mariadb-install-db', '--no-defaults', f'--user={DB}', f'--datadir={DATA}/mysql',
-            '--auth-root-authentication-method=socket', '--skip-test-db')
+        run('runuser', '-u', DB, '--', 'mariadb-install-db', '--no-defaults', f'--datadir={DATA}/mysql',
+            '--auth-root-authentication-method=socket', '--auth-root-socket-user=root', '--skip-test-db')
     service('mariadb', DB, f'/usr/sbin/mariadbd --defaults-file={CONFIG}/mysql.cnf', '384M',
             f'RuntimeDirectory=wiki-beta-db\nReadWritePaths={DATA}/mysql /run/wiki-beta-db')
     write(CONFIG / 'redis.conf', f'''bind 127.0.0.1

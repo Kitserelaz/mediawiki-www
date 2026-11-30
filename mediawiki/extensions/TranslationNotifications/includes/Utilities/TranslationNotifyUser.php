@@ -4,11 +4,16 @@ declare( strict_types = 1 );
 namespace MediaWiki\Extension\TranslationNotifications\Utilities;
 
 use MediaWiki\Extension\TranslationNotifications\Jobs\TranslationNotificationsEmailJob;
+use MediaWiki\JobQueue\Job;
+use MediaWiki\JobQueue\JobFactory;
+use MediaWiki\Language\Language;
+use MediaWiki\Language\LanguageFactory;
+use MediaWiki\Language\LanguageNameUtils;
 use MediaWiki\MassMessage\Job\MassMessageJob;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
+use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
@@ -20,25 +25,23 @@ use MediaWiki\WikiMap\WikiMap;
  * @license GPL-2.0-or-later
  */
 class TranslationNotifyUser {
-	private Title $translatablePageTitle;
-	private User $notifier;
-	private string $noReplyAddress;
-	/** @var string[] */
-	private array $localInterwikis;
-	private bool $httpsInEmail;
-
 	// Request information
 	/** Request priority: `unset`, `high`, `medium` or `low` */
-	private string $priority;
-	private string $deadline;
-	private string $notificationText;
+	private readonly string $priority;
+	private readonly string $deadline;
+	private readonly string $notificationText;
 	/**
 	 * A list of languages for which the translators are to be notified. Empty for all languages.
 	 * @var string[]
 	 */
-	private array $languagesToNotify;
+	private readonly array $languagesToNotify;
 
 	/**
+	 * @param JobFactory $jobFactory
+	 * @param Language $contentLanguage
+	 * @param LanguageFactory $languageFactory
+	 * @param LanguageNameUtils $languageNameUtils
+	 * @param UserOptionsLookup $userOptionsLookup
 	 * @param Title $translatablePageTitle
 	 * @param User $notifier
 	 * @param string[] $localInterwikis
@@ -47,20 +50,18 @@ class TranslationNotifyUser {
 	 * @param array $requestData
 	 */
 	public function __construct(
-		Title $translatablePageTitle,
-		User $notifier,
-		array $localInterwikis,
-		string $noReplyAddress,
-		bool $httpsInEmail,
+		private readonly JobFactory $jobFactory,
+		private readonly Language $contentLanguage,
+		private readonly LanguageFactory $languageFactory,
+		private readonly LanguageNameUtils $languageNameUtils,
+		private readonly UserOptionsLookup $userOptionsLookup,
+		private readonly Title $translatablePageTitle,
+		private readonly User $notifier,
+		private readonly array $localInterwikis,
+		private readonly string $noReplyAddress,
+		private readonly bool $httpsInEmail,
 		array $requestData
 	) {
-		$this->notifier = $notifier;
-		$this->translatablePageTitle = $translatablePageTitle;
-
-		$this->noReplyAddress = $noReplyAddress;
-		$this->localInterwikis = $localInterwikis;
-		$this->httpsInEmail = $httpsInEmail;
-
 		$this->notificationText = $requestData['text'];
 		$this->languagesToNotify = $requestData['languagesToNotify'];
 		$this->priority = $requestData['priority'] ?? '';
@@ -72,7 +73,6 @@ class TranslationNotifyUser {
 	 * @param User $translator To whom the message to be sent
 	 * @param string $destination Whether to send it to a talk page on this wiki
 	 * ('talkpageHere', default) or another one ('talkpageInOtherWiki').
-	 * @return MassMessageJob
 	 */
 	public function leaveUserMessage(
 		User $translator,
@@ -80,8 +80,7 @@ class TranslationNotifyUser {
 	): MassMessageJob {
 		$relevantLanguages = $this->getRelevantLanguages( $translator, $this->languagesToNotify );
 		$userFirstLanguageCode = $this->getUserFirstLanguage( $translator );
-		$userFirstLanguage = MediaWikiServices::getInstance()->getLanguageFactory()
-			->getLanguage( $userFirstLanguageCode );
+		$userFirstLanguage = $this->languageFactory->getLanguage( $userFirstLanguageCode );
 
 		$text = wfMessage(
 			'translationnotifications-talkpage-body',
@@ -98,7 +97,7 @@ class TranslationNotifyUser {
 			NotificationMessageBuilder::getPriorityClause( $userFirstLanguage, $this->priority ),
 			NotificationMessageBuilder::getDeadlineClause( $userFirstLanguage, $this->deadline ),
 			NotificationMessageBuilder::getNotificationMessage(
-				MediaWikiServices::getInstance()->getContentLanguage(),
+				$this->contentLanguage,
 				$this->notificationText
 			)
 		)->numParams( count( $relevantLanguages ) )
@@ -142,13 +141,12 @@ class TranslationNotifyUser {
 	/**
 	 * Notify a user by email.
 	 * @param User $translator User to whom the email is being sent
-	 * @return TranslationNotificationsEmailJob
 	 */
 	public function sendTranslationNotificationEmail(
 		User $translator
-	): TranslationNotificationsEmailJob {
+	): Job {
 		$relevantLanguages = $this->getRelevantLanguages( $translator, $this->languagesToNotify );
-		$userFirstLanguage = MediaWikiServices::getInstance()->getLanguageFactory()
+		$userFirstLanguage = $this->languageFactory
 			->getLanguage( $this->getUserFirstLanguage( $translator ) );
 		$emailSubject = NotificationMessageBuilder::getNotificationSubject(
 			$this->translatablePageTitle, $userFirstLanguage
@@ -186,6 +184,8 @@ class TranslationNotifyUser {
 		);
 
 		$params = [
+			'namespace' => $this->translatablePageTitle->getNamespace(),
+			'title' => $this->translatablePageTitle->getDBkey(),
 			'to' => TranslationNotificationsEmailJob::addressFromUser( $translator ),
 			'from' => $emailFrom,
 			'body' => $emailBody,
@@ -193,7 +193,7 @@ class TranslationNotifyUser {
 			'replyTo' => $emailFrom,
 		];
 
-		return new TranslationNotificationsEmailJob( $this->translatablePageTitle, $params );
+		return $this->jobFactory->newJob( 'TranslationNotificationsEmailJob', $params );
 	}
 
 	/**
@@ -210,7 +210,6 @@ class TranslationNotifyUser {
 		$limitLanguages = count( $languagesToNotify );
 		$userLanguageNames = [];
 
-		$languageNameUtils = MediaWikiServices::getInstance()->getLanguageNameUtils();
 		foreach ( $userLanguages as $langCode ) {
 			// Don't add this language if particular languages were
 			// specified and this language was not one of them.
@@ -218,7 +217,7 @@ class TranslationNotifyUser {
 				continue;
 			}
 
-			$userLanguageNames[$langCode] = $languageNameUtils->getLanguageName(
+			$userLanguageNames[$langCode] = $this->languageNameUtils->getLanguageName(
 				$langCode,
 				$userFirstLanguageCode
 			);
@@ -235,8 +234,7 @@ class TranslationNotifyUser {
 	 * @return string Language code, or null if it wasn't defined.
 	 */
 	private function getUserLanguageOption( UserIdentity $user, int $langNum ): string {
-		return MediaWikiServices::getInstance()
-			->getUserOptionsLookup()
+		return $this->userOptionsLookup
 			->getOption( $user, "translationnotifications-lang-$langNum" );
 	}
 

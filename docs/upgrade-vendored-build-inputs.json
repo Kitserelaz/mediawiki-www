@@ -6344,7 +6344,7 @@
     },
     {
       "path": "mediawiki/extensions/EventLogging/composer.lock",
-      "sha256": "569152cfbf4dc77110fb3d1fa3417b3c09122bae4bfa17f9cf0ff46e00b5d57e"
+      "sha256": "d08fccecfefa0ee392f6a52bbf71c9454e47bf4dc9a80d83e5a98c9cb4d9f8e9"
     },
     {
       "path": "mediawiki/extensions/EventLogging/vendor/autoload.php",
@@ -7604,7 +7604,7 @@
     },
     {
       "path": "mediawiki/extensions/IPInfo/composer.lock",
-      "sha256": "a90f172124be36bd80f1a543a0bc6a02ede1af22a04776ee220b13916878f1fe"
+      "sha256": "87c79bce22a09055d5dcb2bb3e8e82fb7d1b134c66b7b6e0e23306270beec021"
     },
     {
       "path": "mediawiki/extensions/IPInfo/vendor/autoload.php",
@@ -15004,7 +15004,7 @@
     },
     {
       "path": "mediawiki/extensions/OAuth/composer.lock",
-      "sha256": "f1577285ab2fbfabf9dde7fe851f76c5bb543d7515974052fc6e7bed86184f00"
+      "sha256": "02416ef67c958a412cd6f05fc77bfaf0ffb5fa844ecef42e1d83803863c896ed"
     },
     {
       "path": "mediawiki/extensions/OAuth/vendor/autoload.php",

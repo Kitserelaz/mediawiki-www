@@ -4,13 +4,14 @@
 	"author": [
 		"Eric Evans",
 		"Petr Pchelko",
-		"Marko Obrovac"
+		"Marko Obrovac",
+		"Andrew Otto"
 	],
 	"url": "https://www.mediawiki.org/wiki/Extension:EventBus",
 	"descriptionmsg": "eventbus-desc",
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\EventBus\\": "includes/"
@@ -42,6 +43,13 @@
 		},
 		"EventBusStreamNamesMap": {
 			"value": {}
+		},
+		"EventBusLinkedArtifacts": {
+			"value": {
+				"enabled": false,
+				"base_url": "https://linked-artifacts.discovery.wmnet:30443",
+				"artifacts": {}
+			}
 		}
 	},
 	"MessagesDirs": {
@@ -57,9 +65,12 @@
 				"EventBus.StreamNameMapper",
 				"EventBus.EventSerializer",
 				"EventBus.PageEntitySerializer",
+				"EventBus.PageLinkEntitySerializer",
 				"EventBus.UserEntitySerializer",
+				"EventBus.GlobalEditCountLookup",
+				"EventBus.WikibaseItemLookup",
 				"EventBus.RevisionEntitySerializer",
-				"UserFactory",
+				"EventBus.RevisionSlotsEntitySerializer",
 				"RevisionStore",
 				"RedirectStore",
 				"PageStore"
@@ -71,6 +82,17 @@
 				"PageCreated",
 				"PageHistoryVisibilityChanged"
 			]
+		},
+		{
+			"class": "MediaWiki\\Extension\\EventBus\\LinkedArtifacts\\LinkedArtifactsPrecomputeIngress",
+			"services": [
+				"JobQueueGroup",
+				"EventBus.LinkedArtifactsConfig",
+				"EventBus.LinkedArtifactsClient"
+			],
+			"events": [
+				"PageLatestRevisionChanged"
+			]
 		}
 	],
 	"HookHandlers": {
@@ -80,25 +102,48 @@
 				"EventBus.StreamNameMapper"
 			]
 		},
+		"mediawiki_user_change": {
+			"class": "MediaWiki\\Extension\\EventBus\\HookHandlers\\MediaWiki\\UserChangeHooks",
+			"services": [
+				"EventBus.EventBusFactory",
+				"EventBus.StreamNameMapper",
+				"EventBus.EventSerializer",
+				"EventBus.UserEntitySerializer",
+				"EventBus.GlobalEditCountLookup",
+				"UserFactory",
+				"UserGroupManagerFactory",
+				"TitleFactory",
+				"UserIdentityUtils"
+			]
+		},
 		"main": {
 			"class": "MediaWiki\\Extension\\EventBus\\EventBusHooks",
 			"services": [
 				"EventBus.EventBusFactory",
 				"RevisionLookup",
 				"CommentFormatter",
-				"TitleFactory"
+				"TitleFactory",
+				"ChangeTagsStore"
 			]
 		}
 	},
 	"Hooks": {
+		"ManualLogEntryBeforePublish": [
+			"mediawiki_user_change"
+		],
+		"LocalUserCreated": [
+			"mediawiki_user_change"
+		],
+		"UserGroupsChanged": [
+			"mediawiki_user_change"
+		],
 		"PageSaveComplete": [
 			"main"
 		],
 		"PageMoveComplete": [
 			"main"
 		],
-		"PageDelete": [
-		],
+		"PageDelete": [],
 		"PageDeleteComplete": [
 			"main"
 		],
@@ -131,5 +176,15 @@
 	"ServiceWiringFiles": [
 		"ServiceWiring.php"
 	],
-	"manifest_version": 2
+	"manifest_version": 2,
+	"JobClasses": {
+		"linkedArtifactPrecompute": {
+			"needsPage": false,
+			"class": "MediaWiki\\Extension\\EventBus\\LinkedArtifacts\\Job\\LinkedArtifactPrecomputeJob",
+			"services": [
+				"EventBus.LinkedArtifactsClient",
+				"EventBus.LinkedArtifactsConfig"
+			]
+		}
+	}
 }

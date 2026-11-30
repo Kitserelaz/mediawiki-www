@@ -1,19 +1,18 @@
 <?php
 
 use CirrusSearch\CirrusSearchServices;
+use GrowthExperiments\AccountSetup\PostSignupOnboardingEligibility;
 use GrowthExperiments\Campaigns\CampaignLoader;
 use GrowthExperiments\Config\MediaWikiConfigReaderWrapper;
-use GrowthExperiments\EventLogging\GrowthExperimentsInteractionLogger;
 use GrowthExperiments\EventLogging\PersonalizedPraiseLogger;
-use GrowthExperiments\EventLogging\ReviseToneExperimentInteractionLogger;
-use GrowthExperiments\ExperimentTestKitchenManager;
 use GrowthExperiments\FeatureManager;
+use GrowthExperiments\GrowthConnectionProvider;
 use GrowthExperiments\GrowthExperimentsServices;
+use GrowthExperiments\HelpPanel;
 use GrowthExperiments\HelpPanel\QuestionPoster\QuestionPosterFactory;
 use GrowthExperiments\HelpPanel\Tips\TipNodeRenderer;
 use GrowthExperiments\HelpPanel\Tips\TipsAssembler;
 use GrowthExperiments\Homepage\HomepageModuleRegistry;
-use GrowthExperiments\IExperimentManager;
 use GrowthExperiments\LevelingUp\LevelingUpManager;
 use GrowthExperiments\MentorDashboard\MenteeOverview\DatabaseMenteeOverviewDataProvider;
 use GrowthExperiments\MentorDashboard\MenteeOverview\MenteeOverviewDataProvider;
@@ -27,6 +26,9 @@ use GrowthExperiments\MentorDashboard\PersonalizedPraise\PersonalizedPraiseSetti
 use GrowthExperiments\MentorDashboard\PersonalizedPraise\PraiseworthyConditionsLookup;
 use GrowthExperiments\MentorDashboard\PersonalizedPraise\PraiseworthyMenteeSuggester;
 use GrowthExperiments\Mentorship\ChangeMentorFactory;
+use GrowthExperiments\Mentorship\Cleaner\Actions\ActionFactory;
+use GrowthExperiments\Mentorship\Cleaner\LastActionTimestampLookup;
+use GrowthExperiments\Mentorship\Cleaner\MentorListCleaner;
 use GrowthExperiments\Mentorship\IMentorManager;
 use GrowthExperiments\Mentorship\MenteeGraduation;
 use GrowthExperiments\Mentorship\MenteeGraduationProcessor;
@@ -70,6 +72,7 @@ use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationLoader;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationValidator;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ErrorForwardingConfigurationLoader;
 use GrowthExperiments\NewcomerTasks\ImageRecommendationFilter;
+use GrowthExperiments\NewcomerTasks\InterestValidator;
 use GrowthExperiments\NewcomerTasks\LinkRecommendationFilter;
 use GrowthExperiments\NewcomerTasks\NewcomerTasksChangeTagsManager;
 use GrowthExperiments\NewcomerTasks\NewcomerTasksInfo;
@@ -81,6 +84,7 @@ use GrowthExperiments\NewcomerTasks\ReviseTone\NullReviseToneRecommendationProvi
 use GrowthExperiments\NewcomerTasks\ReviseTone\ReviseToneWeightedTagManager;
 use GrowthExperiments\NewcomerTasks\ReviseTone\SubpageReviseToneRecommendationProvider;
 use GrowthExperiments\NewcomerTasks\SuggestionsInfo;
+use GrowthExperiments\NewcomerTasks\Task\TaskSetFiltersFactory;
 use GrowthExperiments\NewcomerTasks\TaskSetListener;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\CacheDecorator;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\DecoratingTaskSuggesterFactory;
@@ -101,7 +105,12 @@ use GrowthExperiments\NewcomerTasks\Topic\ITopicRegistry;
 use GrowthExperiments\NewcomerTasks\Topic\StaticTopicRegistry;
 use GrowthExperiments\NewcomerTasks\Topic\WikimediaTopicRegistry;
 use GrowthExperiments\PeriodicMetrics\MetricsFactory;
-use GrowthExperiments\StaticExperimentManager;
+use GrowthExperiments\ReadingRecommendations\FeaturedArticlePool;
+use GrowthExperiments\ReadingRecommendations\InterestArticlesLookup;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsCachePolicy;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsFormatter;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsSearcher;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsService;
 use GrowthExperiments\UserDatabaseHelper;
 use GrowthExperiments\UserImpact\ComputedUserImpactLookup;
 use GrowthExperiments\UserImpact\DatabaseUserImpactStore;
@@ -127,6 +136,23 @@ use Psr\Log\LoggerInterface;
 /** @phpcs-require-sorted-array */
 return [
 
+	'GrowthExperimentsActionFactory' => static function (
+		MediaWikiServices $services
+	): ActionFactory {
+		$geServices = GrowthExperimentsServices::wrap( $services );
+		return new ActionFactory(
+			new ServiceOptions(
+				ActionFactory::CONSTRUCTOR_OPTIONS,
+				$geServices->getGrowthWikiConfig()
+			),
+			$geServices->getMentorProvider(),
+			$geServices->getMentorWriter(),
+			$geServices->getMentorStatusManager(),
+			$geServices->getMentorRemover(),
+			$geServices->getLastActionTimestampLookup()
+		);
+	},
+
 	'GrowthExperimentsAddImageSubmissionHandler' => static function (
 		MediaWikiServices $services
 	): AddImageSubmissionHandler {
@@ -141,7 +167,7 @@ return [
 		return new AddImageSubmissionHandler(
 			$weightedTagsUpdater,
 			$geServices->getTaskSuggesterFactory(),
-			$geServices->getNewcomerTasksUserOptionsLookup(),
+			$geServices->getTaskSetFiltersFactory(),
 			$services->getMainWANObjectCache(),
 			$services->getUserIdentityUtils(),
 			$geServices->getEventGateImageSuggestionFeedbackUpdater(),
@@ -160,7 +186,7 @@ return [
 			$services->getTitleFactory(),
 			$services->getUserIdentityUtils(),
 			$growthServices->getTaskSuggesterFactory(),
-			$growthServices->getNewcomerTasksUserOptionsLookup(),
+			$growthServices->getTaskSetFiltersFactory(),
 			$growthServices->getLogger()
 		);
 	},
@@ -193,6 +219,7 @@ return [
 			$geServices->getLogger(),
 			$geServices->getMentorManager(),
 			$geServices->getMentorStore(),
+			$geServices->getHelpPanel(),
 			$services->getUserFactory(),
 			$services->getConnectionProvider()
 		);
@@ -208,6 +235,10 @@ return [
 		return $services->getConfigFactory()->makeConfig( 'GrowthExperiments' );
 	},
 
+	'GrowthExperimentsConnectionProvider' => static function ( MediaWikiServices $services ): GrowthConnectionProvider {
+		return new GrowthConnectionProvider( $services->getConnectionProvider() );
+	},
+
 	'GrowthExperimentsEventGateImageSuggestionFeedbackUpdater' => static function (
 		MediaWikiServices $services
 	): ?EventGateImageSuggestionFeedbackUpdater {
@@ -221,32 +252,38 @@ return [
 		);
 	},
 
-	'GrowthExperimentsExperimentUserManager' => static function (
-		MediaWikiServices $services
-	): IExperimentManager {
-		$growthServices = GrowthExperimentsServices::wrap( $services );
-		$manager = new FeatureManager( $services->getExtensionRegistry(), $growthServices->getGrowthConfig() );
-		if ( $manager->useTestKitchen() ) {
-			return new ExperimentTestKitchenManager( $services->getService( 'TestKitchen.ExperimentManager' ) );
-		}
-		return new StaticExperimentManager(
-			new ServiceOptions(
-				StaticExperimentManager::CONSTRUCTOR_OPTIONS,
-				$services->getMainConfig()
-			),
-		);
-	},
-
 	'GrowthExperimentsFeatureManager' => static function (
 		MediaWikiServices $services
 	): FeatureManager {
 		$growthServices = GrowthExperimentsServices::wrap( $services );
-		$manager = new FeatureManager(
+		$tkExperimentCoordinator = null;
+		$tkExperimentManager = null;
+		if ( $services->has( 'TestKitchen.ExperimentManager' ) ) {
+			$tkExperimentManager = $services->get( 'TestKitchen.ExperimentManager' );
+			$tkExperimentCoordinator = $services->get( 'TestKitchen.ExperimentCoordinator' );
+		}
+		return new FeatureManager(
 			$services->getExtensionRegistry(),
 			$growthServices->getGrowthConfig(),
+			$services->getUserRegistrationLookup(),
+			$services->getUserOptionsLookup(),
+			$growthServices->getLogger(),
+			$tkExperimentManager,
+			$tkExperimentCoordinator,
 		);
-		$manager->setExperimentManager( $growthServices->getExperimentUserManager() );
-		return $manager;
+	},
+
+	'GrowthExperimentsHelpPanel' => static function (
+		MediaWikiServices $services
+	): HelpPanel {
+		$growthServices = GrowthExperimentsServices::wrap( $services );
+		return new HelpPanel(
+			$growthServices->getGrowthWikiConfig(),
+			$services->getLinkRenderer(),
+			$services->getTitleFactory(),
+			$services->getNamespaceInfo(),
+			$services->getUserOptionsLookup()
+		);
 	},
 
 	'GrowthExperimentsHomepageModuleRegistry' => static function (
@@ -283,7 +320,9 @@ return [
 				$config->get( 'GEImageRecommendationServiceUseTitles' ) );
 		} elseif ( $apiHandlerType === 'actionapi' ) {
 			return new ActionApiImageRecommendationApiHandler(
+				$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
 				$services->getHttpRequestFactory(),
+				$growthServices->getLogger(),
 				$config->get( 'GEImageRecommendationServiceUrl' ),
 				$config->get( 'GEImageRecommendationServiceAccessToken' )
 			);
@@ -360,10 +399,32 @@ return [
 		);
 	},
 
-	'GrowthExperimentsInteractionLogger' => static function (
+	'GrowthExperimentsInterestArticlesLookup' => static function (
 		MediaWikiServices $services
-	): GrowthExperimentsInteractionLogger {
-		return new GrowthExperimentsInteractionLogger();
+	): InterestArticlesLookup {
+		$growthServices = GrowthExperimentsServices::wrap( $services );
+		return new InterestArticlesLookup(
+			$services->getUserOptionsLookup(),
+			$services->getTitleParser(),
+			$growthServices->getLogger()
+		);
+	},
+
+	'GrowthExperimentsInterestValidator' => static function (
+		MediaWikiServices $services
+	): InterestValidator {
+		return new InterestValidator( $services->getTitleParser() );
+	},
+
+	'GrowthExperimentsLastActionTimestampLookup' => static function (
+		MediaWikiServices $services
+	): LastActionTimestampLookup {
+		$geServices = GrowthExperimentsServices::wrap( $services );
+		return new LastActionTimestampLookup(
+			$services->getUserRegistrationLookup(),
+			$services->getUserEditTracker(),
+			$geServices->getLogger(),
+		);
 	},
 
 	'GrowthExperimentsLevelingUpManager' => static function (
@@ -381,7 +442,7 @@ return [
 			$growthServices->getNewcomerTasksConfigurationLoader(),
 			$growthServices->getUserImpactLookup(),
 			$growthServices->getTaskSuggesterFactory(),
-			$growthServices->getNewcomerTasksUserOptionsLookup(),
+			$growthServices->getTaskSetFiltersFactory(),
 			$growthServices->getLogger(),
 			$growthServices->getGrowthWikiConfig(),
 		);
@@ -481,7 +542,7 @@ return [
 		$geServices = GrowthExperimentsServices::wrap( $services );
 		return new LinkRecommendationStore(
 			$services->getConnectionProvider(),
-			$geServices->getLoadBalancer(),
+			$geServices->getGrowthConnectionProvider(),
 			$services->getTitleFactory(),
 			$services->getLinkBatchFactory(),
 			$services->getPageStore(),
@@ -510,12 +571,11 @@ return [
 		}
 		return new LinkRecommendationUpdater(
 			$growthServices->getLogger(),
-			$services->getConnectionProvider(),
+			$growthServices->getGrowthConnectionProvider(),
 			$services->getRevisionStore(),
-			$services->getNameTableStoreFactory()->getChangeTagDef(),
 			$services->getPageProps(),
-			$services->getChangeTagsStore(),
 			$services->getWikiPageFactory(),
+			$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
 			$growthServices->getNewcomerTasksConfigurationLoader(),
 			$weightedTagsUpdater,
 			$services->get( 'GrowthExperimentsLinkRecommendationProviderUncached' ),
@@ -576,7 +636,7 @@ return [
 		return new DatabaseMenteeOverviewDataProvider(
 			$services->getMainWANObjectCache(),
 			$geServices->getMentorStore(),
-			$geServices->getLoadBalancer()
+			$geServices->getGrowthConnectionProvider()
 		);
 	},
 
@@ -587,7 +647,6 @@ return [
 		return new UncachedMenteeOverviewDataProvider(
 			$geServices->getMentorStore(),
 			$services->getChangeTagDefStore(),
-			$services->getActorMigration(),
 			$services->getUserIdentityLookup(),
 			$services->getTempUserConfig(),
 			$services->getConnectionProvider(),
@@ -605,7 +664,7 @@ return [
 			$geServices->getMentorStore(),
 			$services->getUserOptionsManager(),
 			$services->getDBLoadBalancerFactory(),
-			$geServices->getLoadBalancer()
+			$geServices->getGrowthConnectionProvider()
 		);
 	},
 
@@ -613,6 +672,17 @@ return [
 		MediaWikiServices $services
 	): MentorDashboardModuleRegistry {
 		return new MentorDashboardModuleRegistry( $services );
+	},
+
+	'GrowthExperimentsMentorListCleaner' => static function (
+		MediaWikiServices $services
+	): MentorListCleaner {
+		$geServices = GrowthExperimentsServices::wrap( $services );
+		return new MentorListCleaner(
+			$geServices->getActionFactory(),
+			$geServices->getMentorProvider(),
+			$geServices->getLogger(),
+		);
 	},
 
 	'GrowthExperimentsMentorManager' => static function (
@@ -624,7 +694,7 @@ return [
 			$geServices->getMentorStore(),
 			$geServices->getMentorStatusManager(),
 			$geServices->getMentorProvider(),
-			$services->getUserFactory(),
+			$services->getBlockManager(),
 			$services->getUserIdentityUtils(),
 			$services->getUserOptionsLookup(),
 			$services->getUserOptionsManager(),
@@ -672,6 +742,7 @@ return [
 			$services->getUserOptionsManager(),
 			$services->getUserIdentityLookup(),
 			$services->getUserFactory(),
+			$services->getBlockManager(),
 			$services->getConnectionProvider(),
 		);
 	},
@@ -684,12 +755,11 @@ return [
 		$geServices = GrowthExperimentsServices::wrap( $services );
 
 		return new DatabaseMentorStore(
-			$geServices->getLogger(),
 			$services->getMainWANObjectCache(),
 			$services->getUserFactory(),
 			$services->getUserIdentityLookup(),
 			$services->getJobQueueGroup(),
-			$geServices->getLoadBalancer(),
+			$geServices->getGrowthConnectionProvider(),
 			defined( 'MEDIAWIKI_JOB_RUNNER' ) ||
 				MW_ENTRY_POINT === 'cli' ||
 				RequestContext::getMain()->getRequest()->wasPosted()
@@ -791,7 +861,6 @@ return [
 	): NewcomerTasksUserOptionsLookup {
 		$growthServices = GrowthExperimentsServices::wrap( $services );
 		return new NewcomerTasksUserOptionsLookup(
-			$growthServices->getFeatureManager(),
 			$services->getUserOptionsLookup(),
 			$services->getMainConfig(),
 			$growthServices->getNewcomerTasksConfigurationLoader()
@@ -837,6 +906,18 @@ return [
 		);
 	},
 
+	'GrowthExperimentsPostSignupOnboardingEligibility' => static function (
+		MediaWikiServices $services
+	): PostSignupOnboardingEligibility {
+		$geServices = GrowthExperimentsServices::wrap( $services );
+		return new PostSignupOnboardingEligibility(
+			$services->getMainConfig(),
+			$services->getTitleFactory(),
+			$geServices->getGrowthExperimentsCampaignConfig(),
+			$services->get( 'GrowthExperimentsCampaignLoader' ),
+		);
+	},
+
 	'GrowthExperimentsPraiseworthyConditionsLookup' => static function (
 		MediaWikiServices $services
 	): PraiseworthyConditionsLookup {
@@ -845,7 +926,8 @@ return [
 		return new PraiseworthyConditionsLookup(
 			$geServices->getPersonalizedPraiseSettings(),
 			$services->getUserOptionsLookup(),
-			$services->getUserFactory(),
+			$services->getBlockManager(),
+			$services->getUserIdentityUtils(),
 			$geServices->getMentorManager()
 		);
 	},
@@ -885,13 +967,82 @@ return [
 		return new QuestionPosterFactory(
 			$services->getWikiPageFactory(),
 			$services->getTitleFactory(),
+			$services->getRedirectLookup(),
 			$growthServices->getMentorManager(),
 			$growthServices->getMentorStatusManager(),
 			$services->getPermissionManager(),
-			$growthServices->getGrowthWikiConfig()->get( 'GEHelpPanelHelpDeskPostOnTop' ),
 			$services->getStatsFactory(),
+			$services->getUserFactory(),
+			$growthServices->getHelpPanel(),
+			$growthServices->getGrowthWikiConfig()->get( 'GEHelpPanelHelpDeskPostOnTop' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'Flow' )
+		);
+	},
+
+	'GrowthExperimentsReadingRecommendationsCachePolicy' => static function (
+		MediaWikiServices $services
+	): ReadingRecommendationsCachePolicy {
+		return new ReadingRecommendationsCachePolicy(
+			new ServiceOptions(
+				ReadingRecommendationsCachePolicy::CONSTRUCTOR_OPTIONS,
+				$services->getMainConfig()
+			)
+		);
+	},
+
+	'GrowthExperimentsReadingRecommendationsFeaturedArticlePool' => static function (
+		MediaWikiServices $services
+	): FeaturedArticlePool {
+		$growthServices = GrowthExperimentsServices::wrap( $services );
+		return new FeaturedArticlePool(
+			new ServiceOptions( FeaturedArticlePool::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),
+			$services->getWANObjectCache(),
+			$services->getTitleParser(),
+			$growthServices->getReadingRecommendationsSearcher(),
+			$growthServices->getReadingRecommendationsCachePolicy(),
+			$growthServices->getLogger()
+		);
+	},
+
+	'GrowthExperimentsReadingRecommendationsFormatter' => static function (
+		MediaWikiServices $services
+	): ReadingRecommendationsFormatter {
+		return new ReadingRecommendationsFormatter(
+			$services->getTitleFactory(),
+			$services->getLinkBatchFactory(),
+			$services->getSearchResultThumbnailProvider(),
+			$services->getTitleFormatter(),
+			$services->hasService( 'WikibaseClient.DescriptionLookup' )
+				? $services->getService( 'WikibaseClient.DescriptionLookup' )
+				: null
+		);
+	},
+
+	'GrowthExperimentsReadingRecommendationsSearcher' => static function (
+		MediaWikiServices $services
+	): ReadingRecommendationsSearcher {
+		$growthServices = GrowthExperimentsServices::wrap( $services );
+		$isCirrusSearchLoadedAndConfigured = ExtensionRegistry::getInstance()->isLoaded( 'CirrusSearch' )
+			&& $services->getSearchEngineConfig()->getSearchType() === 'CirrusSearch';
+		return new ReadingRecommendationsSearcher(
+			$isCirrusSearchLoadedAndConfigured ? $services->getSearchEngineFactory() : null,
+			$services->getStatsFactory(),
+			$growthServices->getLogger()
+		);
+	},
+
+	'GrowthExperimentsReadingRecommendationsService' => static function (
+		MediaWikiServices $services
+	): ReadingRecommendationsService {
+		$growthServices = GrowthExperimentsServices::wrap( $services );
+		return new ReadingRecommendationsService(
+			new ServiceOptions( ReadingRecommendationsService::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),
+			$services->getWANObjectCache(),
+			$growthServices->getInterestArticlesLookup(),
+			$growthServices->getReadingRecommendationsFeaturedArticlePool(),
+			$growthServices->getReadingRecommendationsSearcher(),
+			$growthServices->getReadingRecommendationsCachePolicy()
 		);
 	},
 
@@ -901,21 +1052,12 @@ return [
 		$growthServices = GrowthExperimentsServices::wrap( $services );
 		return new ReassignMenteesFactory(
 			$growthServices->getLogger(),
-			$growthServices->getLoadBalancer(),
 			$growthServices->getMentorManager(),
 			$growthServices->getMentorStore(),
 			$growthServices->getChangeMentorFactory(),
 			$services->getJobQueueGroupFactory(),
-			$services->getUserFactory()
-		);
-	},
-
-	'GrowthExperimentsReviseToneExperimentInteractionLogger' => static function (
-		MediaWikiServices $services
-	): ReviseToneExperimentInteractionLogger {
-		$growthServices = GrowthExperimentsServices::wrap( $services );
-		return new ReviseToneExperimentInteractionLogger(
-			$growthServices->getExperimentUserManager(),
+			$services->getUserFactory(),
+			$services->getLockManager()
 		);
 	},
 
@@ -991,6 +1133,7 @@ return [
 		$growthServices = GrowthExperimentsServices::wrap( $services );
 		return new CachedSuggestionsInfo(
 			new SuggestionsInfo(
+				$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
 				$growthServices->getTaskSuggesterFactory(),
 				$growthServices->getTaskTypeHandlerRegistry(),
 				$growthServices->getNewcomerTasksConfigurationLoader(),
@@ -1000,11 +1143,26 @@ return [
 		);
 	},
 
+	'GrowthExperimentsTaskSetFiltersFactory' => static function (
+		MediaWikiServices $services
+	): TaskSetFiltersFactory {
+		$growthServices = GrowthExperimentsServices::wrap( $services );
+		return new TaskSetFiltersFactory(
+			$growthServices->getNewcomerTasksUserOptionsLookup(),
+			$growthServices->getFeatureManager(),
+			new ServiceOptions(
+				TaskSetFiltersFactory::CONSTRUCTOR_OPTIONS,
+				$growthServices->getGrowthConfig(),
+			),
+		);
+	},
+
 	'GrowthExperimentsTaskSuggesterFactory' => static function (
 		MediaWikiServices $services
 	): TaskSuggesterFactory {
 		$growthServices = GrowthExperimentsServices::wrap( $services );
 		$growthConfig = $growthServices->getGrowthConfig();
+		$logger = $growthServices->getLogger();
 
 		$taskTypeHandlerRegistry = $growthServices->getTaskTypeHandlerRegistry();
 		$configLoader = $growthServices->getNewcomerTasksConfigurationLoader();
@@ -1021,8 +1179,11 @@ return [
 				$services->getHttpRequestFactory(),
 				$services->getTitleFactory(),
 				$services->getLinkBatchFactory(),
+				$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
+				$services->getTitleParser(),
 				$growthConfig->get( 'GENewcomerTasksRemoteApiUrl' ),
-				$growthServices->getTopicRegistry()
+				$growthServices->getTopicRegistry(),
+				$logger
 			);
 		} elseif ( $isCirrusSearchLoadedAndConfigured ) {
 			$taskSuggesterFactory = new LocalSearchTaskSuggesterFactory(
@@ -1033,7 +1194,10 @@ return [
 				$services->getSearchEngineFactory(),
 				$services->getLinkBatchFactory(),
 				$services->getStatsFactory(),
-				$growthServices->getTopicRegistry()
+				$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
+				$services->getTitleParser(),
+				$growthServices->getTopicRegistry(),
+				$logger
 			);
 			$taskSuggesterFactory = new DecoratingTaskSuggesterFactory(
 				$taskSuggesterFactory,
@@ -1049,6 +1213,13 @@ return [
 								$services->getStatsFactory()
 							),
 							$services->getJsonCodec(),
+							$services->getLinkBatchFactory(),
+							$services->getTitleFactory(),
+							$growthServices->getLogger(),
+							new ServiceOptions(
+								CacheDecorator::CONSTRUCTOR_OPTIONS,
+								$growthServices->getGrowthConfig(),
+							),
 						],
 					],
 					[
@@ -1061,7 +1232,8 @@ return [
 							$growthServices->getGrowthExperimentsCampaignConfig(),
 						],
 					],
-				]
+				],
+				$logger
 			);
 		} else {
 			$taskSuggesterFactory = new StaticTaskSuggesterFactory(
@@ -1071,10 +1243,11 @@ return [
 						'Either $wgGENewcomerTasksRemoteApiUrl needs to be set or CirrusSearch needs to be enabled.',
 						'tasksuggesterfactory-not-configured'
 					) )
-				)
+				),
+				$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
+				$logger
 			);
 		}
-		$taskSuggesterFactory->setLogger( $growthServices->getLogger() );
 		return $taskSuggesterFactory;
 	},
 
@@ -1093,7 +1266,6 @@ return [
 	): TaskTypeManager {
 		$growthServices = GrowthExperimentsServices::wrap( $services );
 		return new TaskTypeManager(
-			$services->getMainConfig(),
 			$growthServices->getNewcomerTasksUserOptionsLookup(),
 			$services->getUserEditTracker(),
 			$growthServices->getNewcomerTasksConfigurationLoader(),
@@ -1184,6 +1356,7 @@ return [
 			$services->getTitleFormatter(),
 			$services->getTitleFactory(),
 			$services->getStatsFactory(),
+			$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
 			$growthServices->getTaskTypeHandlerRegistry(),
 			$growthServices->getNewcomerTasksConfigurationLoader(),
 			$growthServices->getFeatureManager(),
@@ -1199,20 +1372,16 @@ return [
 		MediaWikiServices $services
 	): UserImpactLookup {
 		$growthServices = GrowthExperimentsServices::wrap( $services );
-		return new DatabaseUserImpactStore( $growthServices->getLoadBalancer() );
+		return new DatabaseUserImpactStore( $growthServices->getGrowthConnectionProvider() );
 	},
 
 	'GrowthExperimentsUserImpactUpdater' => static function (
 		MediaWikiServices $services
 	): GrowthExperimentsUserImpactUpdater {
-		$growthServices = GrowthExperimentsServices::wrap( $services );
 		return new GrowthExperimentsUserImpactUpdater(
 			$services->getUserEditTracker(),
 			$services->getUserRegistrationLookup(),
 			$services->getJobQueueGroup(),
-			$growthServices->getUncachedUserImpactLookup(),
-			$growthServices->getUserImpactStore(),
-			$growthServices->getUserImpactFormatter()
 		);
 	},
 
@@ -1222,6 +1391,7 @@ return [
 		return new WelcomeSurveyFactory(
 			$services->getLanguageNameUtils(),
 			$services->getUserOptionsManager(),
+			$services->getUserRegistrationLookup(),
 			ExtensionRegistry::getInstance()->isLoaded( 'UniversalLanguageSelector' )
 		);
 	},
@@ -1247,7 +1417,8 @@ return [
 		MediaWikiServices $services
 	): UserImpactLookup {
 		return new SubpageUserImpactLookup(
-			$services->getWikiPageFactory()
+			$services->getWikiPageFactory(),
+			$services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() )
 		);
 	},
 

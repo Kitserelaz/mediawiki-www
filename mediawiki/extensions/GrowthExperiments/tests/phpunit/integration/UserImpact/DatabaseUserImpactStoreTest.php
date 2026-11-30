@@ -2,12 +2,14 @@
 
 namespace GrowthExperiments\Tests\Integration;
 
+use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\UserImpact\DatabaseUserImpactStore;
 use GrowthExperiments\UserImpact\EditingStreak;
 use GrowthExperiments\UserImpact\ExpensiveUserImpact;
 use GrowthExperiments\UserImpact\UserImpact;
 use MediaWikiIntegrationTestCase;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 /**
  * @group Database
@@ -17,7 +19,10 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 
 	public function testGetSetUserImpact() {
 		ConvertibleTimestamp::setFakeTime( time() );
-		$store = new DatabaseUserImpactStore( $this->getServiceContainer()->getDBLoadBalancer() );
+		$store = new DatabaseUserImpactStore(
+			GrowthExperimentsServices::wrap( $this->getServiceContainer() )
+				->getGrowthConnectionProvider()
+		);
 		$user = $this->getTestUser()->getUserIdentity();
 		$user2 = $this->getMutableTestUser()->getUserIdentity();
 		$user3 = $this->getMutableTestUser()->getUserIdentity();
@@ -31,7 +36,7 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 			[ 'copyedit' => 10, 'link-recommendation' => 20 ],
 			1,
 			10,
-			wfTimestamp( TS_UNIX, '20200101000000' ),
+			wfTimestamp( TimestampFormat::UNIX, '20200101000000' ),
 			new EditingStreak(),
 			0,
 			null
@@ -49,7 +54,7 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 			[ 'copyedit' => 20, 'link-recommendation' => 30 ],
 			2,
 			20,
-			wfTimestamp( TS_UNIX, '20200102000000' ),
+			wfTimestamp( TimestampFormat::UNIX, '20200102000000' ),
 			new EditingStreak(),
 			0,
 			null
@@ -63,7 +68,10 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 
 	public function testGetSetExpensiveUserImpact() {
 		ConvertibleTimestamp::setFakeTime( time() );
-		$store = new DatabaseUserImpactStore( $this->getServiceContainer()->getDBLoadBalancer() );
+		$store = new DatabaseUserImpactStore(
+			GrowthExperimentsServices::wrap( $this->getServiceContainer() )
+				->getGrowthConnectionProvider()
+		);
 		$user = $this->getTestUser()->getUserIdentity();
 
 		$expensiveUserImpact = new ExpensiveUserImpact(
@@ -75,7 +83,7 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 			[ 'copyedit' => 30, 'link-recommendation' => 40 ],
 			1,
 			30,
-			wfTimestamp( TS_UNIX, '20200103000000' ),
+			wfTimestamp( TimestampFormat::UNIX, '20200103000000' ),
 			[ '2020-01-01' => 1000, '2020-01-02' => 2000 ],
 			[
 				'Foo' => [ 'views' => [ '2020-01-01' => 500, '2020-01-02' => 1000 ] ],
@@ -92,7 +100,10 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 
 	public function testUpdateUserImpact() {
 		ConvertibleTimestamp::setFakeTime( time() );
-		$store = new DatabaseUserImpactStore( $this->getServiceContainer()->getDBLoadBalancer() );
+		$store = new DatabaseUserImpactStore(
+			GrowthExperimentsServices::wrap( $this->getServiceContainer() )
+				->getGrowthConnectionProvider()
+		);
 		$user = $this->getTestUser()->getUserIdentity();
 
 		$userImpact = new UserImpact(
@@ -104,7 +115,7 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 			[ 'copyedit' => 10, 'link-recommendation' => 20 ],
 			1,
 			10,
-			wfTimestamp( TS_UNIX, '20200101000000' ),
+			wfTimestamp( TimestampFormat::UNIX, '20200101000000' ),
 			new EditingStreak(),
 			0,
 			null
@@ -118,7 +129,7 @@ class DatabaseUserImpactStoreTest extends MediaWikiIntegrationTestCase {
 			[ 'copyedit' => 15, 'link-recommendation' => 25 ],
 			2,
 			15,
-			wfTimestamp( TS_UNIX, '20200101120000' ),
+			wfTimestamp( TimestampFormat::UNIX, '20200101120000' ),
 			new EditingStreak(),
 			0,
 			null

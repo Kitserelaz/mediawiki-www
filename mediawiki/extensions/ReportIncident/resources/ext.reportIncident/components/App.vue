@@ -18,6 +18,10 @@
 			<non-emergency-submit-success-step>
 			</non-emergency-submit-success-step>
 		</template>
+		<template #dialog_step_nonemergency_post_submit_success>
+			<non-emergency-post-submit-success-step>
+			</non-emergency-post-submit-success-step>
+		</template>
 	</report-incident-dialog>
 </template>
 
@@ -29,6 +33,7 @@ const ReportIncidentDialogTypesOfBehavior = require( './ReportIncidentDialogType
 const ReportImmediateHarmStep = require( './ReportImmediateHarmStep.vue' );
 const EmergencySubmitSuccessStep = require( './EmergencySubmitSuccessStep.vue' );
 const NonEmergencySubmitSuccessStep = require( './NonEmergencySubmitSuccessStep.vue' );
+const NonEmergencyPostSubmitSuccessStep = require( './NonEmergencyPostSubmitSuccessStep.vue' );
 const useFormStore = require( '../stores/Form.js' );
 const useInstrument = require( '../composables/useInstrument.js' );
 const { ref } = require( 'vue' );
@@ -46,7 +51,8 @@ module.exports = exports = {
 		ReportImmediateHarmStep,
 		ReportIncidentDialogTypesOfBehavior,
 		EmergencySubmitSuccessStep,
-		NonEmergencySubmitSuccessStep
+		NonEmergencySubmitSuccessStep,
+		NonEmergencyPostSubmitSuccessStep
 	},
 	setup() {
 		const emailAlertOpen = ref( false );
@@ -55,15 +61,25 @@ module.exports = exports = {
 		const store = useFormStore();
 		const logEvent = useInstrument();
 
+		// Capture instrumentation events from children components,
+		// allowing them to use the store without needing to pass down refs
+		mw.hook( 'reportincident.logEvent' ).add( ( action, data ) => {
+			logEvent( action, data );
+		} );
+
 		/**
 		 * Open the main dialog if user has confirmed email, otherwise show email alert dialog.
+		 *
+		 * @param {string} source what link was clicked (discussion tools or sidebar)
 		 */
-		function showDialogDependingOnEmailConfirmationStatus() {
+		function showDialogDependingOnEmailConfirmationStatus( source ) {
+			logEvent( 'click', { source: source } );
 			if ( mw.config.get( 'wgReportIncidentUserHasConfirmedEmail' ) ) {
 				reportIncidentOpen.value = true;
-				logEvent( 'view', { source: 'form' } );
+				logEvent( 'view', { source: 'form', subType: 'report' } );
 			} else {
 				emailAlertOpen.value = true;
+				logEvent( 'view', { source: 'email_verification' } );
 			}
 		}
 
@@ -79,7 +95,7 @@ module.exports = exports = {
 			if ( Object.keys( store.overflowMenuData ).length ) {
 				store.$reset();
 			}
-			showDialogDependingOnEmailConfirmationStatus();
+			showDialogDependingOnEmailConfirmationStatus( 'sidebar' );
 		}
 
 		/**
@@ -148,7 +164,7 @@ module.exports = exports = {
 					store.inputReportedUser = '';
 				}
 				store.overflowMenuData = menuItem.getData();
-				showDialogDependingOnEmailConfirmationStatus();
+				showDialogDependingOnEmailConfirmationStatus( 'discussion_tool' );
 				// Only set the reported user input as disabled if
 				// the allusers API says this is a user or the
 				// user is an IP address.

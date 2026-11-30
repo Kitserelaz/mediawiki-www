@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Pages;
 
 use MediaWiki\Extension\SecurePoll\SpecialSecurePoll;
@@ -74,7 +76,7 @@ class ArchivePage extends ActionPage {
 		}
 
 		// Already archived?
-		$dbr = $this->election->context->getDB( DB_REPLICA );
+		$dbr = $this->election->context->getReplicaDB();
 		$isArchived = $dbr->newSelectQueryBuilder()
 			->select( 'pr_value' )
 			->from( 'securepoll_properties' )

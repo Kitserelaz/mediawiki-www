@@ -3,9 +3,9 @@
 		"authors": [
 			"Dim Grits",
 			"Gzhegozh",
-			"Пан Хаунд",
+			"Repakr",
 			"Ата",
-			"Repakr"
+			"Пан Хаунд"
 		]
 	},
 	"wminc-code-macrolanguage": "[[wikipedia:$2 language|\"$3\" мова]] є [[wikipedia:ISO 639 macrolanguage|макромовою]], що складається з наступних мов:",
@@ -63,5 +63,6 @@
 	"wminc-infopage-req-error-wikisource": "Цей проєкт є '''Вікіджерелами'''. Мовні розділи Вікіджерел мають бути створені у [[$1|Багатомовних Вікіджерелах]].",
 	"wminc-infopage-req-error-wikiversity": "Цей проєкт є '''Віківерситетом'''. Мовні розділи Віківерситету мають бути створені у [[$1|Бета Віківерситеті]].",
 	"wminc-infopage-req-codelookup": "Перевірити вимоги щодо локалізації",
-	"wminc-infopage-req-catanalysis": "Перевірити активність вікі"
+	"wminc-infopage-req-catanalysis": "Перевірити активність вікі",
+	"wminc-infopage-title-n": "Вікіновини мовою «$1»"
 }

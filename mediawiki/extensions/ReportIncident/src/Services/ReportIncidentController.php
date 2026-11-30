@@ -1,23 +1,33 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\ReportIncident\Services;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Extension\ReportIncident\Api\Rest\Handler\ReportHandler;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentManager;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 /**
  * Controls whether the reporting links and dialog should be shown.
  */
 class ReportIncidentController {
 
+	/** @var array<int,bool> Instance cache for {@link self::shouldShowButtonForNamespace} */
+	private array $shouldShowForNamespaceCache = [];
+
+	/** @var array<string,bool> Instance cache for {@link self::isE2ETesterUser} */
+	private array $isE2ETesterUserCache = [];
+
 	public function __construct(
 		private readonly Config $config,
 		private readonly Config $localConfig,
+		private readonly ?ExperimentManager $experimentManager,
 	) {
 	}
 
@@ -28,7 +38,25 @@ class ReportIncidentController {
 	 * @return bool
 	 */
 	private function shouldShowButtonForNamespace( int $namespace ): bool {
-		return in_array( $namespace, $this->getLocalConfig( 'ReportIncidentEnabledNamespaces' ) );
+		$this->shouldShowForNamespaceCache[$namespace] ??= in_array(
+			$namespace,
+			$this->getLocalConfig( 'ReportIncidentEnabledNamespaces' )
+		);
+		return $this->shouldShowForNamespaceCache[$namespace];
+	}
+
+	/**
+	 * Check if the user is configured to be an e2e tester via CommunityConfiguration
+	 *
+	 * @param string $userName
+	 * @return bool
+	 */
+	public function isE2ETesterUser( string $userName ): bool {
+		$this->isE2ETesterUserCache[$userName] ??= in_array(
+			$userName,
+			(array)$this->localConfig->get( 'ReportIncidentE2ETesterUsers' )
+		);
+		return $this->isE2ETesterUserCache[$userName];
 	}
 
 	/**
@@ -56,9 +84,16 @@ class ReportIncidentController {
 		}
 
 		// if user is an e2e tester, show them the button regardless of eligibility
-		$e2eTesters = (array)$this->localConfig->get( 'ReportIncidentE2ETesterUsers' );
-		if ( in_array( $user->getName(), $e2eTesters ) ) {
+		if ( $this->isE2ETesterUser( $user->getName() ) ) {
 			return true;
+		}
+
+		// If an experiment is running, don't show the button to users not part of the enrollment
+		if ( $this->config->get( 'ReportIncidentIsStaggeredRollout' ) && $this->experimentManager ) {
+			$experiment = $this->experimentManager->getExperiment( 'incident_reporting_system_interaction' );
+			if ( !$experiment->isAssignedGroup( 'control' ) ) {
+				return false;
+			}
 		}
 
 		if ( $user->getEditCount() === 0 ) {
@@ -71,8 +106,8 @@ class ReportIncidentController {
 			return false;
 		}
 
-		$now = (int)ConvertibleTimestamp::now();
-		$registrationTime = (int)$user->getRegistration();
+		$now = ConvertibleTimestamp::time();
+		$registrationTime = (int)ConvertibleTimestamp::convert( TimestampFormat::UNIX, $user->getRegistration() );
 		$reportIncidentMinimumAccountAgeInSeconds = $this->config->get( 'ReportIncidentMinimumAccountAgeInSeconds' );
 		if ( $registrationTime &&
 			$reportIncidentMinimumAccountAgeInSeconds &&
@@ -104,13 +139,21 @@ class ReportIncidentController {
 	 * @return bool Whether the button / link should be shown.
 	 */
 	public function shouldAddMenuItem( IContextSource $context ): bool {
-		return $this->isButtonEnabled() &&
+		$shouldAdd = $this->isButtonEnabled() &&
 			$this->shouldShowButtonForNamespace( $context->getTitle()->getNamespace() ) &&
 			$this->shouldShowButtonForUser(
 				$context->getUser(),
 				$context->getRequest() ?
 					$context->getRequest()->getBool( 'withconfirmedemail' ) : false
 			);
+		if ( $shouldAdd ) {
+			// User is on a page which will load this feature. Mark the exposure for instrumentation.
+			if ( $this->config->get( 'ReportIncidentIsStaggeredRollout' ) && $this->experimentManager ) {
+				$experiment = $this->experimentManager->getExperiment( 'incident_reporting_system_interaction' );
+				$experiment->sendExposure();
+			}
+		}
+		return $shouldAdd;
 	}
 
 	/**
@@ -129,6 +172,7 @@ class ReportIncidentController {
 		$isDeveloperMode = $this->config->get( 'ReportIncidentDeveloperMode' );
 		$pretendUserHasConfirmedEmail = $isDeveloperMode && $output->getRequest()->getBool( 'withconfirmedemail' );
 		$pretendUserHasEmail = $isDeveloperMode && $output->getRequest()->getBool( 'withemail' );
+		$directReportingEnabled = $this->config->get( 'ReportIncidentEnableDirectReporting' );
 
 		$communityConfigIntimidationHelpMethods = $this->localConfig
 			->get( 'ReportIncident_NonEmergency_Intimidation_HelpMethod' );
@@ -169,50 +213,62 @@ class ReportIncidentController {
 			// Config that defines what categories are shown
 			'wgReportIncidentEnabledNonEmergencyCategories' =>
 				$this->config->get( 'ReportIncidentEnabledNonEmergencyCategories' ) ?? [],
-			// Non-Emergency help methods
+			// Config that defines whether or not direct reporting is enabled
+			'wgReportIncidentEnableDirectReporting' => $directReportingEnabled,
+			// Non-Emergency help methods; if an email method is enabled it should disable all other methods
+			// Intimidation help methods
 			'wgReportIncidentNonEmergencyIntimidationDisputeResolutionURL' =>
 				$this->localConfig->get( 'ReportIncident_NonEmergency_Intimidation_DisputeResolutionURL' ),
 			'wgReportIncidentNonEmergencyIntimidationHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigIntimidationHelpMethods->ContactAdmin ),
+				$communityConfigIntimidationHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigIntimidationHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencyIntimidationHelpMethodEmail' =>
 				$communityConfigIntimidationHelpMethods->Email,
 			'wgReportIncidentNonEmergencyIntimidationHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigIntimidationHelpMethods->ContactCommunity ),
+				$communityConfigIntimidationHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigIntimidationHelpMethods->ContactCommunity ),
+			// Doxing help methods
 			'wgReportIncidentNonEmergencyDoxingShowWarning' =>
 				$this->localConfig->get( 'ReportIncident_NonEmergency_Doxing_ShowWarning' ),
 			'wgReportIncidentNonEmergencyDoxingHideEditURL' =>
 				$this->localConfig->get( 'ReportIncident_NonEmergency_Doxing_HideEditURL' ),
-			// For doxing help methods, disable all other configured methods if stewards email is enabled
-			'wgReportIncidentNonEmergencyDoxingHelpMethodWikiEmailURL' =>
-				$communityConfigDoxingHelpMethods->EmailStewards ? '' : $communityConfigDoxingHelpMethods->WikiEmailURL,
+			// For doxing, default to stewards email method
 			'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' =>
-				$communityConfigDoxingHelpMethods->EmailStewards ? '' : $communityConfigDoxingHelpMethods->Email,
-			'wgReportIncidentNonEmergencyDoxingHelpMethodOtherURL' =>
-				$communityConfigDoxingHelpMethods->EmailStewards ? '' : $communityConfigDoxingHelpMethods->OtherURL,
-			'wgReportIncidentNonEmergencyDoxingHelpMethodEmailStewards' =>
-				$communityConfigDoxingHelpMethods->EmailStewards,
+				$communityConfigDoxingHelpMethods->Email ?:
+					'stewards-oversight@wikimedia.org',
+			// Sexual harassment help methods
 			'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigSexualHarassmentHelpMethods->ContactAdmin ),
+				$communityConfigSexualHarassmentHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigSexualHarassmentHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencySexualHarassmentHelpMethodEmail' =>
 				$communityConfigSexualHarassmentHelpMethods->Email,
 			'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigSexualHarassmentHelpMethods->ContactCommunity ),
+				$communityConfigSexualHarassmentHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigSexualHarassmentHelpMethods->ContactCommunity ),
+			// Trolling help methods
 			'wgReportIncidentNonEmergencyTrollingHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigTrollingHelpMethods->ContactAdmin ),
+				$communityConfigTrollingHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigTrollingHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencyTrollingHelpMethodEmail' =>
 				$communityConfigTrollingHelpMethods->Email,
 			'wgReportIncidentNonEmergencyTrollingHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigTrollingHelpMethods->ContactCommunity ),
+				$communityConfigTrollingHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigTrollingHelpMethods->ContactCommunity ),
+			// Hate speech help methods
 			'wgReportIncidentNonEmergencyHateSpeechHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigHateSpeechHelpMethods->ContactAdmin ),
+				$communityConfigHateSpeechHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigHateSpeechHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencyHateSpeechHelpMethodEmail' =>
 				$communityConfigHateSpeechHelpMethods->Email,
+			// Spam help methods
 			'wgReportIncidentNonEmergencySpamSpamContentURL' =>
 				$this->localConfig->get( 'ReportIncident_NonEmergency_Spam_SpamContentURL' ),
 			'wgReportIncidentNonEmergencySpamHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigSpamHelpMethods->ContactAdmin ),
+				$communityConfigSpamHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigSpamHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencySpamHelpMethodEmail' =>
 				$communityConfigSpamHelpMethods->Email,
+			// Something else help methods
 			'wgReportIncidentNonEmergencyOtherDisputeResolutionURL' =>
 				$this->localConfig->get( 'ReportIncident_NonEmergency_Other_DisputeResolutionURL' ),
 			'wgReportIncidentNonEmergencySomethingElseHelpMethodContactAdmin' =>
@@ -221,36 +277,51 @@ class ReportIncidentController {
 				$communityConfigSomethingElseHelpMethods->Email,
 			'wgReportIncidentNonEmergencySomethingElseHelpMethodContactCommunity' =>
 				$this->getFullUrl( $communityConfigSomethingElseHelpMethods->ContactCommunity ),
+			// Sockpuppetry help methods
 			'wgReportIncidentNonEmergencySockpuppetryHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigSockpuppetryHelpMethods->ContactAdmin ),
+				$communityConfigSockpuppetryHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigSockpuppetryHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencySockpuppetryHelpMethodEmail' =>
 				$communityConfigSockpuppetryHelpMethods->Email,
 			'wgReportIncidentNonEmergencySockpuppetryHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigSockpuppetryHelpMethods->ContactCommunity ),
+				$communityConfigSockpuppetryHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigSockpuppetryHelpMethods->ContactCommunity ),
+			// Vandalism help methods
 			'wgReportIncidentNonEmergencyVandalismHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigVandalismHelpMethods->ContactAdmin ),
+				$communityConfigVandalismHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigVandalismHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencyVandalismHelpMethodEmail' =>
 				$communityConfigVandalismHelpMethods->Email,
 			'wgReportIncidentNonEmergencyVandalismHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigVandalismHelpMethods->ContactCommunity ),
+				$communityConfigVandalismHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigVandalismHelpMethods->ContactCommunity ),
+			// User dispute help methods
 			'wgReportIncidentNonEmergencyUserDisputeHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigUserDisputeHelpMethods->ContactAdmin ),
+				$communityConfigUserDisputeHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigUserDisputeHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencyUserDisputeHelpMethodEmail' =>
 				$communityConfigUserDisputeHelpMethods->Email,
 			'wgReportIncidentNonEmergencyUserDisputeHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigUserDisputeHelpMethods->ContactCommunity ),
+				$communityConfigUserDisputeHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigUserDisputeHelpMethods->ContactCommunity ),
+			// Disruptive editing help methods
 			'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigDisruptiveEditingHelpMethods->ContactAdmin ),
+				$communityConfigDisruptiveEditingHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigDisruptiveEditingHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodEmail' =>
 				$communityConfigDisruptiveEditingHelpMethods->Email,
 			'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigDisruptiveEditingHelpMethods->ContactCommunity ),
+				$communityConfigDisruptiveEditingHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigDisruptiveEditingHelpMethods->ContactCommunity ),
+			// Other help methods
 			'wgReportIncidentNonEmergencyOtherHelpMethodContactAdmin' =>
-				$this->getFullUrl( $communityConfigOtherHelpMethods->ContactAdmin ),
+				$communityConfigOtherHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigOtherHelpMethods->ContactAdmin ),
 			'wgReportIncidentNonEmergencyOtherHelpMethodEmail' =>
 				$communityConfigOtherHelpMethods->Email,
 			'wgReportIncidentNonEmergencyOtherHelpMethodContactCommunity' =>
-				$this->getFullUrl( $communityConfigOtherHelpMethods->ContactCommunity ),
+				$communityConfigOtherHelpMethods->Email && $directReportingEnabled ?
+				'' : $this->getFullUrl( $communityConfigOtherHelpMethods->ContactCommunity ),
 		] );
 		// Add the ReportIncident module, including the JS and Vue code for the dialog.
 		$output->addModules( 'ext.reportIncident' );
@@ -281,7 +352,7 @@ class ReportIncidentController {
 	 * @param string $value Either a Title or a URL
 	 * @return string
 	 */
-	private function getFullUrl( string $value ) {
+	public function getFullUrl( string $value ) {
 		if ( !$value ) {
 			return '';
 		}

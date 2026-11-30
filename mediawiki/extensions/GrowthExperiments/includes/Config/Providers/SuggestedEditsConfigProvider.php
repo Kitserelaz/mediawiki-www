@@ -1,9 +1,9 @@
 <?php
 
+declare( strict_types = 1 );
+
 namespace GrowthExperiments\Config\Providers;
 
-use GrowthExperiments\FeatureManager;
-use MediaWiki\Config\Config;
 use MediaWiki\Extension\CommunityConfiguration\Provider\DataProvider;
 use MediaWiki\Extension\CommunityConfiguration\Provider\ProviderServicesContainer;
 use MediaWiki\Extension\CommunityConfiguration\Store\IConfigurationStore;
@@ -13,7 +13,7 @@ use stdClass;
 
 class SuggestedEditsConfigProvider extends DataProvider {
 
-	private const MAP_TASKS_PER_GROUP = [
+	private const array MAP_TASKS_PER_GROUP = [
 		'copyedit' => 'easy',
 		'links' => 'easy',
 		'references' => 'medium',
@@ -24,15 +24,15 @@ class SuggestedEditsConfigProvider extends DataProvider {
 		'link_recommendation' => 'easy',
 		'revise_tone' => 'easy',
 	];
-	private const DEFAULT_GROUP = 'unknown';
+	private const string DEFAULT_GROUP = 'unknown';
 
-	private const MAP_TASK_TYPES = [
+	private const array MAP_TASK_TYPES = [
 		'image_recommendation' => 'image-recommendation',
 		'section_image_recommendation' => 'section-image-recommendation',
 		'link_recommendation' => 'link-recommendation',
 		'revise_tone' => 'revise-tone',
 	];
-	private const DEFAULT_TASK_TYPE = 'template-based';
+	private const string DEFAULT_TASK_TYPE = 'template-based';
 
 	public function __construct(
 		ProviderServicesContainer $providerServicesContainer,
@@ -40,8 +40,6 @@ class SuggestedEditsConfigProvider extends DataProvider {
 		array $options,
 		IConfigurationStore $store,
 		IValidator $validator,
-		private readonly Config $config,
-		private readonly FeatureManager $featureManager,
 	) {
 		parent::__construct( $providerServicesContainer, $providerId, $options, $store, $validator );
 	}
@@ -51,13 +49,6 @@ class SuggestedEditsConfigProvider extends DataProvider {
 		if ( $result->isOK() ) {
 			$data = $result->getValue();
 			unset( $data->GEInfoboxTemplates );
-
-			if ( $this->featureManager->isReviseToneTasksTypeEnabled() ) {
-				// TODO: move to community config for full production deployment T396162
-				$data->revise_tone = (object)[];
-				$data->revise_tone->excludedTemplates = $this->config->get( 'GEReviseToneExcludedTemplates' );
-				$data->revise_tone->excludedCategories = $this->config->get( 'GEReviseToneExcludedCategories' );
-			}
 
 			// Priorly 'group' and 'type' were added using IConfigurationProvider::addAutocomputedProperties
 			// but that results in these being written in config pages when running migrateConfig.php

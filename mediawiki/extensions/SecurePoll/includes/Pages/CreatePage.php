@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Pages;
 
 use DateTime;
@@ -571,9 +573,9 @@ class CreatePage extends ActionPage {
 	 */
 	public function processInput( $formData, $form ) {
 		try {
-			$context = new Context;
+			$context = new Context();
 			$userId = $this->specialPage->getUser()->getId();
-			$store = new FormStore;
+			$store = new FormStore();
 			$context->setStore( $store );
 			// T440330: When creating a new poll, ignore client-supplied election ID.
 			// We need to stay in "create" mode and not get switched to "edit" mode.
@@ -583,14 +585,17 @@ class CreatePage extends ActionPage {
 			$eId = (int)$formData['election_id'];
 			if ( $eId > 0 ) {
 				// Load any existing properties up front, to avoid them getting removed from JSON logging
-				$dbStore = new DBStore( $this->lbFactory->getLoadBalancer() );
+				$dbStore = new DBStore( $this->lbFactory );
 				$props = $dbStore->getProperties( [ $eId ] );
+				$lang = $formData['election_primaryLang'];
+				$messages = $dbStore->getMessages( $lang, [ $eId ] );
+				$store->messages[$lang][$eId] = $messages[$eId] ?? [];
 				$store->properties[$eId] = $props[$eId];
 			}
 			$store->setFormData( $context, $formData, $userId );
 			$election = $context->getElection( $store->eId );
 
-			if ( $this->election && $store->eId !== (int)$this->election->getId() ) {
+			if ( $this->election && $store->eId !== $this->election->getId() ) {
 				return Status::newFatal( 'securepoll-create-fail-bad-id' );
 			}
 

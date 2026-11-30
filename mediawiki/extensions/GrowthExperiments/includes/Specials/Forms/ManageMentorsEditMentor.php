@@ -12,6 +12,7 @@ use MediaWiki\Status\Status;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\Utils\MWTimestamp;
 use Wikimedia\Rdbms\IDBAccessObject;
+use Wikimedia\Timestamp\TimestampFormat;
 
 class ManageMentorsEditMentor extends ManageMentorsAbstractForm {
 
@@ -102,7 +103,7 @@ class ManageMentorsEditMentor extends ManageMentorsAbstractForm {
 					[ '!==', 'isAway', '1' ],
 					[ '!==', 'isAwayChangeable', '1' ],
 				],
-				'min' => MWTimestamp::getInstance()->getTimestamp( TS_MW ),
+				'min' => MWTimestamp::getInstance()->getTimestamp( TimestampFormat::MW ),
 				'default' => MWTimestamp::getInstance( (string)$awayTimestamp )
 					->format( 'Y-m-d\TH:m:s\Z' ),
 			],
@@ -126,18 +127,18 @@ class ManageMentorsEditMentor extends ManageMentorsAbstractForm {
 			return $canUpdateStatus;
 		}
 
-		$mentor = $this->mentorProvider->newMentorFromUserIdentity( $this->mentorUser );
-		$mentor->setIntroText( $data['message'] !== '' ? $data['message'] : null );
-		$mentor->setWeight( (int)$data['weight'] );
+		$mentor = $this->mentorProvider->newMentorFromUserIdentity( $this->mentorUser )
+			->withIntroText( $data['message'] !== '' ? $data['message'] : null )
+			->withWeight( (int)$data['weight'] );
 		$awayTimestamp = $data['isAway'] ? $data['awayTimestamp'] : null;
 		if ( $awayTimestamp ) {
 			$validationStatus = StatusAwayValidator::validateTimestamp( $awayTimestamp, $this->mentorUser->getId() );
 			if ( !$validationStatus->isOK() ) {
 				return Status::wrap( $validationStatus );
 			}
-			$mentor->setAwayTimestamp( $awayTimestamp );
+			$mentor = $mentor->withAwayTimestamp( $awayTimestamp );
 		} else {
-			$mentor->setAwayTimestamp( null );
+			$mentor = $mentor->withAwayTimestamp( null );
 		}
 
 		$status = Status::newGood();

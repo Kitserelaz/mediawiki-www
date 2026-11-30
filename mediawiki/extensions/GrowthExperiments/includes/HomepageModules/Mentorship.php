@@ -18,6 +18,7 @@ use MediaWiki\Html\Html;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\User\User;
 use MediaWiki\User\UserEditTracker;
+use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\Utils\MWTimestamp;
 use OOUI\ButtonWidget;
@@ -38,25 +39,21 @@ class Mentorship extends BaseModule {
 
 	/** @var QuestionRecord[] */
 	private array $recentQuestions = [];
-	private IMentorManager $mentorManager;
 
-	private MentorStatusManager $mentorStatusManager;
-	private GenderCache $genderCache;
-	private UserEditTracker $userEditTracker;
+	private HelpPanel $helpPanel;
 
 	public function __construct(
 		IContextSource $context,
 		Config $wikiConfig,
-		IMentorManager $mentorManager,
-		MentorStatusManager $mentorStatusManager,
-		GenderCache $genderCache,
-		UserEditTracker $userEditTracker
+		private IMentorManager $mentorManager,
+		private MentorStatusManager $mentorStatusManager,
+		HelpPanel $helpPanel,
+		private GenderCache $genderCache,
+		private UserEditTracker $userEditTracker,
+		private UserFactory $userFactory
 	) {
 		parent::__construct( 'mentorship', $context, $wikiConfig );
-		$this->mentorManager = $mentorManager;
-		$this->mentorStatusManager = $mentorStatusManager;
-		$this->genderCache = $genderCache;
-		$this->userEditTracker = $userEditTracker;
+		$this->helpPanel = $helpPanel;
 	}
 
 	/**
@@ -188,7 +185,8 @@ class Mentorship extends BaseModule {
 		return Html::element(
 			'a',
 			[
-				'href' => User::newFromIdentity( $this->getMentor() )->getTalkPage()->getLinkURL(),
+				'href' => $this->userFactory->newFromUserIdentity( $this->getMentor() )
+					->getTalkPage()->getLinkURL(),
 				'data-link-id' => 'mentor-usertalk',
 			],
 			$this->getContext()
@@ -234,32 +232,7 @@ class Mentorship extends BaseModule {
 			'GEHomepageMentorshipBackAt' => $mentorBackTimestamp ? $this->getContext()->getLanguage()->date(
 				$mentorBackTimestamp
 			) : null,
-		] + HelpPanel::getUserEmailConfigVars( $this->getContext()->getUser() );
-	}
-
-	/**
-	 * @inheritDoc
-	 */
-	protected function getActionData() {
-		$archivedQuestions = 0;
-		$unarchivedQuestions = 0;
-		foreach ( $this->getRecentQuestions() as $questionRecord ) {
-			if ( $questionRecord->isArchived() ) {
-				$archivedQuestions++;
-			} else {
-				$unarchivedQuestions++;
-			}
-		}
-
-		return array_merge(
-			parent::getActionData(),
-			[
-				'mentorEditCount' => $this->userEditTracker->getUserEditCount( $this->getMentor() ),
-				'mentorLastActive' => $this->userEditTracker->getLatestEditTimestamp( $this->getMentor() ),
-				'archivedQuestions' => $archivedQuestions,
-				'unarchivedQuestions' => $unarchivedQuestions,
-			]
-		);
+		] + $this->helpPanel->getUserEmailConfigVars( $this->getContext()->getUser() );
 	}
 
 	/**
@@ -284,7 +257,8 @@ class Mentorship extends BaseModule {
 			$content = Html::rawElement(
 				'a',
 				[
-					'href' => User::newFromIdentity( $this->getMentor() )->getUserPage()->getLinkURL(),
+					'href' => $this->userFactory->newFromUserIdentity( $this->getMentor() )
+						->getTalkPage()->getLinkURL(),
 					'data-link-id' => 'mentor-userpage',
 					'class' => 'growthexperiments-homepage-mentorship-userlink-link',
 				],
@@ -373,10 +347,11 @@ class Mentorship extends BaseModule {
 				->params( $this->getContext()->getUser()->getName() )
 				->text(),
 			// nojs action
-			'href' => User::newFromIdentity( $this->getMentor() )->getTalkPage()->getLinkURL( [
-				'action' => 'edit',
-				'section' => 'new',
-			] ),
+			'href' => $this->userFactory->newFromUserIdentity( $this->getMentor() )
+				->getTalkPage()->getLinkURL( [
+					'action' => 'edit',
+					'section' => 'new',
+				] ),
 			'infusable' => true,
 		] );
 	}
@@ -417,6 +392,10 @@ class Mentorship extends BaseModule {
 	}
 
 	private function getAboutMentorshipElement(): string {
+		// Real URL so open-in-new-tab / middle-click works (T312046).
+		// Context title can be null in tests without a page context; fall back to '#'.
+		$learnMoreHref = $this->getContext()->getTitle()?->getLinkURL( [ 'geMentorshipAbout' => '1' ] ) ?? '#';
+
 		return Html::rawElement(
 			'p',
 			[ 'class' => 'growthexperiments-homepage-mentorship-about' ],
@@ -433,7 +412,7 @@ class Mentorship extends BaseModule {
 					'a',
 					[
 						'id' => 'growthexperiments-homepage-mentorship-learn-more',
-						'href' => '#',
+						'href' => $learnMoreHref,
 					],
 					$this->msg( 'growthexperiments-homepage-mentorship-learn-more' )->text()
 				),

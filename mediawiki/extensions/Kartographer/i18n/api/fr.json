@@ -2,9 +2,9 @@
 	"@metadata": {
 		"authors": [
 			"Gomoko",
+			"Jérémy-Günther-Heinz Jähnick",
 			"Orlodrim",
-			"Wladek92",
-			"Jérémy-Günther-Heinz Jähnick"
+			"Wladek92"
 		]
 	},
 	"apihelp-sanitize-mapdata-summary": "Effectue la validation des données pour l’extension Kartographer",

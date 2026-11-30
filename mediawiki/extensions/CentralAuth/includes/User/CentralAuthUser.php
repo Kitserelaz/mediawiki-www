@@ -42,14 +42,13 @@ use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\Utils\MWCryptRand;
 use MediaWiki\WikiMap\WikiMap;
-use MWCryptHash;
 use RuntimeException;
 use StatusValue;
 use stdClass;
 use Wikimedia\IPUtils;
+use Wikimedia\MWCryptHash;
 use Wikimedia\NormalizedException\NormalizedException;
 use Wikimedia\ObjectCache\WANObjectCache;
-use Wikimedia\Rdbms\Database;
 use Wikimedia\Rdbms\DBAccessObjectUtils;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\IReadableDatabase;
@@ -215,19 +214,22 @@ class CentralAuthUser implements IDBAccessObject {
 
 	/**
 	 * @param string $username A valid username, or an IP address/range in a format understood
-	 *   by IPUtils.
+	 *   by IPUtils, or a legacy usemod IP.
 	 * @throws NormalizedException on invalid usernames.
 	 */
 	private static function normalizeUsername( string $username ): string {
+		$userNameUtils = MediaWikiServices::getInstance()->getUserNameUtils();
 		if ( IPUtils::isValid( $username ) ) {
 			$canonUsername = IPUtils::sanitizeIP( $username );
+		} elseif ( $userNameUtils->isIP( $username ) ) {
+			// 1.2.3.xxx style usemod IP
+			$canonUsername = $username;
 		} elseif ( IPUtils::isValidRange( $username ) ) {
 			$canonUsername = IPUtils::sanitizeRange( $username );
 		} elseif ( ExternalUserNames::isExternal( $username ) ) {
 			$canonUsername = $username;
 		} else {
-			$canonUsername = MediaWikiServices::getInstance()->getUserNameUtils()
-				->getCanonical( $username );
+			$canonUsername = $userNameUtils->getCanonical( $username );
 		}
 
 		if ( $canonUsername === false || $canonUsername === null ) {
@@ -312,9 +314,9 @@ class CentralAuthUser implements IDBAccessObject {
 	 */
 	private function getSafeReadDB() {
 		if ( $this->shouldUsePrimaryDB() ) {
-			return CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+			return CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		} else {
-			return CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
+			return CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
 		}
 	}
 
@@ -324,12 +326,12 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @return bool
 	 */
 	private function shouldUsePrimaryDB() {
-		$dbManager = CentralAuthServices::getDatabaseManager();
-		if ( $dbManager->isReadOnly() ) {
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
+		if ( $caConnectionProvider->isReadOnly() ) {
 			return false;
 		}
 		if ( $this->mFromPrimary === null ) {
-			$this->mFromPrimary = $dbManager->centralLBHasRecentPrimaryChanges();
+			$this->mFromPrimary = $caConnectionProvider->centralLBHasRecentPrimaryChanges();
 		}
 
 		return $this->mFromPrimary;
@@ -370,8 +372,8 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @return self|false false if no user exists with that id
 	 */
 	public static function newFromId( $id ) {
-		$name = CentralAuthServices::getDatabaseManager()
-			->getCentralReplicaDB()
+		$name = CentralAuthServices::getConnectionProvider()
+			->getReplicaDatabase()
 			->newSelectQueryBuilder()
 			->select( 'gu_name' )
 			->from( 'globaluser' )
@@ -390,8 +392,8 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @since 1.37
 	 */
 	public static function newPrimaryInstanceFromId( $id ) {
-		$name = CentralAuthServices::getDatabaseManager()
-			->getCentralPrimaryDB()
+		$name = CentralAuthServices::getConnectionProvider()
+			->getPrimaryDatabase()
 			->newSelectQueryBuilder()
 			->select( 'gu_name' )
 			->from( 'globaluser' )
@@ -608,13 +610,12 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @return bool
 	 */
 	private function loadFromCache() {
-		$data = $this->wanCache->getWithSetCallback(
-			$this->getCacheKey( $this->wanCache ),
-			$this->wanCache::TTL_DAY,
-			function ( $oldValue, &$ttl, array &$setOpts ) {
-				$dbr = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
-				$setOpts += Database::getCacheSetOptions( $dbr );
-
+		$data = $this->wanCache->buildGetWithSetCallback()
+			->globalKey( 'centralauth-user', hash( 'sha256', $this->mName ) )
+			->keepForADay()
+			->longProcessCache()
+			->valueVersion( self::VERSION )
+			->callback( function ( $oldValue, &$ttl ) {
 				$this->loadFromDatabase();
 				$this->loadAttached();
 				$this->loadGroups();
@@ -632,9 +633,8 @@ class CentralAuthUser implements IDBAccessObject {
 				}
 
 				return $data;
-			},
-			[ 'pcTTL' => $this->wanCache::TTL_PROC_LONG, 'version' => self::VERSION ]
-		);
+			} )
+			->fetch();
 
 		$this->loadFromCacheObject( $data );
 
@@ -698,7 +698,10 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @return stdClass|null Query result. Null if $wikiID is invalid or local user doesn't exist
 	 */
 	public function getLocalUserFields( $wikiId, array $fields, int $recency = IDBAccessObject::READ_NORMAL ) {
-		$db = CentralAuthServices::getDatabaseManager()->getLocalDBFromRecency( $wikiId, $recency );
+		$db = DBAccessObjectUtils::getDBFromRecency(
+			CentralAuthServices::getConnectionProvider()->getRemoteWikiConnectionProvider( $wikiId ),
+			$recency
+		);
 		$row = $db->newSelectQueryBuilder()
 			->select( $fields )
 			->from( 'user' )
@@ -708,8 +711,11 @@ class CentralAuthUser implements IDBAccessObject {
 			->fetchRow();
 
 		if ( !$row && DBAccessObjectUtils::hasFlags( $recency, IDBAccessObject::READ_LATEST_IMMUTABLE ) ) {
-			// If not found in replica, and a fallback to primary was requested, try again
-			$row = $this->getLocalUserFields( $wikiId, $fields, $recency & IDBAccessObject::READ_LATEST );
+			// If not found in replica, and a fallback to primary was requested, try again.
+			// Do not mask $recency with READ_LATEST here. READ_LATEST_IMMUTABLE and READ_LATEST are
+			// different bits, so the mask gives READ_NORMAL, which reads a replica a second time.
+			// (T438591)
+			$row = $this->getLocalUserFields( $wikiId, $fields, IDBAccessObject::READ_LATEST );
 		}
 
 		return $row ?: null;
@@ -903,7 +909,8 @@ class CentralAuthUser implements IDBAccessObject {
 			if ( !$localUserId ) {
 				$ex = new LocalUserNotFoundException(
 					'Could not find local user data for {username}@{wikiId}',
-					[ 'username' => $this->mName, 'wikiId' => $wikiId ]
+					[ 'username' => $this->mName, 'wikiId' => $wikiId ],
+					fromPrimary: true
 				);
 				$this->logger->warning(
 					'Could not find local user data for {username}@{wikiId}',
@@ -1007,24 +1014,21 @@ class CentralAuthUser implements IDBAccessObject {
 		}
 
 		$cacheMiss = false;
-		$cacheKey = $this->wanCache->makeGlobalKey( 'centralauthuser-getblocks', $centralId );
-		$blocksByWikiId = $this->wanCache->getWithSetCallback(
-			$cacheKey,
-			$this->wanCache::TTL_MONTH,
-			function () use ( $wikis, &$cacheMiss ) {
+		$blocksByWikiId = $this->wanCache->buildGetWithSetCallback()
+			->globalKey( 'centralauthuser-getblocks', $centralId )
+			->keepForAMonth()
+			->callback( function () use ( $wikis, &$cacheMiss ) {
 				$cacheMiss = true;
 				return $this->queryForBlocks( $wikis );
-			},
-			[
-				'touchedCallback' => function ( $oldValue ) use ( $wikis ) {
-					if ( $this->shouldFetchFreshBlocks( $oldValue, $wikis ) ) {
-						return time();
-					} else {
-						return null;
-					}
+			} )
+			->lastModifiedCallback( function ( $oldValue ) use ( $wikis ) {
+				if ( $this->shouldFetchFreshBlocks( $oldValue, $wikis ) ) {
+					return time();
+				} else {
+					return null;
 				}
-			]
-		);
+			} )
+			->fetch();
 
 		// There isn't a hook for blocks expiring. Cached values need to
 		// manually filter out for expired blocks to match with the fresh
@@ -1084,31 +1088,30 @@ class CentralAuthUser implements IDBAccessObject {
 	}
 
 	/**
-	 * Returns true if the account has any public logs.
-	 *
-	 * By default this method ignores 'newusers' logs as almost all users will
-	 * have a log record of that type.
-	 *
-	 * @param array $excludeTypes is an array of log types to ignore
+	 * Returns true if the account has any public logs, excluding the log entry for the account's own
+	 * creation (of type 'newusers/create' or 'newusers/autocreate').
 	 */
-	public function hasPublicLogs( $excludeTypes = [ 'newusers' ] ): bool {
+	public function hasPublicLogs(): bool {
 		$services = MediaWikiServices::getInstance();
-		$dbm = CentralAuthServices::getDatabaseManager();
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
 
 		$wikis = $this->queryAttachedBasic();
 		foreach ( $wikis as $wikiId => $_ ) {
-			$dbr = $dbm->getLocalDB( DB_REPLICA, $wikiId );
+			$dbw = $caConnectionProvider->getRemoteWikiConnectionProvider( $wikiId )->getPrimaryDatabase();
 
 			$actorStore = $services->getActorStoreFactory()->getActorStore( $wikiId );
 			$user = $actorStore->getUserIdentityByName( $this->getName() );
 			if ( !$user ) {
 				continue;
 			}
-			$actorId = $actorStore->acquireActorId( $user, $dbr );
+			$actorId = $actorStore->acquireActorId( $user, $dbw );
 
+			$dbr = $caConnectionProvider->getRemoteWikiConnectionProvider( $wikiId )->getReplicaDatabase();
 			$conds = [
 				'log_actor' => $actorId,
-				$dbr->expr( 'log_type', '!=', $excludeTypes ),
+				// Exclude account's own creation, but not creations of other accounts ('create2' and 'byemail')
+				$dbr->expr( 'log_type', '!=', 'newusers' )->or( 'log_action', '!=', 'create' ),
+				$dbr->expr( 'log_type', '!=', 'newusers' )->or( 'log_action', '!=', 'autocreate' ),
 			];
 			$row = $dbr->newSelectQueryBuilder()
 				->select( [ 'log_id' ] )
@@ -1216,7 +1219,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 */
 	public function register( $password, $email ) {
 		$this->checkWriteMode();
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$hash = $this->saltedPassword( $password );
 		if ( !$this->mAuthToken ) {
 			$this->mAuthToken = MWCryptRand::generateHex( 32 );
@@ -1291,7 +1294,7 @@ class CentralAuthUser implements IDBAccessObject {
 			];
 		}
 
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'globalnames' )
 			->ignore()
@@ -1315,7 +1318,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @return bool Whether we were successful or not.
 	 */
 	private function storeGlobalData( $hash, $email, $emailAuth ) {
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$data = [
 			'gu_name' => $this->mName,
 			'gu_password' => $hash,
@@ -1590,42 +1593,6 @@ class CentralAuthUser implements IDBAccessObject {
 	}
 
 	/**
-	 * Promote an unattached account to a
-	 * global one, using the provided homewiki
-	 *
-	 * @param string $wiki
-	 * @return StatusValue
-	 */
-	public function promoteToGlobal( $wiki ) {
-		$unattached = $this->queryUnattached();
-		if ( !isset( $unattached[$wiki] ) ) {
-			return StatusValue::newFatal( 'promote-not-on-wiki' );
-		}
-
-		$info = $unattached[$wiki];
-
-		if ( $this->exists() ) {
-			return StatusValue::newFatal( 'promote-already-exists' );
-		}
-
-		$ok = $this->storeGlobalData(
-			$info['password'],
-			$info['email'],
-			$info['emailAuthenticated']
-		);
-		if ( !$ok ) {
-			// Race condition?
-			return StatusValue::newFatal( 'promote-already-exists' );
-		}
-
-		$this->attach( $wiki, 'primary' );
-
-		$this->recordAntiSpoof();
-
-		return StatusValue::newGood();
-	}
-
-	/**
 	 * Choose an email address to use from an array as obtained via self::queryUnattached.
 	 *
 	 * @param array[] $wikisToAttach
@@ -1877,8 +1844,8 @@ class CentralAuthUser implements IDBAccessObject {
 		}
 
 		// Proceed with valid wikis
-		$databaseManager = CentralAuthServices::getDatabaseManager();
-		$dbcw = $databaseManager->getCentralPrimaryDB();
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
+		$dbcw = $caConnectionProvider->getPrimaryDatabase();
 		$password = $this->getPassword();
 
 		foreach ( $valid as $wikiName ) {
@@ -1900,7 +1867,7 @@ class CentralAuthUser implements IDBAccessObject {
 			}
 
 			// Touch the local user row, update the password
-			$dblw = $databaseManager->getLocalDB( DB_PRIMARY, $wikiName );
+			$dblw = $caConnectionProvider->getRemoteWikiConnectionProvider( $wikiName )->getPrimaryDatabase();
 			$dblw->newUpdateQueryBuilder()
 				->update( 'user' )
 				->set( [
@@ -1986,8 +1953,8 @@ class CentralAuthUser implements IDBAccessObject {
 			'Deleting global account for user \'{user}\'',
 			[ 'user' => $this->mName ]
 		);
-		$databaseManager = CentralAuthServices::getDatabaseManager();
-		$centralDB = $databaseManager->getCentralPrimaryDB();
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
+		$centralDB = $caConnectionProvider->getPrimaryDatabase();
 
 		# Synchronise passwords
 		$password = $this->getPassword();
@@ -1999,7 +1966,7 @@ class CentralAuthUser implements IDBAccessObject {
 			->fetchFieldValues();
 		foreach ( $localUserRes as $wiki ) {
 			$this->logger->debug( __METHOD__ . ": Fixing password on $wiki\n" );
-			$localDB = $databaseManager->getLocalDB( DB_PRIMARY, $wiki );
+			$localDB = $caConnectionProvider->getRemoteWikiConnectionProvider( $wiki )->getPrimaryDatabase();
 			$localDB->newUpdateQueryBuilder()
 				->update( 'user' )
 				->set( [ 'user_password' => $password ] )
@@ -2099,7 +2066,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 		$newCasToken = $this->mCasToken + 1;
 
-		$dbw = CentralAuthServices::getDatabaseManager( $services )->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider( $services )->getPrimaryDatabase();
 		$dbw->newUpdateQueryBuilder()
 			->update( 'globaluser' )
 			->set( [ 'gu_locked' => 1, 'gu_cas_token' => $newCasToken ] )
@@ -2118,7 +2085,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 		$this->invalidateCache();
 		$user = User::newFromName( $this->mName );
-		SessionManager::singleton()->invalidateSessionsForUser( $user );
+		$services->getSessionManager()->invalidateSessionsForUser( $user );
 
 		// T375870: Track rate of locks for monitoring of anti-abuse tool usage.
 		$services->getStatsFactory()->withComponent( 'CentralAuth' )
@@ -2146,7 +2113,7 @@ class CentralAuthUser implements IDBAccessObject {
 	private function applyUnlock(): StatusValue {
 		$this->checkWriteMode();
 		$this->loadState();
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$newCasToken = $this->mCasToken + 1;
 		$dbw->newUpdateQueryBuilder()
 			->update( 'globaluser' )
@@ -2180,7 +2147,7 @@ class CentralAuthUser implements IDBAccessObject {
 		$this->loadState();
 		$newCasToken = $this->mCasToken + 1;
 
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newUpdateQueryBuilder()
 			->update( 'globaluser' )
 			->set( [ 'gu_hidden_level' => $level,
@@ -2344,6 +2311,8 @@ class CentralAuthUser implements IDBAccessObject {
 			!( $setLocked && $context->getAuthority()->isAllowed( 'disable-account' ) )
 		) {
 			return StatusValue::newFatal( 'centralauth-admin-not-authorized' );
+		} elseif ( $setLocked && !$isLocked && $this->getName() === $user->getName() ) {
+			return StatusValue::newFatal( 'centralauth-admin-cannot-lock-self' );
 		}
 
 		if ( $setHidden === null ) {
@@ -2514,7 +2483,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 			// Push the jobs right before COMMIT (which is likely to succeed).
 			// If the job push fails, then the transaction will roll back.
-			$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+			$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 			$dbw->onTransactionPreCommitOrIdle( static function () use ( $services, $jobs ) {
 				$services->getJobQueueGroup()->push( $jobs );
 			}, __METHOD__ );
@@ -2533,8 +2502,8 @@ class CentralAuthUser implements IDBAccessObject {
 	public function doLocalSuppression( $suppress, $wiki, $by, $reason ) {
 		global $wgConf, $wgCentralAuthGlobalBlockInterwikiPrefix;
 
-		$databaseManager = CentralAuthServices::getDatabaseManager();
-		$dbw = $databaseManager->getLocalDB( DB_PRIMARY, $wiki );
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
+		$dbw = $caConnectionProvider->getRemoteWikiConnectionProvider( $wiki )->getPrimaryDatabase();
 		$localUserId = $this->getLocalId( $wiki, IDBAccessObject::READ_LATEST_IMMUTABLE );
 
 		$wikiId = $wiki === WikiMap::getCurrentWikiId() ? WikiAwareEntity::LOCAL : $wiki;
@@ -2622,7 +2591,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 		$this->checkWriteMode();
 
-		$dbcw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbcw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbcw->newInsertQueryBuilder()
 			->insertInto( 'localuser' )
 			->ignore()
@@ -2772,7 +2741,7 @@ class CentralAuthUser implements IDBAccessObject {
 				$passwordFactory = MediaWikiServices::getInstance()->getPasswordFactory();
 				if ( $passwordFactory->needsUpdate( $passwordObject ) ) {
 					DeferredUpdates::addCallableUpdate( function () use ( $password, $passwordObject ) {
-						if ( CentralAuthServices::getDatabaseManager()->isReadOnly() ) {
+						if ( CentralAuthServices::getConnectionProvider()->isReadOnly() ) {
 							return;
 						}
 
@@ -2916,7 +2885,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @param string $wikiID
 	 */
 	public function addLocalName( $wikiID ) {
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'localnames' )
 			->ignore()
@@ -2932,7 +2901,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @param string $wikiID
 	 */
 	public function removeLocalName( $wikiID ) {
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'localnames' )
 			->where( [
@@ -2949,7 +2918,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 * @param string $newname
 	 */
 	public function updateLocalName( $wikiID, $newname ) {
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newUpdateQueryBuilder()
 			->update( 'localnames' )
 			->set( [ 'ln_name' => $newname ] )
@@ -3041,10 +3010,10 @@ class CentralAuthUser implements IDBAccessObject {
 	 */
 	public function getLocalGroups() {
 		// Cache is invalidated in onUserGroupsChanged() hook handler, so we can use long TTL
-		return $this->wanCache->getWithSetCallback(
-			$this->wanCache->makeGlobalKey( 'centralauthuser-getlocalgroups', $this->getId() ),
-			$this->wanCache::TTL_MONTH,
-			function () {
+		return $this->wanCache->buildGetWithSetCallback()
+			->globalKey( 'centralauthuser-getlocalgroups', $this->getId() )
+			->keepForAMonth()
+			->callback( function () {
 				$localgroups = [];
 				// T385310: Read attached accounts from replicas to avoid warnings about accounts
 				// which are just being created. Any newly created accounts are probably not in any
@@ -3055,8 +3024,8 @@ class CentralAuthUser implements IDBAccessObject {
 					) );
 				}
 				return $localgroups;
-			}
-		);
+			} )
+			->fetch();
 	}
 
 	/**
@@ -3089,13 +3058,19 @@ class CentralAuthUser implements IDBAccessObject {
 			try {
 				$localUser = $this->localUserData( $wikiId, $recency );
 				$wikis[$wikiId] = array_merge( $wikis[$wikiId], $localUser );
-			} catch ( LocalUserNotFoundException ) {
+			} catch ( LocalUserNotFoundException $e ) {
 				// T119736: localuser table told us that the user was attached
 				// from $wikiId but there is no data in the primary database or replicas
 				// that corroborates that.
 				unset( $wikis[$wikiId] );
-				// Queue a job to delete the bogus attachment record.
-				$this->queueAdminUnattachJob( $wikiId );
+				// T438591: Queue a job to delete the bogus attachment record, but ignore errors
+				// which might be due to replica lag on a freshly created or renamed account.
+				// T438591: Do not queue the job during a global rename. The rename makes
+				// localnames and localuser disagree with the local user table on purpose
+				// until the LocalRenameUserJob for each wiki is complete.
+				if ( $e->isFromPrimary() && !$this->renameInProgress() ) {
+					$this->queueAdminUnattachJob( $wikiId );
+				}
 			} catch ( LogicException $exception ) {
 				$this->logger->warning(
 					'Could not load attached local user data for {username}@{wikiId}',
@@ -3179,12 +3154,18 @@ class CentralAuthUser implements IDBAccessObject {
 		foreach ( $wikiIDs as $wikiID ) {
 			try {
 				$items[$wikiID] = $this->localUserData( $wikiID, $recency );
-			} catch ( LocalUserNotFoundException ) {
+			} catch ( LocalUserNotFoundException $e ) {
 				// T119736: localnames table told us that the name was
 				// unattached on $wikiId but there is no data in the primary database
 				// or replicas that corroborates that.
-				// Queue a job to delete the bogus record.
-				$this->queueAdminUnattachJob( $wikiID );
+				// T438591: Queue a job to delete the bogus attachment record, but ignore errors
+				// which might be due to replica lag on a freshly created or renamed account.
+				// T438591: Do not queue the job during a global rename. The rename makes
+				// localnames and localuser disagree with the local user table on purpose
+				// until the LocalRenameUserJob for each wiki is complete.
+				if ( $e->isFromPrimary() && !$this->renameInProgress() ) {
+					$this->queueAdminUnattachJob( $wikiID );
+				}
 			}
 		}
 
@@ -3205,7 +3186,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 */
 	private function localUserData( $wikiID, int $recency ) {
 		$mwServices = MediaWikiServices::getInstance();
-		$databaseManager = CentralAuthServices::getDatabaseManager();
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
 
 		// (T391511) Don't explode if the wiki isn't found, but treat it as "user not found" and warn for clean-up
 		if ( !$this->isLocalWiki( $wikiID ) ) {
@@ -3216,7 +3197,12 @@ class CentralAuthUser implements IDBAccessObject {
 					'wikiId' => $wikiID
 				]
 			);
-			throw new LocalUserNotFoundException( 'Could not find {wikiId}', [ 'wikiId' => $wikiID ] );
+			throw new LocalUserNotFoundException(
+				'Could not find {wikiId}',
+				[ 'wikiId' => $wikiID ],
+				// local DB config is always up to date
+				fromPrimary: true,
+			);
 		}
 
 		$fields = [
@@ -3230,15 +3216,15 @@ class CentralAuthUser implements IDBAccessObject {
 		];
 		$row = $this->getLocalUserFields( $wikiID, $fields, $recency );
 		if ( !$row ) {
+			$fromPrimary = DBAccessObjectUtils::hasFlags( $recency, IDBAccessObject::READ_LATEST ) ||
+				DBAccessObjectUtils::hasFlags( $recency, IDBAccessObject::READ_LATEST_IMMUTABLE );
 			$ex = new LocalUserNotFoundException(
 				'Could not find local user data for {username}@{wikiId}',
-				[ 'username' => $this->mName, 'wikiId' => $wikiID ]
+				[ 'username' => $this->mName, 'wikiId' => $wikiID ],
+				$fromPrimary,
 			);
 			// (T385310) Only log a warning if we queried the primary database
-			if (
-				DBAccessObjectUtils::hasFlags( $recency, IDBAccessObject::READ_LATEST ) ||
-				DBAccessObjectUtils::hasFlags( $recency, IDBAccessObject::READ_LATEST_IMMUTABLE )
-			) {
+			if ( $fromPrimary ) {
 				$this->logger->warning(
 					'Could not find local user data for {username}@{wikiId}',
 					[
@@ -3267,7 +3253,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 		// Edit count field may not be initialized...
 		if ( $row->user_editcount === null ) {
-			$db = $databaseManager->getLocalDB( DB_REPLICA, $wikiID );
+			$db = $caConnectionProvider->getRemoteWikiConnectionProvider( $wikiID )->getReplicaDatabase();
 			$data['editCount'] = $db->newSelectQueryBuilder()
 				->select( 'COUNT(*)' )
 				->from( 'revision' )
@@ -3380,7 +3366,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 		if ( $this->getId() ) {
 			$newCasToken = $this->mCasToken + 1;
-			$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+			$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 			$dbw->newUpdateQueryBuilder()
 				->update( 'globaluser' )
 				->set( [ 'gu_password' => $hash, 'gu_cas_token' => $newCasToken ] )
@@ -3472,8 +3458,8 @@ class CentralAuthUser implements IDBAccessObject {
 		}
 		$this->mStateDirty = false;
 
-		$databaseManager = CentralAuthServices::getDatabaseManager();
-		if ( $databaseManager->isReadOnly() ) {
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
+		if ( $caConnectionProvider->isReadOnly() ) {
 			return;
 		}
 
@@ -3484,7 +3470,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 		$newCasToken = $this->mCasToken + 1;
 
-		$dbw = $databaseManager->getCentralPrimaryDB();
+		$dbw = $caConnectionProvider->getPrimaryDatabase();
 
 		$toSet = [
 			'gu_password' => $this->mPassword,
@@ -3559,7 +3545,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 */
 	public function getActiveGlobalGroups() {
 		$permissionManager = CentralAuthServices::getGlobalPermissionManager();
-		return $permissionManager->getUserEffectiveGroups( $this );
+		return $permissionManager->getUserGroupsActiveOnWiki( $this );
 	}
 
 	/**
@@ -3578,7 +3564,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 */
 	public function removeFromGlobalGroups( $groups ) {
 		$this->checkWriteMode();
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 
 		# Delete from the DB
 		$dbw->newDeleteQueryBuilder()
@@ -3598,7 +3584,7 @@ class CentralAuthUser implements IDBAccessObject {
 	 */
 	public function addToGlobalGroup( string $group, ?string $expiry = null ): StatusValue {
 		$this->checkWriteMode();
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 
 		$services = MediaWikiServices::getInstance();
 		if ( $services->getTempUserConfig()->isTempName( $this->mName ) ) {
@@ -3654,8 +3640,8 @@ class CentralAuthUser implements IDBAccessObject {
 			[ 'user' => $this->mName ]
 		);
 
-		CentralAuthServices::getDatabaseManager()
-			->getCentralPrimaryDB()
+		CentralAuthServices::getConnectionProvider()
+			->getPrimaryDatabase()
 			->onTransactionPreCommitOrIdle( function () {
 				$cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
 				$cache->delete( $this->getCacheKey( $cache ) );
@@ -3831,7 +3817,7 @@ class CentralAuthUser implements IDBAccessObject {
 		$originalPasswordHash = $this->getPasswordObject()->toString();
 		$scrambledPasswordHash = ":scrambled:$reason$originalPasswordHash";
 
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newUpdateQueryBuilder()
 			->update( 'globaluser' )
 			->set( [ 'gu_password' => $scrambledPasswordHash, 'gu_cas_token' => $newCasToken ] )
@@ -3865,7 +3851,7 @@ class CentralAuthUser implements IDBAccessObject {
 		$originalPasswordHash = substr( $scrambledPasswordHash, strlen( ":scrambled:$reason" ) );
 
 		$newCasToken = $this->mCasToken + 1;
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newUpdateQueryBuilder()
 			->update( 'globaluser' )
 			->set( [ 'gu_password' => $originalPasswordHash, 'gu_cas_token' => $newCasToken ] )

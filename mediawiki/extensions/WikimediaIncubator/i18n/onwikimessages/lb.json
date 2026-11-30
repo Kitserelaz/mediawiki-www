@@ -75,7 +75,7 @@
 	"wminc-infopage-language-header": "Sprooch",
 	"wminc-infopage-language-nocode": "keen",
 	"wminc-infopage-language-wikipedia-article": "Artikel op der Wikipedia op Englesch: [[$1|$2]] ([[$3|$4]])",
-	"wminc-infopage-language-translatewiki": "Translatewiki.net-Portal",
+	"wminc-infopage-language-translatewiki": "translatewiki.net-Portal",
 	"wminc-infopage-language-directionality": "Schreifrichtung: $1",
 	"wminc-infopage-language-directionality-ltr": "vu lénks no riets",
 	"wminc-infopage-language-directionality-rtl": "vu riets no lénks",
@@ -104,5 +104,6 @@
 	"wminc-infopage-req-error-wikisource": "Dëse Projet ass eng '''Wikisource'''. Wikisource-Versioune mussen op der [[$1|méisproocheger Wikisource]] ugeluecht ginn.",
 	"wminc-infopage-req-error-wikiversity": "Dëse Projet ass eng '''Wikiversity'''. Wikiversity-Versioune mussen op der [[$1|Beta Wikiversity]] ugeluecht ginn.",
 	"wminc-infopage-req-codelookup": "Lokaliséierungsviraussetzungen iwwerpréiwen",
-	"wminc-infopage-req-catanalysis": "Wikiaktivitéit iwwerpréiwen"
+	"wminc-infopage-req-catanalysis": "Wikiaktivitéit iwwerpréiwen",
+	"wminc-infopage-title-n": "Wikinews op $1"
 }

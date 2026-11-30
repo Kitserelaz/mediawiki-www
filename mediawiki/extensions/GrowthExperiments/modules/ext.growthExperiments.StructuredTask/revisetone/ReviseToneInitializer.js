@@ -1,9 +1,7 @@
 const SuggestedEditSession = require( 'ext.growthExperiments.SuggestedEditSession' );
 const suggestedEditSession = SuggestedEditSession.getInstance();
 const GrowthSuggestionToneCheck = require( './GrowthSuggestionToneCheck.js' );
-const useExperiment = require( './useExperiment.js' );
 const simpleLevenshtein = require( '../../utils/SimpleLevenshtein.js' );
-const experiment = useExperiment();
 
 class ReviseToneInitializer {
 
@@ -49,7 +47,10 @@ class ReviseToneInitializer {
 		);
 
 		mw.hook( 've.newTarget' ).add( ( target ) => {
-			ve.init.target.editcheckController.suppressSuggestionDisplay( true );
+			if ( this.isInitialEditSession ) {
+				target.editcheckController.suppressSuggestionDisplay( true );
+				this.isInitialEditSession = false;
+			}
 			if ( target.surface ) {
 				mw.hook( 'growthExperiments.structuredTask.showOnboardingIfNeeded' ).fire();
 			} else {
@@ -58,7 +59,7 @@ class ReviseToneInitializer {
 					mw.hook( 'growthExperiments.structuredTask.showOnboardingIfNeeded' ).fire();
 				} );
 			}
-			target.once( 'teardown', this.restoreDefaultToneCheck );
+			target.once( 'teardown', () => this.restoreDefaultToneCheck( target ) );
 		} );
 	}
 
@@ -73,10 +74,10 @@ class ReviseToneInitializer {
 		mw.hook( 'growthExperiments.structuredTask.onboardingCompleted' ).add(
 			() => {
 				mw.hook( 've.newTarget' ).add( ( target ) => {
-					ve.init.target.editcheckController.suppressSuggestionDisplay( true );
 					if ( !this.isInitialEditSession ) {
 						return;
 					}
+					target.editcheckController.suppressSuggestionDisplay( true );
 					this.isInitialEditSession = false;
 					if ( target.surface ) {
 						this.showToneEditCheck();
@@ -85,15 +86,16 @@ class ReviseToneInitializer {
 							this.showToneEditCheck();
 						} );
 					}
-					target.once( 'teardown', this.restoreDefaultToneCheck );
+					target.once( 'teardown', () => this.restoreDefaultToneCheck( target ) );
 				} );
 			},
 		);
 	}
 
-	restoreDefaultToneCheck() {
+	restoreDefaultToneCheck( target ) {
 		mw.editcheck.editCheckFactory.unregister( GrowthSuggestionToneCheck );
 		mw.editcheck.editCheckFactory.register( mw.editcheck.ToneCheck, mw.editcheck.ToneCheck.static.name );
+		target.editcheckController.suppressSuggestionDisplay( false );
 	}
 
 	handleEditCheckDialogEvents( name, { action } ) {
@@ -132,13 +134,6 @@ class ReviseToneInitializer {
 				},
 			);
 			ve.init.target.tryTeardown().then( this.showCancelledPostEditDialog );
-			experiment.send( 'click', {
-				/* eslint-disable camelcase */
-				action_subtype: 'decline',
-				action_source: 'EditCheck-1',
-				instrument_name: 'Click on decline revise tone',
-				/* eslint-enable camelcase */
-			} );
 		}
 	}
 
@@ -186,12 +181,6 @@ class ReviseToneInitializer {
 				// Focus the tone action and scroll it into view.
 				ve.init.target.editcheckController.ensureActionIsShown( action, true );
 			}
-		} );
-		experiment.send( 'page-visited', {
-			/* eslint-disable camelcase */
-			action_source: 'EditCheck-1',
-			instrument_name: 'Article with revise tone recommendation page visited',
-			/* eslint-enable camelcase */
 		} );
 	}
 

@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Ykhwong",
-			"Tensama0415"
+			"Tensama0415",
+			"Ykhwong"
 		]
 	},
 	"apihelp-sanitize-mapdata-summary": "Kartographer 확장을 위한 데이터 유효성 확인을 수행합니다",

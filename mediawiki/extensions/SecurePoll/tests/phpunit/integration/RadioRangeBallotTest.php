@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Test\Integration;
 
 use MediaWiki\Context\RequestContext;
@@ -11,12 +13,19 @@ use MediaWiki\Extension\SecurePoll\Entities\Election;
 use MediaWiki\Extension\SecurePoll\Entities\Option;
 use MediaWiki\Extension\SecurePoll\Entities\Question;
 use MediaWiki\Request\FauxRequest;
+use MediaWiki\Tests\Unit\HtmlAssertionHelperTrait;
 use MediaWikiIntegrationTestCase;
+use OOUI\BlankTheme;
+use OOUI\FieldsetLayout;
+use OOUI\Theme;
 
 /**
+ * @group Database
  * @covers \MediaWiki\Extension\SecurePoll\Ballots\RadioRangeBallot
  */
 class RadioRangeBallotTest extends MediaWikiIntegrationTestCase {
+	use HtmlAssertionHelperTrait;
+
 	/** @var Question */
 	private $question;
 
@@ -119,7 +128,7 @@ class RadioRangeBallotTest extends MediaWikiIntegrationTestCase {
 	public function testSubmitQuestion( $votes, $expected ) {
 		$this->ballot->initRequest(
 			new FauxRequest( $votes ),
-			new RequestContext,
+			new RequestContext(),
 			$this->getServiceContainer()->getLanguageFactory()->getLanguage( 'en' )
 		);
 
@@ -130,5 +139,37 @@ class RadioRangeBallotTest extends MediaWikiIntegrationTestCase {
 		}
 
 		$this->assertEquals( $expected, $result );
+	}
+
+	public function testGetQuestionForm(): void {
+		Theme::setSingleton( new BlankTheme() );
+
+		$this->ballot->initRequest(
+			new FauxRequest( [ 'securepoll_q101_opt123' => 1 ] ),
+			new RequestContext(),
+			$this->getServiceContainer()->getLanguageFactory()->getLanguage( 'en' )
+		);
+
+		// submitQuestion returns the record if successful or otherwise writes to the status
+		$questionForm = $this->ballot->getQuestionForm(
+			$this->question,
+			[ new Option( $this->ballot->context, [ 'id' => 123, 'election' => 12 ] ) ]
+		);
+		$this->assertInstanceOf( FieldsetLayout::class, $questionForm );
+
+		$actualHtml = $questionForm->toString();
+		$fieldsetHtml = $this->assertSelectorMatchesOneElement( $actualHtml, '.securepoll_q101' );
+
+		$questionHtml = $this->assertSelectorMatchesOneElement( $fieldsetHtml, '.securepoll_q101_opt123' );
+
+		$this->assertSelectorMatchesOneElement(
+			$questionHtml,
+			'input[checked][name=securepoll_q101_opt123][value=1]'
+		);
+
+		$this->assertSelectorMatchesOneElement(
+			$questionHtml,
+			'input[name=securepoll_q101_opt123][value=0]'
+		);
 	}
 }

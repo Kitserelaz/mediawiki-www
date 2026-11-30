@@ -1,16 +1,17 @@
 {
 	"@metadata": {
 		"authors": [
+			"Dj",
 			"Eukarióta",
 			"Hanna Tardos",
 			"Lois131",
 			"Misibacsi",
 			"Tacsipacsi",
-			"Tgr",
-			"Dj"
+			"Tgr"
 		]
 	},
 	"growthexperiments-exception-not-mentored": "A felhasználó nem mentorált",
+	"growthexperiments-exception-no-mentored-text": "A felhasználónak nincs mentora, ami azt jelenti, hogy nem tehet fel kérdést {{GENDER:$1|mentorának}}",
 	"growthexperiments-mentor-dashboard-title": "Mentorvezérlőpult",
 	"growthexperiments-mentor-dashboard-pt-link": "Mentorvezérlőpult",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "A mentorvezérlőpult engedélyezéséhez először [[$1|jelentkezned kell mentornak]].",
@@ -60,6 +61,7 @@
 	"growthexperiments-mentor-dashboard-mentee-overview-recent-edits-headline": "A mentoráltjaid friss változtatásai",
 	"growthexperiments-mentor-dashboard-mentee-overview-error-title": "Ismeretlen hiba történt a mentoráltak listájának betöltésekor.",
 	"growthexperiments-mentor-dashboard-mentee-overview-error-description": "Ha ez továbbra is fennáll, jelezd hibaként a fejlesztőknek.",
+	"growthexperiments-mentor-dashboard-mentee-overview-error-notification": "Ismeretlen hiba történt. Próbáld újra később.",
 	"growthexperiments-mentor-dashboard-resources-headline": "Erőforrások",
 	"growthexperiments-mentor-dashboard-resources-link-manage-mentors": "Mentorok kezelése",
 	"growthexperiments-mentor-dashboard-resources-link-view-mentor-list": "Mentorok listájának megjelenítése",
@@ -154,9 +156,6 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Mentés",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Mégse",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "A személyre szabott dicséret beállításaidat mentettük.",
-	"growthexperiments-mentor-list-missing-key": "A <code>$1</code> kulcs hiányzik",
-	"growthexperiments-mentor-list-datatype-mismatch": "<code>$1</code> várt típusa <code>$2</code>, de a tényleges típus <code>$3</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "A mentordefiníció egy váratlan <code>$1</code> kulcsot tartalmaz",
 	"growthexperiments-mentor-writer-error-already-added": "A mentor $1 már felkerült a mentorlistára",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "$1 mentor nem szerepel a mentorlistában",
 	"growthexperiments-mentor-writer-error-anonymous-user": "Mentor $1 nem regisztrált felhasználó",

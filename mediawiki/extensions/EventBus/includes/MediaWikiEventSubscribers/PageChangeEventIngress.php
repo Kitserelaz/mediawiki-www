@@ -27,14 +27,18 @@ namespace MediaWiki\Extension\EventBus\MediaWikiEventSubscribers;
 use InvalidArgumentException;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\DomainEvent\DomainEventIngress;
+use MediaWiki\Extension\EventBus\Entity\PageLink;
 use MediaWiki\Extension\EventBus\EventBusFactory;
-use MediaWiki\Extension\EventBus\Redirects\RedirectTarget;
+use MediaWiki\Extension\EventBus\GlobalEditCountLookup;
 use MediaWiki\Extension\EventBus\Serializers\EventSerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\PageChangeEventSerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\PageEntitySerializer;
+use MediaWiki\Extension\EventBus\Serializers\MediaWiki\PageLinkEntitySerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\RevisionEntitySerializer;
+use MediaWiki\Extension\EventBus\Serializers\MediaWiki\RevisionSlotsEntitySerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\UserEntitySerializer;
 use MediaWiki\Extension\EventBus\StreamNameMapper;
+use MediaWiki\Extension\EventBus\WikibaseItemLookup;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\Page\Event\PageCreatedEvent;
 use MediaWiki\Page\Event\PageCreatedListener;
@@ -49,10 +53,8 @@ use MediaWiki\Page\Event\PageMovedListener;
 use MediaWiki\Page\PageLookup;
 use MediaWiki\Page\PageReference;
 use MediaWiki\Page\RedirectLookup;
-use MediaWiki\Page\WikiPage;
 use MediaWiki\Revision\RevisionStore;
 use MediaWiki\Storage\PageUpdateCauses;
-use MediaWiki\User\UserFactory;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use UnexpectedValueException;
@@ -60,7 +62,8 @@ use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Timestamp\TimestampException;
 
 /**
- * Handles PageRevisionUpdated events by forwarding page edits to EventGate.
+ * Forwards page change domain events (edits, creations, deletions, moves,
+ * history visibility changes) to EventGate.
  */
 class PageChangeEventIngress extends DomainEventIngress implements
 	PageLatestRevisionChangedListener,
@@ -77,52 +80,23 @@ class PageChangeEventIngress extends DomainEventIngress implements
 	 */
 	private string $streamName;
 
-	/**
-	 * @var LoggerInterface
-	 */
 	private LoggerInterface $logger;
-
-	/**
-	 * @var EventBusFactory
-	 */
-	private EventBusFactory $eventBusFactory;
-
-	/**
-	 * @var PageChangeEventSerializer
-	 */
 	private PageChangeEventSerializer $pageChangeEventSerializer;
 
-	/**
-	 * @var UserFactory
-	 */
-	private UserFactory $userFactory;
-
-	/**
-	 * @var RevisionStore
-	 */
-	private RevisionStore $revisionStore;
-
-	/**
-	 * @var RedirectLookup
-	 */
-	private RedirectLookup $redirectLookup;
-
-	/**
-	 * @var PageLookup
-	 */
-	private PageLookup $pageLookup;
-
 	public function __construct(
-		EventBusFactory $eventBusFactory,
+		private readonly EventBusFactory $eventBusFactory,
 		StreamNameMapper $streamNameMapper,
 		EventSerializer $eventSerializer,
 		PageEntitySerializer $pageEntitySerializer,
+		PageLinkEntitySerializer $pageLinkEntitySerializer,
 		UserEntitySerializer $userEntitySerializer,
+		GlobalEditCountLookup $globalEditCountLookup,
+		WikibaseItemLookup $wikibaseItemLookup,
 		RevisionEntitySerializer $revisionEntitySerializer,
-		UserFactory $userFactory,
-		RevisionStore $revisionStore,
-		RedirectLookup $redirectLookup,
-		PageLookup $pageLookup,
+		RevisionSlotsEntitySerializer $revisionSlotsEntitySerializer,
+		private readonly RevisionStore $revisionStore,
+		private readonly RedirectLookup $redirectLookup,
+		private readonly PageLookup $pageLookup,
 	) {
 		$this->logger = LoggerFactory::getInstance( 'EventBus.PageChangeEventIngress' );
 
@@ -130,19 +104,17 @@ class PageChangeEventIngress extends DomainEventIngress implements
 			self::PAGE_CHANGE_STREAM_NAME_DEFAULT
 		);
 
-		$this->eventBusFactory = $eventBusFactory;
-
 		$this->pageChangeEventSerializer = new PageChangeEventSerializer(
 			$eventSerializer,
 			$pageEntitySerializer,
+			$pageLinkEntitySerializer,
 			$userEntitySerializer,
+			$globalEditCountLookup,
+			$wikibaseItemLookup,
 			$revisionEntitySerializer,
+			$revisionSlotsEntitySerializer,
+			$revisionStore,
 		);
-
-		$this->userFactory = $userFactory;
-		$this->revisionStore = $revisionStore;
-		$this->redirectLookup = $redirectLookup;
-		$this->pageLookup = $pageLookup;
 	}
 
 	/**
@@ -150,48 +122,41 @@ class PageChangeEventIngress extends DomainEventIngress implements
 	 *
 	 * If the page reference does not represent a redirect, `null` is returned.
 	 *
-	 * See {@link RedirectTarget} for the meaning of its properties.
+	 * See {@link PageLink} for the meaning of its properties.
 	 *
 	 * TODO visible for testing only, move into RedirectLookup?
 	 *
 	 * @param PageReference $page
 	 * @param PageLookup $pageLookup
 	 * @param RedirectLookup $redirectLookup
-	 * @return RedirectTarget|null
-	 * @see RedirectTarget
+	 * @return PageLink|null
+	 * @see PageLink
 	 */
 	public static function lookupRedirectTarget(
 		PageReference $page, PageLookup $pageLookup, RedirectLookup $redirectLookup
-	): ?RedirectTarget {
-		if ( $page instanceof WikiPage ) {
-			// RedirectLookup doesn't support reading from the primary db, but we
-			// need the value from the new edit. Fetch directly through WikiPage which
-			// was updated with the new value as part of saving the new revision.
-			$redirectLinkTarget = $page->getRedirectTarget();
-		} else {
-			$redirectSourcePageReference =
-				$pageLookup->getPageByReference(
-					$page,
-					\Wikimedia\Rdbms\IDBAccessObject::READ_LATEST
-				);
+	): ?PageLink {
+		$redirectSourcePageReference =
+			$pageLookup->getPageByReference(
+				$page,
+				\Wikimedia\Rdbms\IDBAccessObject::READ_LATEST
+			);
 
-			$redirectLinkTarget =
-				$redirectSourcePageReference != null && $redirectSourcePageReference->isRedirect()
-					? $redirectLookup->getRedirectTarget( $redirectSourcePageReference ) : null;
-		}
+		$redirectLinkTarget =
+			$redirectSourcePageReference != null && $redirectSourcePageReference->isRedirect()
+				? $redirectLookup->getRedirectTarget( $redirectSourcePageReference ) : null;
 
 		if ( $redirectLinkTarget != null ) {
 			if ( !$redirectLinkTarget->isExternal() ) {
 				try {
 					$redirectTargetPage = $pageLookup->getPageForLink( $redirectLinkTarget );
 
-					return new RedirectTarget( $redirectLinkTarget, $redirectTargetPage );
+					return new PageLink( $redirectLinkTarget, $redirectTargetPage );
 				} catch ( InvalidArgumentException ) {
 					// silently ignore failed lookup, they are expected for anything but page targets
 				}
 			}
 
-			return new RedirectTarget( $redirectLinkTarget );
+			return new PageLink( $redirectLinkTarget );
 		}
 
 		return null;
@@ -234,7 +199,7 @@ class PageChangeEventIngress extends DomainEventIngress implements
 				return;
 			}
 
-			$performer = $this->userFactory->newFromUserIdentity( $event->getPerformer() );
+			$performer = $event->getPerformer();
 			$revisionRecord = $event->getLatestRevisionAfter();
 
 			$redirectTarget =
@@ -260,7 +225,8 @@ class PageChangeEventIngress extends DomainEventIngress implements
 					$redirectTarget,
 					$this->revisionStore->getRevisionById(
 						$event->getPageRecordBefore()->getLatest()
-					)
+					),
+					$event->getEditResult(),
 				);
 
 			$this->sendEvents( $this->streamName, [ $pageChangeEvent ] );
@@ -309,16 +275,14 @@ class PageChangeEventIngress extends DomainEventIngress implements
 
 		// Don't set performer in the event if this delete suppresses the page from other admins.
 		// https://phabricator.wikimedia.org/T342487
-		$performerForEvent = $event->isSuppressed() ?
-			null :
-			$this->userFactory->newFromUserIdentity( $event->getPerformer() );
+		$performerForEvent = $event->isSuppressed() ? null : $event->getPerformer();
 
 		$redirectTarget = null;
 
 		if ( $event->wasRedirect() ) {
 			$targetBefore = $event->getRedirectTargetBefore();
 			if ( $targetBefore ) {
-				$redirectTarget = new RedirectTarget( $targetBefore );
+				$redirectTarget = new PageLink( $targetBefore );
 			}
 		}
 
@@ -346,8 +310,6 @@ class PageChangeEventIngress extends DomainEventIngress implements
 	 * whether a redirect was created, and serializes all this information into
 	 * a page change move event.
 	 *
-	 * Passes $event->getPageRecordBefore() directly to toMoveEvent, which accepts LinkTarget|PageReference.
-	 *
 	 * @param PageMovedEvent $event The event representing a page move, including
 	 *                              references to the page before and after the move,
 	 *                              the performing user, reason for the move, and
@@ -365,7 +327,7 @@ class PageChangeEventIngress extends DomainEventIngress implements
 			);
 		}
 
-		$performer = $this->userFactory->newFromUserIdentity( $event->getPerformer() );
+		$performer = $event->getPerformer();
 
 		$redirectTarget =
 			self::lookupRedirectTarget(
@@ -406,7 +368,7 @@ class PageChangeEventIngress extends DomainEventIngress implements
 	 */
 	public function handlePageCreatedEvent( PageCreatedEvent $event ): void {
 		if ( $event->getCause() === PageUpdateCauses::CAUSE_UNDELETE ) {
-			$performer = $this->userFactory->newFromUserIdentity( $event->getPerformer() );
+			$performer = $event->getPerformer();
 
 			$redirectTarget =
 				self::lookupRedirectTarget(

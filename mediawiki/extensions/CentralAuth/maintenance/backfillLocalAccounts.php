@@ -57,6 +57,11 @@ class BackfillLocalAccounts extends Maintenance {
 		$this->addOption( 'startdate', 'Backfill for global users created later than this date', true, true );
 		$this->addOption( 'dryrun', 'Display commands that would be run instead of running them', false, false );
 		$this->addOption( 'verbose', 'Display extra progress information while running', false, false );
+		$this->addOption(
+			'ignore-autocreate-errors',
+			'Do not report expected account creation failures such as blocks or suppression as errors',
+			false, false
+		);
 		$this->setBatchSize( $this->getOption( 'batch-size', 1000 ) );
 	}
 
@@ -87,21 +92,44 @@ class BackfillLocalAccounts extends Maintenance {
 
 	/**
 	 * Create a local account on the wiki this script is running on,
-	 * for the specific username
+	 * for the specific username.
+	 *
+	 * This calls CentralAuthUtilityService::autoCreateUser() directly rather than going
+	 * through CentralAuthForcedLocalCreationService, to avoid creating a
+	 * 'newusers/forcecreatelocal' log entry. That log entry's publish() call generates a
+	 * RecentChange attributed to the maintenance script's system user, which CheckUser
+	 * then logs against the script's fake-session IP — making the script appear as
+	 * another account sharing the user's IP in CheckUser results (T394732).
 	 */
-	private function createLocalAccount( string $username, bool $verbose ): void {
+	private function createLocalAccount( string $username, UserFactory $userFactory, bool $verbose ): void {
 		$performer = $this->performer ?? new UltimateAuthority(
 			User::newSystemUser( User::MAINTENANCE_SCRIPT_USER, [ 'steal' => true ] )
 		);
-		$status = CentralAuthServices::getForcedLocalCreationService()->attemptAutoCreateLocalUserFromName(
-			$username,
-			$performer,
-			"Backfilled by autocreation script"
-		);
 
-		if ( !$status->isGood() ) {
-			$this->error( "autoCreateUser failed for $username:" );
-			$this->error( $status );
+		$user = $userFactory->newFromName( $username );
+		if ( !$user ) {
+			$this->error( "Bad user name $username" );
+			return;
+		}
+
+		$centralUser = CentralAuthUser::getInstance( $user );
+		if ( $centralUser->isSuppressed() ) {
+			if ( $this->hasOption( 'ignore-autocreate-errors' ) ) {
+				$this->output( "Skipping suppressed user $username\n" );
+			} else {
+				$this->error( "Skipping suppressed user $username" );
+			}
+			return;
+		}
+
+		$status = CentralAuthServices::getUtilityService()->autoCreateUser( $user, true, $performer );
+		if ( !$status->isOK() ) {
+			if ( $this->hasOption( 'ignore-autocreate-errors' ) ) {
+				$this->output( "autoCreateUser failed for $username, ignoring\n" );
+			} else {
+				$this->error( "autoCreateUser failed for $username:" );
+				$this->error( $status );
+			}
 			return;
 		}
 
@@ -270,7 +298,7 @@ class BackfillLocalAccounts extends Maintenance {
 					// Dig down far enough and this uses User::addToDatabase() which relies on
 					// MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()
 					// which should be the same as our $dbw arg to begin/commitTransaction(). But I don't like it.
-					$this->createLocalAccount( $row->gu_name, $verbose );
+					$this->createLocalAccount( $row->gu_name, $userFactory, $verbose );
 					$this->commitTransaction( $dbw, __METHOD__ );
 					ScopedCallback::consume( $callback );
 					$createdUsers++;
@@ -293,7 +321,7 @@ class BackfillLocalAccounts extends Maintenance {
 			);
 		}
 
-		$cadb = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
+		$cadb = CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
 
 		$services = $this->getServiceContainer();
 		$userFactory = $services->getUserFactory();

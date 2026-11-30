@@ -3,6 +3,7 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\TranslationNotifications;
 
+use Iterator;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\Extension\Notifications\Model\Event as EchoEvent;
 use MediaWiki\Language\RawMessage;
@@ -158,9 +159,10 @@ class UnsubscribeInactiveUsers extends Maintenance {
 		return true;
 	}
 
+	/** @return array{0:int,1:Iterator<UserIdentity>} */
 	private function getSubscribers(): array {
 		$mwServices = $this->getServiceContainer();
-		$dbr = $mwServices->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = $mwServices->getConnectionProvider()->getReplicaDatabase();
 		$queryBuilder = $mwServices->getUserIdentityLookup()->newSelectQueryBuilder();
 
 		$queryBuilder
@@ -223,9 +225,7 @@ class UnsubscribeInactiveUsers extends Maintenance {
 	): bool {
 		$mwServices = $this->getServiceContainer();
 		$siteId = $user->getWikiId();
-		$dbr = $mwServices->getDBLoadBalancerFactory()
-			->getMainLB( $siteId )
-			->getConnection( DB_REPLICA, [], $siteId );
+		$dbr = $mwServices->getConnectionProvider()->getReplicaDatabase( $siteId );
 		$actorStore = $mwServices->getActorStoreFactory()->getActorStore( $siteId );
 
 		$actorId = $actorStore->findActorId( $user, $dbr );
@@ -314,6 +314,7 @@ class UnsubscribeInactiveUsers extends Maintenance {
 		] );
 	}
 
+	/** @param UserIdentity[] $subscribers */
 	private function listUsers( array $subscribers ): void {
 		if ( $subscribers ) {
 			$this->output( "\n" );

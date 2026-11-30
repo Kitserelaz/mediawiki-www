@@ -7,7 +7,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "O usuario non ten mentor",
-	"growthexperiments-exception-no-mentored-text": "O usuario non ten mentor, o que significa que non pode facerlle unha pregunta ao seu mentor.",
+	"growthexperiments-exception-no-mentored-text": "{{GENDER:$1|O usuario|A usuaria}} non ten mentor, o que significa que non pode facerlle unha pregunta ao seu mentor.",
 	"growthexperiments-mentor-dashboard-title": "Taboleiro de mentoría",
 	"growthexperiments-mentor-dashboard-pt-link": "Taboleiro de mentoría",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Para activar o taboleiro de mentoría, primeiro tes que [[$1|inscribirte como {{GENDER:|mentor|mentora}}]].",
@@ -173,11 +173,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Gardar",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Cancelar",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Gardáronse os teus axustes de gabanzas personalizadas.",
-	"growthexperiments-mentor-list-missing-key": "Falta a chave <code>$1</code>",
-	"growthexperiments-mentor-list-datatype-mismatch": "Espérase que <code>$1</code> sexa <code>$2</code>, pero é <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "Espérase que <code>$1</code> sexa unha marca temporal convertible; identificador de usuario: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "A definición do mentor contén a clave inesperada <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "Espérase que <code>$1</code> sexa <code>$2</code>, pero é <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "O mentor $1 xa se engadiu á lista de mentores",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "O mentor $1 non está na lista de mentores",
 	"growthexperiments-mentor-writer-error-anonymous-user": "O mentor $1 non é un usuario rexistrado",
@@ -243,5 +239,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Só os usuarios con polo menos $1 {{PLURAL:$1|edición|edicións}} e $2 {{PLURAL:$2|día|días}} de presenza poden inscribirse como mentores.",
 	"tag-mentor_list_change": "Cambio da lista de mentores",
 	"tag-mentor_list_change-description": "Etiqueta aplicada ás edicións feitas na lista estruturada de mentores mediante GrowthExperiments",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Nestes intres a mentoría está desactivada. A administración pode activar a mentoría a través de [[$1]]."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Nestes intres a mentoría está desactivada. A administración pode activar a mentoría a través de [[$1]].",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Marcando a $1 como ausente, xa que non tivo actividade durante $2 días",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Eliminando a $1, xa que non tivo actividade durante $2 días"
 }

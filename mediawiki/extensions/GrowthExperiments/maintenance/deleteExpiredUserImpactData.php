@@ -9,6 +9,7 @@ use GrowthExperiments\UserImpact\DatabaseUserImpactStore;
 use MediaWiki\Maintenance\Maintenance;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 // @codeCoverageIgnoreStart
 $IP = getenv( 'MW_INSTALL_PATH' );
@@ -33,7 +34,7 @@ class DeleteExpiredUserImpactData extends Maintenance {
 	public function execute() {
 		$services = $this->getServiceContainer();
 		$growthServices = GrowthExperimentsServices::wrap( $services );
-		$dbw = $growthServices->getLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbw = $growthServices->getGrowthConnectionProvider()->getPrimaryDatabase();
 
 		$expiry = $this->getOption( 'expiry', '30days' );
 		$expiryTimestamp = $this->getTimestampFromRelativeDate( $expiry );
@@ -49,14 +50,16 @@ class DeleteExpiredUserImpactData extends Maintenance {
 		$deletedCount = 0;
 		$idsToDelete = $queryBuilder->fetchFieldValues();
 		while ( $idsToDelete !== [] ) {
+			$this->beginTransactionRound( __METHOD__ );
 			$dbw->newDeleteQueryBuilder()
 				->deleteFrom( DatabaseUserImpactStore::TABLE_NAME )
 				->where( [ 'geui_user_id' => $idsToDelete ] )
 				->caller( __METHOD__ )
 				->execute();
 			$deletedCount += count( $idsToDelete );
-			$this->output( '.' );
-			$this->waitForReplication();
+			$this->commitTransactionRound( __METHOD__ );
+
+			// load next batch
 			$idsToDelete = $queryBuilder->fetchFieldValues();
 		}
 		$this->output( "\nDeleted $deletedCount rows\n" );
@@ -65,7 +68,7 @@ class DeleteExpiredUserImpactData extends Maintenance {
 	/**
 	 * @param string $relativeDate A relative date string fragment that will be prefixed with a
 	 *   minus sign and passed to the DateTime constructor
-	 * @return string TS_MW formatted timestamp
+	 * @return string MW formatted timestamp
 	 */
 	private function getTimestampFromRelativeDate( string $relativeDate ): string {
 		try {
@@ -73,7 +76,7 @@ class DeleteExpiredUserImpactData extends Maintenance {
 		} catch ( Exception $e ) {
 			$this->fatalError( $e->getMessage() );
 		}
-		return $timestamp->getTimestamp( TS_MW );
+		return $timestamp->getTimestamp( TimestampFormat::MW );
 	}
 
 }

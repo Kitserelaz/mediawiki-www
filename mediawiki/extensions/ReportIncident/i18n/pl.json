@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"PanWor",
 			"Rail",
-			"Woytecr",
-			"PanWor"
+			"Woytecr"
 		]
 	},
 	"reportincident-desc": "Rozszerzenie Systemu Raportowania Incydentów",
@@ -141,17 +141,7 @@
 	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_hideediturl-description": "Link do strony wyjaśniającej zasady dotyczące ukrywania treści",
 	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_hideediturl-placeholder": "np. Projekt:Rewizorzy",
 	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_hideediturl-help-text": "To może być Twoja lokalna strona z zasadami",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-wikiemailurl-label": "Wyślij swoją prośbę e-mailem, korzystając z konta Wikipedii na stronie Specjalna:EmailUser",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-wikiemailurl-description": "Dodaj link do strony, na którą użytkownik powinien przejść, aby wysłać wiadomość e-mail",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-wikiemailurl-placeholder": "np. Projekt:Rewizorzy",
 	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-email-placeholder": "np. wikipedia-pl-oversighters@lists.wikimedia.org",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-otherurl-label": "\"Wypróbuj inne sposoby uzyskania pomocy\"",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-otherurl-description": "Dodaj link do strony, która wyjaśnia inne sposoby uzyskiwania wsparcia",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-otherurl-placeholder": "np. Projekt:Rewizorzy",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-emailstewards-label": "Wyślij swoją prośbę e-mailem do Stewardów (prośba o ukrycie edycji, niezależnie od wiki)",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-emailstewards-description": "Używaj tej metody tylko wtedy, gdy na Twojej wiki nie ma żadnych użytkowników z uprawnieniem do ukrywania edycji („supress”)",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-emailstewards-control-label": "Pokaż instrukcję wysyłania wiadomości e-mail na adres stewards-oversight@wikimedia.org",
-	"communityconfiguration-reportincident-reportincident_nonemergency_doxing_helpmethod-emailstewards-help-text": "Wybranie tej opcji spowoduje ukrycie wszystkich innych metod kontaktu.",
 	"reportincident-nonemergency-sexualharassment-header": "Napastowanie seksualne",
 	"reportincident-nonemergency-sexualharassment-nextstep": "Napastowanie seksualne, które występuje na wiki, jest uznawane za niedopuszczalne zachowanie według [https://foundation.wikimedia.org/wiki/Policy:Universal_Code_of_Conduct#3.1_%E2%80%93_Harassment oficjalnych zasad].",
 	"communityconfiguration-reportincident-reportincident_nonemergency_sexualharassment-label": "Napastowanie seksualne",

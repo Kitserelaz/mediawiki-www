@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Test\Unit;
 
 use MediaWiki\Context\RequestContext;
@@ -85,7 +87,7 @@ class PairwiseTallierTest extends MediaWikiUnitTestCase {
 
 				],
 				[
-					'html' => "<table class=\"securepoll-results\"><tr>\n" .
+					'html' => "<table class=\"securepoll-table securepoll-results\"><tr>\n" .
 						"<th>&#160;</th>\n" .
 						"<th>A</th>\n" .
 						"<th>B</th>\n" .

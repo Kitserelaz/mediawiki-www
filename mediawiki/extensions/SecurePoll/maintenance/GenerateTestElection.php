@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Maintenance;
 
 use DateTime;
@@ -8,7 +10,6 @@ use MediaWiki\Extension\SecurePoll\Context;
 use MediaWiki\Extension\SecurePoll\Pages\CreatePage;
 use MediaWiki\Extension\SecurePoll\SpecialSecurePoll;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\SpecialPage\SpecialPage;
 use Wikimedia\Rdbms\IDatabase;
 
@@ -172,7 +173,7 @@ class GenerateTestElection extends Maintenance {
 					'vote_ip' => 'AC120001',
 					'vote_xff' => "",
 					'vote_ua' => 'Mozilla/5.0 (X11; Linux ppc64le; rv:78.0) Gecko/20100101 Firefox/78.0',
-					'vote_timestamp' => date( 'YmdHis' ),
+					'vote_timestamp' => $dbw->timestamp(),
 					'vote_current' => 1,
 					'vote_token_match' => 1,
 					'vote_cookie_dup' => 0
@@ -192,7 +193,7 @@ class GenerateTestElection extends Maintenance {
 	private function generateSTVElection( $name, $admins, $candidateCount, $seatCount ) {
 		// To avoid re-writing the insertion logic,
 		// get the processInput() function from the CreatePage
-		$services = MediaWikiServices::getInstance();
+		$services = $this->getServiceContainer();
 		$createPage = new CreatePage(
 			new SpecialSecurePoll(
 				$services->getService( 'SecurePoll.ActionPageFactory' )
@@ -211,8 +212,8 @@ class GenerateTestElection extends Maintenance {
 			'election_id' => '-1',
 			'election_title' => $name,
 			'election_primaryLang' => 'en',
-			'election_startdate' => ( new DateTime )->modify( '-1 days' )->format( 'Y-m-d' ),
-			'election_enddate' => ( new DateTime )->format( 'Y-m-d' ),
+			'election_startdate' => ( new DateTime() )->modify( '-1 days' )->format( 'Y-m-d' ),
+			'election_enddate' => ( new DateTime() )->format( 'Y-m-d' ),
 			'return-url' => '',
 			'election_type' => 'stv+droop-quota',
 			'election_crypt' => 'none',
@@ -263,7 +264,7 @@ class GenerateTestElection extends Maintenance {
 	 */
 	private function generateSTVBallots( $dbw, $electionId, $stvParameters, $ballots ) {
 		// Make sure the parameters match the election
-		$context = new Context;
+		$context = new Context();
 		$election = $context->getElection( $electionId );
 
 		// STV expects only one question

@@ -9,7 +9,7 @@ namespace MediaWiki\Extension\CentralAuth\User;
 
 use MediaWiki\Config\Config;
 use MediaWiki\DAO\WikiAwareEntity;
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Extension\CentralAuth\CentralAuthUserCache;
 use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
 use MediaWiki\Permissions\Authority;
@@ -17,6 +17,7 @@ use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\NormalizedException\NormalizedException;
+use Wikimedia\ObjectCache\MapCacheLRU;
 use Wikimedia\Rdbms\DBAccessObjectUtils;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\IReadableDatabase;
@@ -27,20 +28,22 @@ use Wikimedia\Rdbms\IReadableDatabase;
 class CentralAuthIdLookup extends CentralIdLookup {
 
 	private Config $config;
-	private CentralAuthDatabaseManager $databaseManager;
+	private CentralAuthConnectionProvider $caConnectionProvider;
 	private CentralAuthUserCache $userCache;
+	private MapCacheLRU $idCache;
 
 	/** @var array<string,bool> Names that cause a NormalizedException */
 	private $badNameCache = [];
 
 	public function __construct(
 		Config $config,
-		CentralAuthDatabaseManager $databaseManager,
+		CentralAuthConnectionProvider $caConnectionProvider,
 		CentralAuthUserCache $userCache
 	) {
 		$this->config = $config;
-		$this->databaseManager = $databaseManager;
+		$this->caConnectionProvider = $caConnectionProvider;
 		$this->userCache = $userCache;
+		$this->idCache = new MapCacheLRU( 100 );
 	}
 
 	/** @inheritDoc */
@@ -53,22 +56,53 @@ class CentralAuthIdLookup extends CentralIdLookup {
 
 		$audience = $this->checkAudience( $audience );
 		$fromPrimaryDb = $this->shouldUsePrimary( $flags );
+
+		$idsToLoad = [];
+		foreach ( $idToName as $id => $_ ) {
+			$intId = (int)$id;
+			if ( $this->idCache->has( $intId ) ) {
+				[ $cachedUser, $cachedFromPrimary ] = $this->idCache->get( $intId );
+				if ( !$fromPrimaryDb || $cachedFromPrimary ) {
+					if ( $cachedUser instanceof CentralAuthUser ) {
+						if ( $this->canView( $audience, $cachedUser->getHiddenLevelInt() ) ) {
+							$idToName[$id] = $cachedUser->getName();
+						} else {
+							$idToName[$id] = '';
+						}
+					}
+					continue;
+				}
+			}
+			$idsToLoad[] = $intId;
+		}
+
+		if ( !$idsToLoad ) {
+			return $idToName;
+		}
+
 		$db = $this->getCentralDB( $flags );
 
 		$res = $db->newSelectQueryBuilder()
 			->queryInfo( CentralAuthUser::selectQueryInfo() )
-			->where( [ 'gu_id' => array_map( 'intval', array_keys( $idToName ) ) ] )
+			->where( [ 'gu_id' => $idsToLoad ] )
 			->caller( __METHOD__ )
 			->fetchResultSet();
+		$loadedIds = [];
 		foreach ( $res as $row ) {
 			$centralUser = CentralAuthUser::newFromRow( $row, [], $fromPrimaryDb );
-			if ( $centralUser->getHiddenLevelInt() === CentralAuthUser::HIDDEN_LEVEL_NONE
-				|| $audience === null || $audience->isAllowed( 'centralauth-suppress' )
-			) {
+			$this->userCache->set( $centralUser );
+			$this->idCache->set( $centralUser->getId(), [ $centralUser, $centralUser->isFromPrimary() ] );
+			if ( $this->canView( $audience, $centralUser->getHiddenLevelInt() ) ) {
 				$idToName[$centralUser->getId()] = $centralUser->getName();
 			} else {
 				$idToName[$centralUser->getId()] = '';
 			}
+			$loadedIds[] = $centralUser->getId();
+		}
+
+		$missingIds = array_diff( $idsToLoad, $loadedIds );
+		foreach ( $missingIds as $id ) {
+			$this->idCache->set( $id, [ null, $fromPrimaryDb ] );
 		}
 
 		return $idToName;
@@ -194,6 +228,9 @@ class CentralAuthIdLookup extends CentralIdLookup {
 				} else {
 					$filterPass = true;
 				}
+				if ( $centralUser->getId() ) {
+					$this->idCache->set( $centralUser->getId(), [ $centralUser, $centralUser->isFromPrimary() ] );
+				}
 				if ( $filterPass && $this->canView( $audience, $centralUser->getHiddenLevelInt() ) ) {
 					if ( $centralUser->getId() ) {
 						$nameToId[$name] = $centralUser->getId();
@@ -220,6 +257,9 @@ class CentralAuthIdLookup extends CentralIdLookup {
 		foreach ( $res as $row ) {
 			$centralUser = CentralAuthUser::newFromRow( $row, [], $fromPrimaryDb );
 			$this->userCache->set( $centralUser );
+			if ( $centralUser->getId() ) {
+				$this->idCache->set( $centralUser->getId(), [ $centralUser, $fromPrimaryDb ] );
+			}
 			if ( $filter === self::FILTER_ATTACHED ) {
 				$filterPass = $centralUser->isAttached();
 			} elseif ( $filter === self::FILTER_OWNED ) {
@@ -333,13 +373,13 @@ class CentralAuthIdLookup extends CentralIdLookup {
 
 	private function shouldUsePrimary( int $flags ): bool {
 		return DBAccessObjectUtils::hasFlags( $flags, IDBAccessObject::READ_LATEST )
-			|| $this->databaseManager->centralLBHasRecentPrimaryChanges();
+			|| $this->caConnectionProvider->centralLBHasRecentPrimaryChanges();
 	}
 
 	private function getCentralDB( int $flags ): IReadableDatabase {
 		return $this->shouldUsePrimary( $flags )
-			? $this->databaseManager->getCentralPrimaryDB()
-			: $this->databaseManager->getCentralReplicaDB();
+			? $this->caConnectionProvider->getPrimaryDatabase()
+			: $this->caConnectionProvider->getReplicaDatabase();
 	}
 
 	/**

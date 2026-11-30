@@ -51,6 +51,8 @@
 	"securepoll-not-in-group": "Promiňte, ale tohoto hlasování se mohou účastnit pouze uživatelé v následujících skupinách: $1",
 	"securepoll-not-in-list": "Promiňte, ale nejste v předpřipraveném seznamu uživatelů oprávněných zúčasnit se tohoto hlasování.",
 	"securepoll-in-exclude-list": "Je nám líto, ale v těchto volbách nemáte právo hlasovat.",
+	"securepoll-too-few-edits-before-date": "Promiňte, ale tohoto hlasování se nemůžete zúčastnit, protože máte méně než $1 {{PLURAL:$1|editaci|editace|editací}} před $2",
+	"securepoll-too-few-edits-between-dates": "Promiňte, ale tohoto hlasování se nemůžete zúčastnit, protože máte méně než $1 {{PLURAL:$1|editaci|editace|editací}} mezi $2 a $3",
 	"securepoll-list-title": "Seznam hlasů – $1",
 	"securepoll-list-private": "Promiňte, zobrazení seznamu hlasujících v těchto volbách je omezeno na správce hlasování.",
 	"securepoll-header-timestamp": "Čas",

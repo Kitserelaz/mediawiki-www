@@ -8,6 +8,7 @@ use GrowthExperiments\NewcomerTasks\Task\TaskSetFilters;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\StaticTaskSuggester;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskType;
 use GrowthExperiments\NewcomerTasks\Topic\Topic;
+use MediaWiki\Json\JsonCodec;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiUnitTestCase;
@@ -20,7 +21,7 @@ class StaticTaskSuggesterTest extends MediaWikiUnitTestCase {
 	/**
 	 * @dataProvider provideSuggest
 	 */
-	public function testSuggest(
+	public function testSuggestAndFilter(
 		$taskSetFilters, $limit, $offset,
 		$expectedTitles, $expectedTotalCount, $expectedOffset
 	) {
@@ -63,6 +64,16 @@ class StaticTaskSuggesterTest extends MediaWikiUnitTestCase {
 		$this->assertTaskSetEqualsTitles( $expectedTitles, $taskSet );
 		$this->assertSame( $expectedTotalCount, $taskSet->getTotalCount() );
 		$this->assertSame( $expectedOffset, $taskSet->getOffset() );
+
+		$filtered = $suggester->filter( $user, $taskSet );
+		$this->assertSame( $expectedTotalCount, $filtered->getTotalCount() );
+		$this->assertSame( $expectedOffset, $filtered->getOffset() );
+
+		$jsonCodec = new JsonCodec();
+		$taskSetSerDer = $jsonCodec->deserialize( $jsonCodec->serialize( $taskSet ), TaskSet::class );
+		$filtered = $suggester->filter( $user, $taskSetSerDer );
+		$this->assertSame( $expectedTotalCount, $filtered->getTotalCount() );
+		$this->assertSame( $expectedOffset, $filtered->getOffset() );
 	}
 
 	public static function provideSuggest() {
@@ -158,6 +169,24 @@ class StaticTaskSuggesterTest extends MediaWikiUnitTestCase {
 				'expectedOffset' => 1,
 			],
 		];
+	}
+
+	public function testFilterMatchesNewTaskForSamePage() {
+		$user = new UserIdentityValue( 1, 'Foo' );
+		$copyedit = new TaskType( 'copyedit', TaskType::DIFFICULTY_EASY );
+		$link = new TaskType( 'link', TaskType::DIFFICULTY_EASY );
+		$suggester = new StaticTaskSuggester( [
+			new Task( $copyedit, new TitleValue( NS_MAIN, 'Copyedit 1' ) ),
+		] );
+
+		$filtered = $suggester->filter( $user, new TaskSet( [
+			new Task( $copyedit, new TitleValue( NS_MAIN, 'Copyedit_1' ) ),
+			new Task( $link, new TitleValue( NS_MAIN, 'Copyedit_1' ) ),
+			new Task( $copyedit, new TitleValue( NS_MAIN, 'Copyedit_2' ) ),
+		], 3, 0, new TaskSetFilters() ) );
+
+		$this->assertTaskSetEqualsTitles( [ 'Copyedit 1' ], $filtered );
+		$this->assertSame( 'copyedit', $filtered[0]->getTaskType()->getId() );
 	}
 
 	/**

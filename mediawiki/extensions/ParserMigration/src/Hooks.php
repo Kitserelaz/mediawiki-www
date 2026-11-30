@@ -7,10 +7,8 @@ use MediaWiki\ChangeTags\Hook\ChangeTagsListActiveHook;
 use MediaWiki\ChangeTags\Hook\ListDefinedTagsHook;
 use MediaWiki\Config\Config;
 use MediaWiki\Html\Html;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\Article;
 use MediaWiki\Page\Hook\ArticleParserOptionsHook;
-use MediaWiki\Page\PageIdentity;
 use MediaWiki\Parser\Hook\ParserOutputPostCacheTransformHook;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
@@ -19,7 +17,6 @@ use MediaWiki\ResourceLoader\Hook\ResourceLoaderGetConfigVarsHook;
 use MediaWiki\Skin\Hook\SidebarBeforeOutputHook;
 use MediaWiki\Skin\Skin;
 use MediaWiki\Title\Title;
-use MediaWiki\Title\TitleValue;
 use MediaWiki\User\Options\UserOptionsManager;
 use MediaWiki\User\User;
 use MediaWiki\WikiMap\WikiMap;
@@ -82,9 +79,9 @@ class Hooks implements
 		// T348257: Allow individual user to opt in to Parsoid read views as a
 		// user option in the ParserMigration section.
 		$context = $article->getContext();
-		if ( $this->oracle->shouldUseParsoid( $context->getUser(), $context->getRequest(), $article->getTitle() ) ) {
-			$popts->setUseParsoid();
-		}
+		$popts->setUseParsoid(
+			$this->oracle->shouldUseParsoid( $context->getUser(), $context->getRequest(), $article->getTitle() )
+		);
 		return true;
 	}
 
@@ -237,6 +234,7 @@ class Hooks implements
 			// title is handled by getLocalURL, no need to pass it twice from a index.php?title= url
 			unset( $queryParams[ 'title' ] );
 			$sidebar[ 'TOOLBOX' ][ 'parsermigration-switch' ] = [
+				'id' => $usingParsoid ? 'parsermigration-switch-to-legacy' : 'parsermigration-switch-to-parsoid',
 				'href' => $title->getLocalURL( $queryParams ),
 				'text' => $skin->msg(
 					$usingParsoid ?
@@ -259,9 +257,7 @@ class Hooks implements
 					)->text(),
 				], $skin->msg(
 						'parsermigration-report-bug-toolbox-label'
-				)->parse() . '&nbsp;' . Html::rawElement( 'span', [
-					'class' => "parsermigration-report-bug-icon",
-				] ) ),
+				)->parse() ),
 				'id' => 'parsermigration-report-bug',
 				// These properties are for the mobile skins
 				'text' => $skin->msg( 'parsermigration-report-bug-toolbox-label' ),
@@ -316,55 +312,6 @@ class Hooks implements
 		return $this->onListDefinedTags( $allowedTags );
 	}
 
-	/**
-	 * Suppress captcha when posting to the "Report Visual Bug" feedback
-	 * page.
-	 * @param string $action Action user is performing, one of sendmail,
-	 *  createaccount, badlogin, edit, create, addurl.
-	 * @param PageIdentity|null $page
-	 * @param bool &$result
-	 * @return bool|void True or no return value to continue or false to abort
-	 */
-	public static function onConfirmEditTriggersCaptcha(
-		string $action,
-		?PageIdentity $page,
-		bool &$result
-	) {
-		// If we don't have a target page, bail.
-		if ( $page === null ) {
-			return true;
-		}
-		// We're only going to intervene if this is an edit or create
-		// ('create' since this could be the first report posted)
-		// 'addurl' because our subject lines link to the page which is
-		// the subject of the report.
-		if ( !( $action === 'edit' || $action === 'create' || $action === 'addurl' ) ) {
-			return true;
-		}
-		$services = MediaWikiServices::getInstance();
-		$mainConfig = $services->getMainConfig();
-		// If the Report Visual Bug tool is not enabled, bail.
-		if ( !$mainConfig->get( 'ParserMigrationEnableReportVisualBug' ) ) {
-			return true;
-		}
-		$apiUrl = $mainConfig->get( 'ParserMigrationFeedbackAPIURL' );
-		// If a foreign API URL is set, we can't do anything to help.
-		if ( $apiUrl ) {
-			return true;
-		}
-		$title = $mainConfig->get( 'ParserMigrationFeedbackTitle' ) ?:
-			wfMessage( 'parsermigration-reportbug-feedback-title' )->plain();
-		$titleValue = $services->getTitleParser()->parseTitle( $title );
-		// If the page doesn't match our feedback page, do nothing.
-		// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
-		if ( !$titleValue->isSameLinkAs( TitleValue::castPageToLinkTarget( $page ) ) ) {
-			return true;
-		}
-		// Ok, this is our page!  Suppress the captcha.
-		$result = false;
-		return false;
-	}
-
 	private function getFeedbackTitleUrl(): string {
 		$apiURL = $this->mainConfig->get( 'ParserMigrationFeedbackAPIURL' );
 		$url = $this->mainConfig->get( 'ParserMigrationFeedbackTitleURL' );
@@ -393,8 +340,8 @@ class Hooks implements
 	 *
 	 * @param array &$surveys
 	 */
-	public static function onQuickSurveysEnabled( &$surveys ) {
-		$enabled = MediaWikiServices::getInstance()->getMainConfig()->get( 'ParserMigrationEnableQuickSurvey' );
+	public function onQuickSurveysEnabled( &$surveys ) {
+		$enabled = $this->mainConfig->get( 'ParserMigrationEnableQuickSurvey' );
 		$surveys[] = [
 			"name" => "parsoid-migration-survey-2026",
 			"type" => "internal",

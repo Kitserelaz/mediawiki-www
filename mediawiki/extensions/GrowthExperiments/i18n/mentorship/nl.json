@@ -12,7 +12,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "Gebruiker staat niet onder begeleiding",
-	"growthexperiments-exception-no-mentored-text": "De gebruiker heeft geen mentor en kan dus geen vragen stellen aan de eigen mentor",
+	"growthexperiments-exception-no-mentored-text": "De {{GENDER:$1|gebruiker|gebruikster}} heeft geen mentor en kan dus geen vragen stellen aan {{GENDER:$1|zijn|haar|de eigen}} mentor",
 	"growthexperiments-mentor-dashboard-title": "Mentordashboard",
 	"growthexperiments-mentor-dashboard-pt-link": "Mentordashboard",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Om het mentordashboard in te schakelen, moet {{GENDER:|u}} eerst [[$1|inschrijven als mentor]].",
@@ -178,11 +178,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Opslaan",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Annuleren",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Uw instellingen voor gepersonaliseerde complimenten zijn opgeslagen.",
-	"growthexperiments-mentor-list-missing-key": "Sleutel <code>$1</code> ontbreekt",
-	"growthexperiments-mentor-list-datatype-mismatch": "<code>$1</code> zou <code>$2</code> moeten zijn, maar is <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "<code>$1</code> moet een juiste en omzetbare tijdsaanduiding zijn, gebruikers-ID: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "Mentordefinitie bevat een onverwachte sleutel <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "<code>$1</code> moet één van de volgende zijn: <code>$2</code>, maar is <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "Mentor $1 is al toegevoegd aan de mentorlijst",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "Mentor $1 staat niet in de mentorlijst",
 	"growthexperiments-mentor-writer-error-anonymous-user": "Mentor $1 is geen geregistreerde gebruiker",
@@ -248,5 +244,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Alleen gebruikers met tenminste $1 bewerking{{PLURAL:$1||en}} en $2 dag{{PLURAL:$2||en}} van aanwezigheid kunnen zich inschrijven als mentor.",
 	"tag-mentor_list_change": "Wijziging van de mentorlijst",
 	"tag-mentor_list_change-description": "Label toegepast op bewerkingen die zijn aangebracht in de gestructureerde mentorlijst via GrowthExperiments",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Mentorschap is momenteel uitgeschakeld. Moderators kunnen Mentorschap inschakelen via [[$1]]."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Mentorschap is momenteel uitgeschakeld. Moderators kunnen Mentorschap inschakelen via [[$1]].",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Mentor $1 wordt als afwezig ingesteld; inactief gedurende $2 dagen",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Mentor $1 wordt verwijderd; inactief gedurende $2 dagen"
 }

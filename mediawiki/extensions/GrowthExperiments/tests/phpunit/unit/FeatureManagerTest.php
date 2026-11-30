@@ -5,124 +5,401 @@ declare( strict_types = 1 );
 namespace GrowthExperiments\Tests\Unit;
 
 use GrowthExperiments\FeatureManager;
+use GrowthExperiments\HomepageHooks;
 use GrowthExperiments\IExperimentManager;
-use GrowthExperiments\StaticExperimentManager;
 use MediaWiki\Config\HashConfig;
-use MediaWiki\Config\ServiceOptions;
-use MediaWiki\Minerva\Skins\SkinMinerva;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentCoordinatorInterface;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentInterface;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentManagerInterface;
 use MediaWiki\Registration\ExtensionRegistry;
-use MediaWiki\Skin\Skin;
-use MediaWiki\User\User;
+use MediaWiki\User\Options\UserOptionsLookup;
+use MediaWiki\User\Registration\UserRegistrationLookup;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiUnitTestCase;
+use Psr\Log\LoggerInterface;
 
 /**
  * @covers \GrowthExperiments\FeatureManager
  */
 class FeatureManagerTest extends MediaWikiUnitTestCase {
-	public function testShouldShowReviseToneTasksForUser() {
-		$sut = $this->getFeatureManager( [ 'defaultVariant' => [
-			'growthexperiments-revise-tone' => 'treatment',
-		] ] );
-		$user = new UserIdentityValue( 0, __CLASS__ );
-		$this->assertTrue( $sut->shouldShowReviseToneTasksForUser( $user ) );
-	}
 
-	public function testShouldNotShowReviseToneTasksForUser() {
-		$sut = $this->getFeatureManager( [ 'defaultVariant' => [
-			'growthexperiments-revise-tone' => 'control',
-		] ] );
-		$user = new UserIdentityValue( 0, __CLASS__ );
-		$this->assertFalse( $sut->shouldShowReviseToneTasksForUser( $user ) );
-	}
-
-	public static function provideCreateAccountV1Scenarios(): iterable {
-		yield 'anon, mobile, not treatment group' => [
-			'anon',
-			static fn () => SkinMinerva::class,
-			[
-				'defaultVariant' => [
-					IExperimentManager::ACCOUNT_CREATION_FORM_EXPERIMENT_V1 => null,
-				],
+	/**
+	 * @dataProvider provideIsLinkRecommendationsAvailable
+	 */
+	public function testIsLinkRecommendationsAvailable(
+		array $registeredExtensions,
+		bool $suggestedEditsEnabled,
+		bool $linkRecommendationsEnabled,
+		bool $expected
+	): void {
+		$featureManager = $this->getFeatureManager( [
+			'registeredExtensions' => $registeredExtensions,
+			'config' => [
+				'GEHomepageSuggestedEditsEnabled' => $suggestedEditsEnabled,
+				'GENewcomerTasksLinkRecommendationsEnabled' => $linkRecommendationsEnabled,
 			],
+		] );
+
+		$this->assertSame( $expected, $featureManager->isLinkRecommendationsAvailable() );
+	}
+
+	public static function provideIsLinkRecommendationsAvailable(): iterable {
+		$allExtensionsLoaded = [ 'WikimediaMessages', 'VisualEditor', 'CirrusSearch' ];
+
+		yield 'All dependencies satisfied, link recommendations should be available' => [
+			$allExtensionsLoaded,
+			true,
+			true,
+			true,
+		];
+		yield 'WikimediaMessages not loaded, link recommendations should not be available' => [
+			[ 'VisualEditor', 'CirrusSearch' ],
+			true,
+			true,
 			false,
 		];
+		yield 'VisualEditor not loaded, link recommendations should not be available' => [
+			[ 'WikimediaMessages', 'CirrusSearch' ],
+			true,
+			true,
+			false,
+		];
+		yield 'CirrusSearch not loaded, link recommendations should not be available' => [
+			[ 'WikimediaMessages', 'VisualEditor' ],
+			true,
+			true,
+			false,
+		];
+		yield 'GEHomepageSuggestedEditsEnabled is false, link recommendations should not be available' => [
+			$allExtensionsLoaded,
+			false,
+			true,
+			false,
+		];
+		yield 'GENewcomerTasksLinkRecommendationsEnabled is false, link recommendations should not be available' => [
+			$allExtensionsLoaded,
+			true,
+			false,
+			false,
+		];
+	}
 
-		yield 'anon, mobile, in treatment group' => [
-			'anon',
-			static fn () => SkinMinerva::class,
-			[
-				'defaultVariant' => [
-					IExperimentManager::ACCOUNT_CREATION_FORM_EXPERIMENT_V1 => IExperimentManager::VARIANT_TREATMENT,
-				],
-			],
+	public static function provideAreImageRecommendationDependenciesSatisfied(): iterable {
+		$allExtensionsLoaded = [ 'WikimediaMessages', 'VisualEditor', 'CirrusSearch' ];
+
+		yield 'all dependencies satisfied' => [
+			$allExtensionsLoaded,
+			true,
 			true,
 		];
 
-		yield 'not anon, mobile, in treatment group' => [
-			'logged-in',
-			static fn () => SkinMinerva::class,
-			[
-				'defaultVariant' => [
-					IExperimentManager::ACCOUNT_CREATION_FORM_EXPERIMENT_V1 => IExperimentManager::VARIANT_TREATMENT,
-				],
-			],
+		yield 'WikimediaMessages not loaded' => [
+			[ 'VisualEditor', 'CirrusSearch' ],
+			true,
 			false,
 		];
 
-		yield 'anon, not mobile, in treatment group' => [
-			'anon',
-			static fn () => Skin::class,
-			[
-				'defaultVariant' => [
-					IExperimentManager::ACCOUNT_CREATION_FORM_EXPERIMENT_V1 => IExperimentManager::VARIANT_TREATMENT,
-				],
-			],
+		yield 'VisualEditor not loaded' => [
+			[ 'WikimediaMessages', 'CirrusSearch' ],
+			true,
 			false,
 		];
 
-		yield 'anon, mobile, in treatment group, not enwiki' => [
-			'anon',
-			static fn () => SkinMinerva::class,
-			[
-				'defaultVariant' => [
-					IExperimentManager::ACCOUNT_CREATION_FORM_EXPERIMENT_V1 => IExperimentManager::VARIANT_TREATMENT,
-				],
-				'config' => [
-					'DBname' => 'dewiki',
-				],
-			],
+		yield 'CirrusSearch not loaded' => [
+			[ 'WikimediaMessages', 'VisualEditor' ],
+			true,
+			false,
+		];
+
+		yield 'GEHomepageSuggestedEditsEnabled disabled' => [
+			$allExtensionsLoaded,
+			false,
 			false,
 		];
 	}
 
 	/**
-	 * @dataProvider provideCreateAccountV1Scenarios
+	 * @dataProvider provideAreImageRecommendationDependenciesSatisfied
 	 */
-	public function testShouldShowCreateAccountV1(
-		string $userType,
-		\Closure $getSkinClass,
-		array $overrides,
-		bool $expectedResult
+	public function testAreImageRecommendationDependenciesSatisfied(
+		array $registeredExtensions,
+		bool $suggestedEditsEnabled,
+		bool $expected
 	): void {
-		if ( !class_exists( SkinMinerva::class ) ) {
-			$this->markTestSKipped( 'Minerva is not available' );
+		$sut = $this->getFeatureManager( [
+			'registeredExtensions' => $registeredExtensions,
+			'config' => [ 'GEHomepageSuggestedEditsEnabled' => $suggestedEditsEnabled ],
+		] );
+		$this->assertSame( $expected, $sut->areImageRecommendationDependenciesSatisfied() );
+	}
+
+	public static function provideIsGEHomeEnabled(): iterable {
+		yield 'enabled' => [ true, true ];
+		yield 'disabled' => [ false, false ];
+	}
+
+	/**
+	 * @dataProvider provideIsGEHomeEnabled
+	 */
+	public function testIsGEHomeEnabled( bool $configValue, bool $expected ): void {
+		$featureManager = $this->getFeatureManager( [
+			'config' => [ 'GEHomeEnabled' => $configValue ],
+		] );
+		$this->assertSame( $expected, $featureManager->isGEHomeEnabled() );
+	}
+
+	public static function provideIsHomeAvailable(): iterable {
+		yield 'flag on, PersonalDashboard loaded' => [ true, true, true ];
+		yield 'flag on, PersonalDashboard not loaded' => [ true, false, false ];
+		yield 'flag off, PersonalDashboard loaded' => [ false, true, false ];
+		yield 'flag off, PersonalDashboard not loaded' => [ false, false, false ];
+	}
+
+	/**
+	 * @dataProvider provideIsHomeAvailable
+	 */
+	public function testIsHomeAvailable(
+		bool $homeEnabled, bool $dashboardLoaded, bool $expected
+	): void {
+		$featureManager = $this->getFeatureManager( [
+			'registeredExtensions' => $dashboardLoaded ? [ 'PersonalDashboard' ] : [],
+			'config' => [ 'GEHomeEnabled' => $homeEnabled ],
+		] );
+		$this->assertSame( $expected, $featureManager->isHomeAvailable() );
+	}
+
+	public static function provideIsHomeEnabledForUser(): iterable {
+		yield 'available, preference on' => [ true, true, true, true ];
+		yield 'available, preference off' => [ true, true, false, false ];
+		yield 'flag off, preference on' => [ false, true, true, false ];
+		yield 'PersonalDashboard not loaded, preference on' => [ true, false, true, false ];
+	}
+
+	/**
+	 * @dataProvider provideIsHomeEnabledForUser
+	 */
+	public function testIsHomeEnabledForUser(
+		bool $homeEnabled, bool $dashboardLoaded, bool $preferenceEnabled, bool $expected
+	): void {
+		$featureManager = $this->getFeatureManager( [
+			'registeredExtensions' => $dashboardLoaded ? [ 'PersonalDashboard' ] : [],
+			'config' => [ 'GEHomeEnabled' => $homeEnabled ],
+			'userOptions' => [ HomepageHooks::HOMEPAGE_PREF_ENABLE => $preferenceEnabled ],
+		] );
+		$this->assertSame(
+			$expected,
+			$featureManager->isHomeEnabledForUser( new UserIdentityValue( 1, 'Alice' ) )
+		);
+	}
+
+	public static function provideAreLinkRecommendationsEnabled(): iterable {
+		yield 'enabled' => [ true, true ];
+		yield 'disabled' => [ false, false ];
+	}
+
+	/**
+	 * @dataProvider provideAreLinkRecommendationsEnabled
+	 */
+	public function testAreLinkRecommendationsEnabled( bool $configValue, bool $expected ): void {
+		$sut = $this->getFeatureManager( [
+			'config' => [ 'GENewcomerTasksLinkRecommendationsEnabled' => $configValue ],
+		] );
+		$this->assertSame( $expected, $sut->areLinkRecommendationsEnabled() );
+	}
+
+	public static function provideIsEarlyOnboardingExperimentTreatment(): iterable {
+		yield 'no experiment manager configured' => [
+			'experimentManager' => null,
+			'startDate' => '20260101000000',
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => '20260201000000',
+			'expected' => false,
+		];
+		yield 'no experiment start date configured' => [
+			'experimentManager' => 'mock',
+			'startDate' => null,
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => '20260201000000',
+			'expected' => false,
+		];
+		yield 'user not assigned to the treatment group' => [
+			'experimentManager' => 'mock',
+			'startDate' => '20260101000000',
+			'assignedGroup' => IExperimentManager::VARIANT_CONTROL,
+			'registrationDate' => '20260201000000',
+			'expected' => false,
+		];
+		yield 'user has no registration date' => [
+			'experimentManager' => 'mock',
+			'startDate' => '20260101000000',
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => null,
+			'expected' => false,
+		];
+		yield 'user registered before the experiment start date' => [
+			'experimentManager' => 'mock',
+			'startDate' => '20260101000000',
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => '20251231235959',
+			'expected' => false,
+		];
+		yield 'user registered exactly on the experiment start date' => [
+			'experimentManager' => 'mock',
+			'startDate' => '20260101000000',
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => '20260101000000',
+			'expected' => false,
+		];
+		yield 'user registered after the experiment start date and is in the treatment group' => [
+			'experimentManager' => 'mock',
+			'startDate' => '20260101000000',
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => '20260101000001',
+			'expected' => true,
+		];
+		yield 'experiment start date configured as ISO 8601, user registered after it' => [
+			'experimentManager' => 'mock',
+			'startDate' => '2026-01-01T00:00:00Z',
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => '20260101000001',
+			'expected' => true,
+		];
+		yield 'experiment start date configured as ISO 8601, user registered before it' => [
+			'experimentManager' => 'mock',
+			'startDate' => '2026-01-01T00:00:00Z',
+			'assignedGroup' => IExperimentManager::VARIANT_TREATMENT,
+			'registrationDate' => '20251231235959',
+			'expected' => false,
+		];
+	}
+
+	/**
+	 * @dataProvider provideIsEarlyOnboardingExperimentTreatment
+	 */
+	public function testIsEarlyOnboardingExperimentTreatment(
+		?string $experimentManager,
+		?string $startDate,
+		string $assignedGroup,
+		?string $registrationDate,
+		bool $expected
+	): void {
+		$this->skipIfTestKitchenIsMissing();
+
+		$user = new UserIdentityValue( 1, 'TestUser' );
+
+		$experimentManagerMock = null;
+		if ( $experimentManager !== null ) {
+			$experimentMock = $this->createMock( ExperimentInterface::class );
+			$experimentMock->method( 'isAssignedGroup' )
+				->with( IExperimentManager::VARIANT_TREATMENT )
+				->willReturn( $assignedGroup === IExperimentManager::VARIANT_TREATMENT );
+
+			$experimentManagerMock = $this->createMock( ExperimentManagerInterface::class );
+			$experimentManagerMock->method( 'getExperiment' )
+				->with( IExperimentManager::DE_1_3_1_SPECIALHOMEPAGE_ONBOARDING_AB_TEST )
+				->willReturn( $experimentMock );
 		}
 
-		if ( $userType === 'logged-in' ) {
-			$user = $this->createMock( User::class );
-			$user->method( 'isAnon' )->willReturn( false );
-		} else {
-			$user = $this->createMock( User::class );
-			$user->method( 'isAnon' )->willReturn( true );
+		$userRegistrationLookupMock = $this->createMock( UserRegistrationLookup::class );
+		$userRegistrationLookupMock->method( 'getFirstRegistration' )
+			->with( $user )
+			->willReturn( $registrationDate );
+
+		$featureManager = $this->getFeatureManager( [
+			'config' => [ 'GEAccountSetupExperimentStartRegistrationDate' => $startDate ],
+			'userRegistrationLookup' => $userRegistrationLookupMock,
+			'experimentManager' => $experimentManagerMock,
+		] );
+
+		$this->assertSame( $expected, $featureManager->isEarlyOnboardingExperimentTreatment( $user ) );
+	}
+
+	/**
+	 * The SDK starts before the account exists. For a user created in this request,
+	 * the coordinator must update its user identifier before the group is read.
+	 */
+	public function testIsEarlyOnboardingExperimentTreatmentUpdatesTheExperimentUserForANewAccount(): void {
+		$this->skipIfTestKitchenIsMissing();
+		$user = new UserIdentityValue( 1, 'TestUser' );
+		$experimentCoordinator = $this->createMock( ExperimentCoordinatorInterface::class );
+		$experimentCoordinator->expects( $this->once() )
+			->method( 'updateUser' )
+			->with( $user );
+
+		$featureManager = $this->getFeatureManagerForTreatment( $user, $experimentCoordinator );
+
+		$this->assertTrue( $featureManager->isEarlyOnboardingExperimentTreatment( $user, true ) );
+	}
+
+	public function testIsEarlyOnboardingExperimentControlUpdatesTheExperimentUserForANewAccount(): void {
+		$this->skipIfTestKitchenIsMissing();
+		$user = new UserIdentityValue( 1, 'TestUser' );
+		$experimentCoordinator = $this->createMock( ExperimentCoordinatorInterface::class );
+		$experimentCoordinator->expects( $this->once() )
+			->method( 'updateUser' )
+			->with( $user );
+
+		$featureManager = $this->getFeatureManagerForTreatment( $user, $experimentCoordinator );
+
+		$this->assertTrue( $featureManager->isEarlyOnboardingExperimentControl( $user, true ) );
+	}
+
+	public function testIsEarlyOnboardingExperimentTreatmentKeepsTheExperimentUserForAnOlderAccount(): void {
+		$this->skipIfTestKitchenIsMissing();
+		$user = new UserIdentityValue( 1, 'TestUser' );
+		$experimentCoordinator = $this->createNoOpMock( ExperimentCoordinatorInterface::class );
+
+		$featureManager = $this->getFeatureManagerForTreatment( $user, $experimentCoordinator );
+
+		$this->assertTrue( $featureManager->isEarlyOnboardingExperimentTreatment( $user ) );
+	}
+
+	/**
+	 * ServiceWiring gives the coordinator together with the manager. If it is absent,
+	 * the group is still read, but from the identifier of the anonymous user.
+	 */
+	public function testIsEarlyOnboardingExperimentTreatmentLogsAMissingExperimentCoordinator(): void {
+		$this->skipIfTestKitchenIsMissing();
+		$user = new UserIdentityValue( 1, 'TestUser' );
+		$logger = $this->createMock( LoggerInterface::class );
+		$logger->expects( $this->once() )->method( 'error' );
+
+		$featureManager = $this->getFeatureManagerForTreatment( $user, null, $logger );
+
+		$this->assertTrue( $featureManager->isEarlyOnboardingExperimentTreatment( $user, true ) );
+	}
+
+	private function skipIfTestKitchenIsMissing(): void {
+		if ( !interface_exists( ExperimentInterface::class ) ) {
+			$this->markTestSkipped( 'TestKitchen extension is not installed.' );
 		}
+	}
 
-		/** @var Skin $skin */
-		$skin = $this->createMock( $getSkinClass() );
+	/**
+	 * Provide a FeatureManager which reports $user as assigned to any early onboarding group.
+	 */
+	private function getFeatureManagerForTreatment(
+		UserIdentityValue $user,
+		?ExperimentCoordinatorInterface $experimentCoordinator,
+		?LoggerInterface $logger = null
+	): FeatureManager {
+		$experimentMock = $this->createMock( ExperimentInterface::class );
+		$experimentMock->method( 'isAssignedGroup' )->willReturn( true );
+		$experimentManagerMock = $this->createMock( ExperimentManagerInterface::class );
+		$experimentManagerMock->method( 'getExperiment' )->willReturn( $experimentMock );
 
-		$sut = $this->getFeatureManager( $overrides );
-		$actualResult = $sut->shouldShowCreateAccountV1( $user, $skin );
-		$this->assertSame( $expectedResult, $actualResult );
+		$userRegistrationLookupMock = $this->createMock( UserRegistrationLookup::class );
+		$userRegistrationLookupMock->method( 'getFirstRegistration' )
+			->with( $user )
+			->willReturn( '20260101000001' );
+
+		return $this->getFeatureManager( [
+			'config' => [ 'GEAccountSetupExperimentStartRegistrationDate' => '20260101000000' ],
+			'userRegistrationLookup' => $userRegistrationLookupMock,
+			'experimentManager' => $experimentManagerMock,
+			'experimentCoordinator' => $experimentCoordinator,
+			'logger' => $logger,
+		] );
 	}
 
 	/**
@@ -143,14 +420,25 @@ class FeatureManagerTest extends MediaWikiUnitTestCase {
 			} );
 
 		$config = new HashConfig( array_merge( [
-			'GEReviseToneSuggestedEditEnabled' => true,
 			'GEHomepageSuggestedEditsEnabled' => true,
-			'DBname' => 'enwiki',
 		], $overrides['config'] ?? [] ) );
-		$sut = new FeatureManager( $extensionRegistryMock, $config );
-		$sut->setExperimentManager( new StaticExperimentManager( new ServiceOptions( [ 'GEHomepageDefaultVariant' ], [
-			'GEHomepageDefaultVariant' => $overrides['defaultVariant'] ?? 'control',
-		] ) ) );
-		return $sut;
+		$userRegistrationLookupMock = $overrides['userRegistrationLookup']
+			?? $this->createMock( UserRegistrationLookup::class );
+		$userOptions = $overrides['userOptions'] ?? [];
+		$userOptionsLookupMock = $this->createMock( UserOptionsLookup::class );
+		$userOptionsLookupMock
+			->method( 'getBoolOption' )
+			->willReturnCallback( static function ( $user, string $option ) use ( $userOptions ): bool {
+				return (bool)( $userOptions[$option] ?? false );
+			} );
+		return new FeatureManager(
+			$extensionRegistryMock,
+			$config,
+			$userRegistrationLookupMock,
+			$userOptionsLookupMock,
+			$overrides['logger'] ?? $this->createNoOpMock( LoggerInterface::class ),
+			$overrides['experimentManager'] ?? null,
+			$overrides['experimentCoordinator'] ?? null,
+		);
 	}
 }

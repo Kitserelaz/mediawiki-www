@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"COMISSIONTOPOC",
 			"Cedric31",
-			"Quentí",
-			"COMISSIONTOPOC"
+			"Quentí"
 		]
 	},
 	"mwoauth-desc": "Autoriza l’utilizacion de OAuth 1.0a per l’autentificacion de l’API",
@@ -35,7 +35,6 @@
 	"mwoauth-consumer-accesstoken": "Geton d’accès :",
 	"mwoauth-consumer-reason": "Motiu :",
 	"mwoauth-consumer-email-unconfirmed": "Vòstra adreça de corrièr electronic del compte es pas encara estada confirmada.",
-	"mwoauth-consumer-email-mismatched": "L’adreça de corrièr electronic provesida deu correspondre a la de vòstre compte.",
 	"mwoauth-consumer-alreadyexists": "Un consomator amb aquesta combinason de nom/version/editor existís ja",
 	"mwoauth-consumer-alreadyexistsversion": "Un consomator amb aquesta combinason de nom/editor existís ja amb una version egala o superiora (\"$1\")",
 	"mwoauth-consumer-not-accepted": "Impossible de metre a jorn las informacions per una demanda de consomator en cors",
@@ -64,6 +63,7 @@
 	"mwoauthconsumerregistration-user": "Editor",
 	"mwoauthconsumerregistration-description": "Descripcion",
 	"mwoauthconsumerregistration-email": "Corrièr electronic de contacte",
+	"mwoauthconsumerregistration-wiki": "Projècte aplicable :",
 	"mwoauthconsumerregistration-consumerkey": "Clau del consomator",
 	"mwoauthconsumerregistration-stage": "Estat",
 	"mwoauthconsumerregistration-lastchange": "Darrièr cambiament",
@@ -103,7 +103,6 @@
 	"mwoauthmanagemygrants-description": "Descripcion",
 	"mwoauthmanagemygrants-wikiallowed": "Autorizat sul projècte :",
 	"mwoauthmanagemygrants-grantaccept": "Acordat",
-	"mwoauthmanagemygrants-revoke-text": "Utilizar lo formulari çaijós per revocar lo dreit, per una aplicacion, d’agir en vòstre nom.",
 	"mwoauthmanagemygrants-confirm-legend": "Gerir las aplicacions connectadas",
 	"mwoauth-error": "Error de connexion de l’aplicacion",
 	"mwoauth-grants-nogrants": "L’aplicacion a pas demandat cap de dreit.",

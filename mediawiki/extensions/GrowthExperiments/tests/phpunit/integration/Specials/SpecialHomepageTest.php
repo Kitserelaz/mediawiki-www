@@ -2,25 +2,38 @@
 
 namespace GrowthExperiments\Tests\Integration;
 
+use GrowthExperiments\AccountSetup\AccountSetupHooks;
+use GrowthExperiments\FeatureManager;
 use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\HomepageHooks;
+use GrowthExperiments\HomepageModules\ReadingRecommendations;
 use GrowthExperiments\Mentorship\StaticMentorManager;
 use GrowthExperiments\Specials\SpecialHomepage;
+use HamcrestPHPUnitIntegration;
 use InvalidArgumentException;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Exception\ErrorPageError;
 use MediaWiki\Extension\CommunityConfiguration\CommunityConfigurationServices;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentInterface;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentManager;
 use MediaWiki\Http\MWHttpRequest;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Tests\Specials\SpecialPageTestBase;
+use MediaWiki\Title\Title;
 use MediaWiki\User\User;
+use PHPUnit\Framework\MockObject\Rule\InvocationOrder;
 
 /**
  * @group Database
  * @coversDefaultClass \GrowthExperiments\Specials\SpecialHomepage
  */
 class SpecialHomepageTest extends SpecialPageTestBase {
+	use HamcrestPHPUnitIntegration;
 
 	use \MockHttpTrait;
+
+	private ?ExperimentManager $experimentManager = null;
 
 	/**
 	 * @inheritDoc
@@ -43,7 +56,9 @@ class SpecialHomepageTest extends SpecialPageTestBase {
 			$communityConfigServices->getMediaWikiConfigRouter(),
 			$this->getServiceContainer()->getUserOptionsManager(),
 			$this->getServiceContainer()->getTitleFactory(),
-			$growthExperimentsServices->getReviseToneExperimentInteractionLogger(),
+			$growthExperimentsServices->getFeatureManager(),
+			$this->getServiceContainer()->getJobQueueGroup(),
+			$this->experimentManager,
 		);
 	}
 
@@ -70,6 +85,209 @@ class SpecialHomepageTest extends SpecialPageTestBase {
 	}
 
 	/**
+	 * @covers ::execute
+	 */
+	public function testReadingRecommendationsModuleRendersWhenInEarlyOnboardingTreatmentGroup() {
+		$user = $this->enableHomepageForTesting();
+
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( true );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+
+		$context = RequestContext::getMain();
+		$context->setAuthority( $user );
+		$context->setLanguage( 'qqx' );
+		$response = $this->executeSpecialPage( context: $context );
+		$this->assertStringContainsString(
+			'growthexperiments-homepage-module-reading-recommendations',
+			$response[0]
+		);
+		// The Vue mount div renders even when the recommendations list is
+		// empty, which it is here: no Featured category is configured.
+		$this->assertStringContainsString( 'reading-recommendations-vue-root', $response[0] );
+
+		$jsConfigVars = $context->getOutput()->getJsConfigVars();
+		$this->assertArrayHasKey( 'homepagemodules', $jsConfigVars );
+		$homepageModules = $jsConfigVars['homepagemodules'];
+		$this->assertArrayHasKey( ReadingRecommendations::MODULE_ID, $homepageModules );
+		$readingRecommendations = $homepageModules[ReadingRecommendations::MODULE_ID];
+		$this->assertSame( [], $readingRecommendations['recommendations'] );
+		$this->assertFalse( $readingRecommendations['hasInterests'] );
+	}
+
+	/**
+	 * AccountSetupHooks sends the exposure after the signup. The page must not send it again.
+	 *
+	 * @covers ::execute
+	 */
+	public function testDoesNotSendExposureWhenAccountSetupIsShown(): void {
+		$this->markTestSkippedIfExtensionNotLoaded( 'TestKitchen' );
+		$user = $this->enableHomepageForTesting();
+		$this->mockEarlyOnboardingTreatment();
+		$this->experimentManager = $this->newExperimentManagerExpectingExposures( $this->never() );
+
+		$response = $this->executeSpecialPage( '', null, null, $user );
+		$this->assertStringContainsString( 'growthexperiments-account_setup', $response[0] );
+	}
+
+	private function mockEarlyOnboardingTreatment(): void {
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( true );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+	}
+
+	private function newExperimentManagerExpectingExposures(
+		InvocationOrder $expectedExposures
+	): ExperimentManager {
+		$experiment = $this->createMock( ExperimentInterface::class );
+		$experiment->expects( $expectedExposures )->method( 'sendExposure' );
+		$experimentManager = $this->createMock( ExperimentManager::class );
+		$experimentManager->method( 'getExperiment' )->willReturn( $experiment );
+		return $experimentManager;
+	}
+
+	/**
+	 * @covers ::execute
+	 */
+	public function testReadingRecommendationsModuleHiddenWhenNotInEarlyOnboardingTreatmentGroup() {
+		$user = $this->enableHomepageForTesting();
+
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( false );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+
+		$response = $this->executeSpecialPage( '', null, null, $user );
+		$this->assertStringNotContainsString( 'reading-recommendations', $response[0] );
+	}
+
+	/**
+	 * @covers ::execute
+	 */
+	public function testReadingRecommendationsModuleIsLaterWhenUserSelectsEditingOnDesktop() {
+		$user = $this->enableHomepageForTesting();
+		$userOptionsManager = $this->getServiceContainer()->getUserOptionsManager();
+		$userOptionsManager->setOption( $user, AccountSetupHooks::ACCOUNT_SETUP_MOTIVATION_PROP, "editing" );
+		$userOptionsManager->saveOptions( $user );
+
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( true );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+
+		$response = $this->executeSpecialPage( '', null, null, $user );
+
+		$pageOutput = $response[0];
+		$this->assertThatHamcrest( 'Reading recommendations appears after editing module',
+			$pageOutput,
+			stringContainsInOrder( 'data-module-name="suggested-edits"', 'data-module-name="reading-recommendations"' )
+		);
+	}
+
+	/**
+	 * @covers ::execute
+	 */
+	public function testReadingRecommendationsModuleIsLaterWhenUserSelectsEditingOnMobile() {
+		$context = RequestContext::getMain();
+		$user = $this->enableHomepageForTesting();
+		$context->setAuthority( $user );
+		$context->setLanguage( 'qqx' );
+		$context->setTitle( Title::newFromText( 'Homepage' ) );
+		$skinFactory = MediaWikiServices::getInstance()->getSkinFactory();
+		$context->setSkin( $skinFactory->makeSkin( 'minerva' ) );
+
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( true );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+
+		$homepage = $this->newSpecialPage();
+
+		$userOptionsManager = $this->getServiceContainer()->getUserOptionsManager();
+		$userOptionsManager->setOption( $user, AccountSetupHooks::ACCOUNT_SETUP_MOTIVATION_PROP, "editing" );
+		$userOptionsManager->saveOptions( $user );
+
+		$response = $this->executeSpecialPage( '', null, null, $user );
+
+		$pageOutput = $response[0];
+		$this->assertThatHamcrest( 'Reading recommendations appears after editing module',
+			$pageOutput,
+			stringContainsInOrder( 'data-module-name="suggested-edits"', 'data-module-name="reading-recommendations"' )
+		);
+	}
+
+	/**
+	 * @covers ::execute
+	 */
+	public function testHomepageLoadsCorrectModuleOrderOnMobileWhenCommunityUpdatesDisabled() {
+		$this->overrideConfigValue( 'GECommunityUpdatesEnabled', false );
+		$user = $this->enableHomepageForTestingWithReadingUser();
+		$context = RequestContext::getMain();
+		$context->setAuthority( $user );
+		$context->setLanguage( 'qqx' );
+		$context->setTitle( Title::newFromText( 'Homepage' ) );
+		$skinFactory = MediaWikiServices::getInstance()->getSkinFactory();
+		$context->setSkin( $skinFactory->makeSkin( 'minerva' ) );
+
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( true );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+
+		$response = $this->executeSpecialPage( '', null, null, $user, false, $context );
+
+		$pageOutput = $response[0];
+		$this->assertThatHamcrest( 'Reading recommendations appears before other modules',
+			$pageOutput,
+			stringContainsInOrder( 'data-module-name="reading-recommendations"',
+				'data-module-name="suggested-edits"', 'data-module-name="impact"', 'data-module-name="help"' )
+		);
+	}
+
+	/**
+	 * @covers ::execute
+	 */
+	public function testReadingRecommendationsModuleFirstWhenUserSelectedReadingAsAccountMotivationOnDesktop() {
+		$user = $this->enableHomepageForTestingWithReadingUser();
+
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( true );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+
+		$response = $this->executeSpecialPage( '', null, null, $user );
+
+		$pageOutput = $response[0];
+		$this->assertThatHamcrest( 'Reading recommendations appears before other modules',
+			$pageOutput,
+			stringContainsInOrder( 'data-module-name="reading-recommendations"',
+			'data-module-name="suggested-edits"', 'data-module-name="impact"', 'data-module-name="help"' )
+		);
+	}
+
+	/**
+	 * @covers ::execute
+	 */
+	public function testReadingRecommendationsModuleFirstWhenUserSelectedReadingAsAccountMotivationOnMobile() {
+		$user = $this->enableHomepageForTestingWithReadingUser();
+
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( true );
+		$this->setService( 'GrowthExperimentsFeatureManager', $featureManager );
+
+		$context = RequestContext::getMain();
+		$context->setAuthority( $user );
+		$context->setLanguage( 'qqx' );
+		$context->setTitle( Title::newFromText( 'Homepage' ) );
+		$skinFactory = MediaWikiServices::getInstance()->getSkinFactory();
+		$context->setSkin( $skinFactory->makeSkin( 'minerva' ) );
+
+		$response = $this->executeSpecialPage( '', null, null, $user, false, $context );
+
+		$pageOutput = $response[0];
+		$this->assertThatHamcrest( 'Reading recommendations appears before other modules',
+			$pageOutput,
+			stringContainsInOrder( 'data-module-name="reading-recommendations"',
+			'data-module-name="suggested-edits"', 'data-module-name="impact"', 'data-module-name="help"' )
+		);
+	}
+
+	/**
 	 * @dataProvider provideTestMissingParametersToNewcomerTaskSubpath
 	 * @covers ::handleNewcomerTask
 	 * @param array $params
@@ -90,6 +308,20 @@ class SpecialHomepageTest extends SpecialPageTestBase {
 		);
 		$this->expectExceptionMessage( $message );
 		$this->executeSpecialPage( 'newcomertask/' . $titleId, $request, null, $user );
+	}
+
+	private function enableHomepageForTestingWithReadingUser(): User {
+		$this->overrideConfigValues( [
+			'GEHelpPanelHelpDeskTitle' => 'HelpDeskTitle',
+		] );
+		$user = $this->getMutableTestUser()->getUser();
+		$userOptionsManager = $this->getServiceContainer()->getUserOptionsManager();
+		$userOptionsManager->setOption( $user, HomepageHooks::HOMEPAGE_PREF_ENABLE, 1 );
+		$userOptionsManager->setOption( $user, HomepageHooks::HOMEPAGE_PREF_PT_LINK, 1 );
+		$userOptionsManager->setOption( $user, AccountSetupHooks::ACCOUNT_SETUP_MOTIVATION_PROP, "reading" );
+		$userOptionsManager->saveOptions( $user );
+
+		return $user;
 	}
 
 	private function enableHomepageForTesting(): User {

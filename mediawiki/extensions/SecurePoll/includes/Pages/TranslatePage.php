@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Pages;
 
 use MediaWiki\Extension\SecurePoll\Context;
@@ -138,14 +140,14 @@ class TranslatePage extends ActionPage {
 					( new Tag( 'td' ) )->addClasses( [ 'trans-id' ] )
 							->appendContent( "$entityName/$messageName" ),
 					( new Tag( 'td' ) )->addClasses( [ 'trans-origin' ] )->appendContent( new HtmlSnippet(
-						nl2br( htmlspecialchars( $entity->getRawMessage( $messageName, $primary ) ) )
+						nl2br( htmlspecialchars( (string)$entity->getRawMessage( $messageName, $primary ) ) )
 					) ),
 					( new Tag( 'td' ) )->addClasses( [ 'trans-lang' ] )->appendContent(
 						new MultilineTextInputWidget( [
 							'name' => 'trans_' . $entity->getId() . '_' . $messageName,
 							'value' => $entity->getRawMessage( $messageName, $secondary ),
 							'classes' => [ 'securepoll-translate-box' ],
-							'readonly' => !$this->isAdmin,
+							'readOnly' => !$this->isAdmin,
 							'autosize' => true
 						] )
 					) )
@@ -219,7 +221,7 @@ class TranslatePage extends ActionPage {
 						'id' => 'import-trans-btn',
 						'infusable' => true,
 						'label' => $this->msg( 'securepoll-translate-import-button-label' )->text(),
-						'flags' => [ 'primary', 'progressive' ],
+						'flags' => [ 'primary' ],
 						'disabled' => !$this->isAdmin
 					] )
 				),

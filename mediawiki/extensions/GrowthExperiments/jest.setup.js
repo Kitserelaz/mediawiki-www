@@ -49,13 +49,25 @@ TitleMock.prototype.getNameText = jest.fn();
 TitleMock.prototype.getUrl = jest.fn();
 
 const testKitchenMock = {
-	getExperiment() {
-		return {
-			getAssignedGroup: jest.fn(),
-			setStream: jest.fn(),
-			send: jest.fn(),
-		};
+	compat: {
+		getExperiment() {
+			return {
+				getAssignedGroup: jest.fn(),
+				send: jest.fn(),
+			};
+		},
 	},
+};
+
+// mw.tk is an alias for mw.testKitchen. getExperiment() always resolves to an
+// ExperimentInterface: an UnenrolledExperiment, whose methods all no-op, when the
+// user is not enrolled. Tests that care about the events substitute their own.
+const tkMock = {
+	getExperiment: jest.fn().mockResolvedValue( {
+		getAssignedGroup: jest.fn().mockReturnValue( null ),
+		isAssignedGroup: jest.fn(),
+		send: jest.fn(),
+	} ),
 };
 
 // Mock MW object
@@ -64,6 +76,7 @@ const mw = {
 		error: jest.fn(),
 		warn: jest.fn(),
 	},
+	track: jest.fn(),
 	config: {
 		get: jest.fn(),
 		set: jest.fn(),
@@ -89,9 +102,14 @@ const mw = {
 	Title: TitleMock,
 	util: {
 		getUrl: jest.fn(),
+		debounce: jest.fn( ( fn ) => fn ),
 	},
 	Rest: RestMock,
+	loader: {
+		using: jest.fn().mockResolvedValue( undefined ),
+	},
 	testKitchen: testKitchenMock,
+	tk: tkMock,
 	// other mw properties as needed...
 };
 

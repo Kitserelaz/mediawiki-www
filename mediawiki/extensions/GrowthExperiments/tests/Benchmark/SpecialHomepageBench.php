@@ -37,7 +37,9 @@ class SpecialHomepageBench extends GrowthExperimentsBench {
 			$communityConfigServices->getMediaWikiConfigRouter(),
 			$userOptionManager,
 			$services->getTitleFactory(),
-			$growthExperimentsServices->getReviseToneExperimentInteractionLogger(),
+			$growthExperimentsServices->getFeatureManager(),
+			$services->getJobQueueGroup(),
+			null,
 		);
 		$context = new DerivativeContext( RequestContext::getMain() );
 		$testUser = $services->getUserFactory()->newFromId( 1 );

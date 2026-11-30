@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Edwingudfriend",
+			"Fredrick Kafuka",
 			"Joeamj",
 			"Killy95",
 			"Kipala",
@@ -9,7 +10,6 @@
 			"Lloffiwr",
 			"Stephenwanjau",
 			"Yasen igra",
-			"Fredrick Kafuka",
 			"PrinceAzuka134"
 		]
 	},
@@ -85,6 +85,7 @@
 	"centralauth-editset-usage": "Imetumika katika vikundi:",
 	"centralauth-editset-wikis": "Wiki:",
 	"centralauth-error-locked": "Hauwezi kuhariri maana akaunti yako imezuiwa.",
+	"centralauth-error-securitylevel": "Kiwango cha usalama wakati wa kuingia katikati na ndani hakikulingana.",
 	"centralauth-finish-login": "Ingia",
 	"centralauth-finish-noconfirms": "Hakuna akaunti zingethibishwa kwa kutumia nywila hii.",
 	"centralauth-finish-password": "Neno la siri:",
@@ -127,7 +128,6 @@
 	"centralauth-years-ago": "{{PLURAL:$1|mwaka $1 ulio|miaka $1 iliyo}}pita",
 	"globalrenamerequest-self-error": "Labda hauwezi kuidhinisha ombi hili kwa kuwa huruhusiwi kubadilisha jina la akaunti yako mwenyewe.",
 	"globalrenamerequest-self-warning": "Unaweza kukataa tu ombi hili kwa kuwa huruhusiwi kubadilisha jina la akaunti yako mwenyewe.",
-	"globalvanishrequest-rejected-body-notification": "Ombi la kutoweka kwa akaunti lilikataliwa, maelezo hapa chini:\n\nJina la mtumiaji: $1 \nWiki ya nyumbani: $2 \nIdadi ya mabadiliko ya kimataifa: $3 \nImezuiwa: $4 \nSababu ya kuomba kutoweka: $5 \nImekataliwa na: $6 \nImekataliwa! $7 N!Maelezo ya kukataliwa! $8 N! $9",
 	"logentry-globalauth-setstatus": "$1 {{GENDER:$2|imebadilishwa}} hali ya akaunti ya kimataifa \"$3\": imewekwa $4; haijawekwa $5",
 	"mergeaccount": "Kuunganishwa kwa hali ya kuingia",
 	"right-centralauth-merge": "Shikanisha akaunti yao"

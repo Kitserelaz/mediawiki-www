@@ -5,7 +5,7 @@
 		</template>
 		<showing-text></showing-text>
 		<div class="mwe-pt-vue-menu-section">
-			<div id="mwe-vue-pt-control-menu-toggle">
+			<div id="mwe-vue-pt-control-menu-toggle" ref="menuToggle">
 				<cdx-button
 					:aria-pressed="settings.controlMenuOpen"
 					action="progressive"
@@ -66,6 +66,15 @@
 								v-model:to="settings.unsaved.nppDate.to"
 								type="npp"
 							></date-control-section>
+							<control-section
+								v-if="canExcludeOwnPages"
+								label-msg="pagetriage-filter-exclude-heading"
+							>
+								<exclude-radios
+									v-model:filter="settings.unsaved.excludeFilter"
+									type="npp"
+								></exclude-radios>
+							</control-section>
 						</div>
 						<control-section
 							class="mwe-vue-pt-control-section__col2"
@@ -115,6 +124,15 @@
 								v-model:to="settings.unsaved.afcDate.to"
 								type="afc"
 							></date-control-section>
+							<control-section
+								v-if="canExcludeOwnPages"
+								label-msg="pagetriage-filter-exclude-heading"
+							>
+								<exclude-radios
+									v-model:filter="settings.unsaved.excludeFilter"
+									type="afc"
+								></exclude-radios>
+							</control-section>
 						</div>
 						<control-section
 							label-msg="pagetriage-filter-second-show-heading"
@@ -199,7 +217,7 @@
  * Controls for filtering feed content
  */
 
-const { computed } = require( 'vue' );
+const { computed, onMounted, onBeforeUnmount, ref } = require( 'vue' );
 const ControlSection = require( './ControlSection.vue' );
 const DateControlSection = require( './DateControlSection.vue' );
 const LabeledCheckbox = require( './LabeledCheckbox.vue' );
@@ -208,6 +226,7 @@ const AfcSortSelect = require( './AfcSortSelect.vue' );
 const AfcStateRadio = require( './AfcStateRadio.vue' );
 const NppSortDirRadio = require( './NppSortDirRadio.vue' );
 const FilterRadios = require( './FilterRadios.vue' );
+const ExcludeRadios = require( './ExcludeRadios.vue' );
 const ShowingText = require( './ShowingText.vue' );
 const { CdxButton } = require( '@wikimedia/codex' );
 const { useSettingsStore } = require( '../stores/settings.js' );
@@ -222,6 +241,7 @@ module.exports = {
 		QueueModeTab,
 		NppSortDirRadio,
 		FilterRadios,
+		ExcludeRadios,
 		AfcSortSelect,
 		AfcStateRadio,
 		ShowingText,
@@ -241,22 +261,54 @@ module.exports = {
 				)
 		) );
 		const doSaveSettings = function () {
-			settings.update( settings.unsaved );
-			settings.controlMenuOpen = false;
+			settings.saveFilters();
 		};
 		const toggleControlMenu = () => {
 			if ( settings.controlMenuOpen ) {
-				settings.update( settings.unsaved );
+				if ( settings.urlOverridesActive ) {
+					settings.dismissMenu();
+				} else {
+					settings.saveFilters();
+				}
+			} else {
+				settings.controlMenuOpen = true;
 			}
-			settings.controlMenuOpen = !settings.controlMenuOpen;
 		};
+		// Reference to the container wrapping both the toggle button and the
+		// dropdown, used to detect clicks outside the open filter overlay.
+		const menuToggle = ref( null );
+		// When the overlay is open and the user clicks anywhere outside of it,
+		// save the current settings and dismiss the overlay, matching the
+		// behavior of closing it with the toggle button. URL session overlays
+		// are dismissed without persisting.
+		const handleClickOutside = ( event ) => {
+			if (
+				settings.controlMenuOpen &&
+				menuToggle.value &&
+				!menuToggle.value.contains( event.target )
+			) {
+				if ( settings.urlOverridesActive ) {
+					settings.dismissMenu();
+				} else {
+					doSaveSettings();
+				}
+			}
+		};
+		onMounted( () => {
+			document.addEventListener( 'mousedown', handleClickOutside );
+		} );
+		onBeforeUnmount( () => {
+			document.removeEventListener( 'mousedown', handleClickOutside );
+		} );
 		return {
 			// settings
 			settings,
 			// housekeeping
 			toggleControlMenu,
 			canSaveSettings,
-			doSaveSettings
+			doSaveSettings,
+			menuToggle,
+			canExcludeOwnPages: !mw.user.isAnon()
 		};
 	},
 	data: function () {

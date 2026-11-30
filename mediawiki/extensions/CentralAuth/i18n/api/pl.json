@@ -3,9 +3,9 @@
 		"authors": [
 			"Chrumps",
 			"Msz2001",
+			"PanWor",
 			"Rail",
-			"Woytecr",
-			"PanWor"
+			"Woytecr"
 		]
 	},
 	"apierror-centralauth-badsession": "centralauthtoken można otrzymać wyłącznie w czasie sesji CentralAuth.",

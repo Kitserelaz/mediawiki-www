@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"Bayahiu",
 			"Bennylin",
 			"Farras",
 			"Irwangatot",
@@ -11,8 +12,7 @@
 			"Rex",
 			"Sonic Speedy",
 			"Syman51",
-			"Veracious",
-			"Bayahiu"
+			"Veracious"
 		]
 	},
 	"wminc-desc": "Sistem wiki tes untuk Wikimedia Incubator",
@@ -82,7 +82,6 @@
 	"wminc-infopage-title-b": "Wikibuku $1",
 	"wminc-infopage-title-t": "Wikikamus $1",
 	"wminc-infopage-title-q": "Wikikutip $1",
-	"wminc-infopage-title-n": "Wikiberita $1",
 	"wminc-infopage-title-s": "Wikisumber $1",
 	"wminc-infopage-title-v": "Wikiversitas $1",
 	"wminc-infopage-title-y": "Wikiwisata $1",

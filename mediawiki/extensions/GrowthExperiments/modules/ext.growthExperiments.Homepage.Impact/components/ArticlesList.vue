@@ -2,7 +2,11 @@
 	<div class="ext-growthExperiments-ArticlesList">
 		<c-list unstyled striped>
 			<c-list-item v-for="( article, index ) in items" :key="article.title">
-				<articles-list-item :article="article" :index="index">
+				<articles-list-item
+					:article="article"
+					:index="index"
+					:label="labels[ article.title ]"
+				>
 				</articles-list-item>
 			</c-list-item>
 		</c-list>
@@ -27,6 +31,32 @@ module.exports = exports = {
 			type: Array,
 			default: () => ( [] )
 		}
+	},
+	data() {
+		return {
+			labels: {}
+		};
+	},
+	mounted() {
+		if ( !mw.config.get( 'GEImpactUseWikibaseLabels' ) || !this.items.length ) {
+			return;
+		}
+
+		new mw.Api().get( {
+			action: 'wbgetentities',
+			ids: this.items.slice( 0, 50 ).map( ( item ) => item.title ),
+			props: 'labels',
+			languages: mw.config.get( 'wgUserLanguage' ),
+			languagefallback: 1
+		} ).then( ( response ) => {
+			for ( const [ id, entity ] of Object.entries( response.entities || {} ) ) {
+				const label = Object.values( entity.labels || {} )[ 0 ];
+				if ( label ) {
+					this.labels[ id ] = label.value;
+				}
+			}
+		} ).catch( () => {
+		} );
 	}
 };
 </script>

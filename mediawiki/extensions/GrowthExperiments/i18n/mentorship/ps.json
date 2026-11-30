@@ -5,7 +5,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "کارن ته لارښوونه نه کېږي",
-	"growthexperiments-exception-no-mentored-text": "کارن هېڅ لارښود نه لري، په دې مانا چې دوی نشي کولی له خپل لارښود څخه پوښتنه وکړي",
+	"growthexperiments-exception-no-mentored-text": "کارن هېڅ لارښود نه لري، په دې مانا چې {{GENDER:$1|هغه|هغوی}} نشي کولی له {{GENDER:$1|خپل}} لارښود څخه پوښتنه وکړي",
 	"growthexperiments-mentor-dashboard-title": "لارښود ليددړه",
 	"growthexperiments-mentor-dashboard-pt-link": "لارښود ليددړه",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "د لارښود ليکدړې چارنولو لپاره، {{GENDER:|تاسو}} باید لومړی د [[$1|لارښود په توگه نوم‌ليکنه وکړئ]].",
@@ -172,11 +172,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "خوندي‌کول",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "ناگارل",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "ستاسو ځانواله‌شوې ستاين‌اوڼنې خوندي شوې.",
-	"growthexperiments-mentor-list-missing-key": "<code>$1</code> کونجي نشته",
-	"growthexperiments-mentor-list-datatype-mismatch": "تمه کېږي چې <code>$1</code> به <code>$2</code> وي؛ خو <code>$3</code> دی",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "تمه کېږي چې <code>$1</code> به د باور وړ بدلېدونکې وخت‌ټاپه وي، کارن پېژند: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "لارښود پېژندون يو ناڅاپي کونجي <code>$1</code> لري",
-	"growthexperiments-mentor-list-invalid-weight": "تمه کېده چې <code>$1</code> به يو له:\n<code>$2</code> څخه وي؛ خو <code>$3</code> دی",
 	"growthexperiments-mentor-writer-error-already-added": "$1 لارښود لا دمخه د لارښوانو نوملړ ته ورگډشوی و",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "$1 لارښود د لارښودانو لړليک کې نشته",
 	"growthexperiments-mentor-writer-error-anonymous-user": "$1 لارښود يو نوم‌ليکلی کارن نه دی",
@@ -242,5 +238,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "يوازې هغه کارنان چې $1 {{PLURAL:$1|سمون|سمونونه}} او $2 {{PLURAL:$2|ورځ|ورځې}} شتون لري، کولی شي د لارښود په توگه نوم‌ليکنه وکړي.",
 	"tag-mentor_list_change": "لارښود ليکلړ بدلول",
 	"tag-mentor_list_change-description": "نښلن د ودې‌ازمېښتونو له لارې د جوړښت‌شوي لارښود لړليک کې شوي سمونونو ته پلی کېږي",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "وسمهال لارښودي گوله شوې ده. پازوالان کولی شي لارښودي د [[$1]] له لارې بله کړي."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "وسمهال لارښودي گوله شوې ده. پازوالان کولی شي لارښودي د [[$1]] له لارې بله کړي.",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "$1 لارښود د لرې په توگه نښه کول، $2 ورځې وزگار نه دی",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "$1 لارښود لرې‌کول، $2 ورځې وزگار نه دی"
 }

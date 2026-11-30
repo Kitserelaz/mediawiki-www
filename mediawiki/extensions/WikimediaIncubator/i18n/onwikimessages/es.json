@@ -3,11 +3,11 @@
 		"authors": [
 			"Drini",
 			"Fitoschido",
+			"Imre",
 			"La Mantis",
 			"No se",
 			"Qwrop",
-			"Savh",
-			"Imre"
+			"Savh"
 		]
 	},
 	"wminc-code-macrolanguage": "El [[wikipedia:$2 language|$3]] es una [[wikipedia:es:Macrolengua|macrolengua]], que se compone de los siguientes idiomas:",
@@ -41,5 +41,6 @@
 	"wminc-infopage-content-administroters": "Administradores:",
 	"wminc-infopage-content-project-p": "Wikipedia",
 	"wminc-infopage-content-project-t": "Wikcionario",
-	"wminc-infopage-req-header": "Requisitos"
+	"wminc-infopage-req-header": "Requisitos",
+	"wminc-infopage-title-n": "Wikinoticias $1"
 }

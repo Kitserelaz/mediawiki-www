@@ -8,7 +8,6 @@ use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\Message\Message;
 use Psr\Log\LoggerInterface;
 use stdClass;
-use Wikimedia\Rdbms\DBError;
 use Wikimedia\Rdbms\DBReadOnlyError;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\IDBAccessObject;
@@ -24,17 +23,21 @@ use Wikimedia\Rdbms\IReadableDatabase;
  * Representation of a Data Access Object
  */
 abstract class MWOAuthDAO {
+	/** New consumer, needs to be inserted to the DB */
+	public const ORIGIN_NEW = 'new';
+	/** Consumer already present in the DB */
+	public const ORIGIN_DB = 'db';
+	/** Managed via configuration, not the DB */
+	public const ORIGIN_CONFIG = 'config';
+
 	/** @var string object construction origin */
-	private $daoOrigin = 'new';
+	private $daoOrigin = self::ORIGIN_NEW;
 	/** @var bool whether fields changed or the field is new */
 	private $daoPending = true;
 
 	/** @var LoggerInterface */
 	protected $logger;
 
-	/**
-	 * @throws LogicException
-	 */
 	final protected function __construct() {
 		$fields = array_keys( static::getFieldPermissionChecks() );
 		if ( array_diff( $fields, $this->getFieldNames() ) ) {
@@ -48,13 +51,14 @@ abstract class MWOAuthDAO {
 	 * @return static
 	 */
 	final public static function newFromArray( array $values ) {
-		$class = static::getConsumerClass( $values );
-		$consumer = new $class();
+		$class = static::getDaoClass( $values );
+		/** @var self $dao */
+		$dao = new $class();
 
 		// Make sure oauth_version is set - for backwards compat
 		$values['oauth_version'] ??= Consumer::OAUTH_VERSION_1;
-		$consumer->loadFromValues( $values );
-		return $consumer;
+		$dao->loadFromValues( $values );
+		return $dao;
 	}
 
 	/**
@@ -63,7 +67,7 @@ abstract class MWOAuthDAO {
 	 * @param array $data
 	 * @return string
 	 */
-	protected static function getConsumerClass( array $data ) {
+	protected static function getDaoClass( array $data ) {
 		return static::class;
 	}
 
@@ -73,38 +77,42 @@ abstract class MWOAuthDAO {
 	 * @return static
 	 */
 	final public static function newFromRow( IReadableDatabase $db, $row ) {
-		$class = static::getConsumerClass( (array)$row );
-		$consumer = new $class();
-		$consumer->loadFromRow( $db, $row );
-		return $consumer;
+		$class = static::getDaoClass( (array)$row );
+		$dao = new $class();
+		$dao->loadFromRow( $db, $row );
+		return $dao;
 	}
 
 	/**
 	 * @param IReadableDatabase $db
 	 * @param int $id
 	 * @param int $flags IDBAccessObject::READ_* bitfield
-	 * @return static|bool Returns false if not found
-	 * @throws DBError
+	 * @return stdClass|false
 	 */
-	final public static function newFromId( IReadableDatabase $db, $id, $flags = 0 ) {
+	public static function fetchRowFromId( IReadableDatabase $db, $id, $flags = 0 ): stdClass|false {
 		$queryBuilder = $db->newSelectQueryBuilder()
 			->select( array_values( static::getFieldColumnMap() ) )
 			->from( static::getTable() )
 			->where( [ static::getIdColumn() => (int)$id ] )
-			->caller( __METHOD__ );
+			->caller( static::class . '::' . __FUNCTION__ );
 		if ( $flags & IDBAccessObject::READ_LOCKING ) {
 			$queryBuilder->forUpdate();
 		}
-		$row = $queryBuilder->fetchRow();
+		return $queryBuilder->fetchRow();
+	}
 
-		if ( $row ) {
-			$class = static::getConsumerClass( (array)$row );
-			$consumer = new $class();
-			$consumer->loadFromRow( $db, $row );
-			return $consumer;
-		} else {
+	/**
+	 * @param IReadableDatabase $db
+	 * @param int $id
+	 * @param int $flags IDBAccessObject::READ_* bitfield
+	 * @return static|false
+	 */
+	final public static function newFromId( IReadableDatabase $db, $id, $flags = 0 ) {
+		$row = self::fetchRowFromId( $db, $id, $flags );
+		if ( !$row ) {
 			return false;
 		}
+		return static::newFromRow( $db, $row );
 	}
 
 	/**
@@ -112,7 +120,6 @@ abstract class MWOAuthDAO {
 	 *
 	 * @param string $name
 	 * @return mixed
-	 * @throws LogicException
 	 */
 	final public function get( $name ) {
 		if ( !static::hasField( $name ) ) {
@@ -175,22 +182,21 @@ abstract class MWOAuthDAO {
 		if ( $wgMWOAuthReadOnly ) {
 			throw new DBReadOnlyError( $dbw, __CLASS__ . ": tried to save while db is read-only" );
 		}
-		if ( $this->daoOrigin === 'db' ) {
-			if ( $this->daoPending ) {
-				$this->logger->debug( get_class( $this ) . ': performing DB update; object changed.' );
-				$dbw->newUpdateQueryBuilder()
-					->update( static::getTable() )
-					->set( $this->getRowArray( $dbw ) )
-					->where( [ $idColumn => $uniqueId ] )
-					->caller( __METHOD__ )
-					->execute();
-				$this->daoPending = false;
-				return $dbw->affectedRows() > 0;
-			} else {
+		if ( $this->daoOrigin === self::ORIGIN_DB ) {
+			if ( !$this->daoPending ) {
 				$this->logger->debug( get_class( $this ) . ': skipping DB update; object unchanged.' );
 				return false;
 			}
-		} else {
+			$this->logger->debug( get_class( $this ) . ': performing DB update; object changed.' );
+			$dbw->newUpdateQueryBuilder()
+				->update( static::getTable() )
+				->set( $this->getRowArray( $dbw ) )
+				->where( [ $idColumn => $uniqueId ] )
+				->caller( static::class . '::' . __FUNCTION__ )
+				->execute();
+			$this->daoPending = false;
+			return $dbw->affectedRows() > 0;
+		} elseif ( $this->daoOrigin === self::ORIGIN_NEW ) {
 			$this->logger->debug( get_class( $this ) . ': performing DB update; new object.' );
 			$afield = static::getAutoIncrField();
 			$acolumn = $afield !== null ? static::getColumn( $afield ) : null;
@@ -203,7 +209,7 @@ abstract class MWOAuthDAO {
 			$dbw->newInsertQueryBuilder()
 				->insertInto( static::getTable() )
 				->row( $row )
-				->caller( __METHOD__ )
+				->caller( static::class . '::' . __FUNCTION__ )
 				->execute();
 			if ( $afield !== null ) {
 				// update field for auto-increment field
@@ -211,6 +217,8 @@ abstract class MWOAuthDAO {
 			}
 			$this->daoPending = false;
 			return true;
+		} else {
+			throw new LogicException( __METHOD__ . ' called on a consumer not managed via the DB' );
 		}
 	}
 
@@ -227,16 +235,18 @@ abstract class MWOAuthDAO {
 		if ( $wgMWOAuthReadOnly ) {
 			throw new DBReadOnlyError( $dbw, __CLASS__ . ": tried to delete while db is read-only" );
 		}
-		if ( $this->daoOrigin === 'db' ) {
+		if ( $this->daoOrigin === self::ORIGIN_DB ) {
 			$dbw->newDeleteQueryBuilder()
 				->deleteFrom( static::getTable() )
 				->where( [ $idColumn => $uniqueId ] )
-				->caller( __METHOD__ )
+				->caller( static::class . '::' . __FUNCTION__ )
 				->execute();
 			$this->daoPending = true;
 			return $dbw->affectedRows() > 0;
-		} else {
+		} elseif ( $this->daoOrigin === self::ORIGIN_NEW ) {
 			return false;
+		} else {
+			throw new LogicException( __METHOD__ . ' called on a consumer not managed via the DB' );
 		}
 	}
 
@@ -248,6 +258,9 @@ abstract class MWOAuthDAO {
 	 *   - autoIncrField  : a field that auto-increments in the DB (or NULL if none)
 	 *   - table          : a table name
 	 *   - fieldColumnMap : a map of field names to column names
+	 *   - extraFields    : a list of field names which don't map to column names but are
+	 *                      nevertheless part of the entity's persistent state. Used by entities
+	 *                      which aren't stored in the database.
 	 *
 	 * @return array
 	 */
@@ -270,20 +283,35 @@ abstract class MWOAuthDAO {
 
 	/**
 	 * @return string
+	 * @internal for use by ConsumerRepository and ConsumerAcceptanceRepository classes only
 	 */
-	final protected static function getTable() {
+	final public static function getTable() {
 		// @phan-suppress-next-line PhanAbstractStaticMethodCallInStatic
 		$schema = static::getSchema();
 		return $schema['table'];
 	}
 
 	/**
+	 * Returns a mapping of field names (object properties) to DB column names.
 	 * @return array<string,string>
+	 * @internal for use by ConsumerRepository and ConsumerAcceptanceRepository classes only
 	 */
-	final protected static function getFieldColumnMap() {
+	final public static function getFieldColumnMap() {
 		// @phan-suppress-next-line PhanAbstractStaticMethodCallInStatic
 		$schema = static::getSchema();
 		return $schema['fieldColumnMap'];
+	}
+
+	/**
+	 * Returns a list of field names which don't map to column names but are nevertheless
+	 * part of the entity's persistent state. Used by entities which aren't stored in the database.
+	 * @return string[]
+	 * @phan-return list<string>
+	 */
+	final protected static function getExtraFields(): array {
+		// @phan-suppress-next-line PhanAbstractStaticMethodCallInStatic
+		$schema = static::getSchema();
+		return $schema['extraFields'];
 	}
 
 	/**
@@ -303,7 +331,8 @@ abstract class MWOAuthDAO {
 	final protected static function hasField( $field ) {
 		// @phan-suppress-next-line PhanAbstractStaticMethodCallInStatic
 		$schema = static::getSchema();
-		return isset( $schema['fieldColumnMap'][$field] );
+		return isset( $schema['fieldColumnMap'][$field] )
+			|| in_array( $field, $schema['extraFields'], true );
 	}
 
 	/**
@@ -317,8 +346,9 @@ abstract class MWOAuthDAO {
 
 	/**
 	 * @return string
+	 * @internal for use by ConsumerRepository and ConsumerAcceptanceRepository classes only
 	 */
-	final protected static function getIdColumn() {
+	final public static function getIdColumn() {
 		// @phan-suppress-next-line PhanAbstractStaticMethodCallInStatic
 		$schema = static::getSchema();
 		return $schema['fieldColumnMap'][$schema['idField']];
@@ -333,6 +363,17 @@ abstract class MWOAuthDAO {
 		return $this->$field;
 	}
 
+	final public function toArray(): array {
+		$values = [];
+		foreach ( static::getFieldColumnMap() as $field => $column ) {
+			$values[$field] = $this->$field;
+		}
+		foreach ( static::getExtraFields() as $field ) {
+			$values[$field] = $this->$field;
+		}
+		return $values;
+	}
+
 	/**
 	 * @param array $values
 	 */
@@ -343,8 +384,13 @@ abstract class MWOAuthDAO {
 			}
 			$this->$field = $values[$field];
 		}
+		foreach ( static::getExtraFields() as $field ) {
+			if ( array_key_exists( $field, $values ) ) {
+				$this->$field = $values[$field];
+			}
+		}
 		$this->normalizeValues();
-		$this->daoOrigin = 'new';
+		$this->daoOrigin = self::ORIGIN_NEW;
 		$this->daoPending = true;
 	}
 
@@ -367,7 +413,7 @@ abstract class MWOAuthDAO {
 			$values[$field] = $row[$column];
 		}
 		$this->loadFromValues( $values );
-		$this->daoOrigin = 'db';
+		$this->daoOrigin = self::ORIGIN_DB;
 		$this->daoPending = false;
 	}
 
@@ -468,11 +514,23 @@ abstract class MWOAuthDAO {
 
 	/**
 	 * Update the origin of this object
-	 * @param string $source source of the object
-	 * 	'new': Treat this as a new object to the datastore (insert on save)
-	 * 	'db': Treat this as already in the datastore (update on save)
+	 * @param string $source source of the object, one of the self::ORIGIN_* constants:
+	 *   - ORIGIN_NEW: Treat this as a new object to the datastore (insert on save)
+	 *   - ORIGIN_DB: Treat this as already in the datastore (update on save)
+	 *   - ORIGIN_CONFIG: Managed via configuration, save()/delete() is not expected to be called
 	 */
 	public function updateOrigin( $source ) {
 		$this->daoOrigin = $source;
+	}
+
+	/**
+	 * True when the consumer has been loaded from a configuration file, rather than the database.
+	 *
+	 * Configuration-based consumers cannot use the save() and delete() methods, and cannot be
+	 * updated via the usual special pages; they are updated via whatever configuration mechanism
+	 * the wiki has, typically by changing the value of the $wgOAuthStaticApps configuration variable.
+	 */
+	public function isConfigurationBased(): bool {
+		return $this->daoOrigin === self::ORIGIN_CONFIG;
 	}
 }

@@ -10,7 +10,7 @@ namespace MediaWiki\Extension\CentralAuth;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
 use MediaWiki\MainConfigNames;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\ObjectCache\ObjectCacheFactory;
 use MediaWiki\Session\Session;
 use MediaWiki\Session\SessionManager;
 use MediaWiki\Utils\MWCryptRand;
@@ -25,8 +25,8 @@ class CentralAuthSessionManager {
 	 * @internal Only public for service wiring use
 	 */
 	public const CONSTRUCTOR_OPTIONS = [
-		'CentralAuthSessionCacheType',
-		'SessionCacheType',
+		CAMainConfigNames::CentralAuthSessionCacheType,
+		MainConfigNames::SessionCacheType,
 	];
 
 	/** @var BagOStuff|null Session cache */
@@ -34,14 +34,20 @@ class CentralAuthSessionManager {
 
 	private ServiceOptions $options;
 	private StatsFactory $statsFactory;
+	private CentralAuthConnectionProvider $caConnectionProvider;
+	private ObjectCacheFactory $objectCacheFactory;
 
 	public function __construct(
 		ServiceOptions $options,
-		StatsFactory $statsFactory
+		StatsFactory $statsFactory,
+		CentralAuthConnectionProvider $caConnectionProvider,
+		ObjectCacheFactory $objectCacheFactory
 	) {
 		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 		$this->options = $options;
 		$this->statsFactory = $statsFactory;
+		$this->caConnectionProvider = $caConnectionProvider;
+		$this->objectCacheFactory = $objectCacheFactory;
 	}
 
 	/**
@@ -51,8 +57,7 @@ class CentralAuthSessionManager {
 	 * MUST be unique.
 	 */
 	private function getCentralAuthDBForSessionKey() {
-		return MediaWikiServices::getInstance()
-			->getConnectionProvider()->getPrimaryDatabase( 'virtual-centralauth' )->getDomainID();
+		return $this->caConnectionProvider->getPrimaryDatabase( forWrite: false )->getDomainID();
 	}
 
 	/**
@@ -73,7 +78,7 @@ class CentralAuthSessionManager {
 		if ( !$this->sessionStore ) {
 			$sessionCacheType = $this->options->get( CAMainConfigNames::CentralAuthSessionCacheType )
 				?? $this->options->get( MainConfigNames::SessionCacheType );
-			$cache = MediaWikiServices::getInstance()->getObjectCacheFactory()->getInstance( $sessionCacheType );
+			$cache = $this->objectCacheFactory->getInstance( $sessionCacheType );
 			$this->sessionStore = $cache instanceof CachedBagOStuff
 				? $cache : new CachedBagOStuff( $cache );
 		}

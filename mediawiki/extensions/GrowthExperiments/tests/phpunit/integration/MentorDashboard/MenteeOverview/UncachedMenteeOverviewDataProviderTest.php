@@ -102,7 +102,6 @@ class UncachedMenteeOverviewDataProviderTest extends MediaWikiIntegrationTestCas
 		return new UncachedMenteeOverviewDataProvider(
 			$geServices->getMentorStore(),
 			$this->getServiceContainer()->getChangeTagDefStore(),
-			$this->getServiceContainer()->getActorMigration(),
 			$this->getServiceContainer()->getUserIdentityLookup(),
 			$this->getServiceContainer()->getTempUserConfig(),
 			$this->getServiceContainer()->getConnectionProvider(),
@@ -186,7 +185,10 @@ class UncachedMenteeOverviewDataProviderTest extends MediaWikiIntegrationTestCas
 		);
 		foreach ( $mentees as $mentee ) {
 			$this->assertArrayHasKey( $mentee->getId(), $returnedData );
-			$this->assertEquals( $mentee->getRegistration(), $returnedData[$mentee->getId()] );
+			$this->assertEquals(
+				$this->getServiceContainer()->getUserRegistrationLookup()->getRegistration( $mentee ),
+				$returnedData[$mentee->getId()]
+			);
 		}
 	}
 }

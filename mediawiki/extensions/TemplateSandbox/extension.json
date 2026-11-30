@@ -7,7 +7,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"SpecialPages": {
 		"TemplateSandbox": {
@@ -77,7 +77,6 @@
 				}
 			],
 			"dependencies": [
-				"web2017-polyfills",
 				"oojs-ui",
 				"mediawiki.jqueryMsg",
 				"ext.TemplateSandbox.TemplateSandboxTitleWidget"

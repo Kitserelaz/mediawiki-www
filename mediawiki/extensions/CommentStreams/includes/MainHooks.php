@@ -21,9 +21,8 @@
 
 namespace MediaWiki\Extension\CommentStreams;
 
-use Article;
-use HtmlArmor;
 use MediaWiki\Actions\ActionEntryPoint;
+use MediaWiki\Export\XmlDumpWriter;
 use MediaWiki\Extension\CommentStreams\Store\NamespacePageStore;
 use MediaWiki\Extension\CommentStreams\Store\TalkPageStore;
 use MediaWiki\Hook\AfterImportPageHook;
@@ -33,9 +32,11 @@ use MediaWiki\Hook\MovePageIsValidMoveHook;
 use MediaWiki\Hook\ParserFirstCallInitHook;
 use MediaWiki\Hook\SpecialExportGetExtraPagesHook;
 use MediaWiki\Hook\XmlDumpWriterOpenPageHook;
+use MediaWiki\Import\WikiImporter;
 use MediaWiki\Linker\LinkRenderer;
-use MediaWiki\Output\Hook\BeforePageDisplayHook;
+use MediaWiki\Output\Hook\OutputPageParserOutputHook;
 use MediaWiki\Output\OutputPage;
+use MediaWiki\Page\Article;
 use MediaWiki\Page\PageProps;
 use MediaWiki\Page\PageReference;
 use MediaWiki\Page\WikiPageFactory;
@@ -46,25 +47,22 @@ use MediaWiki\Request\WebRequest;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionStore;
 use MediaWiki\Search\Hook\ShowSearchHitTitleHook;
+use MediaWiki\Search\SearchResult;
 use MediaWiki\Specials\SpecialSearch;
 use MediaWiki\Status\Status;
 use MediaWiki\Title\ForeignTitle;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use MediaWiki\Xml\Xml;
-use MWException;
-use SearchResult;
-use Skin;
 use stdClass;
-use WikiImporter;
-use XmlDumpWriter;
+use Wikimedia\HtmlArmor\HtmlArmor;
 use XMLReader;
 
 class MainHooks implements
 	MediaWikiPerformActionHook,
 	MovePageIsValidMoveHook,
 	GetUserPermissionsErrorsHook,
-	BeforePageDisplayHook,
+	OutputPageParserOutputHook,
 	ShowSearchHitTitleHook,
 	ParserFirstCallInitHook,
 	SpecialExportGetExtraPagesHook,
@@ -145,7 +143,6 @@ class MainHooks implements
 	 * @param WebRequest $request Context request
 	 * @param ActionEntryPoint $mediaWiki
 	 * @return bool|void True or no return value to continue or false to abort
-	 * @throws MWException
 	 */
 	public function onMediaWikiPerformAction(
 		$output,
@@ -262,12 +259,10 @@ class MainHooks implements
 
 	/**
 	 * Gets comments for page and initializes variables to be passed to JavaScript.
-	 *
-	 * @param OutputPage $out
-	 * @param Skin $skin
+	 * @inheritDoc
 	 */
-	public function onBeforePageDisplay( $out, $skin ): void {
-		$this->commentStreamsHandler->init( $out );
+	public function onOutputPageParserOutput( $outputPage, $parserOutput ): void {
+		$this->commentStreamsHandler->init( $outputPage, $parserOutput );
 	}
 
 	/**
@@ -375,7 +370,7 @@ class MainHooks implements
 		$GLOBALS['wgAvailableRights'][] = 'cs-moderator-edit';
 		$GLOBALS['wgAvailableRights'][] = 'cs-moderator-delete';
 		$GLOBALS['wgLogTypes'][] = 'commentstreams';
-		$GLOBALS['wgLogActionsHandlers']['commentstreams/*'] = 'LogFormatter';
+		$GLOBALS['wgLogActionsHandlers']['commentstreams/*'] = 'WikitextLogFormatter';
 
 		define( 'SLOT_COMMENTSTREAMS_COMMENTS', 'cs-comments' );
 	}
@@ -498,7 +493,6 @@ class MainHooks implements
 	 * @param int $sRevCount Number of successfully imported revisions
 	 * @param array $pageInfo Associative array of page information
 	 * @return void True or no return value to continue or false to abort
-	 * @throws MWException
 	 */
 	public function onAfterImportPage(
 		$title, $foreignTitle, $revCount, $sRevCount, $pageInfo

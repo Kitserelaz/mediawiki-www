@@ -166,7 +166,7 @@ class CommunityUpdates extends BaseModule {
 		$status = Util::getJsonUrl(
 			$this->httpRequestFactory,
 			$url,
-			// Assume we're on the same wikifarm, this enhances request with extra headers that
+			// Assume we’re on the same wikifarm, this enhances request with extra headers that
 			// are ocassionally useful for debugging
 			true
 		);
@@ -235,22 +235,6 @@ class CommunityUpdates extends BaseModule {
 				'div', [ 'class' => 'cdx-card__text__description' ], HtmlArmor::getHtml( $contentBody )
 			) . $link
 		);
-	}
-
-	public function getActionData(): array {
-		$result = $this->provider->loadValidConfiguration();
-		if ( !$result->isOK() ) {
-			return parent::getActionData();
-		}
-		$config = $result->getValue();
-		$cleanTitle = preg_replace( '/[^a-zA-Z0-9_ -]/s', '',
-			$config->GEHomepageCommunityUpdatesContentTitle
-		);
-		$updateTitle = strtolower( implode( "_", explode( " ", $cleanTitle ) ) );
-
-		return array_merge( parent::getActionData(), [
-			'context' => $updateTitle,
-		] );
 	}
 
 	public function shouldWrapModuleWithLink(): bool {

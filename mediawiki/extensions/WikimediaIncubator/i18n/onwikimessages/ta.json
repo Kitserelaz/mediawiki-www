@@ -16,5 +16,6 @@
 	"wminc-custom-newarticletext-withprefix-1": "$1 என டைப் செய்துவிட்டு, பிறகு \"{{int:publishpage}}\" என்பதை கிளிக் செய்யவும்.",
 	"wminc-custom-newarticletext-withprefix-2": "\" $1 \" என்பதை மாற்றிவிட்டு, பின்னர் \"{{int:publishpage}}\" என்பதைக் கிளிக் செய்யவும்.",
 	"wminc-custom-newarticletext-withprefix-3": "நீங்கள் \"{{FULLPAGENAME}}\" என்ற பெயரில் ஒரு புதிய ([[ $1 |prefixed]]) பக்கத்தை உருவாக்குகிறீர்கள்.",
-	"gadget-addprefix": "<strong>AddPrefix:</strong> பக்கத்தை உருவாக்கும்போதே தானியக்கமாக முன்னொட்டைச் சேர்க்கும்.."
+	"gadget-addprefix": "<strong>AddPrefix:</strong> பக்கத்தை உருவாக்கும்போதே தானியக்கமாக முன்னொட்டைச் சேர்க்கும்..",
+	"wminc-infopage-title-n": "விக்கிசெய்திகள் $1"
 }

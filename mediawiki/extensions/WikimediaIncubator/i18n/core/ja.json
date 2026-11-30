@@ -9,11 +9,11 @@
 			"Penn Station",
 			"Shirayuki",
 			"Sujiniku",
+			"Tensama0415",
 			"Tmv",
 			"春春眠眠",
 			"青子守歌",
-			"아라",
-			"Tensama0415"
+			"아라"
 		]
 	},
 	"wminc-desc": "ウィキメディアインキュベーター用の試験版ウィキシステム",
@@ -83,7 +83,6 @@
 	"wminc-infopage-title-b": "$1ウィキブックス",
 	"wminc-infopage-title-t": "$1ウィクショナリー",
 	"wminc-infopage-title-q": "$1ウィキクォート",
-	"wminc-infopage-title-n": "$1ウィキニュース",
 	"wminc-infopage-title-s": "$1ウィキソース",
 	"wminc-infopage-title-v": "$1ウィキバーシティ",
 	"wminc-infopage-title-y": "$1ウィキボヤージュ",

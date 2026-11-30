@@ -1,12 +1,13 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Maintenance;
 
 use MediaWiki\Extension\SecurePoll\Context;
 use MediaWiki\Extension\SecurePoll\Store\MemoryStore;
 use MediaWiki\Extension\SecurePoll\Talliers\ElectionTallier;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\MediaWikiServices;
 use RuntimeException;
 
 // @codeCoverageIgnoreStart
@@ -38,7 +39,7 @@ class TallyElection extends Maintenance {
 	}
 
 	public function execute() {
-		$context = new Context;
+		$context = new Context();
 		if ( !$this->hasOption( 'name' ) && $this->hasArg( 0 ) ) {
 			$dump = $this->getArg( 0 );
 			$context = Context::newFromXmlFile( $dump );
@@ -78,7 +79,7 @@ class TallyElection extends Maintenance {
 		$tallier = $status->value;
 		'@phan-var ElectionTallier $tallier';
 
-		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancerFactory()->getPrimaryDatabase();
+		$dbw = $this->getServiceContainer()->getConnectionProvider()->getPrimaryDatabase();
 		$election->saveTallyResult( $dbw, $tallier->getJSONResult() );
 
 		if ( $this->hasOption( 'html' ) ) {

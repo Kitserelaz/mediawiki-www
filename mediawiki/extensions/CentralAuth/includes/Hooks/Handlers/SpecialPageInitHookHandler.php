@@ -57,11 +57,9 @@ class SpecialPageInitHookHandler implements SpecialPage_initListHook {
 				'class' => SpecialGlobalRenameQueue::class,
 				'services' => [
 					'UserNameUtils',
-					'DBLoadBalancerFactory',
-					'CentralAuth.CentralAuthDatabaseManager',
+					'CentralAuth.CentralAuthConnectionProvider',
 					'CentralAuth.CentralAuthUIService',
 					'CentralAuth.GlobalRenameRequestStore',
-					'JobQueueGroupFactory',
 					'CentralAuth.CentralAuthAntiSpoofManager',
 					'CentralAuth.GlobalRenameFactory',
 					'UserIdentityLookup',
@@ -72,7 +70,6 @@ class SpecialPageInitHookHandler implements SpecialPage_initListHook {
 				'services' => [
 					'CentralAuth.GlobalRenameDenylist',
 					'CentralAuth.GlobalRenameRequestStore',
-					'CentralAuth.GlobalRenameFactory',
 					'JobQueueGroupFactory',
 					'HttpRequestFactory',
 					'UserIdentityLookup',

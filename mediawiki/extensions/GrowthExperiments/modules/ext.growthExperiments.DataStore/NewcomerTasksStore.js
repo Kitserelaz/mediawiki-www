@@ -318,7 +318,7 @@ NewcomerTasksStore.prototype.fetchTasks = function ( context, config ) {
 
 	this.apiPromise = this.api.fetchTasks(
 		this.filters.getTaskTypesQuery(),
-		this.filters.getTopicsQuery(),
+		this.filters.getFiltersQuery(),
 		apiConfig );
 
 	this.apiPromise.then( ( data ) => {
@@ -339,6 +339,13 @@ NewcomerTasksStore.prototype.fetchTasks = function ( context, config ) {
 		this.tasksFetchedCount = data.tasks.length;
 		this.currentTaskIndex = 0;
 		const assertFiltersAreEqual = () => {
+			if ( this.filters.interestsEnabled ) {
+				// The comparison below only covers topics, which are not what these
+				// suggestions were filtered by, so it cannot tell a changed selection from an
+				// unchanged one. Leave the preloaded task out rather than risk showing a card
+				// that belongs to the previous selection.
+				return false;
+			}
 			const prefs = this.api.getPreferences();
 			return prefs.taskTypes === this.filters.taskTypes &&
 				prefs.topicFilters.topics.toString() === this.filters.topics.toString() &&
@@ -366,7 +373,6 @@ NewcomerTasksStore.prototype.fetchTasks = function ( context, config ) {
 			this.preloadExtraDataForUpcomingTask();
 		}
 
-		this.synchronizeExtraData();
 		deferred.resolve();
 	} ).catch( ( error ) => {
 		// Don't update the loading state if the promise is aborted (the next promise is still in progress)
@@ -440,7 +446,7 @@ NewcomerTasksStore.prototype.fetchMoreTasks = function ( context ) {
 
 	this.apiFetchMoreTasksPromise = this.api.fetchTasks(
 		this.filters.getTaskTypesQuery(),
-		this.filters.getTopicsQuery(),
+		this.filters.getFiltersQuery(),
 		config,
 	);
 
@@ -607,30 +613,6 @@ NewcomerTasksStore.prototype.maybeUpdateQualityGateConfig = function ( taskData 
  */
 NewcomerTasksStore.prototype.lessResultsThanRequested = function ( count ) {
 	return count <= this.api.pageSize;
-};
-
-/**
- * Update wgGEHomepageModuleActionData-suggested-edits with the latest states
- *
- * FIXME logger is getting topics and topics match mode data from extraData so the global value has
- * to be kept in sync with those in the store
- */
-NewcomerTasksStore.prototype.synchronizeExtraData = function () {
-	// HomepageModuleLogger adds this to the log data automatically
-	let extraData = mw.config.get( 'wgGEHomepageModuleActionData-suggested-edits' );
-	if ( !extraData ) {
-		// when initializing the module on the client side, this is not set
-		extraData = {};
-		mw.config.set( 'wgGEHomepageModuleActionData-suggested-edits', extraData );
-	}
-	extraData.taskTypes = this.filters.getSelectedTaskTypes();
-	if ( this.filters.topicsEnabled ) {
-		extraData.topics = this.filters.getTopicsQuery().getTopics();
-		if ( this.filters.shouldUseTopicMatchMode ) {
-			extraData.topicsMatchMode = this.filters.getTopicsQuery().getTopicsMatchMode();
-		}
-	}
-	extraData.taskCount = this.getTaskCount();
 };
 
 module.exports = NewcomerTasksStore;

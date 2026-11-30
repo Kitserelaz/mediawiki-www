@@ -1,9 +1,12 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\User;
 
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\SecurePoll\Context;
+use MediaWiki\Json\FormatJson;
 use MediaWiki\WikiMap\WikiMap;
 use stdClass;
 
@@ -61,11 +64,11 @@ class Voter {
 	 * Create a voter object from the database
 	 * @param Context $context
 	 * @param int $id
-	 * @param int $index DB_PRIMARY or DB_REPLICA
+	 * @param bool $fromPrimary Whether to read from the primary database instead of a replica
 	 * @return Voter|bool false if the ID is not valid
 	 */
-	public static function newFromId( $context, $id, $index = DB_PRIMARY ) {
-		$db = $context->getDB( $index );
+	public static function newFromId( $context, $id, bool $fromPrimary = true ) {
+		$db = $fromPrimary ? $context->getPrimaryDB() : $context->getReplicaDB();
 		$row = $db->newSelectQueryBuilder()
 			->select( '*' )
 			->from( 'securepoll_voters' )
@@ -110,7 +113,7 @@ class Voter {
 	 * @return self
 	 */
 	public static function createVoter( $context, $params ) {
-		$db = $context->getDB();
+		$db = $context->getPrimaryDB();
 		$row = [
 			'voter_election' => $params['electionId'],
 			'voter_name' => $params['name'],
@@ -213,8 +216,11 @@ class Voter {
 	public static function decodeProperties( $blob ) {
 		if ( strval( $blob ) == '' ) {
 			return [];
+		} elseif ( str_starts_with( $blob, '{' ) ) {
+			return FormatJson::decode( $blob, true );
 		} else {
-			return unserialize( $blob );
+			// If field was serialized through the legacy PHP serialization
+			return unserialize( $blob, [ 'allowed_classes' => false ] );
 		}
 	}
 
@@ -225,7 +231,7 @@ class Voter {
 	 * @return string
 	 */
 	public static function encodeProperties( $props ) {
-		return serialize( $props );
+		return FormatJson::encode( $props );
 	}
 
 	public function doCookieCheck() {
@@ -261,7 +267,7 @@ class Voter {
 	 * @param int $voterId
 	 */
 	public function addCookieDup( $voterId ) {
-		$dbw = $this->context->getDB();
+		$dbw = $this->context->getPrimaryDB();
 		# Insert the log record
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'securepoll_cookie_match' )

@@ -1,16 +1,17 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\ReportIncident\Tests\Integration\Config;
 
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\CommunityConfiguration\CommunityConfigurationServices;
-use MediaWiki\Extension\ReportIncident\Config\ReportIncidentConfigValidator;
-use MediaWiki\Extension\ReportIncident\Config\ReportIncidentSchema;
+use MediaWiki\Extension\ReportIncident\Config\Schemas\ReportIncidentConfigValidator;
+use MediaWiki\Extension\ReportIncident\Config\Schemas\ReportIncidentSchema;
 use MediaWikiIntegrationTestCase;
 
 /**
- * @covers \MediaWiki\Extension\ReportIncident\Config\ReportIncidentConfigValidator
- * @covers \MediaWiki\Extension\ReportIncident\Config\ReportIncidentSchema
+ * @covers \MediaWiki\Extension\ReportIncident\Config\Schemas\ReportIncidentConfigValidator
+ * @covers \MediaWiki\Extension\ReportIncident\Config\Schemas\ReportIncidentSchema
  * @group Database
  */
 class ReportIncidentConfigValidatorTest extends MediaWikiIntegrationTestCase {
@@ -157,8 +158,6 @@ class ReportIncidentConfigValidatorTest extends MediaWikiIntegrationTestCase {
 			'ReportIncident_NonEmergency_Intimidation_HelpMethod/ContactAdmin',
 			'ReportIncident_NonEmergency_Intimidation_HelpMethod/ContactCommunity',
 			'ReportIncident_NonEmergency_Doxing_HideEditURL',
-			'ReportIncident_NonEmergency_Doxing_HelpMethod/WikiEmailURL',
-			'ReportIncident_NonEmergency_Doxing_HelpMethod/OtherURL',
 			'ReportIncident_NonEmergency_SexualHarassment_HelpMethod/ContactAdmin',
 			'ReportIncident_NonEmergency_SexualHarassment_HelpMethod/ContactCommunity',
 			'ReportIncident_NonEmergency_Trolling_HelpMethod/ContactAdmin',
@@ -221,12 +220,12 @@ class ReportIncidentConfigValidatorTest extends MediaWikiIntegrationTestCase {
 			];
 
 			yield "URL for \"$name\" doesn't have a valid query string" => [
-				self::getConfigUnderTest( $name, 'http://example.com?foo=bar&baz=' ),
+				self::getConfigUnderTest( $name, 'https://example.com?foo=bar&baz=' ),
 				[
 					[
 						'property' => $name,
 						'pointer' => "/$name",
-						'messageLiteral' => '(communityconfiguration-reportincident-invalid-usehttps)',
+						'messageLiteral' => '(communityconfiguration-reportincident-invalid-queryparameter: baz)',
 						'additionalData' => [],
 					],
 				],

@@ -12,7 +12,7 @@
 	"license-name": "MIT",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"APIModules": {
 		"pagetriagelist": {
@@ -32,8 +32,18 @@
 				"ContentLanguage"
 			]
 		},
-		"pagetriagetagcopyvio": "MediaWiki\\Extension\\PageTriage\\Api\\ApiPageTriageTagCopyvio",
-		"pagetriagetagging": "MediaWiki\\Extension\\PageTriage\\Api\\ApiPageTriageTagging"
+		"pagetriagetagcopyvio": {
+			"class": "MediaWiki\\Extension\\PageTriage\\Api\\ApiPageTriageTagCopyvio",
+			"services": [
+				"RevisionStore"
+			]
+		},
+		"pagetriagetagging": {
+			"class": "MediaWiki\\Extension\\PageTriage\\Api\\ApiPageTriageTagging",
+			"services": [
+				"ContentLanguage"
+			]
+		}
 	},
 	"APIPropModules": {
 		"isreviewed": {
@@ -138,6 +148,7 @@
 		"NewPagesFeed": {
 			"class": "MediaWiki\\Extension\\PageTriage\\SpecialNewPagesFeed",
 			"services": [
+				"TempUserConfig",
 				"UserOptionsLookup"
 			]
 		}
@@ -233,6 +244,9 @@
 				"ext.pageTriage.toolbar/mark.js",
 				"ext.pageTriage.toolbar/next.js",
 				"ext.pageTriage.toolbar/delete.js",
+				"ext.pageTriage.toolbar/tagInserter.js",
+				"ext.pageTriage.toolbar/MOSOrderPositionFinder.js",
+				"ext.pageTriage.toolbar/mosOrderSectionData.json",
 				"ext.pageTriage.toolbar/vue/init.js",
 				"ext.pageTriage.toolbar/vue/plugins/backbone.js",
 				"ext.pageTriage.toolbar/vue/App.vue",
@@ -411,6 +425,7 @@
 				"@wikimedia/codex",
 				"mediawiki.util",
 				"mediawiki.api",
+				"mediawiki.storage",
 				"moment",
 				"mediawiki.jqueryMsg",
 				"ext.pageTriage.util",
@@ -423,6 +438,8 @@
 			"packageFiles": [
 				"ext.pageTriage.newPagesFeed/init.js",
 				"ext.pageTriage.newPagesFeed/namespaces.js",
+				"ext.pageTriage.newPagesFeed/usernames.js",
+				"ext.pageTriage.newPagesFeed/urlParams.js",
 				"ext.pageTriage.newPagesFeed/App.vue",
 				"ext.pageTriage.newPagesFeed/components/ControlSection.vue",
 				"ext.pageTriage.newPagesFeed/components/DateControlSection.vue",
@@ -436,6 +453,7 @@
 				"ext.pageTriage.newPagesFeed/components/QueueModeTab.vue",
 				"ext.pageTriage.newPagesFeed/components/NppSortDirRadio.vue",
 				"ext.pageTriage.newPagesFeed/components/FilterRadios.vue",
+				"ext.pageTriage.newPagesFeed/components/ExcludeRadios.vue",
 				"ext.pageTriage.newPagesFeed/components/AfcSortSelect.vue",
 				"ext.pageTriage.newPagesFeed/components/AfcStateRadio.vue",
 				"ext.pageTriage.newPagesFeed/components/ShowingText.vue",
@@ -517,6 +535,7 @@
 				"pagetriage-unreviewed-article-count",
 				"pagetriage-reviewed-article-count-past-week",
 				"pagetriage-unreviewed-draft-count",
+				"pagetriage-stats-not-available",
 				"rev-deleted-user",
 				"pagetriage-sort-by",
 				"pagetriage-newest",
@@ -528,6 +547,10 @@
 				"pagetriage-afc-newest-declined",
 				"pagetriage-afc-oldest-declined",
 				"pagetriage-triage",
+				"pagetriage-filter-exclude-heading",
+				"pagetriage-filter-hide-own-pages",
+				"pagetriage-filter-exclude-none",
+				"pagetriage-filter-stat-hide-own-pages",
 				"pagetriage-filter-date-range-heading",
 				"pagetriage-filter-date-range-format-input-field",
 				"pagetriage-filter-date-range-format-placeholder",
@@ -583,6 +606,7 @@
 				"pagetriage-filter-stat-learners",
 				"pagetriage-filter-stat-blocked",
 				"pagetriage-filter-stat-username",
+				"pagetriage-filter-stat-usernames",
 				"pagetriage-filter-stat-keyword",
 				"pagetriage-filter-stat-namespace",
 				"pagetriage-filter-stat-predicted-class",
@@ -612,6 +636,7 @@
 				"pagetriage-filter-predicted-issues-copyvio",
 				"pagetriage-filter-predicted-issues-none",
 				"pagetriage-filter-username-lookup-nousernamefound",
+				"pagetriage-filter-username-lookup-limit",
 				"pagetriage-new-page-patrol",
 				"pagetriage-articles-for-creation",
 				"pagetriage-filter-all",
@@ -811,7 +836,7 @@
 		"LinksUpdateComplete": "main",
 		"ArticleViewFooter": "main",
 		"PageDeleteComplete": "main",
-		"MarkPatrolledComplete": "main",
+		"MarkPatrolledAudit": "main",
 		"BlockIpComplete": "main",
 		"UnblockUserComplete": "main",
 		"ResourceLoaderGetConfigVars": "main",

@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Jobs;
 
 use MediaWiki\Extension\SecurePoll\Context;
@@ -41,7 +43,7 @@ class DeleteTallyJob extends Job {
 			return false;
 		}
 
-		$dbw = $this->context->getDB( DB_PRIMARY );
+		$dbw = $this->context->getPrimaryDB();
 		$election->deleteTallyResult( $dbw, $tallyId );
 
 		return true;

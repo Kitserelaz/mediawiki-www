@@ -2,12 +2,12 @@
 
 namespace MediaWiki\Extension\PageTriage\Test;
 
-use MediaWiki\Api\ApiUsageException;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\TextContent;
 use MediaWiki\Extension\PageTriage\ArticleCompile\ArticleCompileAfcTag;
 use MediaWiki\Extension\PageTriage\ArticleMetadata;
 use MediaWiki\Extension\PageTriage\PageTriage;
+use MediaWiki\Extension\PageTriage\PageTriageUtil;
 use MediaWiki\Extension\PageTriage\QueueRecord;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Revision\SlotRecord;
@@ -53,7 +53,7 @@ class ApiPageTriageListTest extends PageTriageTestCase {
 		$originalPagesCount = count( $originalList[0]['pagetriagelist']['pages'] );
 
 		// If we don't ask for it, a draft page shouldn't be returned.
-		$this->insertPage( Title::newFromText( 'Draft:Test page 1' ) );
+		$this->insertPage( Title::makeTitle( $this->draftNsId, 'Test page 1' ) );
 		$list1 = $this->doApiRequest( [ 'action' => 'pagetriagelist', 'showunreviewed' => '1' ] );
 		$this->assertCount( $originalPagesCount, $list1[0]['pagetriagelist']['pages'] );
 
@@ -207,8 +207,8 @@ class ApiPageTriageListTest extends PageTriageTestCase {
 		$originalPagesCount = count( $this->getPageTriageList() );
 
 		// Move the page from mainspace to Draft.
-		$from = Title::newFromText( 'Test page 3' );
-		$to = Title::newFromText( 'Draft:Test page 3' );
+		$from = Title::makeTitle( NS_MAIN, 'Test page 3' );
+		$to = Title::makeTitle( $this->draftNsId, 'Test page 3' );
 		$this->insertPage( $from );
 
 		$this->getServiceContainer()
@@ -229,8 +229,8 @@ class ApiPageTriageListTest extends PageTriageTestCase {
 	 */
 	public function testMoveFromDraftPage() {
 		// Add a page to the Draft namespace.
-		$from = Title::newFromText( 'Draft:Test page 4' );
-		$to = Title::newFromText( 'Mainspace page 4' );
+		$from = Title::makeTitle( $this->draftNsId, 'Test page 4' );
+		$to = Title::makeTitle( NS_MAIN, 'Mainspace page 4' );
 		$this->insertPage( $from );
 
 		// Get the queue count.
@@ -452,12 +452,12 @@ class ApiPageTriageListTest extends PageTriageTestCase {
 		$user = static::getTestUser()->getUser();
 		$this->insertPage( 'Test page ores 1', 'some content', $this->draftNsId, $user );
 		$page = $this->getServiceContainer()->getWikiPageFactory()
-			->newFromTitle( Title::newFromText( 'Test page ores 1', $this->draftNsId ) );
+			->newFromTitle( Title::makeTitle( $this->draftNsId, 'Test page ores 1' ) );
 		$rev1 = $page->getLatest();
 
 		$this->insertPage( 'Test page ores 2', 'some content', $this->draftNsId, $user );
 		$page = $this->getServiceContainer()->getWikiPageFactory()
-			->newFromTitle( Title::newFromText( 'Test page ores 2', $this->draftNsId ) );
+			->newFromTitle( Title::makeTitle( $this->draftNsId, 'Test page ores 2' ) );
 		$rev2 = $page->getLatest();
 
 		$this->getDb()->newInsertQueryBuilder()
@@ -495,7 +495,7 @@ class ApiPageTriageListTest extends PageTriageTestCase {
 		$user = static::getTestUser()->getUser();
 		$this->insertPage( 'Test page ores 3', 'some content', $this->draftNsId, $user );
 		$page = $this->getServiceContainer()->getWikiPageFactory()
-			->newFromTitle( Title::newFromText( 'Test page ores 3', $this->draftNsId ) );
+			->newFromTitle( Title::makeTitle( $this->draftNsId, 'Test page ores 3' ) );
 		$rev1 = $page->getLatest();
 
 		$this->getDb()->newInsertQueryBuilder()
@@ -623,6 +623,118 @@ class ApiPageTriageListTest extends PageTriageTestCase {
 		$apiParams = [ 'keyword' => "bar" ];
 		$list = $this->getPageTriageList( $apiParams );
 		$this->assertPages( [ 'KeywordSearchBar' ], $list, 'Keyword search' );
+	}
+
+	public function testHideOwnPages() {
+		$viewer = self::getTestUser()->getUser();
+		$other = self::getMutableTestUser()->getUser();
+
+		$this->makeDraft( 'HideOwnMine', false, false, $viewer );
+		$this->makeDraft( 'HideOwnTheirs', false, false, $other );
+
+		$unfilteredTitles = $this->pageTitlesFromList( $this->getPageTriageList() );
+		$this->assertContains( 'HideOwnMine', $unfilteredTitles, 'No exclude includes own page' );
+		$this->assertContains( 'HideOwnTheirs', $unfilteredTitles, 'No exclude includes other page' );
+
+		$listParams = [
+			'action' => 'pagetriagelist',
+			'showunreviewed' => '1',
+			'namespace' => $this->draftNsId,
+			'hideownpages' => '1',
+			'limit' => 200,
+		];
+		$asViewerTitles = $this->pageTitlesFromList(
+			$this->doApiRequest( $listParams, null, false, $viewer )[0]['pagetriagelist']['pages']
+		);
+		$this->assertNotContains( 'HideOwnMine', $asViewerTitles, 'Hide pages created by the requesting user' );
+		$this->assertContains( 'HideOwnTheirs', $asViewerTitles, 'Keep pages created by someone else' );
+
+		$asOtherTitles = $this->pageTitlesFromList(
+			$this->doApiRequest( $listParams, null, false, $other )[0]['pagetriagelist']['pages']
+		);
+		$this->assertContains( 'HideOwnMine', $asOtherTitles, 'Keep pages created by someone else' );
+		$this->assertNotContains(
+			'HideOwnTheirs', $asOtherTitles, 'Hide pages created by a different requesting user'
+		);
+
+		$statsParams = [
+			'action' => 'pagetriagestats',
+			'showunreviewed' => '1',
+			'namespace' => $this->draftNsId,
+		];
+		$countWithout = $this->doApiRequest( $statsParams, null, false, $viewer )[0]
+			['pagetriagestats']['stats']['filteredarticle'];
+		$countWith = $this->doApiRequest( $statsParams + [ 'hideownpages' => '1' ], null, false, $viewer )[0]
+			['pagetriagestats']['stats']['filteredarticle'];
+		$this->assertSame(
+			$countWithout - 1,
+			$countWith,
+			'Stats count drops by the viewer-created page'
+		);
+
+		$this->makeDraft(
+			'HideOwnMinePending',
+			false,
+			false,
+			$viewer,
+			'[[Category:Pending AfC submissions]]'
+		);
+		$this->makeDraft(
+			'HideOwnTheirsPending',
+			false,
+			false,
+			$other,
+			'[[Category:Pending AfC submissions]]'
+		);
+
+		$pendingTitles = $this->pageTitlesFromList(
+			$this->doApiRequest( [
+				'action' => 'pagetriagelist',
+				'showunreviewed' => '1',
+				'namespace' => $this->draftNsId,
+				'afc_state' => ArticleCompileAfcTag::PENDING,
+				'hideownpages' => '1',
+				'limit' => 200,
+			], null, false, $viewer )[0]['pagetriagelist']['pages']
+		);
+		$this->assertNotContains(
+			'HideOwnMinePending',
+			$pendingTitles,
+			'Hide own pages stacks with AfC pending state'
+		);
+		$this->assertContains(
+			'HideOwnTheirsPending',
+			$pendingTitles,
+			'Keep someone else\'s pending AfC page'
+		);
+	}
+
+	public function testUsernameFilter() {
+		$userOne = static::getTestUser()->getUser();
+		$userTwo = $this->getMutableTestUser()->getUser();
+		$userThree = $this->getMutableTestUser()->getUser();
+
+		$this->makeDraft( 'PageByUserOne', false, false, $userOne );
+		$this->makeDraft( 'PageByUserTwo', false, false, $userTwo );
+		$this->makeDraft( 'PageByUserThree', false, false, $userThree );
+
+		$list = $this->getPageTriageList( [ 'username' => $userOne->getName() ] );
+		$this->assertPages( [ 'PageByUserOne' ], $list, 'Single username' );
+
+		$list = $this->getPageTriageList( [
+			'username' => $userOne->getName() . '|' . $userTwo->getName(),
+		] );
+		$this->assertPages( [ 'PageByUserOne', 'PageByUserTwo' ], $list, 'Several usernames' );
+	}
+
+	public function testUsernameFilterLimit() {
+		$usernames = [];
+		for ( $i = 0; $i <= PageTriageUtil::MAX_USERNAME_FILTER; $i++ ) {
+			$usernames[] = "Username filter test $i";
+		}
+
+		$this->expectApiErrorCode( 'toomanyvalues' );
+		$this->getPageTriageList( [ 'username' => implode( '|', $usernames ) ] );
 	}
 
 	public function testFilterType() {
@@ -771,7 +883,7 @@ class ApiPageTriageListTest extends PageTriageTestCase {
 
 		// Add two messages to the talkpage. This is done via MessagePoster in the front end usually,
 		// so we don't have a PageTriage PHP method to use here.
-		$talkPageTitle = Title::newFromText( $testPageTitle, NS_TALK );
+		$talkPageTitle = Title::makeTitle( NS_TALK, $testPageTitle );
 		$page = $this->getServiceContainer()->getWikiPageFactory()->newFromTitle( $talkPageTitle );
 		$pageUpdater = $page->newPageUpdater( static::getTestSysop()->getUser() );
 		$pageUpdater->setContent( SlotRecord::MAIN, new TextContent( 'Test message.' ) )

@@ -2,7 +2,6 @@
 namespace MediaWiki\CentralAuth\Tests\Phpunit\Integration\Maintenance;
 
 use CentralAuthTestUser;
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
 use MediaWiki\Extension\CentralAuth\Maintenance\SendConfirmAndMigrateEmail;
 use MediaWiki\Mail\IEmailer;
 use MediaWiki\Mail\MailAddress;
@@ -11,7 +10,6 @@ use MediaWiki\Site\HashSiteStore;
 use MediaWiki\Site\MediaWikiSite;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\WikiMap\WikiMap;
-use Wikimedia\Rdbms\LBFactory;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
@@ -46,28 +44,6 @@ class SendConfirmAndMigrateEmailTest extends MaintenanceBaseTestCase {
 			WikiMap::getCurrentWikiId(),
 			self::OTHER_WIKI_ID,
 		] );
-
-		// Configure CentralAuth and LBFactory to return the test database connection
-		// for the "foreign" wiki as well.
-		$centralAuthDatabaseManager = $this->createMock( CentralAuthDatabaseManager::class );
-		$centralAuthDatabaseManager->method(
-			$this->logicalOr(
-				'getCentralDBFromRecency',
-				'getCentralPrimaryDB',
-				'getCentralReplicaDB',
-				'getLocalDB',
-				'getLocalDBFromRecency',
-			)
-		)->willReturn( $this->getDb() );
-
-		$lbFactory = $this->createMock( LBFactory::class );
-		$lbFactory->method( $this->logicalOr( 'getReplicaDatabase', 'getPrimaryDatabase' ) )
-			->willReturn( $this->getDb() );
-		$lbFactory->method( 'getMainLB' )
-			->willReturn( $this->getServiceContainer()->getDBLoadBalancer() );
-
-		$this->setService( 'CentralAuth.CentralAuthDatabaseManager', $centralAuthDatabaseManager );
-		$this->setService( 'DBLoadBalancerFactory', $lbFactory );
 	}
 
 	protected function getMaintenanceClass() {

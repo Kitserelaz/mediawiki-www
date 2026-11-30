@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Talliers\STVFormatter;
 
 use MediaWiki\Context\RequestContext;
@@ -26,7 +28,7 @@ class HtmlFormatter implements STVFormatter {
 	/**
 	 * An array of results, gets populated per round
 	 * holds current round, both elected and eliminated candidate and the total votes per round.
-	 * @var array[]
+	 * @var array{elected: int[], eliminated: int[], rounds: array[]}
 	 */
 	protected $resultsLog;
 
@@ -34,7 +36,7 @@ class HtmlFormatter implements STVFormatter {
 	 * An array of vote combinations keyed by underscore-delimited
 	 * and ranked options. Each vote has a rank array (which allows
 	 * index-1 access to each ranked option) and a count
-	 * @var array
+	 * @var array<string, array{count: int, rank: array<int, int>}>
 	 */
 	protected $rankedVotes;
 
@@ -58,10 +60,10 @@ class HtmlFormatter implements STVFormatter {
 
 	/**
 	 * @param array $resultLogs
-	 * @param array $rankedVotes
+	 * @param array<string, array{count: int, rank: array<int, int>}> $rankedVotes
 	 * @param int $seats
-	 * @param array $candidates
-	 * @param array $modifiers
+	 * @param array<int, string> $candidates
+	 * @param array[] $modifiers
 	 * @param string $blt
 	 */
 	public function __construct( $resultLogs, $rankedVotes, $seats, $candidates, $modifiers, $blt ) {
@@ -308,8 +310,8 @@ class HtmlFormatter implements STVFormatter {
 					continue;
 				}
 
-				$roundedVotes = round( $rank['votes'], self::DISPLAY_PRECISION );
-				$roundedTotal = round( $rank['total'], self::DISPLAY_PRECISION );
+				$roundedVotes = round( (float)$rank['votes'], self::DISPLAY_PRECISION );
+				$roundedTotal = round( (float)$rank['total'], self::DISPLAY_PRECISION );
 
 				// Rounding doesn't guarantee accurate display. One value may be rounded up/down and another one
 				// left as-is, resulting in a discrepency of 1E-6
@@ -358,7 +360,7 @@ class HtmlFormatter implements STVFormatter {
 					$previouslyElected[] = $currentCandidate;
 				} elseif ( in_array( $currentCandidate, $previouslyElected ) ) {
 					$content->addClasses( [ 'previously-elected' ] );
-					$formattedParams = $this->formatForNumParams( $round['keepFactors'][$currentCandidate] );
+					$formattedParams = $this->formatForNumParams( (float)$round['keepFactors'][$currentCandidate] );
 					$candidateState
 						->appendContent( ' ' )
 						->appendContent(
@@ -386,13 +388,13 @@ class HtmlFormatter implements STVFormatter {
 			// Quota
 			$roundResults->appendContent(
 				wfMessage( 'securepoll-stv-result-round-quota' )
-					->numParams( $this->formatForNumParams( $round['quota'] ) )->parse()
+					->numParams( $this->formatForNumParams( (float)$round['quota'] ) )->parse()
 			);
 			$roundResults->appendContent( new Tag( 'br' ) );
 
 			// Elected
 			if ( count( $round['elected'] ) ) {
-				$electCandidates = array_map( [ $this, 'getCandidateName' ], $round['elected'] );
+				$electCandidates = array_map( $this->getCandidateName( ... ), $round['elected'] );
 				$formattedElectCandidates = implode(
 					', ',
 					$electCandidates
@@ -409,7 +411,7 @@ class HtmlFormatter implements STVFormatter {
 
 			// Eliminated
 			if ( $round['eliminated'] !== null && count( $round['eliminated'] ) > 0 ) {
-				$eliminatedCandidates = array_map( [ $this, 'getCandidateName' ], $round['eliminated'] );
+				$eliminatedCandidates = array_map( $this->getCandidateName( ... ), $round['eliminated'] );
 				$formattedElimCandidates = implode( ', ', $eliminatedCandidates );
 				$roundResults
 					->appendContent(
@@ -498,18 +500,14 @@ class HtmlFormatter implements STVFormatter {
 	/**
 	 * Given the rounds of an election, return the last set
 	 * of eliminated candidates by their candidate name
-	 * @param array $rounds
-	 * @return string[]
+	 * @param array[] $rounds
+	 * @return int[]
 	 */
-	protected function getLastEliminated( $rounds ) {
-		$eliminationRounds = array_filter( $rounds, static function ( $round ) {
-			return $round['eliminated'];
-		} );
-		if ( $eliminationRounds ) {
-			$eliminated = array_pop( $eliminationRounds )['eliminated'];
-			return array_map( static function ( $candidateId ) {
-				return $candidateId;
-			}, $eliminated );
+	protected function getLastEliminated( array $rounds ): array {
+		for ( $i = count( $rounds ); $i--; ) {
+			if ( $rounds[$i]['eliminated'] ) {
+				return $rounds[$i]['eliminated'];
+			}
 		}
 		return [];
 	}

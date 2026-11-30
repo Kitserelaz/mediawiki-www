@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Oldstoneage",
-			"Bachounda"
+			"Bachounda",
+			"Oldstoneage"
 		]
 	},
 	"wminc-code-macrolanguage": "[[wikipedia:$2 language|اللوغة \"$3\"]] [[wikipedia:ISO 639 macrolanguage|هيا لوغة واسعة]]، تضمن اللوغات الصغيرة هادي:",
@@ -75,6 +75,7 @@
 	"wminc-infopage-language-header": "لوغه",
 	"wminc-infopage-language-nocode": "كمل",
 	"wminc-infopage-language-wikipedia-article": "مقالة ويكيبيديا الإنجليزية: [[$1|$2]] ([[$3|$4]])",
+	"wminc-infopage-language-translatewiki": "بوابة translatewiki.net",
 	"wminc-infopage-language-directionality": "الاتجاهية: $1",
 	"wminc-infopage-language-directionality-ltr": "من اليسار لليمين",
 	"wminc-infopage-language-directionality-rtl": "من اليمين لليسار",
@@ -103,5 +104,6 @@
 	"wminc-infopage-req-error-wikisource": "هاد المشروع هو '''ويكي مصدر'''. إصدارات ويكي مصدر لازم تدار في [[$1|ويكي مصدر متعدد اللغات]].",
 	"wminc-infopage-req-error-wikiversity": "هاد المشروع هو '''ويكي الجامعة'''. إصدارات ويكي الجامعة لازم تدار في [[$1|ويكي الجامعة التجريبي (Beta)]].",
 	"wminc-infopage-req-codelookup": "تحقق من متطلبات التوطين",
-	"wminc-infopage-req-catanalysis": "تحقق من نشاط الويكي"
+	"wminc-infopage-req-catanalysis": "تحقق من نشاط الويكي",
+	"wminc-infopage-title-n": "$1 ويكي الأخبار"
 }

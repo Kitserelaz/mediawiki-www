@@ -234,6 +234,13 @@ class GlobalGroupAssignmentServiceTest extends MediaWikiIntegrationTestCase {
 		$target->addToGlobalGroup( 'shortened-group' );
 		$target->addToGlobalGroup( 'removed-group' );
 
+		$this->setTemporaryHook(
+			'UserGroupsChanged',
+			function () {
+				$this->fail( 'Global group changes must not call the local UserGroupsChanged hook' );
+			}
+		);
+
 		$hookCalled = false;
 		$this->setTemporaryHook(
 			'CentralAuthGlobalUserGroupMembershipChanged',

@@ -12,12 +12,12 @@
     },
     "ApprovedRevs": {
       "component": "mediawiki/extensions/ApprovedRevs",
-      "baseline": "2a34f062cbede494f07bf43b6edffc51c7619931",
-      "target": "d48941cd577ea9a44940a562d1ac3e5501e44979",
+      "baseline": "d48941cd577ea9a44940a562d1ac3e5501e44979",
+      "target": "2a34f062cbede494f07bf43b6edffc51c7619931",
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ApprovedRevs",
-      "ref": "REL1_47"
+      "ref": "2.4.3"
     },
     "Arrays": {
       "component": "mediawiki/extensions/Arrays",
@@ -165,21 +165,21 @@
     },
     "DeleteUserPages": {
       "component": "mediawiki/extensions/DeleteUserPages",
-      "baseline": "a9095e7b8c7fcd8ccf469550b2eed66db867c2ee",
-      "target": "da9941c2d5dea9dfdf09457ed1f6291b9268e931",
+      "baseline": "da9941c2d5dea9dfdf09457ed1f6291b9268e931",
+      "target": "a9095e7b8c7fcd8ccf469550b2eed66db867c2ee",
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-DeleteUserPages",
-      "ref": "REL1_47"
+      "ref": "master"
     },
     "Description2": {
       "component": "mediawiki/extensions/Description2",
-      "baseline": "fe19f68d9aa19b7b54f411d2d5bab8719157d034",
-      "target": "47ea4c992f2349fe06f65f965703b8d08a229d8e",
+      "baseline": "47ea4c992f2349fe06f65f965703b8d08a229d8e",
+      "target": "fe19f68d9aa19b7b54f411d2d5bab8719157d034",
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Description2",
-      "ref": "REL1_47"
+      "ref": "master"
     },
     "Disambiguator": {
       "component": "mediawiki/extensions/Disambiguator",
@@ -358,12 +358,12 @@
     },
     "HeaderTabs": {
       "component": "mediawiki/extensions/HeaderTabs",
-      "baseline": "58438a0ae08fd4cfb9f539ef7754564561f14453",
-      "target": "cdb465a0e10a03b700b509ed1062eb95009cf5a2",
+      "baseline": "cdb465a0e10a03b700b509ed1062eb95009cf5a2",
+      "target": "58438a0ae08fd4cfb9f539ef7754564561f14453",
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-HeaderTabs",
-      "ref": "REL1_47"
+      "ref": "2.4.1"
     },
     "InterwikiSorting": {
       "component": "mediawiki/extensions/InterwikiSorting",
@@ -673,12 +673,12 @@
     },
     "ProtectionIndicator": {
       "component": "mediawiki/extensions/ProtectionIndicator",
-      "baseline": "a9716b9161bc1727707386920366b830cbe3b053",
-      "target": "6b433def90ad2e16d8fadd88467b4002a14356db",
+      "baseline": "6b433def90ad2e16d8fadd88467b4002a14356db",
+      "target": "a9716b9161bc1727707386920366b830cbe3b053",
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ProtectionIndicator",
-      "ref": "REL1_47"
+      "ref": "master"
     },
     "QuickInstantCommons": {
       "component": "mediawiki/extensions/QuickInstantCommons",
@@ -799,12 +799,12 @@
     },
     "StructuredNavigation": {
       "component": "mediawiki/extensions/StructuredNavigation",
-      "baseline": "78a12cf5f6471ce764a1dd24007ba1d66faf00fa",
-      "target": "de143ef847835852096d17e5b4df6e1f4fa1030c",
+      "baseline": "de143ef847835852096d17e5b4df6e1f4fa1030c",
+      "target": "78a12cf5f6471ce764a1dd24007ba1d66faf00fa",
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-StructuredNavigation",
-      "ref": "REL1_47"
+      "ref": "master"
     },
     "SubPageList3": {
       "component": "mediawiki/extensions/SubPageList3",
@@ -939,12 +939,12 @@
     },
     "WikiCategoryTagCloud": {
       "component": "mediawiki/extensions/WikiCategoryTagCloud",
-      "baseline": "3bbda47e06616988f0dda0c34dacc73f09db0965",
-      "target": "509900917f767b6b7e2834eda6ef645116869f01",
+      "baseline": "509900917f767b6b7e2834eda6ef645116869f01",
+      "target": "3bbda47e06616988f0dda0c34dacc73f09db0965",
       "preserved_changes": [],
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiCategoryTagCloud",
-      "ref": "REL1_47"
+      "ref": "master"
     },
     "WikiForum": {
       "component": "mediawiki/extensions/WikiForum",
@@ -1026,6 +1026,1135 @@
       "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
       "repository": "https://github.com/wikimedia/mediawiki-extensions-TwitterTag",
       "ref": "REL1_47"
+    },
+    "ArticlePlaceholder": {
+      "component": "mediawiki/extensions/ArticlePlaceholder",
+      "baseline": "0fba6b849fc13237b5088ba8f74b1f88ee5ff8ae",
+      "target": "068ce7e340d023c88422fbbf5f3b4d6a945ba998",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticlePlaceholder",
+      "ref": "REL1_47"
+    },
+    "BlogPage": {
+      "component": "mediawiki/extensions/BlogPage",
+      "baseline": "376552d9a1d30e1cbc297c95c111bfcf96d153c0",
+      "target": "7c7c04ce51948ab48d939a2a32b91bb8a30003d1",
+      "preserved_changes": [
+        {
+          "path": "i18n/fa.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "package-lock.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-BlogPage",
+      "ref": "REL1_47"
+    },
+    "CentralAuth": {
+      "component": "mediawiki/extensions/CentralAuth",
+      "baseline": "63b0137c9131d5172546969f5cdffc83cf571599",
+      "target": "7de8682626c554fbed3f72de39f3c25ec2c0d2a0",
+      "preserved_changes": [
+        {
+          "path": "CentralAuth.alias.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "extension.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/api/he.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/en.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/id.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/qqq.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/CentralAuthPrimaryAuthenticationProvider.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/CentralAuthSecondaryAuthenticationProvider.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/Hooks/Handlers/NoServicesHookHandler.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/Hooks/Handlers/PermissionsHookHandler.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/Hooks/Handlers/SpecialContributionsHookHandler.php",
+          "change": "local-deletion"
+        },
+        {
+          "path": "includes/Hooks/Handlers/SpecialPageInitHookHandler.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/Special/SpecialCentralAuth.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/Special/SpecialDisableAccount.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/Special/SpecialUserRightsWithGlobalGroups.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "includes/User/CentralAuthUser.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "schema/mysql/patch-add-global_account_closures.sql",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "schema/mysql/tables-generated.sql",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "schema/postgres/patch-add-global_account_closures.sql",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "schema/postgres/tables-generated.sql",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "schema/sqlite/patch-add-global_account_closures.sql",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "schema/sqlite/tables-generated.sql",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "schema/tables.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/CentralAuthUserTest.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/CentralAuthUserUsingDatabaseTest.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/integration/Special/SpecialCentralAuthTest.php",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "tests/phpunit/integration/Special/SpecialUserRightsWithGlobalGroupsTest.php",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CentralAuth",
+      "ref": "REL1_47"
+    },
+    "CommentStreams": {
+      "component": "mediawiki/extensions/CommentStreams",
+      "baseline": "b346608f716ae31992e8effa04a7dc0fe0fd6c4c",
+      "target": "b391bc4472c687081b9ed27406d152533444f34e",
+      "preserved_changes": [
+        {
+          "path": "composer.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "extension.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Developer lock regenerated with identical production package pins.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CommentStreams",
+      "ref": "REL1_47"
+    },
+    "Comments": {
+      "component": "mediawiki/extensions/Comments",
+      "baseline": "9934b11a445ef61b4985f7edb7602b76d0606cdf",
+      "target": "80701dcae04daec85896adc875a20d0e1ac4ac5a",
+      "preserved_changes": [
+        {
+          "path": "includes/Comment.php",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Comments",
+      "ref": "REL1_47"
+    },
+    "Elastica": {
+      "component": "mediawiki/extensions/Elastica",
+      "baseline": "95f908d2f9f80939d4e0546023405305b436379b",
+      "target": "0b569d1423a4f0efab2e3684189a136cf474319d",
+      "preserved_changes": [
+        {
+          "path": "composer.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Developer lock regenerated with identical production package pins.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Elastica",
+      "ref": "REL1_47"
+    },
+    "EventBus": {
+      "component": "mediawiki/extensions/EventBus",
+      "baseline": "6dd8744e034667098afee132d1d20e430f8c7c17",
+      "target": "cdfecac068e111dadfdcffe9ce2c6bb8e4429fe8",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventBus",
+      "ref": "REL1_47"
+    },
+    "EventLogging": {
+      "component": "mediawiki/extensions/EventLogging",
+      "baseline": "9ca23eaf0e10344e6ae9cfd0eab393fe310af0d4",
+      "target": "0f3dd3185230ae9509c3d3952217c730d99f4b19",
+      "preserved_changes": [
+        {
+          "path": "package-lock.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Developer lock regenerated with identical production package pins.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventLogging",
+      "ref": "REL1_47"
+    },
+    "EventStreamConfig": {
+      "component": "mediawiki/extensions/EventStreamConfig",
+      "baseline": "fab5aeb8fa842695975804cc9e88a1844c531304",
+      "target": "c529ad9bc19002ec60b7d945a57bd3840825fc77",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventStreamConfig",
+      "ref": "REL1_47"
+    },
+    "GlobalCssJs": {
+      "component": "mediawiki/extensions/GlobalCssJs",
+      "baseline": "44984ab8b63251e54df4d53c790f3f128bc4f129",
+      "target": "82645ed7f9d8fb1f52e920fa6bc394a1ac56db01",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalCssJs",
+      "ref": "REL1_47"
+    },
+    "GrowthExperiments": {
+      "component": "mediawiki/extensions/GrowthExperiments",
+      "baseline": "3bd7d9766ba1d2906acff6994344acbc85e45aee",
+      "target": "bc179ee1768d1f92a7d39edb737d8eeadbe9fc83",
+      "preserved_changes": [
+        {
+          "path": "i18n/extension/bn.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/extension/cs.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/extension/sl.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/extension/sv.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/help/es.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/cs.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/el.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/fr.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/pl.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/ps.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/pt.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/ru.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/sl.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/sv.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/homepage/zgh.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/mentorship/zgh.json",
+          "change": "local-deletion"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GrowthExperiments",
+      "ref": "REL1_47"
+    },
+    "IPInfo": {
+      "component": "mediawiki/extensions/IPInfo",
+      "baseline": "a68611dd86fdb766dde36b54909c6a8999f86e9f",
+      "target": "34eea7781118d6d953b2e0a81df432229e6100b3",
+      "preserved_changes": [
+        {
+          "path": "package-lock.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Developer lock regenerated with identical production package pins.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-IPInfo",
+      "ref": "REL1_47"
+    },
+    "Kartographer": {
+      "component": "mediawiki/extensions/Kartographer",
+      "baseline": "7ac856ee9ba8e2bd45a9b2b541e3331c07162f22",
+      "target": "d1d547ca7819ec3ead5368af49b7f8ef6fb942d9",
+      "preserved_changes": [
+        {
+          "path": "composer.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Developer lock regenerated with identical production package pins.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Kartographer",
+      "ref": "REL1_47"
+    },
+    "MediaSearch": {
+      "component": "mediawiki/extensions/MediaSearch",
+      "baseline": "d42f17feb3fdc1c214b3e7b9293ff6eff3b0158e",
+      "target": "dbd4bae67e77a1433b65ee1139ef564c408162a5",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MediaSearch",
+      "ref": "REL1_47"
+    },
+    "OAuth": {
+      "component": "mediawiki/extensions/OAuth",
+      "baseline": "2943b449881b3504e74796da452ec724398072ab",
+      "target": "a85c30e97a6dc98fee166461a584bfc97c05698d",
+      "preserved_changes": [
+        {
+          "path": "i18n/hr.json",
+          "change": "local-source-edit"
+        },
+        {
+          "path": "i18n/lb.json",
+          "change": "local-source-edit"
+        }
+      ],
+      "dependency_status": "Developer lock regenerated with identical production package pins.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-OAuth",
+      "ref": "REL1_47"
+    },
+    "PageTriage": {
+      "component": "mediawiki/extensions/PageTriage",
+      "baseline": "5a06ca20bcb1dc088985b5a9141635d8d5287942",
+      "target": "c64b2c286ee6e50cee7d037e3863b5b27e567ff8",
+      "preserved_changes": [
+        {
+          "path": "maintenance/CleanupPageTriage.php",
+          "change": "local-deletion"
+        },
+        {
+          "path": "maintenance/PopulateDraftQueue.php",
+          "change": "local-deletion"
+        },
+        {
+          "path": "maintenance/UpdateUserMetadata.php",
+          "change": "local-deletion"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageTriage",
+      "ref": "REL1_47"
+    },
+    "ParserMigration": {
+      "component": "mediawiki/extensions/ParserMigration",
+      "baseline": "b08e2d198d2f9febc034dbc243c2baf14b719405",
+      "target": "9b35187588f38cf26258ef134056688ce67c5c13",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ParserMigration",
+      "ref": "REL1_47"
+    },
+    "ReportIncident": {
+      "component": "mediawiki/extensions/ReportIncident",
+      "baseline": "673c56cc2e5bab152d09b09cea2dc5ac419e22f8",
+      "target": "09086f4782d7f7d877ae03af390d970d275ced58",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ReportIncident",
+      "ref": "REL1_47"
+    },
+    "SecurePoll": {
+      "component": "mediawiki/extensions/SecurePoll",
+      "baseline": "3709c12e80727614c904216974860a2b71f43b56",
+      "target": "98603532efec25d99d1fca8b70c729426cf583b3",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SecurePoll",
+      "ref": "REL1_47"
+    },
+    "StopForumSpam": {
+      "component": "mediawiki/extensions/StopForumSpam",
+      "baseline": "6cea8f3fb9e4c27e6ed71e902b2c540f2b66c346",
+      "target": "fe9ba515185bedff51452aab9bb0bdebc72e728b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StopForumSpam",
+      "ref": "REL1_47"
+    },
+    "TemplateSandbox": {
+      "component": "mediawiki/extensions/TemplateSandbox",
+      "baseline": "94955b3c7de5b637a69c05a45c37dd459a0d6000",
+      "target": "7b0f3389f54d8c4f88ba5dedf85632468d82722f",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateSandbox",
+      "ref": "REL1_47"
+    },
+    "TemplateWizard": {
+      "component": "mediawiki/extensions/TemplateWizard",
+      "baseline": "b07edeae9f1011aec490eb2ff60aaac4c876a83b",
+      "target": "2d33d88793625700909df099a1bb2771b085a77c",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateWizard",
+      "ref": "REL1_47"
+    },
+    "TranslationNotifications": {
+      "component": "mediawiki/extensions/TranslationNotifications",
+      "baseline": "962e599f0c8dbf74b61589f68fe67c8206f563b5",
+      "target": "00ffd6a46856849a39dc726580ab275b838d263b",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TranslationNotifications",
+      "ref": "REL1_47"
+    },
+    "TwoColConflict": {
+      "component": "mediawiki/extensions/TwoColConflict",
+      "baseline": "f7bb9fb7112006d2f3b8be8c6786a052944d1187",
+      "target": "59e62fdeceafd9353ba4ab48dbf3b4b2f9acc0f3",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwoColConflict",
+      "ref": "REL1_47"
+    },
+    "UserPageEditProtection": {
+      "component": "mediawiki/extensions/UserPageEditProtection",
+      "baseline": "91836dc488b2f41185dd182dfaa9ccaae23726dc",
+      "target": "ec66e6a00c9cc650c180bfbcf875c5776b92eefa",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserPageEditProtection",
+      "ref": "REL1_47"
+    },
+    "WikibaseCirrusSearch": {
+      "component": "mediawiki/extensions/WikibaseCirrusSearch",
+      "baseline": "c0e9eec7ebce110077fb7e492095b4ee85e58f8b",
+      "target": "753e081e26dee3d9a77b99b5bdb265488ec133f2",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseCirrusSearch",
+      "ref": "REL1_47"
+    },
+    "WikimediaIncubator": {
+      "component": "mediawiki/extensions/WikimediaIncubator",
+      "baseline": "6065c0e6f5e8e0d9355a61d1d1633e8f5ba6c413",
+      "target": "60bf02650186a0cfee622051e986914aa894741d",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikimediaIncubator",
+      "ref": "REL1_47"
+    },
+    "CheckUser": {
+      "component": "mediawiki/extensions/CheckUser",
+      "target": "8ffcfbd5d02ae2b663971da240cba4ceae5acfad",
+      "baseline": "1.47.0-rc.1 release archive",
+      "release_archive_sha256": "cb6ae6bab4cd7413c8706d736ce794e35b256b4c784e603091e8ecdd42c2b361",
+      "preserved_changes": [],
+      "archive_delta_paths": [
+        "i18n/api/he.json",
+        "i18n/api/ps.json",
+        "i18n/api/sl.json"
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CheckUser",
+      "ref": "REL1_47"
+    },
+    "ImportDump": {
+      "component": "mediawiki/extensions/ImportDump",
+      "baseline": "e9d3f8aa3d4c3e2913ecd34be383e2a19347bc42",
+      "target": "bd80cf4f57bd043053287d61e176033575379ae7",
+      "preserved_changes": [
+        {
+          "path": ".github/renovate.json",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/dependencies",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/mediawiki-tests.yml",
+          "change": "local-deletion"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/miraheze/ImportDump",
+      "ref": "main"
+    },
+    "RequestSSL": {
+      "component": "mediawiki/extensions/RequestSSL",
+      "baseline": "e551eb7416263cc9023c2e2a64c81b98917e019a",
+      "target": "3f04080f811c6c7cf15f67087ea3f9f13f59bd3d",
+      "preserved_changes": [
+        {
+          "path": ".github/renovate.json",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/dependencies",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/mediawiki-tests.yml",
+          "change": "local-deletion"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/miraheze/RequestCustomDomain",
+      "ref": "main"
+    },
+    "WikiDiscover": {
+      "component": "mediawiki/extensions/WikiDiscover",
+      "baseline": "e6caa39ab1cfdb5b3aa9637ddaea122673502dcb",
+      "target": "31d26fdc77e86defba9c300562f0d5b284819868",
+      "preserved_changes": [
+        {
+          "path": ".github/renovate.json",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/dependencies",
+          "change": "local-deletion"
+        },
+        {
+          "path": ".github/workflows/mediawiki-tests.yml",
+          "change": "local-deletion"
+        }
+      ],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/miraheze/WikiDiscover",
+      "ref": "main"
+    },
+    "mw-ScratchBlocks4": {
+      "component": "mediawiki/extensions/mw-ScratchBlocks4",
+      "baseline": "b1e569d8bcf5a01b8c06fb7f0e788223d796f26f",
+      "target": "faac55523d92472e6dbf25359f5cb45d98db74dc",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependency and component lock inputs are unchanged.",
+      "repository": "https://github.com/InternationalScratchWiki/mw-ScratchBlocks4",
+      "ref": "master"
     }
+  },
+  "audit": {
+    "commit": "54c801b44a6ee4f2c34beaf130021cf64e8e8af0",
+    "checked_at": "2026-11-30T05:23:25.383Z",
+    "repositories": 339,
+    "target": {
+      "mediaWiki": "1.47.0-rc.1",
+      "php": "8.5.4",
+      "releaseBranch": "REL1_47"
+    },
+    "remaining_review": [
+      {
+        "extension": "AbuseFilter",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: Gruntfile.js"
+      },
+      {
+        "extension": "AJAXPoll",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "AntiSpoof",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "BreadCrumbs2",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "Capiunto",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "CategoryTree",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "CentralNotice",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: includes/specials/SpecialHideBanners.php"
+      },
+      {
+        "extension": "CirrusSearch",
+        "audit_status": "unverified",
+        "reason": "Composer dry run timed out."
+      },
+      {
+        "extension": "Cite",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: Gruntfile.js"
+      },
+      {
+        "extension": "CiteThisPage",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "CleanChanges",
+        "audit_status": "blocked",
+        "reason": "Upstream archived the extension."
+      },
+      {
+        "extension": "CodeEditor",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "Commentbox",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "CommonsMetadata",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "CommunityConfiguration",
+        "audit_status": "unverified",
+        "reason": "The installed source could not be matched to an earlier upstream tree."
+      },
+      {
+        "extension": "ConfirmEdit",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "ContributionScores",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "CountDownClock",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "CreateRedirect",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "CSS",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "DarkMode",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "DataMaps",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package.json"
+      },
+      {
+        "extension": "DataTransfer",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: includes/specials/DT_ViewXML.php"
+      },
+      {
+        "extension": "DiscussionTools",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "DismissableSiteNotice",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "Drafts",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "Echo",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "EditCountNeue",
+        "audit_status": "unverified",
+        "reason": "Upstream lookup failed: fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+      },
+      {
+        "extension": "EditSimilar",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "Flow",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: includes/Conversion/Utils.php"
+      },
+      {
+        "extension": "Gadgets",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "GlobalBlocking",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: extension.json"
+      },
+      {
+        "extension": "GlobalPreferences",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: GlobalPreferences.alias.php"
+      },
+      {
+        "extension": "GlobalUserPage",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "Graph",
+        "audit_status": "blocked",
+        "reason": "Upstream archived the extension."
+      },
+      {
+        "extension": "GroupsSidebar",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "GuidedTour",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Source symlink requires manual review: COPYING"
+      },
+      {
+        "extension": "HitCounters",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "ImageMap",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "ImageRating",
+        "audit_status": "blocked",
+        "reason": "Available upstream source queries categorylinks columns removed in MediaWiki 1.46. Keep the farm compatibility patch until upstream supports the active schema."
+      },
+      {
+        "extension": "InputBox",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "Interwiki",
+        "audit_status": "blocked",
+        "reason": "The bundled legacy extension is superseded by core Interwiki."
+      },
+      {
+        "extension": "JsonConfig",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "LabeledSectionTransclusion",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "LdapAuthentication",
+        "audit_status": "blocked",
+        "reason": "Upstream retired this LDAP implementation."
+      },
+      {
+        "extension": "Lingo",
+        "audit_status": "blocked",
+        "reason": "The publisher officially supports MediaWiki LTS releases only."
+      },
+      {
+        "extension": "Linter",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "LoginNotify",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "MassMessage",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "Math",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: modules/mathjax-newcm-font/package.json"
+      },
+      {
+        "extension": "MediaSpoiler",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "MediaWikiChat",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "MobileFrontend",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: includes/MobileContext.php"
+      },
+      {
+        "extension": "Moderation",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: .github/workflows/main.yml"
+      },
+      {
+        "extension": "MultiPurge",
+        "audit_status": "unverified",
+        "reason": "Composer dry run timed out."
+      },
+      {
+        "extension": "NearbyPages",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "NewSignupPage",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "NewUserMessage",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: extension.json"
+      },
+      {
+        "extension": "Nuke",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "NukeDPL",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "NumberHeadings",
+        "audit_status": "unverified",
+        "reason": "No public repository could be identified from local provenance or manifests."
+      },
+      {
+        "extension": "OATHAuth",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "OOJSPlus",
+        "audit_status": "blocked",
+        "reason": "Upstream documents LTS release support."
+      },
+      {
+        "extension": "PageImages",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "ParserFunctions",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "PdfHandler",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "Phonos",
+        "audit_status": "blocked",
+        "reason": "The default eSpeak renderer is absent from the farm image."
+      },
+      {
+        "extension": "Poem",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "PropertySuggester",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "ProtectSite",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "RandomImage",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "RandomImageByCategory",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "RandomSelection",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "RealMe",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "RefreshSpecial",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "ReplaceText",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "Report",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "RobloxAPI",
+        "audit_status": "unverified",
+        "reason": "Upstream lookup failed: fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+      },
+      {
+        "extension": "Score",
+        "audit_status": "blocked",
+        "reason": "The farm lacks the isolated Shellbox and LilyPond renderer."
+      },
+      {
+        "extension": "Scribunto",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "SecureLinkFixer",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "SemanticMediaWiki",
+        "audit_status": "update available",
+        "reason": "Git-linked dependencies need a separate source review"
+      },
+      {
+        "extension": "SimpleBlogPage",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "SimpleCalendar",
+        "audit_status": "unverified",
+        "reason": "The installed source could not be matched to an earlier upstream tree."
+      },
+      {
+        "extension": "SimpleChanges",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "SocialProfile",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: SystemGifts/includes/specials/SpecialPopulateAwards.php"
+      },
+      {
+        "extension": "SpamBlacklist",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "SpeciallyCursed",
+        "audit_status": "unverified",
+        "reason": "Upstream lookup failed: fatal: could not read Username for 'https://github.com': terminal prompts disabled"
+      },
+      {
+        "extension": "TemplateData",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "TemplateStyles",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "TextExtracts",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "Thanks",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "ThemeToggle",
+        "audit_status": "unverified",
+        "reason": "The installed source could not be matched to an earlier upstream tree."
+      },
+      {
+        "extension": "TimedMediaHandler",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: extension.json"
+      },
+      {
+        "extension": "TimeMachine",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "TitleBlacklist",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "TitleIcon",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "UnusedRedirects",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "UserFunctions",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "Video",
+        "audit_status": "blocked",
+        "reason": "Available upstream source queries categorylinks columns removed in MediaWiki 1.46. Keep the farm compatibility patch until upstream supports the active schema."
+      },
+      {
+        "extension": "VisualEditor",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: Gruntfile.js"
+      },
+      {
+        "extension": "WebAuthn",
+        "audit_status": "blocked",
+        "reason": "Upstream archived the extension."
+      },
+      {
+        "extension": "Wikibase",
+        "audit_status": "update available",
+        "reason": "Git-linked dependencies need a separate source review"
+      },
+      {
+        "extension": "WikibaseLexeme",
+        "audit_status": "update available",
+        "reason": "Git-linked dependencies need a separate source review"
+      },
+      {
+        "extension": "WikibaseMediaInfo",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "WikibaseQualityConstraints",
+        "audit_status": "update available",
+        "reason": "RuntimeError: Conflicting local source edit: package-lock.json"
+      },
+      {
+        "extension": "WikidataPageBanner",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      },
+      {
+        "extension": "WikiEditor",
+        "audit_status": "update available",
+        "reason": "Source overlap needs review: package-lock.json"
+      },
+      {
+        "extension": "YouTube",
+        "audit_status": "unverified",
+        "reason": "Upstream differences overlap local changes and need review."
+      }
+    ]
   }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\HtmlForm;
 
 use MediaWiki\HTMLForm\HTMLFormField;
@@ -18,14 +20,14 @@ class HTMLFormRadioRangeColumnLabels extends HTMLFormField {
 
 		$neg = false;
 		foreach ( $values as $k => $v ) {
-			if ( preg_match( '/^-\d+$/', $k ) ) {
+			if ( preg_match( '/^-\d+$/', (string)$k ) ) {
 				$neg = true;
 			}
 		}
 
 		$ret = [];
 		foreach ( $values as $k => $v ) {
-			if ( preg_match( '/^-?\d+$/', $k ) ) {
+			if ( preg_match( '/^-?\d+$/', (string)$k ) ) {
 				$key = ( $neg && $k > 0 ) ? "+$k" : $k;
 				$ret["column$key"] = $v;
 			}
@@ -37,7 +39,7 @@ class HTMLFormRadioRangeColumnLabels extends HTMLFormField {
 	/** @inheritDoc */
 	public function validate( $value, $alldata ) {
 		// Don't bother to validate the value of HTMLFormCloner template.
-		if ( strpos( $this->mName, 'HTMLFormFieldCloner' ) ) {
+		if ( str_contains( $this->mName, 'HTMLFormFieldCloner' ) ) {
 			return true;
 		}
 

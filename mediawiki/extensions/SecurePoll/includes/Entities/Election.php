@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Entities;
 
 use InvalidArgumentException;
@@ -10,11 +12,13 @@ use MediaWiki\Extension\SecurePoll\Crypt\Crypt;
 use MediaWiki\Extension\SecurePoll\Exceptions\InvalidDataException;
 use MediaWiki\Extension\SecurePoll\User\Auth;
 use MediaWiki\Extension\SecurePoll\User\Voter;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Status\Status;
 use MediaWiki\Utils\MWTimestamp;
 use MediaWiki\Xml\Xml;
 use Wikimedia\Rdbms\IDatabase;
+use Wikimedia\Rdbms\IReadableDatabase;
 
 /**
  * Class representing an *election*. The term is intended to include straw polls,
@@ -137,10 +141,7 @@ class Election extends Entity {
 		}
 	}
 
-	/**
-	 * Get a list of localisable message names. See Entity.
-	 * @return array
-	 */
+	/** @inheritDoc */
 	public function getMessageNames() {
 		return [
 			'title',
@@ -160,10 +161,7 @@ class Election extends Entity {
 		return $this;
 	}
 
-	/**
-	 * Get a list of child entity objects. See Entity.
-	 * @return array
-	 */
+	/** @inheritDoc */
 	public function getChildren() {
 		return $this->getQuestions();
 	}
@@ -215,7 +213,7 @@ class Election extends Entity {
 	 * @return string
 	 */
 	public function getVotesCount() {
-		$dbr = $this->context->getDB( DB_REPLICA );
+		$dbr = $this->context->getReplicaDB();
 
 		return $dbr->newSelectQueryBuilder()
 			->select( 'COUNT(*)' )
@@ -337,6 +335,31 @@ class Election extends Entity {
 				}
 			}
 
+			// Edits before date
+			if ( $this->getProperty( 'edits-before' ) ) {
+				$requiredEdits = intval( $this->getProperty( 'edits-before-count' ) );
+				$beforeDateStr = $this->getProperty( 'edits-before-date' );
+				$beforeDate = gmdate( 'YmdHis', (int)wfTimestamp( TS_UNIX, $beforeDateStr ) );
+				if ( !$this->hasEditsBeforeDate( $props['id'], $props['wiki'], $requiredEdits, $beforeDate ) ) {
+					$status->fatal( 'securepoll-too-few-edits-before-date', $requiredEdits,
+						$lang->date( $beforeDate ) );
+				}
+			}
+
+			// Edits between two dates
+			if ( $this->getProperty( 'edits-between' ) ) {
+				$requiredEdits = intval( $this->getProperty( 'edits-between-count' ) );
+				$beforeDateStr = $this->getProperty( 'edits-between-enddate' );
+				$beforeDate = gmdate( 'YmdHis', (int)wfTimestamp( TS_UNIX, $beforeDateStr ) );
+				$afterDateStr = $this->getProperty( 'edits-between-startdate' );
+				$afterDate = gmdate( 'YmdHis', (int)wfTimestamp( TS_UNIX, $afterDateStr ) );
+				if ( !$this->hasEditsBetweenDates( $props['id'], $props['wiki'], $requiredEdits,
+					$afterDate, $beforeDate ) ) {
+					$status->fatal( 'securepoll-too-few-edits-between-dates', $requiredEdits,
+						$lang->date( $afterDate ), $lang->date( $beforeDate ) );
+				}
+			}
+
 			// Lists
 			$needList = $this->getProperty( 'need-list' );
 			if ( $needList && !in_array( $needList, $lists ) ) {
@@ -349,18 +372,66 @@ class Election extends Entity {
 			}
 		}
 
-		// Get custom error message and add it to the status's error messages
-		if ( !$status->isOK() ) {
-			$errorMsgText = $this->getMessage( 'unqualified-error' );
-			if ( $errorMsgText !== '[unqualified-error]' && $errorMsgText !== '' ) {
-				// We create the message as a separate step so that possible wikitext in
-				// $errorMsgText gets parsed.
-				$errorMsg = wfMessage( 'securepoll-custom-unqualified', $errorMsgText );
-				$status->error( $errorMsg );
-			}
-		}
-
 		return $status;
+	}
+
+	protected function hasEditsBeforeDate(
+		int $userId,
+		string $wiki,
+		int $edits,
+		string $beforeDate
+	): bool {
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase( $wiki );
+		$numEdits = $dbr->newSelectQueryBuilder()
+			->from( 'revision' )
+			->join( 'actor', null, 'actor_id = rev_actor' )
+			->where( [
+				'actor_user' => $userId,
+				$dbr->expr( 'rev_timestamp', '<', $dbr->timestamp( $beforeDate ) ),
+			] )
+			->limit( $edits )
+			->caller( __METHOD__ )
+			->fetchRowCount();
+		return $numEdits === $edits;
+	}
+
+	protected function hasEditsBetweenDates(
+		int $userId,
+		string $wiki,
+		int $edits,
+		string $afterDate,
+		string $beforeDate
+	): bool {
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase( $wiki );
+		$numEdits = $dbr->newSelectQueryBuilder()
+			->from( 'revision' )
+			->join( 'actor', null, 'actor_id = rev_actor' )
+			->where( [
+				'actor_user' => $userId,
+				$dbr->expr( 'rev_timestamp', '>=', $dbr->timestamp( $afterDate ) ),
+				$dbr->expr( 'rev_timestamp', '<', $dbr->timestamp( $beforeDate ) ),
+			] )
+			->limit( $edits )
+			->caller( __METHOD__ )
+			->fetchRowCount();
+		return $numEdits === $edits;
+	}
+
+	/**
+	 * Get the custom unqualified-error message for this election, if set.
+	 *
+	 * This message is displayed separately from the Status object returned
+	 * by getQualifiedStatus(), so that it appears outside the bulleted list
+	 * of specific qualification failure reasons. See T397835.
+	 *
+	 * @return string|null The custom error message text, or null if not set.
+	 */
+	public function getCustomUnqualifiedError(): ?string {
+		$text = $this->getMessage( 'unqualified-error' );
+		if ( $text !== '[unqualified-error]' && $text !== '' ) {
+			return $text;
+		}
+		return null;
 	}
 
 	/**
@@ -381,7 +452,7 @@ class Election extends Entity {
 	 * @return bool
 	 */
 	public function hasVoted( $voter ) {
-		$db = $this->context->getDB();
+		$db = $this->context->getPrimaryDB();
 		$row = $db->newSelectQueryBuilder()
 			->select( '1' )
 			->from( 'securepoll_votes' )
@@ -479,7 +550,7 @@ class Election extends Entity {
 		if ( !$status->isOK() ) {
 			return $status;
 		}
-		$db = $this->context->getDB();
+		$db = $this->context->getReplicaDB();
 		$res = $db->newSelectQueryBuilder()
 			->select( '*' )
 			->from( 'securepoll_votes' )
@@ -550,11 +621,7 @@ class Election extends Entity {
 		return $s;
 	}
 
-	/**
-	 * Get property names which aren't included in an XML dump
-	 * @param array $params
-	 * @return array
-	 */
+	/** @inheritDoc */
 	public function getPropertyDumpExclusion( $params = [] ) {
 		if ( empty( $params['private'] ) ) {
 			return [
@@ -589,7 +656,7 @@ class Election extends Entity {
 	/**
 	 * Get all stored tally results for the election.
 	 *
-	 * @param IDatabase $dbr
+	 * @param IReadableDatabase $dbr
 	 * @return array
 	 */
 	public function getTalliesFromDb( $dbr ) {
@@ -618,7 +685,7 @@ class Election extends Entity {
 	 * Get the stored tally results for the requested tally. The caller can use
 	 * the returned tallier to format the results in the desired way.
 	 *
-	 * @param IDatabase $dbr
+	 * @param IReadableDatabase $dbr
 	 * @param int $tallyId
 	 * @return array|bool
 	 */
@@ -652,13 +719,23 @@ class Election extends Entity {
 			'result' => $result,
 		];
 
+		$json = json_encode( $tallies );
+		if ( $json === false ) {
+			// Refuse to store an unencodable result. Otherwise json_encode()
+			// returns false, which the DB layer coerces to "0", and the tally
+			// reads back as "no result" with no indication of failure (T427104).
+			throw new InvalidDataException(
+				'Unable to JSON-encode the tally result: ' . json_last_error_msg()
+			);
+		}
+
 		$dbw->newReplaceQueryBuilder()
 			->replaceInto( 'securepoll_properties' )
 			->uniqueIndexFields( [ 'pr_entity', 'pr_key' ] )
 			->row( [
 				'pr_entity' => $this->getId(),
 				'pr_key' => 'tally-result',
-				'pr_value' => json_encode( $tallies ),
+				'pr_value' => $json,
 			] )
 			->caller( __METHOD__ )
 			->execute();
@@ -696,7 +773,7 @@ class Election extends Entity {
 	 * Checks if any tallies have been completed for an election yet. If a
 	 * tally has not been done yet then this function will return 'false'.
 	 *
-	 * @param IDatabase $dbr
+	 * @param IReadableDatabase $dbr
 	 * @return bool
 	 */
 	public function isTallied( $dbr ) {

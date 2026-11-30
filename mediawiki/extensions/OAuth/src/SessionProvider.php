@@ -15,12 +15,12 @@ use MediaWiki\Extension\OAuth\Backend\ConsumerAcceptance;
 use MediaWiki\Extension\OAuth\Backend\MWOAuthException;
 use MediaWiki\Extension\OAuth\Backend\MWOAuthRequest;
 use MediaWiki\Extension\OAuth\Backend\Utils;
-use MediaWiki\Extension\OAuth\Repository\AccessTokenRepository;
+use MediaWiki\Extension\OAuth\Entity\ClientEntity;
+use MediaWiki\Extension\OAuth\Entity\UserEntity;
 use MediaWiki\Json\JwtException;
-use MediaWiki\Linker\Linker;
+use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
-use MediaWiki\Message\Message;
 use MediaWiki\Permissions\GrantsInfo;
 use MediaWiki\RecentChanges\Hook\MarkPatrolledHook;
 use MediaWiki\RecentChanges\Hook\RecentChange_saveHook;
@@ -38,6 +38,7 @@ use MediaWiki\User\UserIdentity;
 use MediaWiki\Utils\MWRestrictions;
 use MediaWiki\WikiMap\WikiMap;
 use Psr\Http\Message\ResponseInterface;
+use Wikimedia\Message\MessageValue;
 use Wikimedia\Rdbms\DBError;
 
 /**
@@ -113,42 +114,50 @@ class SessionProvider
 		$logData = [
 			'clientip' => $request->getIP(),
 			'user' => false,
-			'consumer' => '',
 			'result' => 'fail',
 		];
 
-		$dbr = Utils::getOAuthDB( DB_REPLICA );
+		$services = OAuthServices::wrap( MediaWikiServices::getInstance() );
+		$consumerRepository = $services->getConsumerRepository();
+		$consumerAcceptanceRepository = $services->getConsumerAcceptanceRepository();
 		$access = null;
 		try {
 			if ( $oauthVersion === Consumer::OAUTH_VERSION_2 ) {
 				$resourceServer = ResourceServer::factory();
 				$accessTokenKey = $this->verifyOAuth2Request( $resourceServer, $request );
-				$accessTokenRepo = new AccessTokenRepository(
-					$this->config->get( MainConfigNames::CanonicalServer )
-				);
+				$accessTokenRepo = $services->getAccessTokenRepository();
 				$accessId = $accessTokenRepo->getApprovalId( $accessTokenKey );
 				if ( $accessId === 0 ) {
 					if ( $resourceServer->getClient()->getOwnerOnly() === false ) {
-						// Access token created via client credentials flow.
-						// Requests signed by such tokens are intentionally anonymous (for now).
-						$access = ConsumerAcceptance::newFromArray( [
-							'id'           => null,
-							'wiki'         => $resourceServer->getClient()->getWiki(),
-							'userId'       => 0,
-							'consumerId'   => $resourceServer->getClient()->getId(),
-							'accessToken'  => '',
-							'accessSecret' => '',
-							'grants'       => $resourceServer->getClient()->getGrants(),
-							'accepted'     => wfTimestampNow(),
-							'oauth_version' => Consumer::OAUTH_VERSION_2
-						] );
+						if ( !$resourceServer->getClient()->clientCredentialsAuthenticateAsOwner() ) {
+							// Access token created via the legacy client credentials flow.
+							// Requests signed by such tokens are intentionally anonymous.
+							$access = ConsumerAcceptance::newFromArray( [
+								'id'           => null,
+								'wiki'         => $resourceServer->getClient()->getWiki(),
+								'userId'       => 0,
+								'consumerId'   => $resourceServer->getClient()->getId(),
+								'accessToken'  => '',
+								'accessSecret' => '',
+								'grants'       => $resourceServer->getClient()->getGrants(),
+								'accepted'     => wfTimestampNow(),
+								'oauth_version' => Consumer::OAUTH_VERSION_2
+							] );
+						}
 					}
 				} else {
-					$access = ConsumerAcceptance::newFromId( $dbr, $accessId );
+					$access = $consumerAcceptanceRepository->getById( $accessId );
 				}
+				$grantType = $resourceServer->getClient()->getOwnerOnly()
+					? 'owner_only'
+					: $resourceServer->getGrantType();
+				$tmpConsumer = $consumerRepository->getByKey( $resourceServer->getClient()->getConsumerKey() );
+				$logData += $tmpConsumer ? $tmpConsumer->getLogContext() : [];
 				if ( !$access ) {
-					$logData['consumer'] = $resourceServer->getClient()->getConsumerKey();
-					throw new MWOAuthException( 'mwoauth-oauth2-error-create-at-no-user-approval' );
+					throw new MWOAuthException(
+						MessageValue::new( 'mwoauth-oauth2-error-create-at-no-user-approval' ),
+						$logData
+					);
 				}
 
 				// Set the scopes that are verified for this request
@@ -156,17 +165,27 @@ class SessionProvider
 			} else {
 				$server = Utils::newMWOAuthServer();
 				$oauthRequest = MWOAuthRequest::fromRequest( $request );
-				$logData['consumer'] = $oauthRequest->getConsumerKey();
-				[ , $accessToken ] = $server->verify_request( $oauthRequest );
+				$tmpConsumer = $consumerRepository->getByKey( $oauthRequest->getConsumerKey() );
+				$logData += $tmpConsumer ? $tmpConsumer->getLogContext() : [];
+				[ $consumer, $accessToken ] = $server->verify_request( $oauthRequest );
 				$accessTokenKey = $accessToken->key;
-				$access = ConsumerAcceptance::newFromToken( $dbr, $accessTokenKey );
+				$access = $consumerAcceptanceRepository->getByToken( $accessTokenKey );
+				$grantType = $consumer->getOwnerOnly()
+					? 'owner_only'
+					// OAuth 1 has no concept of grant type but its only flow is basically same as auth code
+					: ClientEntity::GRANT_TYPE_AUTHORIZATION_CODE;
 			}
 		} catch ( Exception $ex ) {
 			$this->logger->info( 'Bad OAuth request from {ip}', $logData + [ 'exception' => $ex ] );
 			return $this->makeException( 'mwoauth-invalid-authorization', $ex->getMessage() );
 		}
 
-		$logData['user'] = Utils::getCentralUserNameFromId( $access->getUserId(), 'raw' );
+		$lookup = Utils::getCentralIdLookup();
+		$username = $lookup->nameFromCentralId(
+			$access->getUserId(),
+			CentralIdLookup::AUDIENCE_RAW
+		);
+		$logData['user'] = $username;
 
 		$wiki = WikiMap::getCurrentWikiId();
 		// Access token is for this wiki
@@ -175,22 +194,31 @@ class SessionProvider
 			return $this->makeException( 'mwoauth-invalid-authorization-wrong-wiki', $wiki );
 		}
 
-		// There exists a local user
-		$localUser = Utils::getLocalUserFromCentralId( $access->getUserId() );
-		if ( !$localUser ) {
+		if ( $access->getId() > 0 ) {
+			// If there is an actual approval (not client creds), but user bound to it does not exist
+			if ( $username === null || $username === '' ) {
+				return $this->makeException( 'mwoauth-invalid-authorization-invalid-user' );
+			}
+
+			// It's okay if the user is not yet registered locally, as long as the username
+			// is owned by the central user, so don't use UserEntity::newFromCentralId() here.
+			// MediaWiki will autocreate the local user in Setup.php.
+			$localUser = User::newFromName( $username );
+			$userEntity = UserEntity::newFromMWUser( $localUser );
+
+			if ( !$lookup->isOwned( $localUser ) ) {
+				return $this->makeException( 'mwoauth-invalid-authorization-invalid-user' );
+			}
+
+			if ( !$localUser->isRegistered() ) {
+				$this->logger->debug( 'OAuth request for missing local user {user}, will be autocreated later',
+					$logData );
+			}
+		} else {
 			$localUser = User::newFromId( 0 );
+			$userEntity = null;
 		}
-		// If there is an actual approval, but user bound to it does not exist
-		if ( $access->getId() > 0 && $localUser->getId() === 0 ) {
-			$this->logger->debug( 'OAuth request for invalid or non-local user {user}', $logData );
-			return $this->makeException( 'mwoauth-invalid-authorization-invalid-user',
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E008',
-					'E008',
-					true
-				) )
-			);
-		}
+
 		if ( $localUser->isLocked() ) {
 			$this->logger->debug( 'OAuth request for locked user {user}', $logData );
 			return $this->makeException( 'mwoauth-invalid-authorization-blocked-user' );
@@ -204,15 +232,15 @@ class SessionProvider
 		}
 
 		// The consumer is approved or owned by $localUser, and is for this wiki.
-		$consumer = Consumer::newFromId( $dbr, $access->getConsumerId() );
-		if ( !$consumer->isUsableBy( $localUser ) ) {
+		$consumer = $consumerRepository->getById( $access->getConsumerId() );
+		if ( !$consumer->isUsableBy( $userEntity ) ) {
 			$this->logger->debug(
-				'OAuth request for consumer {consumer} not approved by user {user}', $logData
+				'OAuth request for consumer {consumer_key} not approved by user {user}', $logData
 			);
 			return $this->makeException( 'mwoauth-invalid-authorization-not-approved',
 				$consumer->getName() );
 		} elseif ( $consumer->getWiki() !== '*' && $consumer->getWiki() !== $wiki ) {
-			$this->logger->debug( 'OAuth request for consumer {consumer} to incorrect wiki', $logData );
+			$this->logger->debug( 'OAuth request for consumer {consumer_key} to incorrect wiki', $logData );
 			return $this->makeException( 'mwoauth-invalid-authorization-wrong-wiki', $wiki );
 		}
 
@@ -237,7 +265,7 @@ class SessionProvider
 		}
 
 		$logData['result'] = 'success';
-		$this->logger->debug( 'OAuth request for consumer {consumer} by user {user}', $logData );
+		$this->logger->debug( 'OAuth request for consumer {consumer_key} by user {user}', $logData );
 
 		$sessionInfo = new SessionInfo( SessionInfo::MAX_PRIORITY, [
 			'provider' => $this,
@@ -247,9 +275,11 @@ class SessionProvider
 			'forceUse' => $forceUse,
 			'metadata' => [
 				'oauthVersion' => $oauthVersion,
+				'grantType' => $grantType,
 				'consumerId' => $consumer->getOwnerOnly() ? null : $consumer->getId(),
+				'consumerKey' => $consumer->getConsumerKey(),
 				'key' => $accessTokenKey,
-				'rights' => $this->grantsInfo->getGrantRights( $access->getGrants() ),
+				'grants' => $access->getGrants(),
 				'restrictions' => $consumer->getRestrictions()->toJson(),
 			],
 		] );
@@ -272,6 +302,10 @@ class SessionProvider
 	 * @return SessionInfo
 	 */
 	private function provideSessionInfoWithJwtCookie( SessionInfo $sessionInfo, WebRequest $request ) {
+		$consumerRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )->getConsumerRepository();
+		$consumerKey = $sessionInfo->getProviderMetadata()['consumerKey'] ?? null;
+		$consumer = $consumerKey ? $consumerRepository->getByKey( $consumerKey ) : null;
+
 		try {
 			// OAuth cannot use the 'refresh' flag, so set it in the metadata instead.
 			// Use a fake sessioninfo because only persisted sessions can be refreshed
@@ -288,7 +322,7 @@ class SessionProvider
 			);
 		} catch ( JwtException $e ) {
 			$this->logger->info( 'JWT validation failed: ' . $e->getNormalizedMessage(),
-				$e->getMessageContext() + [ 'exception' => $e ] );
+				$e->getMessageContext() + [ 'exception' => $e ] + ( $consumer ? $consumer->getLogContext() : [] ) );
 			return $this->makeException( 'mwoauth-invalid-authorization-jwt', $e->getMessage() );
 		}
 		if ( $sessionInfoCopy->needsRefresh() ) {
@@ -348,7 +382,7 @@ class SessionProvider
 			return $resourceServer->getAccessTokenId();
 		}
 
-		throw new MWOAuthException( 'mwoauth-oauth2-invalid-access-token' );
+		throw new MWOAuthException( MessageValue::new( 'mwoauth-oauth2-invalid-access-token' ) );
 	}
 
 	/** @inheritDoc */
@@ -362,6 +396,19 @@ class SessionProvider
 
 	/** @inheritDoc */
 	public function sessionWasAttachedToRequest( SessionInfo $sessionInfo, WebRequest $request ): void {
+		// For the rest of the request lifetime, include the consumer identifiers with all logging
+		$consumerKey = $sessionInfo->getProviderMetadata()['consumerKey'] ?? null;
+		if ( $consumerKey ) {
+			$consumerRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )->getConsumerRepository();
+			$consumer = $consumerRepository->getByKey( $consumerKey );
+			LoggerFactory::getContext()->add( [
+				'context.oauth_consumer_id' => (string)$consumer->getId(),
+				'context.oauth_consumer_key' => $consumer->getConsumerKey(),
+				'context.oauth_consumer_name' => $consumer->getName(),
+				'context.oauth_consumer_version' => $consumer->getVersion(),
+			] );
+		}
+
 		if ( $this->shouldUseJwtCookie( $sessionInfo )
 			&& ( $sessionInfo->getProviderMetadata()['refreshJwtCookie'] ?? false )
 		) {
@@ -376,7 +423,7 @@ class SessionProvider
 
 	/** @inheritDoc */
 	public function preventSessionsForUser( $username ) {
-		$id = Utils::getCentralIdFromUserName( $username, CentralIdLookup::AUDIENCE_RAW );
+		$id = Utils::getCentralIdLookup()->centralIdFromName( $username, CentralIdLookup::AUDIENCE_RAW );
 		$dbw = Utils::getOAuthDB( DB_PRIMARY );
 
 		$dbw->startAtomic( __METHOD__ );
@@ -447,7 +494,7 @@ class SessionProvider
 		}
 		$data = $backend->getProviderMetadata();
 		if ( $data ) {
-			return $data['rights'];
+			return $this->grantsInfo->getGrantRights( $data['grants'] );
 		}
 
 		// Should never happen
@@ -511,13 +558,14 @@ class SessionProvider
 	}
 
 	/**
-	 * Get the consumer ID of the non-owner-only OAuth consumer associated with this user, or null.
+	 * Get the consumer ID for change tagging, excluding owner-only and client-credentials consumers.
 	 * @param UserIdentity|null $userIdentity
 	 * @return int|null
 	 */
 	protected function getPublicConsumerId( ?UserIdentity $userIdentity = null ) {
 		$data = $this->getSessionData( $userIdentity );
-		if ( $data && isset( $data['consumerId'] ) ) {
+		if ( $data && isset( $data['consumerId'] ) &&
+			( $data['grantType'] ?? '' ) !== ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS ) {
 			return $data['consumerId'];
 		}
 		return null;

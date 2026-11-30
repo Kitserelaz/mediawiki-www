@@ -17,7 +17,6 @@ use MediaWiki\Extension\CentralAuth\User\CentralAuthForcedLocalCreationService;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUserHelper;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUserStatusLookupFactory;
 use MediaWiki\Extension\CentralAuth\User\GlobalUserSelectQueryBuilderFactory;
-use MediaWiki\HookContainer\HookRunner;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 
@@ -31,10 +30,8 @@ return [
 		MediaWikiServices $services
 	): CentralAuthAntiSpoofManager {
 		return new CentralAuthAntiSpoofManager(
-			new ServiceOptions( CentralAuthAntiSpoofManager::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),
 			LoggerFactory::getInstance( 'antispoof' ),
-			$services->getConnectionProvider(),
-			CentralAuthServices::getDatabaseManager( $services )
+			CentralAuthServices::getConnectionProvider( $services )
 		);
 	},
 
@@ -44,6 +41,7 @@ return [
 		return new CentralAuthApiTokenManager(
 			new ServiceOptions( CentralAuthApiTokenManager::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),
 			$services->getJwtCodec(),
+			$services->getSessionManager(),
 			CentralAuthServices::getTokenManager( $services )
 		);
 	},
@@ -59,21 +57,29 @@ return [
 		);
 	},
 
-	'CentralAuth.CentralAuthDatabaseManager' => static function (
+	'CentralAuth.CentralAuthConnectionProvider' => static function (
 		MediaWikiServices $services
-	): CentralAuthDatabaseManager {
-		return new CentralAuthDatabaseManager(
-			new ServiceOptions( CentralAuthDatabaseManager::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),
+	): CentralAuthConnectionProvider {
+		return new CentralAuthConnectionProvider(
+			new ServiceOptions( CentralAuthConnectionProvider::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),
+			$services->getConnectionProvider(),
 			$services->getDBLoadBalancerFactory(),
 			$services->getReadOnlyMode()
 		);
+	},
+
+	'CentralAuth.CentralAuthDatabaseManager' => static function (
+		MediaWikiServices $services
+	): CentralAuthConnectionProvider {
+		// TODO Remove this alias once it's no longer used
+		return $services->getService( 'CentralAuth.CentralAuthConnectionProvider' );
 	},
 
 	'CentralAuth.CentralAuthEditCounter' => static function (
 		MediaWikiServices $services
 	): CentralAuthEditCounter {
 		return new CentralAuthEditCounter(
-			CentralAuthServices::getDatabaseManager( $services ),
+			CentralAuthServices::getConnectionProvider( $services ),
 			$services->getMainWANObjectCache()
 		);
 	},
@@ -95,7 +101,9 @@ return [
 				CentralAuthSessionManager::CONSTRUCTOR_OPTIONS,
 				$services->getMainConfig()
 			),
-			$services->getStatsFactory()
+			$services->getStatsFactory(),
+			CentralAuthServices::getConnectionProvider( $services ),
+			$services->getObjectCacheFactory()
 		);
 	},
 
@@ -103,8 +111,7 @@ return [
 		MediaWikiServices $services
 	): CentralAuthTokenManager {
 		return new CentralAuthTokenManager(
-			$services->getMicroStash(),
-			LoggerFactory::getInstance( 'CentralAuth' )
+			$services->getMicroStash()
 		);
 	},
 
@@ -186,20 +193,27 @@ return [
 			$services->getRestrictedUserGroupCheckerFactory(),
 			CentralAuthServices::getGlobalGroupManager(),
 			CentralAuthServices::getAutomaticGlobalGroupManager(),
-			CentralAuthServices::getDatabaseManager(),
-			RequestContext::getMain()
+			CentralAuthServices::getConnectionProvider(),
+			RequestContext::getMain(),
+			$services->getUserFactory(),
+			$services->getNotificationService()
 		);
 	},
 
 	'CentralAuth.GlobalGroupManager' => static function ( MediaWikiServices $services ): GlobalGroupManager {
 		return new GlobalGroupManager(
 			$services->getMainWANObjectCache(),
-			CentralAuthServices::getDatabaseManager( $services )
+			CentralAuthServices::getConnectionProvider( $services )
 		);
 	},
 
 	'CentralAuth.GlobalPermissionManager' => static function ( MediaWikiServices $services ): GlobalPermissionManager {
 		return new GlobalPermissionManager(
+			$services->getUserFactory(),
+			new ServiceOptions( GlobalPermissionManager::CONSTRUCTOR_OPTIONS, $services->getMainConfig() ),
+			$services->getUserGroupManager(),
+			$services->getRestrictedUserGroupConfigReader(),
+			$services->getUserRequirementsConditionCheckerFactory(),
 			CentralAuthServices::getGlobalGroupManager( $services )
 		);
 	},
@@ -219,7 +233,7 @@ return [
 			$services->getJobQueueGroupFactory(),
 			$services->getUserFactory(),
 			CentralAuthServices::getAntiSpoofManager( $services ),
-			CentralAuthServices::getDatabaseManager( $services )
+			CentralAuthServices::getConnectionProvider( $services )
 		);
 	},
 
@@ -227,7 +241,7 @@ return [
 		MediaWikiServices $services
 	): GlobalRenameRequestStore {
 		return new GlobalRenameRequestStore(
-			CentralAuthServices::getDatabaseManager( $services ),
+			CentralAuthServices::getConnectionProvider( $services ),
 			$services->getUserNameUtils()
 		);
 	},
@@ -244,7 +258,7 @@ return [
 		MediaWikiServices $services
 	): GlobalUserSelectQueryBuilderFactory {
 		return new GlobalUserSelectQueryBuilderFactory(
-			CentralAuthServices::getDatabaseManager( $services ),
+			CentralAuthServices::getConnectionProvider( $services ),
 			$services->getActorStore(),
 			$services->getUserNameUtils(),
 			$services->getTempUserConfig()
@@ -255,7 +269,6 @@ return [
 		return new SharedDomainUtils(
 			$services->getMainConfig(),
 			$services->getSpecialPageFactory(),
-			new HookRunner( $services->getHookContainer() ),
 			$services->has( "MobileFrontend.Context" ) ? $services->get( "MobileFrontend.Context" ) : null,
 			defined( 'MW_API' ) || defined( 'MW_REST_API' )
 		);

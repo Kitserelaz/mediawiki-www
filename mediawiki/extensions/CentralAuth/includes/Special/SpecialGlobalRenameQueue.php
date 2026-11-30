@@ -9,22 +9,20 @@
 
 namespace MediaWiki\Extension\CentralAuth\Special;
 
-use Exception;
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Extension\CentralAuth\CentralAuthUIService;
 use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameFactory;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameRequest;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameRequestStore;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameUserLogger;
-use MediaWiki\Extension\CentralAuth\GlobalRename\LocalRenameJob\LocalRenameUserJob;
+use MediaWiki\Extension\CentralAuth\Special\Pager\RenameQueueTablePager;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthAntiSpoofManager;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\Extension\TitleBlacklist\TitleBlacklist;
 use MediaWiki\Extension\TitleBlacklist\TitleBlacklistEntry;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
-use MediaWiki\JobQueue\JobQueueGroupFactory;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\Logging\LogEventsList;
 use MediaWiki\Mail\MailAddress;
@@ -42,7 +40,8 @@ use OOUI\MessageWidget;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use StatusValue;
-use Wikimedia\Rdbms\LBFactory;
+use Wikimedia\Rdbms\DBAccessObjectUtils;
+use Wikimedia\Rdbms\IDBAccessObject;
 
 /**
  * Process account rename requests made via [[Special:GlobalRenameRequest]].
@@ -54,11 +53,9 @@ use Wikimedia\Rdbms\LBFactory;
 class SpecialGlobalRenameQueue extends SpecialPage {
 
 	private UserNameUtils $userNameUtils;
-	private LBFactory $lbFactory;
-	private CentralAuthDatabaseManager $databaseManager;
+	private CentralAuthConnectionProvider $caConnectionProvider;
 	private CentralAuthUIService $uiService;
 	private GlobalRenameRequestStore $globalRenameRequestStore;
-	private JobQueueGroupFactory $jobQueueGroupFactory;
 	private CentralAuthAntiSpoofManager $caAntiSpoofManager;
 	private GlobalRenameFactory $globalRenameFactory;
 	private UserIdentityLookup $userIdentityLookup;
@@ -73,22 +70,18 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 
 	public function __construct(
 		UserNameUtils $userNameUtils,
-		LBFactory $lbFactory,
-		CentralAuthDatabaseManager $databaseManager,
+		CentralAuthConnectionProvider $caConnectionProvider,
 		CentralAuthUIService $uiService,
 		GlobalRenameRequestStore $globalRenameRequestStore,
-		JobQueueGroupFactory $jobQueueGroupFactory,
 		CentralAuthAntiSpoofManager $caAntiSpoofManager,
 		GlobalRenameFactory $globalRenameFactory,
 		UserIdentityLookup $userIdentityLookup
 	) {
 		parent::__construct( 'GlobalRenameQueue' );
 		$this->userNameUtils = $userNameUtils;
-		$this->lbFactory = $lbFactory;
-		$this->databaseManager = $databaseManager;
+		$this->caConnectionProvider = $caConnectionProvider;
 		$this->uiService = $uiService;
 		$this->globalRenameRequestStore = $globalRenameRequestStore;
-		$this->jobQueueGroupFactory = $jobQueueGroupFactory;
 		$this->caAntiSpoofManager = $caAntiSpoofManager;
 		$this->globalRenameFactory = $globalRenameFactory;
 		$this->userIdentityLookup = $userIdentityLookup;
@@ -209,6 +202,7 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 				'type' => 'limitselect',
 				'name' => 'limit',
 				'label-message' => 'table_pager_limit_label',
+				'default' => 100,
 				'options' => [
 					$lang->formatNum( 25 ) => 25,
 					$lang->formatNum( 50 ) => 50,
@@ -251,7 +245,7 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 		$pager = new RenameQueueTablePager(
 			$this->getContext(),
 			$this->getLinkRenderer(),
-			$this->databaseManager,
+			$this->caConnectionProvider,
 			$this->userNameUtils,
 			self::PAGE_OPEN_QUEUE
 		);
@@ -269,6 +263,12 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 		$formDescriptor = array_merge(
 			$this->getCommonFormFieldsArray(),
 			[
+				'performer' => [
+					'type' => 'user',
+					'name' => 'performer',
+					'size' => 30,
+					'label-message' => 'globalrenamequeue-form-performer',
+				],
 				'status' => [
 					'type' => 'select',
 					'name' => 'status',
@@ -287,7 +287,7 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 		$pager = new RenameQueueTablePager(
 			$this->getContext(),
 			$this->getLinkRenderer(),
-			$this->databaseManager,
+			$this->caConnectionProvider,
 			$this->userNameUtils,
 			self::PAGE_CLOSED_QUEUE
 		);
@@ -558,14 +558,9 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 			] )
 			->setId( 'mw-globalrenamequeue-request' );
 
-		if ( $req->userIsGlobal() ) {
-			$globalUser = CentralAuthUser::getInstanceByName( $req->getName() );
-			$homeWiki = $globalUser->getHomeWiki();
-			$infoMsgKey = $globalUserInfoMsg;
-		} else {
-			$homeWiki = $req->getWiki();
-			$infoMsgKey = 'globalrenamequeue-request-userinfo-local';
-		}
+		$globalUser = CentralAuthUser::getInstanceByName( $req->getName() );
+		$homeWiki = $globalUser->getHomeWiki();
+		$infoMsgKey = $globalUserInfoMsg;
 
 		if ( $homeWiki === null ) {
 			$homeLink = Title::makeTitleSafe( NS_USER, $req->getName() )->getFullURL();
@@ -594,16 +589,17 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 		if ( !$isVanishRequest ) {
 			$infoMsgArgs[] = $req->getNewName();
 		}
-		$infoMsg = $this->msg( ...$infoMsgArgs );
 
-		if ( isset( $globalUser ) ) {
-			$infoMsg->numParams( $globalUser->getGlobalEditCount() );
-			$infoMsg->params( $this->msg(
+		$infoMsg = $this
+			->msg( ...$infoMsgArgs )
+			->numParams( $globalUser->getGlobalEditCount() )
+			->params(
+				$this->msg(
 				$globalUser->isBlocked() ?
 					'globalrenamequeue-request-vanish-user-blocked' :
 					'globalrenamequeue-request-vanish-user-not-blocked'
-			) );
-		}
+				),
+			);
 
 		$htmlForm->addHeaderHtml( $infoMsg->parseAsBlock() );
 
@@ -614,16 +610,29 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 			$req->getName(),
 			$spoofUser->getConflicts()
 		);
-		$renamedUser = $this->caAntiSpoofManager->getOldRenamedUserName( $req->getNewName() );
-		if ( $renamedUser !== null ) {
-			$conflicts[] = $renamedUser;
-		}
 		if ( $conflicts ) {
 			$htmlForm->addHeaderHtml(
 				$this->msg(
 					'globalrenamequeue-request-antispoof-conflicts',
 					$this->getLanguage()->commaList( $conflicts )
 				)->numParams( count( $conflicts ) )->parseAsBlock()
+			);
+		}
+
+		if (
+			GlobalRenameUserLogger::isPreviouslyRenamedAccount(
+				$req->getNewName(),
+				DBAccessObjectUtils::getDBFromRecency(
+					$this->caConnectionProvider->getRemoteWikiConnectionProvider(
+						$this->getConfig()->get( CAMainConfigNames::CentralAuthOldNameAntiSpoofWiki ) ?:
+							WikiMap::getCurrentWikiId()
+					),
+					IDBAccessObject::READ_NORMAL
+				)
+			)
+		) {
+			$htmlForm->addHeaderHtml(
+				$this->msg( 'globalrenamequeue-request-previously-renamed-account' )->parseAsBlock()
 			);
 		}
 
@@ -672,7 +681,7 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 			$htmlForm->addHeaderHtml( $message->toString() );
 		}
 
-		$htmlForm->setSubmitCallback( [ $this, 'onProcessSubmit' ] );
+		$htmlForm->setSubmitCallback( $this->onProcessSubmit( ... ) );
 
 		$out = $this->getOutput();
 		$out->addModuleStyles( 'ext.centralauth.globalrenamequeue.styles' );
@@ -691,7 +700,7 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 	/**
 	 * @return StatusValue
 	 */
-	public function onProcessSubmit( array $data ) {
+	private function onProcessSubmit( array $data ) {
 		$request = $this->getContext()->getRequest();
 		$status = StatusValue::newGood();
 		if ( $request->getCheck( 'approve' ) ) {
@@ -723,64 +732,35 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 				return StatusValue::newFatal( 'globalrenamerequest-self-error' );
 			}
 
-			if ( $request->userIsGlobal() ) {
-				$data['type'] = $request->getType();
+			$data['type'] = $request->getType();
 
-				$globalRenameUser = $this->globalRenameFactory
-					->newGlobalRenameUser(
-						$this->getUser(),
-						CentralAuthUser::getInstanceByName( $request->getName() ),
-						$request->getNewName()
-					)
-					->withSession( $session );
+			$globalRenameUser = $this->globalRenameFactory
+				->newGlobalRenameUser(
+					$this->getUser(),
+					CentralAuthUser::getInstanceByName( $request->getName() ),
+					$request->getNewName()
+				)
+				->withSession( $session );
 
-				// Credit the vanish performer with account locking logs for
-				// vanish requests. Renamers cannot normally perform locks and
-				// thus should not be associated with them.
-				if ( $request->getType() === GlobalRenameRequest::VANISH ) {
-					$vanishPerformerName = $this->getConfig()
-						->get( CAMainConfigNames::CentralAuthAutomaticVanishPerformer );
+			// Credit the vanish performer with account locking logs for
+			// vanish requests. Renamers cannot normally perform locks and
+			// thus should not be associated with them.
+			if ( $request->getType() === GlobalRenameRequest::VANISH ) {
+				$vanishPerformerName = $this->getConfig()
+					->get( CAMainConfigNames::CentralAuthAutomaticVanishPerformer );
 
-					if ( $vanishPerformerName !== null ) {
-						$localVanishPerformer = $this->userIdentityLookup
-							->getUserIdentityByName( $vanishPerformerName );
+				if ( $vanishPerformerName !== null ) {
+					$localVanishPerformer = $this->userIdentityLookup
+						->getUserIdentityByName( $vanishPerformerName );
 
-						if ( $localVanishPerformer !== null ) {
-							$globalRenameUser = $globalRenameUser->withLockPerformingUser( $localVanishPerformer );
-						}
+					if ( $localVanishPerformer !== null ) {
+						$globalRenameUser = $globalRenameUser->withLockPerformingUser( $localVanishPerformer );
 					}
 				}
-
-				// Trigger a global rename job
-				$status = $globalRenameUser->rename( $data );
-			} else {
-				// If the user is local-only:
-				// * rename the local user using LocalRenameUserJob
-				// * create a global user attached only to the local wiki
-				$job = new LocalRenameUserJob(
-					Title::newFromText( 'Global rename job' ),
-					[
-						'from' => $oldUser->getName(),
-						'to' => $newUser->getName(),
-						'renamer' => $this->getUser()->getName(),
-						'movepages' => true,
-						'suppressredirects' => true,
-						'promotetoglobal' => true,
-						'reason' => $data['reason'],
-						'session' => $session,
-						'type' => $request->getType(),
-					]
-				);
-				$this->jobQueueGroupFactory->makeJobQueueGroup( $request->getWiki() )->push( $job );
-				// Now log it
-				$this->logPromotionRename(
-					$oldUser->getName(),
-					$request->getWiki(),
-					$newUser->getName(),
-					$data['reason']
-				);
-				$status = StatusValue::newGood();
 			}
+
+			// Trigger a global rename job
+			$status = $globalRenameUser->rename( $data );
 		}
 
 		if ( $status->isGood() ) {
@@ -844,12 +824,6 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 						$msgKey, $emailBodyMsgArgs
 					)->inContentLanguage()->text();
 				} else {
-					$recipientConfig = $this->getConfig()
-						->get( CAMainConfigNames::CentralAuthRejectVanishUserNotification );
-					if ( $recipientConfig ) {
-						$status = $this->sendEmailForRejectionOfVanishRequest( $request, $recipientConfig );
-					}
-
 					$subject = $this->msg(
 						$emailSubjectRejectedMsg
 					)->inContentLanguage()->text();
@@ -858,15 +832,8 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 					)->inContentLanguage()->text();
 				}
 
-				if ( $request->userIsGlobal() || $request->getWiki() === WikiMap::getCurrentWikiId() ) {
-					$notifyEmail = MailAddress::newFromUser( $oldUser );
-				} else {
-					$notifyEmail = $this->getRemoteUserMailAddress(
-						$request->getWiki(), $request->getName()
-					);
-				}
-
-				if ( $notifyEmail !== null && $notifyEmail->address ) {
+				$notifyEmail = MailAddress::newFromUser( $oldUser );
+				if ( $notifyEmail->address ) {
 					$type = $approved ? 'approval' : 'rejection';
 					$this->logger->info( "Send $type email to User:{oldName}", [
 						'oldName' => $oldUser->getName(),
@@ -879,47 +846,6 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 			}
 		}
 		return $status;
-	}
-
-	/**
-	 * Log a promotion to global rename in the global rename log
-	 *
-	 * @param string $oldName
-	 * @param string $wiki
-	 * @param string $newName
-	 * @param string $reason
-	 */
-	protected function logPromotionRename( $oldName, $wiki, $newName, $reason ) {
-		$logger = new GlobalRenameUserLogger( $this->getUser() );
-		$logger->logPromotion( $oldName, $wiki, $newName, $reason );
-	}
-
-	/**
-	 * Get a MailAddress for a user on a remote wiki
-	 *
-	 * @param string $wiki
-	 * @param string $username
-	 * @return MailAddress|null
-	 */
-	protected function getRemoteUserMailAddress( $wiki, $username ) {
-		$lb = $this->lbFactory->getMainLB( $wiki );
-		$remoteDB = $lb->getConnection( DB_REPLICA, [], $wiki );
-		$row = $remoteDB->newSelectQueryBuilder()
-			->select( [ 'user_email', 'user_name', 'user_real_name' ] )
-			->from( 'user' )
-			->where( [
-				'user_name' => $this->userNameUtils->getCanonical( $username ),
-			] )
-			->caller( __METHOD__ )
-			->fetchRow();
-		if ( $row === false ) {
-			$address = null;
-		} else {
-			$address = new MailAddress(
-				$row->user_email, $row->user_name, $row->user_real_name
-			);
-		}
-		return $address;
 	}
 
 	/**
@@ -936,83 +862,6 @@ class SpecialGlobalRenameQueue extends SpecialPage {
 			$this->msg( 'emailsender' )->inContentLanguage()->text()
 		);
 		return UserMailer::send( $to, $from, $subject, $body );
-	}
-
-	/**
-	 * Send an email on account vanishing rejection to the provided recipient.
-	 *
-	 * @param GlobalRenameRequest $request
-	 * @param string $recipientUserName
-	 * @return StatusValue
-	 */
-	protected function sendEmailForRejectionOfVanishRequest( GlobalRenameRequest $request, $recipientUserName ) {
-		// Email to legal is only sent when it's a vanish request
-		if ( $request->getType() !== GlobalRenameRequest::VANISH ) {
-			return StatusValue::newGood();
-		}
-
-		if ( $request->userIsGlobal() ) {
-			$globalUser = CentralAuthUser::getInstanceByName( $request->getName() );
-			$homeWiki = $globalUser->getHomeWiki();
-			$globalEditCount = $globalUser->getGlobalEditCount();
-			$isBlocked = $globalUser->isBlocked() ?
-				'globalrenamequeue-request-vanish-user-blocked' :
-				'globalrenamequeue-request-vanish-user-not-blocked';
-		} else {
-			$homeWiki = $request->getWiki();
-			$globalEditCount = '';
-			$isBlocked = 'globalrenamequeue-request-vanish-user-not-blocked';
-		}
-		// This should never be null except in dev/testing environment.
-		$homeWikiWiki = $homeWiki ? WikiMap::getWiki( $homeWiki ) : null;
-		$rejector = CentralAuthUser::newFromId( $request->getPerformer() );
-		$rejectorName = $rejector ? $rejector->getName() : $request->getPerformer();
-
-		$subject = $this->msg(
-			'globalvanishrequest-rejected-subject-notification',
-			$request->getName(),
-		)->inContentLanguage()->text();
-		$isBlockedMsg = $this->msg( $isBlocked )->inContentLanguage()->text();
-		$bodyMessage = $this->msg(
-			'globalvanishrequest-rejected-body-notification',
-			$request->getName(),
-			// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
-			( $homeWikiWiki ? $homeWikiWiki->getDisplayName() : $homeWiki ),
-			$globalEditCount,
-			$isBlockedMsg,
-			$request->getReason(),
-			$rejectorName,
-			$request->getComments(),
-			$this->getLanguage()->userTimeAndDate(
-				$request->getRequested(), $this->getUser()
-			),
-			$this->getLanguage()->userTimeAndDate(
-				$request->getCompleted(), $this->getUser()
-			),
-		)->inContentLanguage()->text();
-
-		try {
-			$contactRecipientUser = User::newFromName( $recipientUserName );
-			$contactRecipientAddress = MailAddress::newFromUser( $contactRecipientUser );
-			$contactSenderAddress = new MailAddress(
-				$this->getConfig()->get( MainConfigNames::PasswordSender ),
-				$this->msg( 'emailsender' )->inContentLanguage()->text()
-			);
-
-			$userMailerStatus = UserMailer::send(
-				$contactRecipientAddress,
-				$contactSenderAddress,
-				$subject,
-				$bodyMessage,
-			);
-			if ( $userMailerStatus->isGood() ) {
-				return StatusValue::newGood();
-			} else {
-				return StatusValue::newFatal( 'globalvanishrequest-rejected-notification-error' );
-			}
-		} catch ( Exception ) {
-			return StatusValue::newFatal( 'globalvanishrequest-rejected-notification-error' );
-		}
 	}
 
 	/** @inheritDoc */

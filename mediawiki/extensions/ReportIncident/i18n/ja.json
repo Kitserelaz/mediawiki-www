@@ -3,8 +3,8 @@
 		"authors": [
 			"MathXplore",
 			"Shirayuki",
-			"Waki285",
-			"Tensama0415"
+			"Tensama0415",
+			"Waki285"
 		]
 	},
 	"reportincident-desc": "インシデント報告システム拡張機能。",
@@ -18,7 +18,7 @@
 	"reportincident-dialog-optional-label": "(省略可能)",
 	"reportincident-dialog-violator-label": "報告したい利用者",
 	"reportincident-dialog-violator-placeholder-text": "誰を報告しますか？",
-	"reportincident-dialog-harassment-type-hate-speech-or-discrimination": "ヘイトスピーチや差別",
+	"reportincident-dialog-harassment-type-hate-speech-or-discrimination": "憎悪的または差別的な行為",
 	"reportincident-dialog-harassment-type-intimidation": "いじめ、攻撃、脅迫、悪口",
 	"reportincident-dialog-harassment-type-sexual-harassment": "性的な嫌がらせ",
 	"reportincident-dialog-harassment-type-something-else": "その他",

@@ -30,8 +30,10 @@ class MentorshipTest extends MediaWikiIntegrationTestCase {
 			GlobalVarConfig::newInstance(),
 			$growthServices->getMentorManager(),
 			$growthServices->getMentorStatusManager(),
+			$growthServices->getHelpPanel(),
 			$services->getGenderCache(),
-			$services->getUserEditTracker()
+			$services->getUserEditTracker(),
+			$services->getUserFactory()
 		);
 
 		$this->assertSame( '', $mentorshipModule->render( IDashboardModule::RENDER_DESKTOP ) );
@@ -59,8 +61,10 @@ class MentorshipTest extends MediaWikiIntegrationTestCase {
 			GlobalVarConfig::newInstance(),
 			$growthServices->getMentorManager(),
 			$growthServices->getMentorStatusManager(),
+			$growthServices->getHelpPanel(),
 			$services->getGenderCache(),
-			$services->getUserEditTracker()
+			$services->getUserEditTracker(),
+			$services->getUserFactory()
 		);
 		$context->getOutput()->enableOOUI();
 		$this->assertNotEmpty( $mentorshipModule->render( IDashboardModule::RENDER_DESKTOP ) );
@@ -75,8 +79,7 @@ class MentorshipTest extends MediaWikiIntegrationTestCase {
 		$growthServices = GrowthExperimentsServices::wrap( $services );
 		$mentor = $growthServices->getMentorProvider()->newMentorFromUserIdentity(
 			$this->getTestUser( 'sysop' )->getUser()
-		);
-		$mentor->setIntroText( 'description' );
+		)->withIntroText( 'description' );
 		$this->assertStatusGood( $growthServices->getMentorWriter()->addMentor(
 			$mentor,
 			$mentor->getUserIdentity(),
@@ -99,8 +102,10 @@ class MentorshipTest extends MediaWikiIntegrationTestCase {
 			GlobalVarConfig::newInstance(),
 			$growthServices->getMentorManager(),
 			$growthServices->getMentorStatusManager(),
+			$growthServices->getHelpPanel(),
 			$services->getGenderCache(),
-			$services->getUserEditTracker()
+			$services->getUserEditTracker(),
+			$services->getUserFactory()
 		);
 		$context->getOutput()->enableOOUI();
 

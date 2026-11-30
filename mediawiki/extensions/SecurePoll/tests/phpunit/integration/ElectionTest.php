@@ -1,15 +1,19 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Test\Unit;
 
 use MediaWiki\Extension\SecurePoll\Context;
 use MediaWiki\Extension\SecurePoll\Entities\Election;
+use MediaWiki\Extension\SecurePoll\Exceptions\InvalidDataException;
 use MediaWiki\Extension\SecurePoll\User\Voter;
 use MediaWiki\User\User;
 use MediaWiki\Utils\MWTimestamp;
 use MediaWikiIntegrationTestCase;
 use Wikimedia\IPUtils;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 /**
  * @group Database
@@ -57,7 +61,7 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 			->execute();
 		$electionId = $dbw->insertId();
 
-		$now = MWTimestamp::now( TS_MW );
+		$now = MWTimestamp::now( TimestampFormat::MW );
 
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'securepoll_elections' )
@@ -68,8 +72,8 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 				'el_ballot' => $options['ballot'] ?? 'stv',
 				'el_tally' => $options['tally'] ?? 'droop-quota',
 				'el_primary_lang' => 'en',
-				'el_start_date' => $options['startDate'] ?? $now,
-				'el_end_date' => $options['endDate'] ?? $now,
+				'el_start_date' => $dbw->timestamp( $options['startDate'] ?? $now ),
+				'el_end_date' => $dbw->timestamp( $options['endDate'] ?? $now ),
 				'el_auth_type' => 'local',
 			] )
 			->caller( __METHOD__ )
@@ -105,12 +109,48 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
+	 * Create an election object in which external db lookup methods are mocked
+	 * to return pre-configured data.
+	 */
+	private function createMockElection(
+		array $properties,
+		string $lookupMethod,
+		array $expectedLookupArgs,
+		bool $lookupResult
+	): Election {
+		$election = $this->getMockBuilder( Election::class )
+			->setConstructorArgs( [
+				new Context(),
+				[
+					'id' => 999,
+					'title' => 'Test Election',
+					'ballot' => 'stv',
+					'tally' => 'droop-quota',
+					'primaryLang' => 'en',
+					'startDate' => '',
+					'endDate' => '',
+					'auth' => 'local',
+				],
+			] )
+			->onlyMethods( [ $lookupMethod ] )
+			->getMock();
+		$election->properties = $properties;
+		$election->expects( $this->once() )
+			->method( $lookupMethod )
+			->with( ...$expectedLookupArgs )
+			->willReturn( $lookupResult );
+
+		return $election;
+	}
+
+	/**
 	 * Inserts a vote into the database (only works with DB elections).
 	 */
-	private function addVote( int $electionId, int $voterId, bool $current, bool $struck ): void {
+	private function addVote( int $electionId, int $voterId, bool $current, bool $struck ): int {
 		$context = new Context();
 
-		$this->getDb()->newInsertQueryBuilder()
+		$dbw = $this->getDb();
+		$dbw->newInsertQueryBuilder()
 			->insertInto( 'securepoll_votes' )
 			->row( [
 				'vote_election' => $electionId,
@@ -121,7 +161,7 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 				'vote_ip' => IPUtils::toHex( '127.0.0.1' ),
 				'vote_xff' => '',
 				'vote_ua' => 'TestUserAgent',
-				'vote_timestamp' => MWTimestamp::now( TS_MW ),
+				'vote_timestamp' => $dbw->timestamp( MWTimestamp::now( TimestampFormat::MW ) ),
 				'vote_current' => $current ? 1 : 0,
 				'vote_token_match' => 1,
 				'vote_struck' => $struck ? 1 : 0,
@@ -129,6 +169,7 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 			] )
 			->caller( __METHOD__ )
 			->execute();
+		return $dbw->insertId();
 	}
 
 	public function testAllowCrossWikiPartiallyBlockedVoters(): void {
@@ -364,6 +405,93 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 		$this->assertStatusMessage( 'securepoll-not-in-list', $isQualified );
 	}
 
+	/**
+	 * Test for eligibility requirements that involve db lookup.
+	 * @dataProvider provideLookupBasedEligibilityRequirements
+	 */
+	public function testLookupBasedEligibilityRequirements(
+		array $electionProperties,
+		string $lookupMethod,
+		array $expectedLookupArgs,
+		bool $lookupResult,
+		?string $expectedStatusMessage
+	): void {
+		$election = $this->createMockElection(
+			$electionProperties,
+			$lookupMethod,
+			$expectedLookupArgs,
+			$lookupResult
+		);
+		$params = [
+			'properties' => [
+				'groups' => [],
+				'id' => 123,
+				'wiki' => 'enwiki',
+			],
+		];
+
+		$isQualified = $election->getQualifiedStatus( $params );
+
+		if ( $expectedStatusMessage === null ) {
+			$this->assertStatusOK( $isQualified );
+		} else {
+			$this->assertStatusNotOK( $isQualified );
+			$this->assertStatusMessage( $expectedStatusMessage, $isQualified );
+		}
+	}
+
+	public static function provideLookupBasedEligibilityRequirements(): iterable {
+		yield 'edits-before allows voter when lookup meets requirement' => [
+			[
+				'edits-before' => '1',
+				'edits-before-count' => '10',
+				'edits-before-date' => '20250101000000',
+			],
+			'hasEditsBeforeDate',
+			[ 123, 'enwiki', 10, '20250101000000' ],
+			true,
+			null,
+		];
+
+		yield 'edits-before rejects voter when lookup misses requirement' => [
+			[
+				'edits-before' => '1',
+				'edits-before-count' => '10',
+				'edits-before-date' => '20250101000000',
+			],
+			'hasEditsBeforeDate',
+			[ 123, 'enwiki', 10, '20250101000000' ],
+			false,
+			'securepoll-too-few-edits-before-date',
+		];
+
+		yield 'edits-between allows voter when lookup meets requirement' => [
+			[
+				'edits-between' => '1',
+				'edits-between-count' => '10',
+				'edits-between-startdate' => '20250101000000',
+				'edits-between-enddate' => '20250201000000',
+			],
+			'hasEditsBetweenDates',
+			[ 123, 'enwiki', 10, '20250101000000', '20250201000000' ],
+			true,
+			null,
+		];
+
+		yield 'edits-between rejects voter when lookup misses requirement' => [
+			[
+				'edits-between' => '1',
+				'edits-between-count' => '10',
+				'edits-between-startdate' => '20250101000000',
+				'edits-between-enddate' => '20250201000000',
+			],
+			'hasEditsBetweenDates',
+			[ 123, 'enwiki', 10, '20250101000000', '20250201000000' ],
+			false,
+			'securepoll-too-few-edits-between-dates',
+		];
+	}
+
 	public function testCustomErrorMessage(): void {
 		$election = $this->context->getElection( 113 );
 		$params = [
@@ -375,9 +503,8 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 		$this->assertStatusNotOK( $isQualified );
 		$this->assertStatusMessage( 'securepoll-not-in-list', $isQualified );
 
-		$this->assertStatusMessage( 'securepoll-custom-unqualified', $isQualified );
-		$customError = $isQualified->getMessages( 'error' )[1];
-		$this->assertEquals( 'This is a custom message.', $customError->getParams()[0] );
+		$customError = $election->getCustomUnqualifiedError();
+		$this->assertEquals( 'This is a custom message.', $customError );
 	}
 
 	/**
@@ -387,8 +514,8 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 	public function testIsStartedAndNotFinished(): void {
 		$election = $this->context->getElection( 100 );
 
-		$yesterday = MWTimestamp::getInstance( strtotime( '-1 day' ) )->getTimestamp( TS_MW );
-		$tomorrow = MWTimestamp::getInstance( strtotime( '+1 day' ) )->getTimestamp( TS_MW );
+		$yesterday = MWTimestamp::getInstance( strtotime( '-1 day' ) )->getTimestamp( TimestampFormat::MW );
+		$tomorrow = MWTimestamp::getInstance( strtotime( '+1 day' ) )->getTimestamp( TimestampFormat::MW );
 
 		$election->startDate = $yesterday;
 		$election->endDate = $tomorrow;
@@ -404,8 +531,8 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 	public function testIsStartedAndFinished(): void {
 		$election = $this->context->getElection( 100 );
 
-		$yesterday = MWTimestamp::getInstance( strtotime( '-1 day' ) )->getTimestamp( TS_MW );
-		$dayBeforeYesterday = MWTimestamp::getInstance( strtotime( '-2 day' ) )->getTimestamp( TS_MW );
+		$yesterday = MWTimestamp::getInstance( strtotime( '-1 day' ) )->getTimestamp( TimestampFormat::MW );
+		$dayBeforeYesterday = MWTimestamp::getInstance( strtotime( '-2 day' ) )->getTimestamp( TimestampFormat::MW );
 
 		$election->startDate = $dayBeforeYesterday;
 		$election->endDate = $yesterday;
@@ -421,8 +548,8 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 	public function testIsNotStartedAndNotFinished(): void {
 		$election = $this->context->getElection( 100 );
 
-		$tomorrow = MWTimestamp::getInstance( strtotime( '+1 day' ) )->getTimestamp( TS_MW );
-		$dayAfterTomorrow = MWTimestamp::getInstance( strtotime( '+2 days' ) )->getTimestamp( TS_MW );
+		$tomorrow = MWTimestamp::getInstance( strtotime( '+1 day' ) )->getTimestamp( TimestampFormat::MW );
+		$dayAfterTomorrow = MWTimestamp::getInstance( strtotime( '+2 days' ) )->getTimestamp( TimestampFormat::MW );
 
 		$election->startDate = $tomorrow;
 		$election->endDate = $dayAfterTomorrow;
@@ -488,6 +615,19 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 		$this->assertArrayEquals( [], $election->getTalliesFromDb( $this->getDb() ) );
 	}
 
+	/**
+	 * saveTallyResult() must refuse to store a result it cannot JSON-encode
+	 * (e.g. one containing invalid UTF-8) rather than silently writing a value
+	 * that the DB coerces to "0" and reads back as "no tally" (T427104).
+	 */
+	public function testSaveTallyResultRejectsUnencodableResult() {
+		$election = $this->createElection();
+
+		$this->expectException( InvalidDataException::class );
+		// "\xB1" is an invalid UTF-8 byte, so json_encode() returns false on it.
+		$election->saveTallyResult( $this->getDb(), [ 'blt' => "\xB1" ] );
+	}
+
 	public function testIsTalliedForOneTally() {
 		ConvertibleTimestamp::setFakeTime( '20240506070809' );
 
@@ -539,5 +679,45 @@ class ElectionTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( [], $election->getTalliesFromDb( $this->getDb() ) );
 		$this->assertFalse( $election->isTallied( $this->getDb() ) );
+	}
+
+	public function testDumpVotesToCallback(): void {
+		$election = $this->createElection();
+		$electionId = $election->getId();
+
+		// Add 2 non-current votes (should not be counted).
+		$this->addVote( $electionId, 1, false, false );
+		$this->addVote( $electionId, 2, false, false );
+
+		// Add 2 current, non-struck votes (should be counted).
+		$firstVoteId = $this->addVote( $electionId, 1, true, false );
+		$secondVoteId = $this->addVote( $electionId, 2, true, false );
+
+		// Add 1 struck vote (should not be counted).
+		$this->addVote( $electionId, 3, true, true );
+
+		$seenVoteRows = [];
+		$election->dumpVotesToCallback( function ( $actualElection, $vote ) use ( &$seenVoteRows, $election ) {
+			$this->assertSame( $actualElection, $election );
+			$seenVoteRows[] = $vote;
+		} );
+
+		$this->assertArrayEquals(
+			[
+				$this->getDb()->newSelectQueryBuilder()
+					->select( '*' )
+					->from( 'securepoll_votes' )
+					->where( [ 'vote_id' => $firstVoteId ] )
+					->caller( __METHOD__ )
+					->fetchRow(),
+				$this->getDb()->newSelectQueryBuilder()
+					->select( '*' )
+					->from( 'securepoll_votes' )
+					->where( [ 'vote_id' => $secondVoteId ] )
+					->caller( __METHOD__ )
+					->fetchRow(),
+			],
+			$seenVoteRows
+		);
 	}
 }

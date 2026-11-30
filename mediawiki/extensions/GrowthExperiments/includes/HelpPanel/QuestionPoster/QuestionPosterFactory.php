@@ -2,14 +2,17 @@
 
 namespace GrowthExperiments\HelpPanel\QuestionPoster;
 
+use GrowthExperiments\HelpPanel;
 use GrowthExperiments\MentorDashboard\MentorTools\MentorStatusManager;
 use GrowthExperiments\Mentorship\IMentorManager;
 use GrowthExperiments\Mentorship\UserNotMentoredException;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Exception\UserNotLoggedIn;
+use MediaWiki\Page\RedirectLookup;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Title\TitleFactory;
+use MediaWiki\User\UserFactory;
 use Wikimedia\Assert\Assert;
 use Wikimedia\Stats\StatsFactory;
 
@@ -29,49 +32,35 @@ class QuestionPosterFactory {
 	/** The question is sent to the talk page of the asking user's mentor. */
 	public const TARGET_MENTOR_TALK = 'mentor talk page';
 
-	private WikiPageFactory $wikiPageFactory;
-	private TitleFactory $titleFactory;
-	private IMentorManager $mentorManager;
-	private PermissionManager $permissionManager;
-	private bool $helpDeskPostOnTop;
-	private StatsFactory $statsFactory;
-
-	private bool $confirmEditInstalled;
-	private bool $flowInstalled;
-	private MentorStatusManager $mentorStatusManager;
-
 	/**
 	 * @param WikiPageFactory $wikiPageFactory
 	 * @param TitleFactory $titleFactory
+	 * @param RedirectLookup $redirectLookup
 	 * @param IMentorManager $mentorManager
 	 * @param MentorStatusManager $mentorStatusManager
 	 * @param PermissionManager $permissionManager
+	 * @param StatsFactory $statsFactory
+	 * @param UserFactory $userFactory
+	 * @param HelpPanel $helpPanel
 	 * @param bool $helpDeskPostOnTop Whether to post on top of the help desk
 	 *   (as opposed to the bottom). Only affects wikitext pages.
-	 * @param statsFactory $statsFactory
 	 * @param bool $confirmEditInstalled
 	 * @param bool $flowInstalled
 	 */
 	public function __construct(
-		WikiPageFactory $wikiPageFactory,
-		TitleFactory $titleFactory,
-		IMentorManager $mentorManager,
-		MentorStatusManager $mentorStatusManager,
-		PermissionManager $permissionManager,
-		bool $helpDeskPostOnTop,
-		StatsFactory $statsFactory,
-		bool $confirmEditInstalled,
-		bool $flowInstalled
+		private WikiPageFactory $wikiPageFactory,
+		private TitleFactory $titleFactory,
+		private RedirectLookup $redirectLookup,
+		private IMentorManager $mentorManager,
+		private MentorStatusManager $mentorStatusManager,
+		private PermissionManager $permissionManager,
+		private StatsFactory $statsFactory,
+		private UserFactory $userFactory,
+		private HelpPanel $helpPanel,
+		private bool $helpDeskPostOnTop,
+		private bool $confirmEditInstalled,
+		private bool $flowInstalled
 	) {
-		$this->wikiPageFactory = $wikiPageFactory;
-		$this->titleFactory = $titleFactory;
-		$this->mentorManager = $mentorManager;
-		$this->mentorStatusManager = $mentorStatusManager;
-		$this->permissionManager = $permissionManager;
-		$this->helpDeskPostOnTop = $helpDeskPostOnTop;
-		$this->statsFactory = $statsFactory;
-		$this->confirmEditInstalled = $confirmEditInstalled;
-		$this->flowInstalled = $flowInstalled;
 	}
 
 	/**
@@ -102,8 +91,10 @@ class QuestionPosterFactory {
 			$questionPoster = new HelpdeskQuestionPoster(
 				$this->wikiPageFactory,
 				$this->titleFactory,
+				$this->redirectLookup,
 				$this->permissionManager,
 				$this->statsFactory,
+				$this->helpPanel,
 				$this->confirmEditInstalled,
 				$this->flowInstalled,
 				$context,
@@ -116,10 +107,12 @@ class QuestionPosterFactory {
 			return new HelppanelMentorQuestionPoster(
 				$this->wikiPageFactory,
 				$this->titleFactory,
+				$this->redirectLookup,
 				$this->mentorManager,
 				$this->mentorStatusManager,
 				$this->permissionManager,
 				$this->statsFactory,
+				$this->userFactory,
 				$this->confirmEditInstalled,
 				$this->flowInstalled,
 				$context,
@@ -130,10 +123,12 @@ class QuestionPosterFactory {
 			return new HomepageMentorQuestionPoster(
 				$this->wikiPageFactory,
 				$this->titleFactory,
+				$this->redirectLookup,
 				$this->mentorManager,
 				$this->mentorStatusManager,
 				$this->permissionManager,
 				$this->statsFactory,
+				$this->userFactory,
 				$this->confirmEditInstalled,
 				$this->flowInstalled,
 				$context,

@@ -18,6 +18,8 @@ class ParsoidMapFrame extends ParsoidTagHandler {
 
 	/**
 	 * @throws DOMException
+	 * @note If this method's output DOM shape changes, bump $wgKartographerParsoidVersion in
+	 *  extension.json so stale cached Parsoid output is rejected.
 	 */
 	public function sourceToDom( ParsoidExtensionAPI $extApi, string $src, array $extArgs ): DocumentFragment {
 		[ $status, $args, $geometries ] = $this->parseTag( $extApi, $src, $extArgs );
@@ -88,13 +90,20 @@ class ParsoidMapFrame extends ParsoidTagHandler {
 			$dom->appendChild( $a );
 			return $dom;
 		}
-		$thumbinner = $doc->createElement( 'div' );
 
-		$thumbinner->setAttribute( 'class', 'thumbinner' );
-		$thumbinner->setAttribute( 'style', "width: $gen->cssWidth;" );
-		$thumbinner->appendChild( $a );
+		$figure = $doc->createElement( 'figure' );
+		$figure->setAttribute( 'class', implode( ' ', $gen->getThumbClasses() ) );
+		$figure->setAttribute( 'typeof', 'mw:File/Thumb' );
+		$figure->appendChild( $a );
+
+		$figcaption = $doc->createElement( 'figcaption' );
 		$caption = (string)$args->text;
 		if ( $caption !== '' ) {
+			// T383004 the $caption can have embedded strip markers! These
+			// should be converted to pfragments.
+			$caption = $this->dataAccess->preprocessWikitext(
+				$extApi->getPageConfig(), $extApi->getMetadata(), $caption
+			);
 			$parsedCaption = $extApi->wikitextToDOM( $caption, [
 				'parseOpts' => [
 					'extTag' => 'mapframe',
@@ -105,16 +114,10 @@ class ParsoidMapFrame extends ParsoidTagHandler {
 				'processInNewFrame' => true,
 				'clearDSROffsets' => true,
 			], false );
-			$div = $doc->createElement( 'div' );
-			$div->setAttribute( 'class', 'thumbcaption' );
-			DOMCompat::appendChild( $div, $parsedCaption );
-			$thumbinner->appendChild( $div );
+			DOMCompat::appendChild( $figcaption, $parsedCaption );
 		}
-		$container = $doc->createElement( 'div' );
-		$containerClasses = $gen->getThumbClasses();
-		$container->setAttribute( 'class', implode( ' ', $containerClasses ) );
-		$container->appendChild( $thumbinner );
-		$dom->appendChild( $container );
+		$figure->appendChild( $figcaption );
+		$dom->appendChild( $figure );
 		return $dom;
 	}
 

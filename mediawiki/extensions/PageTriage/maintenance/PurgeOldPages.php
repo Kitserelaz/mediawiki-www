@@ -11,7 +11,6 @@ namespace MediaWiki\Extension\PageTriage\Maintenance;
 use MediaWiki\Extension\PageTriage\PageTriageServices;
 use MediaWiki\Extension\PageTriage\PageTriageUtil;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\MediaWikiServices;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\IExpression;
 use Wikimedia\Rdbms\IReadableDatabase;
@@ -79,14 +78,13 @@ class PurgeOldPages extends Maintenance {
 	 * treated as reviewed, and the Page Curation toolbar will not show.
 	 */
 	private function cleanReviewedPagesAndUnusedNamespaces() {
-		global $wgPageTriageNamespaces;
-
+		$config = $this->getConfig();
 		$maxAgeInDays = 30;
 
 		// This list doesn't include Article or Draft
 		// because they have special handling.
 		$secondaryNamespaces = array_filter(
-			$wgPageTriageNamespaces,
+			$config->get( 'PageTriageNamespaces' ),
 			static function ( $ns ) {
 				return $ns !== 0;
 			}
@@ -122,9 +120,9 @@ class PurgeOldPages extends Maintenance {
 	 * treated as reviewed, and the Page Curation toolbar will not show.
 	 */
 	private function cleanRedirects() {
-		global $wgPageTriageRedirectAutoreviewAge;
+		$redirectAutoreviewAge = $this->getConfig()->get( 'PageTriageRedirectAutoreviewAge' );
 
-		$startTime = (int)wfTimestamp( TS_UNIX ) - $wgPageTriageRedirectAutoreviewAge * 60 * 60 * 24;
+		$startTime = (int)wfTimestamp( TS_UNIX ) - $redirectAutoreviewAge * 60 * 60 * 24;
 		$sqlWhere = $this->dbr->expr( 'page_is_redirect', '=', 1 );
 
 		$this->cleanPageTriagePageTable( $startTime, $sqlWhere );
@@ -155,7 +153,7 @@ class PurgeOldPages extends Maintenance {
 		}
 
 		$startId = $idRow->max_id + 1;
-		$queueManager = PageTriageServices::wrap( MediaWikiServices::getInstance() )
+		$queueManager = PageTriageServices::wrap( $this->getServiceContainer() )
 			->getQueueManager();
 
 		while ( $count === $this->getBatchSize() ) {

@@ -1,4 +1,5 @@
 <?php
+declare( strict_types = 1 );
 
 namespace GrowthExperiments\NewcomerTasks\TaskSuggester;
 
@@ -10,6 +11,10 @@ use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeHandlerRegistry;
 use GrowthExperiments\NewcomerTasks\Topic\ITopicRegistry;
 use MediaWiki\Page\LinkBatchFactory;
 use MediaWiki\Search\SearchEngineFactory;
+use MediaWiki\Status\StatusFormatter;
+use MediaWiki\Title\TitleParser;
+use MediaWiki\WikiMap\WikiMap;
+use Psr\Log\LoggerInterface;
 use StatusValue;
 use Wikimedia\Stats\StatsFactory;
 
@@ -18,39 +23,35 @@ use Wikimedia\Stats\StatsFactory;
  */
 class LocalSearchTaskSuggesterFactory extends SearchTaskSuggesterFactory {
 
-	/** @var SearchEngineFactory */
-	private $searchEngineFactory;
-
-	private StatsFactory $statsFactory;
-	private ITopicRegistry $topicRegistry;
-
 	public function __construct(
 		TaskTypeHandlerRegistry $taskTypeHandlerRegistry,
 		ConfigurationLoader $configurationLoader,
 		SearchStrategy $searchStrategy,
 		NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup,
-		SearchEngineFactory $searchEngineFactory,
+		private readonly SearchEngineFactory $searchEngineFactory,
 		LinkBatchFactory $linkBatchFactory,
-		StatsFactory $statsFactory,
-		ITopicRegistry $topicRegistry
+		private readonly StatsFactory $statsFactory,
+		StatusFormatter $statusFormatter,
+		TitleParser $titleParser,
+		private readonly ITopicRegistry $topicRegistry,
+		LoggerInterface $logger
 	) {
 		parent::__construct(
 			$taskTypeHandlerRegistry,
 			$configurationLoader,
 			$searchStrategy,
 			$newcomerTasksUserOptionsLookup,
-			$linkBatchFactory
+			$linkBatchFactory,
+			$statusFormatter,
+			$titleParser,
+			$logger
 		);
-		$this->searchEngineFactory = $searchEngineFactory;
-		$this->statsFactory = $statsFactory;
-		$this->topicRegistry = $topicRegistry;
 	}
 
-	/**
-	 * @param ConfigurationLoader|null $customConfigurationLoader
-	 * @return LocalSearchTaskSuggester|ErrorForwardingTaskSuggester
-	 */
-	public function create( ?ConfigurationLoader $customConfigurationLoader = null ) {
+	/** @inheritDoc */
+	public function create(
+		?ConfigurationLoader $customConfigurationLoader = null
+	): LocalSearchTaskSuggester|ErrorForwardingTaskSuggester {
 		$configurationLoader = $customConfigurationLoader ?? $this->configurationLoader;
 		$taskTypes = $configurationLoader->loadTaskTypes();
 		if ( $taskTypes instanceof StatusValue ) {
@@ -67,9 +68,12 @@ class LocalSearchTaskSuggesterFactory extends SearchTaskSuggesterFactory {
 			$this->searchStrategy,
 			$this->newcomerTasksUserOptionsLookup,
 			$this->linkBatchFactory,
+			$this->statusFormatter,
+			$this->titleParser,
 			$taskTypes,
 			$topics,
-			$this->statsFactory
+			$this->statsFactory,
+			WikiMap::getCurrentWikiId(),
 		);
 		$suggester->setLogger( $this->logger );
 		return $suggester;

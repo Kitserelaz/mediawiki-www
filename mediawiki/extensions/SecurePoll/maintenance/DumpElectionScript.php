@@ -1,5 +1,14 @@
 <?php
 
+declare( strict_types=1 );
+
+namespace MediaWiki\Extension\SecurePoll\Maintenance;
+
+use Exception;
+use MediaWiki\Extension\SecurePoll\Context;
+use MediaWiki\Extension\SecurePoll\DumpElection;
+use MediaWiki\Maintenance\Maintenance;
+
 // @codeCoverageIgnoreStart
 if ( getenv( 'MW_INSTALL_PATH' ) ) {
 	$IP = getenv( 'MW_INSTALL_PATH' );
@@ -8,10 +17,6 @@ if ( getenv( 'MW_INSTALL_PATH' ) ) {
 }
 require_once "$IP/maintenance/Maintenance.php";
 // @codeCoverageIgnoreEnd
-
-use MediaWiki\Extension\SecurePoll\Context;
-use MediaWiki\Extension\SecurePoll\DumpElection;
-use MediaWiki\Maintenance\Maintenance;
 
 /**
  * Generate an XML dump of an election, including configuration and votes.
@@ -36,7 +41,7 @@ class DumpElectionScript extends Maintenance {
 	}
 
 	public function execute() {
-		$context = new Context;
+		$context = new Context();
 
 		$name = $this->getArg( 0 );
 		if ( $this->hasOption( 'by-id' ) ) {

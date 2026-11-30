@@ -2,8 +2,9 @@
 
 namespace MediaWiki\Extension\OAuth\Backend;
 
-use MediaWiki\User\User;
+use MediaWiki\Extension\OAuth\Entity\UserEntity;
 use MediaWiki\Utils\MWCryptRand;
+use Wikimedia\Message\MessageValue;
 
 /**
  * (c) Dejan Savuljesku 2019, GPL
@@ -24,15 +25,15 @@ class OAuth1Consumer extends Consumer {
 	 * everything so that the consumer can swap the request token for an access token. Then
 	 * generate the callback URL where we will redirect our user back to the consumer.
 	 *
-	 * @param User $mwUser
+	 * @param UserEntity $user
 	 * @param bool $update
 	 * @param array $grants
 	 * @param string|null $requestTokenKey
 	 * @return string
 	 * @throws MWOAuthException
 	 */
-	public function authorize( User $mwUser, $update, $grants, $requestTokenKey = null ) {
-		$this->conductAuthorizationChecks( $mwUser );
+	public function authorize( UserEntity $user, $update, $grants, $requestTokenKey = null ) {
+		$this->conductAuthorizationChecks( $user );
 
 		// Generate and Update the tokens:
 		// * Generate a new Verification code, and add it to the request token
@@ -43,15 +44,13 @@ class OAuth1Consumer extends Consumer {
 		$store = Utils::newMWOAuthDataStore();
 		$requestToken = $store->lookup_token( $this, 'request', $requestTokenKey );
 		if ( !$requestToken || !( $requestToken instanceof MWOAuthToken ) ) {
-			throw new MWOAuthException( 'mwoauthserver-invalid-request-token', [
-				'consumer' => $this->getConsumerKey(),
-				'consumer_name' => $this->getName(),
+			throw new MWOAuthException( MessageValue::new( 'mwoauthserver-invalid-request-token' ), [
 				'token_key' => $requestTokenKey,
-			] );
+			] + $this->getLogContext() );
 		}
 		$requestToken->addVerifyCode( $verifyCode );
 
-		$cmra = $this->saveAuthorization( $mwUser, $update, $grants );
+		$cmra = $this->saveAuthorization( $user, $update, $grants );
 		$accessToken = new MWOAuthToken( $cmra->getAccessToken(), '' );
 
 		$requestToken->addAccessKey( $accessToken->key );

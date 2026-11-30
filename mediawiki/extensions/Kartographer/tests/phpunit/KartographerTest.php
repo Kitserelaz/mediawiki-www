@@ -3,9 +3,9 @@ namespace Kartographer\Tests;
 
 use Kartographer\State;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Page\PageReferenceValue;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
-use MediaWiki\Parser\Parsoid\PageBundleParserOutputConverter;
 use MediaWiki\Title\Title;
 use MediaWikiLangTestCase;
 
@@ -152,10 +152,10 @@ class KartographerTest extends MediaWikiLangTestCase {
 				"properties":{"title":"&lt;script&gt;alert(document.cookie);&lt;\/script&gt;",
 				"description":"<a href=\"\/w\/index.php?title=Link_to_nowhere&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"(red-link-title: Link to nowhere)\">Link to nowhere<\/a>","marker-symbol":"1"}}
 			]}';
-		$wikitextJsonParsoid = '{"_ab1be191907b354b79ec288c071267b9637a5b9d":[
+		$wikitextJsonParsoid = '{"_c9fd9a6d229da2762f32c42f727d2cfa2883e32c":[
 				{"type":"Feature","geometry":{"type":"Point","coordinates":[-122,37]},
 				"properties":{"title":"&lt;script>alert(document.cookie);&lt;\/script>",
-				"description":"<a rel=\"mw:WikiLink\" href=\".\/Link_to_nowhere?action=edit&amp;redlink=1\" title=\"Link to nowhere\" class=\"new\" typeof=\"mw:LocalizedAttrs\" data-mw-i18n=\'{\"title\":{\"lang\":\"x-page\",\"key\":\"red-link-title\",\"params\":[\"Link to nowhere\"]}}\' data-parsoid=\'{\"tsr\":[0,19],\"stx\":\"simple\",\"a\":{\"href\":\".\/Link_to_nowhere\"},\"sa\":{\"href\":\"Link to nowhere\"}}\'>Link to nowhere<\/a>","marker-symbol":"1"}}
+				"description":"<a rel=\"mw:WikiLink\" href=\".\/Link_to_nowhere?action=edit&amp;redlink=1\" title=\"Link to nowhere\" class=\"new\" typeof=\"mw:LocalizedAttrs\" data-parsoid=\'{\"tsr\":[0,19],\"stx\":\"simple\",\"a\":{\"href\":\".\/Link_to_nowhere\"},\"sa\":{\"href\":\"Link to nowhere\"}}\' data-mw-i18n=\'{\"title\":{\"lang\":\"x-page\",\"key\":\"red-link-title\",\"params\":[\"Link to nowhere\"]}}\'>Link to nowhere<\/a>","marker-symbol":"1"}}
 			]}';
 		return [
 			[ '[]', '<mapframe width=700 height=400 zoom=13 longitude=-122 latitude=37/>', '<mapframe> without JSON' ],
@@ -179,23 +179,6 @@ class KartographerTest extends MediaWikiLangTestCase {
       "marker-size": "medium"
     }
   }</mapframe>', 'Invalid JSON 6' ],
-			[
-				$wikitextJsonParsed,
-				'<mapframe width=700 height=400 zoom=13 longitude=-122 latitude=37>[' .
-					self::WIKITEXT_JSON . ']</mapframe>',
-				'<mapframe> with parsable text and description',
-				false,
-				$wikitextJsonParsoid
-			],
-			[
-				$wikitextJsonParsed,
-				'<maplink zoom=13 longitude=-122 latitude=37>[' .
-					self::WIKITEXT_JSON . ']</maplink>',
-				'<maplink> with parsable text and description',
-				false,
-				$wikitextJsonParsoid
-			],
-
 			// Bugs
 			[ '[]', "<maplink zoom=13 longitude=-122 latitude=37>\t\r\n </maplink>", 'T127345: whitespace-only tag content, <maplink>' ],
 			[ $xssJsonSanitized, "<maplink zoom=13 longitude=10 latitude=20>$xssJson</maplink>", 'T134719: XSS via __proto__' ],
@@ -240,9 +223,14 @@ class KartographerTest extends MediaWikiLangTestCase {
 			'<mapframe zoom=13 latitude = 45.76 longitude =8.56' .
 			' align=right width=250 height=350 text=" {{Légende|#400080|Collégiale de la Nativité}}"/>'
 		];
+		$pageBundleParserOutputConverter = $this->getServiceContainer()
+			->getPageBundleParserOutputConverter();
 		foreach ( $tests as $wikitext ) {
 			$output = $this->parseParsoid( $wikitext );
-			PageBundleParserOutputConverter::htmlPageBundleFromParserOutput( $output );
+			$pageBundleParserOutputConverter->htmlPageBundleFromParserOutput(
+				$output,
+				bodyOnly: false,
+			);
 			// just checking we're still alive
 			$this->assertTrue( true );
 		}
@@ -278,9 +266,11 @@ class KartographerTest extends MediaWikiLangTestCase {
 		$this->overrideConfigValue( 'KartographerStaticMapframe', false );
 		$output = $this->parseParsoid( $input );
 
-		$parsoidModules = [ 'mediawiki.skinning.content.parsoid' ];
 		$this->assertArrayEquals( $expectedModules, $output->getModules() );
-		$this->assertArrayEquals( array_merge( $expectedStyles, $parsoidModules ), $output->getModuleStyles() );
+		$styleModules = $output->getModuleStyles();
+		foreach ( $expectedStyles as $styleModule ) {
+			$this->assertContains( $styleModule, $styleModules );
+		}
 	}
 
 	public static function provideResourceModulesData() {
@@ -320,10 +310,10 @@ class KartographerTest extends MediaWikiLangTestCase {
 		// In preview mode, static maps get disabled and dynamic maps are used
 		// The embedded img url therefor cannot refer to any groups,
 		// because they might not yet exist when the renderer requests them.
-		$this->assertStringNotContainsString( 'domain=localhost&amp;title=Test&amp;', $output->getRawText() );
+		$this->assertStringNotContainsString( 'domain=localhost&amp;title=Test&amp;', $output->getContentHolderText() );
 		$this->assertStringContainsString(
 			'/img/osm-intl,13,37,-122,700x400.png?lang=local',
-			$output->getRawText()
+			$output->getContentHolderText()
 		);
 	}
 
@@ -406,25 +396,6 @@ class KartographerTest extends MediaWikiLangTestCase {
 	}
 
 	/**
-	 * @dataProvider providePageProps
-	 */
-	public function testPageProps( string $text, ?int $frames, ?int $links ) {
-		$po = $this->parse( $text );
-		$this->assertEquals( $frames, $po->getPageProperty( 'kartographer_frames' ) );
-		$this->assertEquals( $links, $po->getPageProperty( 'kartographer_links' ) );
-	}
-
-	public static function providePageProps() {
-		return [
-			[ '', null, null ],
-			[ '<foo>', null, null ],
-			[ '<mapframe>broken but still track</mapframe>
-				<mapframe width=100 height=100 zoom=0 latitude=0 longitude=0 />', 2, null ],
-			[ '<mapframe/><maplink/><mapframe></mapframe><maplink></maplink>', 2, 2 ],
-		];
-	}
-
-	/**
 	 * @dataProvider provideGroupNames
 	 */
 	public function testGroupNames( array $expected, string $input ) {
@@ -477,7 +448,7 @@ class KartographerTest extends MediaWikiLangTestCase {
 		$options = ParserOptions::newFromAnon();
 		$options->setIsPreview( $isPreview );
 		$options->setIsSectionPreview( $isSectionPreview );
-		$title = Title::newFromText( 'Test' );
+		$title = PageReferenceValue::localReference( NS_MAIN, 'Test' );
 
 		return $parser->parse( $text, $title, $options );
 	}
@@ -506,7 +477,9 @@ class KartographerTest extends MediaWikiLangTestCase {
 
 	private function parseParsoid( string $wikitext ) {
 		$parsoid = $this->getServiceContainer()->getParsoidParserFactory()->create();
-		return $parsoid->parse( $wikitext, Title::newFromText( 'Test Page' ),
-			ParserOptions::newFromAnon() );
+		$parserOptions = ParserOptions::newFromAnon();
+		$parserOptions->setUseParsoid();
+		return $parsoid->parse( $wikitext, PageReferenceValue::localReference( NS_MAIN, 'Test Page' ),
+			$parserOptions );
 	}
 }

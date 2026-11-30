@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Pages;
 
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
@@ -34,7 +36,7 @@ use OOUI\HtmlSnippet;
 use OOUI\MessageWidget;
 use OOUI\MultilineTextInputWidget;
 use Wikimedia\IPUtils;
-use Wikimedia\Rdbms\ILoadBalancer;
+use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
  * The subpage for casting votes.
@@ -63,7 +65,7 @@ class VotePage extends ActionPage {
 
 	public function __construct(
 		SpecialSecurePoll $specialPage,
-		private readonly ILoadBalancer $loadBalancer,
+		private readonly IConnectionProvider $connectionProvider,
 		HookContainer $hookContainer,
 	) {
 		parent::__construct( $specialPage );
@@ -116,6 +118,11 @@ class VotePage extends ActionPage {
 			} else {
 				$out->addWikiTextAsInterface( $status->getWikiText() );
 
+				$customError = $this->election->getCustomUnqualifiedError();
+				if ( $customError !== null ) {
+					$out->addWikiTextAsInterface( $customError );
+				}
+
 				return;
 			}
 		}
@@ -166,7 +173,10 @@ class VotePage extends ActionPage {
 
 		// Show change notice
 		if ( $this->election->hasVoted( $this->voter ) && !$this->election->allowChange() ) {
-			$out->addWikiMsg( 'securepoll-change-disallowed' );
+			$out->addHTML( (string)new MessageWidget( [
+				'type' => 'error',
+				'label' => new HtmlSnippet( $this->msg( 'securepoll-change-disallowed' )->parse() ),
+			] ) );
 
 			return;
 		}
@@ -199,7 +209,10 @@ class VotePage extends ActionPage {
 
 		// Show the introduction
 		if ( $this->election->hasVoted( $this->voter ) && $this->election->allowChange() ) {
-			$out->addWikiMsg( 'securepoll-change-allowed' );
+			$out->addHTML( (string)new MessageWidget( [
+				'type' => 'warning',
+				'label' => new HtmlSnippet( $this->msg( 'securepoll-change-allowed' )->parse() ),
+			] ) );
 		}
 		$out->addWikiTextAsInterface( $this->election->getMessage( 'intro' ) );
 
@@ -324,8 +337,6 @@ class VotePage extends ActionPage {
 		$out = $this->specialPage->getOutput();
 		$request = $this->specialPage->getRequest();
 
-		$now = wfTimestampNow();
-
 		$crypt = $this->election->getCrypt();
 		if ( !$crypt ) {
 			$encrypted = $record;
@@ -339,7 +350,7 @@ class VotePage extends ActionPage {
 			$encrypted = $status->value;
 		}
 
-		$dbw = $this->loadBalancer->getConnection( ILoadBalancer::DB_PRIMARY );
+		$dbw = $this->connectionProvider->getPrimaryDatabase();
 		$dbw->startAtomic( __METHOD__ );
 
 		// Mark previous votes as old
@@ -373,7 +384,7 @@ class VotePage extends ActionPage {
 				'vote_ip' => IPUtils::toHex( $request->getIP() ),
 				'vote_xff' => $xff,
 				'vote_ua' => $_SERVER['HTTP_USER_AGENT'],
-				'vote_timestamp' => $now,
+				'vote_timestamp' => $dbw->timestamp(),
 				'vote_current' => 1,
 				'vote_token_match' => $tokenMatch ? 1 : 0,
 				'vote_struck' => 0,
@@ -512,14 +523,15 @@ class VotePage extends ActionPage {
 					);
 				}
 
-				if ( $notVotedItems !== [] ) {
-					$votedItems[] = Html::rawElement( 'ul', [ 'class' => 'securepoll-vote-result-no-vote' ],
-						implode( "\n", $notVotedItems )
-					);
-				}
 				$html .= Html::rawElement( 'ul', [ 'class' => 'securepoll-vote-result-options' ],
 					implode( "\n", $votedItems )
 				);
+
+				if ( $notVotedItems !== [] ) {
+					$html .= Html::rawElement( 'ul', [ 'class' => 'securepoll-vote-result-no-vote' ],
+						implode( "\n", $notVotedItems )
+					);
+				}
 			}
 			$html .= Html::closeElement( 'div' );
 			$summary .= $html;

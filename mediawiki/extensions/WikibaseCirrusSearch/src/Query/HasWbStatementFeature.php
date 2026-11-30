@@ -53,10 +53,25 @@ use Wikibase\Search\Elastic\Fields\StatementsField;
  * Note that NOT ALL STATEMENTS ARE INDEXED. Searching for a statement about a property that has
  * not been indexed will give an empty result set.
  *
+ * Some indexed datatypes, including time values, do not have a search index data formatter for
+ * statement_keywords. For those, only property existence queries such as haswbstatement:P571 are
+ * supported, not value matches such as haswbstatement:P571=2025-01-01.
+ *
  * @uses CirrusSearch
  * @see https://phabricator.wikimedia.org/T190022
  */
 class HasWbStatementFeature extends SimpleKeywordFeature implements FilterQueryFeature {
+	/**
+	 * min prefix len accepted for queries that ends with a wildcard
+	 * this will expect at least 2 chars after the equal sign, worstcase is: P31=Q1*
+	 */
+	private const MIN_PREFIX_LEN = 2;
+
+	/**
+	 * Pattern to detect prefix queries, we allow a ] at the end to allow queries like P735=Q12344159[P1545=*]
+	 * to work the same way as P735=Q12344159[P1545=*
+	 */
+	private const PREFIX_QUERY_PATTERN = '/\\*]?$/';
 
 	/**
 	 * @return string[]
@@ -107,7 +122,12 @@ class HasWbStatementFeature extends SimpleKeywordFeature implements FilterQueryF
 					$query['field'] =>
 						[
 							'value' => $query['string'],
-							'rewrite' => 'top_terms_1024'
+							// will scan all matching terms, may be slow but seems to run under
+							// 1sec on wikidata with a very broad prefix.
+							'rewrite' => 'constant_score',
+							// TODO: remove once wikidata has been re-indexed with a normalizer
+							//  for the statement_keyword field.
+							'case_insensitive' => true
 						]
 				] ) );
 			} elseif ( $query['class'] === MatchQuery::class ) {
@@ -151,40 +171,41 @@ class HasWbStatementFeature extends SimpleKeywordFeature implements FilterQueryF
 		$queries = [];
 		$statementStrings = explode( '|', $value );
 		foreach ( $statementStrings as $statementString ) {
-			if ( !$this->isStatementStringValid( $statementString ) ) {
-				// TODO: Add warning to avoid unexpected behaviour
-				continue;
-			}
-			if ( $this->statementContainsOnlyWildcard( $statementString ) ) {
+			if ( $statementString === '*' ) {
 				$queries[] = [
 					'class' => Exists::class,
 					'field' => StatementsField::NAME
 				];
-				continue;
-			}
-			if ( $this->statementContainsPropertyOnly( $statementString ) ) {
-				$queries[] = [
-					'class' => MatchQuery::class,
-					'field' => StatementsField::NAME . '.property',
-					'string' => $statementString,
-				];
-				continue;
-			}
-			if ( $this->statementEndsWithWildcard( $statementString ) ) {
+			} elseif ( !$this->isStatementStringValid( $statementString ) ) {
+				// TODO: Add warning to avoid unexpected behaviour
+			} elseif ( str_contains( $statementString, StatementsField::STATEMENT_SEPARATOR ) &&
+				preg_match( self::PREFIX_QUERY_PATTERN, $statementString )
+			) {
+				$statementString = preg_replace( self::PREFIX_QUERY_PATTERN, '', $statementString );
+				$matchedValue = preg_replace( '/^[^=]+=(.*)$/', '$1', $statementString );
+				if ( mb_strlen( $matchedValue ) < self::MIN_PREFIX_LEN ) {
+					$warningCollector->addWarning(
+						'wikibasecirrus-haswbstatement-feature-prefix-too-short',
+						$key
+					);
+					return [];
+				}
 				$queries[] = [
 					'class' => Prefix::class,
 					'field' => StatementsField::NAME,
-					'string' => substr( $statementString, 0, strlen( $statementString ) - 1 ),
+					'string' => $statementString,
 				];
-				continue;
+			} else {
+				$queries[] = [
+					'class' => MatchQuery::class,
+					'field' => str_contains( $statementString, StatementsField::STATEMENT_SEPARATOR )
+						? StatementsField::NAME
+						: StatementsField::NAME . '.property',
+					'string' => $statementString,
+				];
 			}
-			$queries[] = [
-				'class' => MatchQuery::class,
-				'field' => StatementsField::NAME,
-				'string' => $statementString,
-			];
 		}
-		if ( count( $queries ) == 0 ) {
+		if ( !$queries ) {
 			$warningCollector->addWarning(
 				'wikibasecirrus-haswbstatement-feature-no-valid-statements',
 				$key
@@ -210,11 +231,6 @@ class HasWbStatementFeature extends SimpleKeywordFeature implements FilterQueryF
 	 * @return bool
 	 */
 	private function isStatementStringValid( $statementString ) {
-		if ( $this->statementContainsOnlyWildcard( $statementString ) ) {
-			// Simpler than integrating into basically unrelated regex
-			return true;
-		}
-
 		//Strip delimiters, anchors and pattern modifiers from NumericPropertyId::PATTERN
 		$propertyIdPattern = preg_replace(
 			'/([^\sa-zA-Z0-9\\\])(\^|\\\A)?(.*?)(\$|\\\z|\\\Z)?\\1[a-zA-Z]*/',
@@ -232,24 +248,6 @@ class HasWbStatementFeature extends SimpleKeywordFeature implements FilterQueryF
 		);
 	}
 
-	private function statementContainsPropertyOnly( string $statementString ): bool {
-		if ( strpos( $statementString, '=' ) === false ) {
-			return true;
-		}
-		return false;
-	}
-
-	private function statementEndsWithWildcard( string $statementString ): bool {
-		if ( substr( $statementString, -1 ) == '*' ) {
-			return true;
-		}
-		return false;
-	}
-
-	private function statementContainsOnlyWildcard( string $statementString ): bool {
-		return $statementString === '*';
-	}
-
 	/**
 	 * @param KeywordFeatureNode $node
 	 * @param QueryBuildingContext $context
@@ -257,10 +255,7 @@ class HasWbStatementFeature extends SimpleKeywordFeature implements FilterQueryF
 	 */
 	public function getFilterQuery( KeywordFeatureNode $node, QueryBuildingContext $context ) {
 		$statements = $node->getParsedValue();
-		if ( $statements === [] ) {
-			return null;
-		}
-		return $this->combineQueries( $statements );
+		return $statements ? $this->combineQueries( $statements ) : null;
 	}
 
 }

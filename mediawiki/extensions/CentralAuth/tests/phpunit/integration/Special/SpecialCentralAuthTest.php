@@ -8,23 +8,23 @@
 namespace MediaWiki\Extension\CentralAuth\Tests\Phpunit\Integration\Special;
 
 use CentralAuthTestUser;
-use MediaWiki\Config\SiteConfiguration;
+use MediaWiki\Block\Restriction\CreatePageNamespaceRestriction;
 use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
+use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameRequest;
 use MediaWiki\Extension\CentralAuth\Special\SpecialCentralAuth;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\Extension\GlobalBlocking\GlobalBlockingServices;
+use MediaWiki\Logging\LogPage;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Request\WebRequest;
-use MediaWiki\Site\MediaWikiSite;
 use MediaWiki\Tests\Specials\SpecialPageTestBase;
 use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
-use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 use TestUserRegistry;
 use Wikimedia\Parsoid\Core\DOMCompat;
@@ -52,17 +52,11 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 			MainConfigNames::CentralIdLookupProvider => 'CentralAuth',
 			// To avoid complexity related to the use of shared domain
 			CAMainConfigNames::CentralAuthEnableSul3 => false,
+			// WikiMap::getWiki uses these for the current wiki
+			MainConfigNames::CanonicalServer => 'https://en.wikipedia.org',
+			MainConfigNames::Server => 'https://en.wikipedia.org',
+			MainConfigNames::ArticlePath => '/wiki/$1',
 		] );
-		// Clear $wgConf so that the sites table changes below have an effect
-		$this->setMwGlobals( 'wgConf', new SiteConfiguration() );
-
-		// Add the current site to the SiteStore to allow it to appear in the attached local accounts list.
-		$sitesTable = $this->getServiceContainer()->getSiteStore();
-		$site = $sitesTable->getSite( WikiMap::getCurrentWikiId() ) ?? new MediaWikiSite();
-		$site->setGlobalId( WikiMap::getCurrentWikiId() );
-		// We need to set a page path, otherwise this is not considered a valid site. Use enwiki's path as a mock value.
-		$site->setPath( MediaWikiSite::PATH_PAGE, "https://en.wikipedia.org/wiki/$1" );
-		$sitesTable->saveSite( $site );
 	}
 
 	protected function newSpecialPage(): SpecialCentralAuth {
@@ -74,7 +68,7 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 			$this->getServiceContainer()->getUserFactory(),
 			$this->getServiceContainer()->getUserNameUtils(),
 			$this->getServiceContainer()->getUserRegistrationLookup(),
-			CentralAuthServices::getDatabaseManager( $this->getServiceContainer() ),
+			CentralAuthServices::getConnectionProvider( $this->getServiceContainer() ),
 			CentralAuthServices::getUIService( $this->getServiceContainer() ),
 			CentralAuthServices::getGlobalRenameFactory( $this->getServiceContainer() )
 		);
@@ -210,21 +204,6 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 	}
 
 	/**
-	 * Calls DOMCompat::getElementById, expects that it returns a valid Element object and then returns
-	 * the HTML of that Element.
-	 *
-	 * @param string $html The HTML to search through
-	 * @param string $id The ID to search for, excluding the "#" character
-	 * @return string
-	 */
-	private function assertAndGetByElementId( string $html, string $id ): string {
-		$specialPageDocument = DOMUtils::parseHTML( $html );
-		$element = DOMCompat::getElementById( $specialPageDocument, $id );
-		$this->assertNotNull( $element, "Could not find element with ID $id in $html" );
-		return DOMCompat::getInnerHTML( $element );
-	}
-
-	/**
 	 * Verifies that the list of local accounts (wiki lists) is present on the Special:CentralAuth page.
 	 *
 	 * @param string $html The HTML of the executed special page
@@ -243,11 +222,11 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		$this->assertStringContainsString( '(centralauth-admin-status', $html );
 		$this->assertStringContainsString( '(centralauth-admin-status-intro)', $html );
 		// Check that the "locked" field and radio options are present
-		$lockedField = $this->assertAndGetByElementId( $html, 'mw-centralauth-admin-status-locked' );
+		$lockedField = $this->assertSelectorMatchesOneElement( $html, '#mw-centralauth-admin-status-locked' );
 		$this->assertStringContainsString( '(centralauth-admin-status-locked-no', $lockedField );
 		$this->assertStringContainsString( '(centralauth-admin-status-locked-yes', $lockedField );
 		// Check that the "hidden" field and radio options are present
-		$hiddenField = $this->assertAndGetByElementId( $html, 'mw-centralauth-admin-status-hidden' );
+		$hiddenField = $this->assertSelectorMatchesOneElement( $html, '#mw-centralauth-admin-status-hidden' );
 		$this->assertStringContainsString( '(centralauth-admin-status-hidden-no', $hiddenField );
 		// The hidden-list and hidden-oversight options should be present only if the user has the suppress right
 		if ( $userCanSuppress ) {
@@ -258,7 +237,7 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 			$this->assertStringNotContainsString( '(centralauth-admin-status-hidden-oversight', $hiddenField );
 		}
 		// Check that the reason field is there
-		$reasonDropdownField = $this->assertAndGetByElementId( $html, 'mw-centralauth-admin-reason' );
+		$reasonDropdownField = $this->assertSelectorMatchesOneElement( $html, '#mw-centralauth-admin-reason' );
 		$this->assertStringContainsString( '(centralauth-admin-status-reasons', $reasonDropdownField );
 		$this->assertStringContainsString( '(centralauth-admin-reason-other-select', $reasonDropdownField );
 	}
@@ -277,7 +256,7 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		// Verify the fieldset header is present if the user does have the centralauth-unmerge right
 		$this->assertStringContainsString( '(centralauth-admin-delete-title', $html );
 		// Verify that the expected form fields are present
-		$deleteForm = $this->assertAndGetByElementId( $html, 'mw-centralauth-delete' );
+		$deleteForm = $this->assertSelectorMatchesOneElement( $html, '#mw-centralauth-delete' );
 		$this->assertStringContainsString( '(centralauth-admin-delete-description', $deleteForm );
 		$this->assertStringContainsString( '(centralauth-admin-reason', $deleteForm );
 		$this->assertStringContainsString( '(centralauth-admin-delete-button', $deleteForm );
@@ -295,9 +274,6 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		string $targetUsername, bool $userCanSuppress, bool $userCanUnmerge, bool $userCanLock,
 		?WebRequest $request = null, bool $userHasGlobalViewGlobalBlocks = false
 	): string {
-		// Explicitly set the user's language as qqx as some messages look at the user's language and not the request
-		// language.
-		$this->setUserLang( 'qqx' );
 		// Prevent the content language being used for the reason fields (so that we can assert against the
 		// message key using the qqx language).
 		$this->overrideConfigValue( MainConfigNames::ForceUIMsgAsContentMsg, [
@@ -379,7 +355,7 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 	}
 
 	private function getRowInWikiListTable( string $html ): string {
-		$wikiListHtml = $this->assertAndGetByElementId( $html, 'mw-centralauth-merged' );
+		$wikiListHtml = $this->assertSelectorMatchesOneElement( $html, '#mw-centralauth-merged' );
 		$tbody = DOMCompat::getElementsByTagName( DOMUtils::parseHTML( $wikiListHtml ), 'tbody' )[0];
 		$rowTags = DOMCompat::getElementsByTagName( $tbody, 'tr' );
 		$this->assertCount( 1, $rowTags, 'One row in the wiki list table was expected.' );
@@ -467,6 +443,29 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		$this->assertSame( WikiMap::getCurrentWikiId(), $checkboxElement->getAttribute( 'value' ) );
 	}
 
+	public function testViewForAccountWithPageCreationNamespaceBlock() {
+		$targetUsername = $this->getTestCentralAuthUser();
+		$status = $this->getServiceContainer()->getBlockUserFactory()
+			->newBlockUser(
+				$targetUsername,
+				$this->mockRegisteredUltimateAuthority(),
+				'indefinite',
+				'Test reason',
+				[ 'isPartial' => true ],
+				[ new CreatePageNamespaceRestriction( 0, NS_MAIN ) ]
+			)
+			->placeBlock();
+		$this->assertStatusGood( $status );
+
+		CentralAuthServices::getUserCache()->clear();
+		$html = $this->verifyForExistingGlobalAccount( $targetUsername, true, true, true );
+		$rowInWikiList = $this->getRowInWikiListTable( $html );
+		$this->assertStringContainsString(
+			'(centralauth-block-editing-createpage-ns: 1)',
+			$rowInWikiList
+		);
+	}
+
 	public function testViewForGlobalAccountWithUnattachedAccount() {
 		$targetUsername = $this->getTestCentralAuthUser();
 		// Unattach the local account from the global account for the test
@@ -501,9 +500,22 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 				$this->getTestSysop()->getUserIdentity()
 			);
 		$html = $this->verifyForExistingGlobalAccount( $targetUsername, true, true, true );
+
+		// T387016
+		$logSnippetPosition = strpos( $html, 'mw-centralauth-admin-logsnippet' );
+		$globalBlockExemptListPosition = strpos( $html, 'mw-centralauth-globalblock-exempt-list' );
+
+		$this->assertNotFalse( $logSnippetPosition );
+		$this->assertNotFalse( $globalBlockExemptListPosition );
+		$this->assertGreaterThan(
+			$logSnippetPosition,
+			$globalBlockExemptListPosition,
+			'Global block exempt wikis list should be shown after previous global account changes.'
+		);
+
 		// Verify that the global block exempt table is present
-		$globalBlockExemptFieldset = $this->assertAndGetByElementId(
-			$html, 'mw-centralauth-globalblock-exempt-list'
+		$globalBlockExemptFieldset = $this->assertSelectorMatchesOneElement(
+			$html, '#mw-centralauth-globalblock-exempt-list'
 		);
 		$this->assertStringContainsString( '(centralauth-admin-globalblock-exempt-list', $globalBlockExemptFieldset );
 		$this->assertStringContainsString(
@@ -655,7 +667,10 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		// actually perform any status changes.
 		$this->assertStringContainsString( '(centralauth-admin-logsnippet', $htmlForLockSubmission );
 		// Verify that user is actually locked, both by checking the special page information and the user itself
-		$lockedInfoField = $this->assertAndGetByElementId( $htmlForLockSubmission, 'mw-centralauth-admin-info-locked' );
+		$lockedInfoField = $this->assertSelectorMatchesOneElement(
+			$htmlForLockSubmission,
+			'#mw-centralauth-admin-info-locked'
+		);
 		$this->assertStringContainsString( '(centralauth-admin-yes)', $lockedInfoField );
 		$targetUser->invalidateCache();
 		$this->assertTrue( $targetUser->isLocked() );
@@ -692,7 +707,10 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		$this->assertSame( 'Testingabc: Unlocking user for test', $reasonForSecondLogEntry );
 		// Check the structure of the log snippet is as expected (contains a log entry for locking and then
 		// unlocking).
-		$logSnippet = $this->assertAndGetByElementId( $htmlForUnlockSubmission, 'mw-centralauth-admin-logsnippet' );
+		$logSnippet = $this->assertSelectorMatchesOneElement(
+			$htmlForUnlockSubmission,
+			'#mw-centralauth-admin-logsnippet'
+		);
 		$this->assertStringContainsString( '(centralauth-admin-logsnippet', $logSnippet );
 		$this->assertStringContainsString( 'Locking user for test', $logSnippet );
 		$this->assertStringContainsString( 'Unlocking user for test', $logSnippet );
@@ -713,7 +731,10 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 			'wpUserState' => $targetUser->getStateHash( true ),
 		] );
 		// Verify that user is actually suppressed, both by checking the special page information and the user itself
-		$hiddenFieldInfo = $this->assertAndGetByElementId( $htmlForLockSubmission, 'mw-centralauth-admin-info-hidden' );
+		$hiddenFieldInfo = $this->assertSelectorMatchesOneElement(
+			$htmlForLockSubmission,
+			'#mw-centralauth-admin-info-hidden'
+		);
 		$this->assertStringContainsString( '(centralauth-admin-hidden-oversight)', $hiddenFieldInfo );
 		$targetUser->invalidateCache();
 		$this->assertTrue( $targetUser->isSuppressed() );
@@ -835,7 +856,7 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		$html = $this->verifyForExistingGlobalAccount( $targetUsername, true, true, true, null, true );
 		// Verify that that the log snippet is present and that is contains the log entries for the lock
 		// and global block.
-		$logSnippet = $this->assertAndGetByElementId( $html, 'mw-centralauth-admin-logsnippet' );
+		$logSnippet = $this->assertSelectorMatchesOneElement( $html, '#mw-centralauth-admin-logsnippet' );
 		$this->assertStringContainsString( '(centralauth-admin-logsnippet', $logSnippet );
 		$this->assertStringContainsString( 'Test global block', $logSnippet );
 		$this->assertStringContainsString( 'Test global lock', $logSnippet );
@@ -867,7 +888,7 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		) );
 		$html = $this->verifyForExistingGlobalAccount( $targetUsername, true, true, true, null, true );
 		// Verify that that the log snippet is present and contains the global suppression entry.
-		$logSnippet = $this->assertAndGetByElementId( $html, 'mw-centralauth-admin-logsnippet' );
+		$logSnippet = $this->assertSelectorMatchesOneElement( $html, '#mw-centralauth-admin-logsnippet' );
 		$this->assertStringContainsString( 'Test global suppression', $logSnippet );
 		$this->assertStringContainsString( $targetUsername, $logSnippet );
 	}
@@ -894,32 +915,7 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		);
 	}
 
-	/**
-	 * Calls DOMCompat::querySelectorAll, expects that it returns one valid Element object and then returns
-	 * the HTML of that Element.
-	 *
-	 * @param string $html The HTML to search through
-	 * @param string $class The CSS class to search for, excluding the "." character
-	 * @return string
-	 */
-	private function assertAndGetByElementClass( string $html, string $class ): string {
-		$specialPageDocument = DOMUtils::parseHTML( $html );
-		$element = DOMCompat::querySelectorAll( $specialPageDocument, '.' . $class );
-		$this->assertCount( 1, $element, "Could not find only one element with CSS class $class in $html" );
-		return DOMCompat::getOuterHTML( $element[0] );
-	}
-
 	public function testLogExtractMissingWhenUserIsLocked() {
-		// Define the MediaWiki:Centralauth-admin-log-otherwiki page to override the associated message.
-		$this->getServiceContainer()->getMessageCache()->enable();
-		$this->editPage(
-			Title::newFromText( 'centralauth-admin-log-otherwiki', NS_MEDIAWIKI ),
-			'Test warning',
-			'test',
-			NS_MEDIAWIKI,
-			$this->getTestSysop()->getAuthority()
-		);
-
 		// Globally lock the target using a method which does not create a log entry
 		$targetUsername = $this->getTestCentralAuthUser();
 		$targetUser = CentralAuthUser::getInstanceByName( $targetUsername );
@@ -929,8 +925,113 @@ class SpecialCentralAuthTest extends SpecialPageTestBase {
 		// is shown along with the associated target username in the message.
 		RequestContext::getMain()->setAuthority( $this->mockRegisteredUltimateAuthority() );
 		$html = $this->verifyForExistingGlobalAccount( $targetUsername, true, true, true );
-		$otherWikiLogsWarning = $this->assertAndGetByElementClass( $html, 'centralauth-admin-log-otherwiki' );
+		$otherWikiLogsWarning = $this->assertSelectorMatchesOneElement( $html, '.centralauth-admin-log-otherwiki' );
 		$this->assertStringContainsString( "(centralauth-admin-log-otherwiki", $otherWikiLogsWarning );
 		$this->assertStringContainsString( $targetUsername, $otherWikiLogsWarning );
+	}
+
+	public function testLogExtractForRenamedUser() {
+		// Create user A; rename A to B; then rename B to C
+		$performer = $this->getTestSysop()->getUser();
+		$renameUserFactory = CentralAuthServices::getGlobalRenameFactory( $this->getServiceContainer() );
+
+		$alice = $this->getMutableTestUser();
+		$aliceCentral = CentralAuthTestUser::newFromTestUser( $alice );
+		$aliceCentral->save( CentralAuthServices::getConnectionProvider( $this->getServiceContainer() )->getPrimaryDatabase() );
+
+		$secondName = $alice->getUser()->getName() . ' B';
+		$thirdName = $alice->getUser()->getName() . ' C';
+		$firstRename = $renameUserFactory->newGlobalRenameUser(
+			$performer, $aliceCentral->getCentralUser(),
+			$secondName
+		);
+		$this->assertStatusGood( $firstRename->rename( [
+			'movepages' => true,
+			'suppressredirects' => false,
+			'reason' => '',
+			'type' => GlobalRenameRequest::RENAME,
+		] ) );
+		$this->runJobs();
+		CentralAuthServices::getUserCache( $this->getServiceContainer() )->clear();
+
+		$secondRename = $renameUserFactory->newGlobalRenameUser(
+			$performer, CentralAuthUser::getPrimaryInstanceByName( $secondName ),
+			$thirdName
+		);
+		$this->assertStatusGood( $secondRename->rename( [
+			'movepages' => true,
+			'suppressredirects' => false,
+			'reason' => '',
+			'type' => GlobalRenameRequest::RENAME,
+		] ) );
+		$this->runJobs();
+		CentralAuthServices::getUserCache( $this->getServiceContainer() )->clear();
+
+		// Normal user: verify that only a note is shown
+		$authority = $this->mockRegisteredAuthorityWithPermissions( [] );
+		[ $html ] = $this->executeSpecialPage( $secondName, null, null, $authority );
+		$fromThisNameLogs = $this->assertSelectorMatchesOneElement(
+			$html,
+			'#mw-centralauth-admin-renamelogsnippet-fromthisname'
+		);
+		$this->assertStringContainsString( "(centralauth-admin-renamelogsnippet-fromthisname-omitted)", $fromThisNameLogs );
+		$this->assertStringNotContainsString( $secondName, $fromThisNameLogs );
+		$toThisNameLogs = $this->assertSelectorMatchesOneElement(
+			$html,
+			'#mw-centralauth-admin-renamelogsnippet-tothisname'
+		);
+		$this->assertStringContainsString( "(centralauth-admin-renamelogsnippet-tothisname-omitted)", $toThisNameLogs );
+		$this->assertStringNotContainsString( $secondName, $toThisNameLogs );
+
+		// Renamer user: verify that logs are shown
+		$authority = $this->mockRegisteredAuthorityWithPermissions( [ 'centralauth-rename' ] );
+		[ $html ] = $this->executeSpecialPage( $secondName, null, null, $authority );
+		$fromThisNameLogs = $this->assertSelectorMatchesOneElement(
+			$html,
+			'#mw-centralauth-admin-renamelogsnippet-fromthisname'
+		);
+		$this->assertStringContainsString( "(logentry-gblrename-rename:", $fromThisNameLogs );
+		$this->assertStringContainsString( $secondName, $fromThisNameLogs );
+		$toThisNameLogs = $this->assertSelectorMatchesOneElement(
+			$html,
+			'#mw-centralauth-admin-renamelogsnippet-tothisname'
+		);
+		$this->assertStringContainsString( "(logentry-gblrename-rename:", $toThisNameLogs );
+		$this->assertStringContainsString( $secondName, $toThisNameLogs );
+
+		// Hide the logs
+		$this->getServiceContainer()->getConnectionProvider()->getPrimaryDatabase()->newUpdateQueryBuilder()
+			->table( 'logging' )
+			->where( [ 'log_type' => 'gblrename' ] )
+			->set( [ 'log_deleted' => LogPage::DELETED_ACTION ] )
+			->execute();
+
+		// Normal user: verify that nothing is shown
+		$authority = $this->mockRegisteredAuthorityWithPermissions( [] );
+		[ $html ] = $this->executeSpecialPage( $secondName, null, null, $authority );
+		$this->assertStringNotContainsString( 'mw-centralauth-admin-renamelogsnippet-fromthisname', $html );
+		$this->assertStringNotContainsString( 'mw-centralauth-admin-renamelogsnippet-tothisname', $html );
+
+		// Renamer user: verify that nothing is shown as well
+		$authority = $this->mockRegisteredAuthorityWithPermissions( [ 'centralauth-rename' ] );
+		[ $html ] = $this->executeSpecialPage( $secondName, null, null, $authority );
+		$this->assertStringNotContainsString( 'mw-centralauth-admin-renamelogsnippet-fromthisname', $html );
+		$this->assertStringNotContainsString( 'mw-centralauth-admin-renamelogsnippet-tothisname', $html );
+
+		// Renamer and deleted content viewer: verify that logs are shown redacted
+		$authority = $this->mockRegisteredAuthorityWithPermissions( [ 'centralauth-rename', 'deletedhistory' ] );
+		[ $html ] = $this->executeSpecialPage( $secondName, null, null, $authority );
+		$fromThisNameLogs = $this->assertSelectorMatchesOneElement(
+			$html,
+			'#mw-centralauth-admin-renamelogsnippet-fromthisname'
+		);
+		$this->assertStringContainsString( "(rev-deleted-event)", $fromThisNameLogs );
+		$this->assertStringNotContainsString( $secondName, $fromThisNameLogs );
+		$toThisNameLogs = $this->assertSelectorMatchesOneElement(
+			$html,
+			'#mw-centralauth-admin-renamelogsnippet-tothisname'
+		);
+		$this->assertStringContainsString( "(rev-deleted-event)", $toThisNameLogs );
+		$this->assertStringNotContainsString( $secondName, $toThisNameLogs );
 	}
 }

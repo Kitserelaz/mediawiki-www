@@ -3,8 +3,8 @@
 		"authors": [
 			"Macofe",
 			"Red Winged Duck",
-			"Wizardist",
-			"Ucukor"
+			"Ucukor",
+			"Wizardist"
 		]
 	},
 	"jsonschema-badidref": "Хібны idref: «$1»",

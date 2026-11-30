@@ -8,7 +8,6 @@ use CirrusSearch\Search\SearchContext;
 use CirrusSearch\SearchConfig;
 use Elastica\Query\MatchNone;
 use GrowthExperiments\Config\GrowthConfigLoaderStaticTrait;
-use GrowthExperiments\EventLogging\GrowthExperimentsInteractionLogger;
 use GrowthExperiments\Homepage\SiteNoticeGenerator;
 use GrowthExperiments\HomepageModules\Help;
 use GrowthExperiments\HomepageModules\Mentorship;
@@ -19,10 +18,11 @@ use GrowthExperiments\Mentorship\MentorManager;
 use GrowthExperiments\NewcomerTasks\CampaignConfig;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationLoader;
 use GrowthExperiments\NewcomerTasks\NewcomerTasksChangeTagsManager;
-use GrowthExperiments\NewcomerTasks\NewcomerTasksUserOptionsLookup;
 use GrowthExperiments\NewcomerTasks\Recommendation;
+use GrowthExperiments\NewcomerTasks\Task\Task;
 use GrowthExperiments\NewcomerTasks\Task\TaskSet;
 use GrowthExperiments\NewcomerTasks\Task\TaskSetFilters;
+use GrowthExperiments\NewcomerTasks\Task\TaskSetFiltersFactory;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchStrategy;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchTaskSuggester;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\TaskSuggesterFactory;
@@ -37,6 +37,7 @@ use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeManager;
 use GrowthExperiments\NewcomerTasks\TaskType\TemplateBasedTaskType;
 use GrowthExperiments\NewcomerTasks\Topic\WikimediaTopicRegistry;
 use GrowthExperiments\Specials\SpecialClaimMentee;
+use GrowthExperiments\Specials\SpecialHome;
 use GrowthExperiments\Specials\SpecialHomepage;
 use GrowthExperiments\Specials\SpecialImpact;
 use GrowthExperiments\Specials\SpecialNewcomerTasksInfo;
@@ -53,7 +54,10 @@ use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Hook\FormatAutocommentsHook;
 use MediaWiki\Html\Html;
 use MediaWiki\JobQueue\JobQueueGroup;
+use MediaWiki\Language\FormatterFactory;
 use MediaWiki\Language\MessageLocalizer;
+use MediaWiki\Linker\LinkTarget;
+use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Minerva\SkinOptions;
 use MediaWiki\Output\Hook\BeforePageDisplayHook;
@@ -75,7 +79,7 @@ use MediaWiki\Specials\Contribute\Card\ContributeCard;
 use MediaWiki\Specials\Contribute\Card\ContributeCardActionLink;
 use MediaWiki\Specials\Contribute\Hook\ContributeCardsHook;
 use MediaWiki\Specials\Hook\SpecialContributionsBeforeMainOutputHook;
-use MediaWiki\Status\Status;
+use MediaWiki\Status\StatusFormatter;
 use MediaWiki\Title\NamespaceInfo;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
@@ -87,7 +91,6 @@ use MediaWiki\User\Options\UserOptionsManager;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityUtils;
-use MediaWiki\WikiMap\WikiMap;
 use OOUI\ButtonWidget;
 use StatusValue;
 use stdClass;
@@ -126,82 +129,44 @@ class HomepageHooks implements
 	public const CONFIRMEMAIL_QUERY_PARAM = 'specialconfirmemail';
 	private const VE_PREF_DISABLE_BETA = 'visualeditor-betatempdisable';
 	private const VE_PREF_EDITOR = 'visualeditor-editor';
-	private Config $config;
-	private UserOptionsManager $userOptionsManager;
-	private UserOptionsLookup $userOptionsLookup;
-	private UserIdentityUtils $userIdentityUtils;
-	private NamespaceInfo $namespaceInfo;
-	private TitleFactory $titleFactory;
-	private ConfigurationLoader $configurationLoader;
-	private CampaignConfig $campaignConfig;
-
-	private IExperimentManager $experimentManager;
-	private TaskTypeHandlerRegistry $taskTypeHandlerRegistry;
-	private TaskSuggesterFactory $taskSuggesterFactory;
-	private NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup;
-	private JobQueueGroup $jobQueueGroup;
-	private SpecialPageFactory $specialPageFactory;
-	private NewcomerTasksChangeTagsManager $newcomerTasksChangeTagsManager;
+	/**
+	 * Click IDs which GrowthExperiments makes: a page view token (32 base-32 characters)
+	 * or mw.user.generateRandomSessionId() (20 hex characters).
+	 */
+	private const CLICK_ID_REGEX = '/^(?:[0-9a-v]{32}|[0-9a-f]{20})$/';
 	private ?MessageLocalizer $messageLocalizer;
 	private ?OutputPage $outputPage;
 	private ?UserIdentity $userIdentity;
-	private UserImpactLookup $userImpactLookup;
-	private UserImpactStore $userImpactStore;
-	private LevelingUpManager $levelingUpManager;
-	private FeatureManager $featureManager;
 
 	/** @var bool Are we in a context where it is safe to access the primary DB? */
 	private $canAccessPrimary;
-	private StatsFactory $statsFactory;
-	private GrowthExperimentsInteractionLogger $growthInteractionLogger;
-	private TaskTypeManager $taskTypeManager;
+	private StatusFormatter $statusFormatter;
 
 	public function __construct(
-		Config $config,
-		UserOptionsManager $userOptionsManager,
-		UserOptionsLookup $userOptionsLookup,
-		UserIdentityUtils $userIdentityUtils,
-		NamespaceInfo $namespaceInfo,
-		TitleFactory $titleFactory,
-		StatsFactory $statsFactory,
-		JobQueueGroup $jobQueueGroup,
-		ConfigurationLoader $configurationLoader,
-		CampaignConfig $campaignConfig,
-		IExperimentManager $experimentManager,
-		TaskTypeHandlerRegistry $taskTypeHandlerRegistry,
-		TaskSuggesterFactory $taskSuggesterFactory,
-		NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup,
-		SpecialPageFactory $specialPageFactory,
-		NewcomerTasksChangeTagsManager $newcomerTasksChangeTagsManager,
-		UserImpactLookup $userImpactLookup,
-		UserImpactStore $userImpactStore,
-		GrowthExperimentsInteractionLogger $growthInteractionLogger,
-		TaskTypeManager $taskTypeManager,
-		LevelingUpManager $levelingUpManager,
-		FeatureManager $featureManager
+		private Config $config,
+		private UserOptionsManager $userOptionsManager,
+		private UserOptionsLookup $userOptionsLookup,
+		private UserIdentityUtils $userIdentityUtils,
+		private NamespaceInfo $namespaceInfo,
+		private TitleFactory $titleFactory,
+		private StatsFactory $statsFactory,
+		private JobQueueGroup $jobQueueGroup,
+		FormatterFactory $formatterFactory,
+		private ConfigurationLoader $configurationLoader,
+		private CampaignConfig $campaignConfig,
+		private TaskTypeHandlerRegistry $taskTypeHandlerRegistry,
+		private TaskSuggesterFactory $taskSuggesterFactory,
+		private TaskSetFiltersFactory $taskSetFiltersFactory,
+		private SpecialPageFactory $specialPageFactory,
+		private NewcomerTasksChangeTagsManager $newcomerTasksChangeTagsManager,
+		private UserImpactLookup $userImpactLookup,
+		private UserImpactStore $userImpactStore,
+		private TaskTypeManager $taskTypeManager,
+		private LevelingUpManager $levelingUpManager,
+		private FeatureManager $featureManager
 	) {
-		$this->config = $config;
-		$this->userOptionsManager = $userOptionsManager;
-		$this->userOptionsLookup = $userOptionsLookup;
-		$this->userIdentityUtils = $userIdentityUtils;
-		$this->namespaceInfo = $namespaceInfo;
-		$this->titleFactory = $titleFactory;
-		$this->statsFactory = $statsFactory;
-		$this->jobQueueGroup = $jobQueueGroup;
-		$this->configurationLoader = $configurationLoader;
-		$this->campaignConfig = $campaignConfig;
-		$this->experimentManager = $experimentManager;
-		$this->taskTypeHandlerRegistry = $taskTypeHandlerRegistry;
-		$this->taskSuggesterFactory = $taskSuggesterFactory;
-		$this->newcomerTasksUserOptionsLookup = $newcomerTasksUserOptionsLookup;
-		$this->specialPageFactory = $specialPageFactory;
-		$this->newcomerTasksChangeTagsManager = $newcomerTasksChangeTagsManager;
-		$this->userImpactLookup = $userImpactLookup;
-		$this->userImpactStore = $userImpactStore;
-		$this->growthInteractionLogger = $growthInteractionLogger;
-		$this->taskTypeManager = $taskTypeManager;
-		$this->levelingUpManager = $levelingUpManager;
-		$this->featureManager = $featureManager;
+		// Ideally RequestContext would be injected but the way hook handlers are defined makes that hard.
+		$this->statusFormatter = $formatterFactory->getStatusFormatter( RequestContext::getMain() );
 
 		// Ideally this would be injected but the way hook handlers are defined makes that hard.
 		$this->canAccessPrimary = defined( 'MEDIAWIKI_JOB_RUNNER' )
@@ -210,12 +175,24 @@ class HomepageHooks implements
 	}
 
 	/**
-	 * Register Homepage, Impact, ClaimMentee and NewcomerTasksInfo special pages.
+	 * Register Home, Homepage, Impact, ClaimMentee and NewcomerTasksInfo special pages.
 	 *
 	 * @param array &$list
 	 * @throws ConfigException
 	 */
 	public function onSpecialPage_initList( &$list ) {
+		// The per-user gate stays in SpecialHome, because its error page tells the
+		// user to change a preference, which only helps on a wiki that has the feature.
+		if ( $this->featureManager->isHomeAvailable() ) {
+			$list['Home'] = [
+				'class' => SpecialHome::class,
+				'services' => [
+					'PersonalDashboardPageDependencies',
+					'GrowthExperimentsFeatureManager',
+				],
+			];
+		}
+
 		if ( self::isHomepageEnabled() ) {
 			$pageViewInfoEnabled = ExtensionRegistry::getInstance()->isLoaded( 'PageViewInfo' );
 			$list['Homepage'] = [
@@ -227,7 +204,11 @@ class HomepageHooks implements
 					'GrowthExperimentsCommunityConfig',
 					'UserOptionsManager',
 					'TitleFactory',
-					'GrowthExperimentsReviseToneExperimentInteractionLogger',
+					'GrowthExperimentsFeatureManager',
+					'JobQueueGroup',
+				],
+				'optional_services' => [
+					'TestKitchen.ExperimentManager',
 				],
 			];
 			if ( $pageViewInfoEnabled ) {
@@ -246,7 +227,8 @@ class HomepageHooks implements
 				'services' => [
 					'GrowthExperimentsMentorProvider',
 					'GrowthExperimentsChangeMentorFactory',
-					'UserLinkRenderer',
+					'UserIdentityLookup',
+					'UserIdentityUtils',
 				],
 			];
 
@@ -322,11 +304,20 @@ class HomepageHooks implements
 	 */
 	public function onBeforePageDisplay( $out, $skin ): void {
 		$context = $out->getContext();
+
+		// T419172: The homepage and suggested edit features are exclusively
+		// for named users. Bail out early for anonymous and temporary users.
+		if ( !$this->userIdentityUtils->isNamed( $context->getUser() ) ) {
+			return;
+		}
+
+		if ( !self::isHomepageEnabled( $context->getUser() ) ) {
+			return;
+		}
+
 		$isSuggestedEditsEnabled = SuggestedEdits::isEnabledForAnyone( $context->getConfig() );
 		if (
-			Util::isMobile( $skin ) &&
-			// Optimisation: isHomepageEnabled() is non-trivial, check it last
-			self::isHomepageEnabled( $skin->getUser() )
+			Util::isMobile( $skin )
 		) {
 			$out->addModuleStyles( 'ext.growthExperiments.mobileMenu.icons' );
 		}
@@ -356,7 +347,7 @@ class HomepageHooks implements
 					),
 				],
 				'wgGETopicsMatchModeEnabled' => $this->config->get( 'GETopicsMatchModeEnabled' ),
-				// Always output, it's used throughout the suggested editing session.
+				// Always output, it’s used throughout the suggested editing session.
 				'wgGELevelingUpEnabledForUser' => $isLevelingUpEnabledForUser,
 			] );
 		}
@@ -372,7 +363,7 @@ class HomepageHooks implements
 			// needs to be associated with happen early on page load so setting this
 			// on the JS side might be too late. So, we use JS to propagate the clickId
 			// to all edit links, and then use this code to set the JS variable for the
-			// pageview that's initiated by clicking on the edit link. This might be overkill.
+			// pageview that’s initiated by clicking on the edit link. This might be overkill.
 			$out->addJsConfigVars( [
 				'wgWMESchemaEditAttemptStepSessionId' => $clickId,
 			] );
@@ -399,6 +390,7 @@ class HomepageHooks implements
 			}
 
 			if ( $taskType ) {
+				$this->checkClickIdFormat( $clickId, $taskType );
 				$levelingUpTryNewTaskOptOuts = $this->userOptionsLookup->getOption(
 					$context->getUser(),
 					LevelingUpManager::TASK_TYPE_PROMPT_OPT_OUTS_PREF,
@@ -412,22 +404,26 @@ class HomepageHooks implements
 				] );
 
 				if ( $recommendationProvider ) {
-					$recommendation = $recommendationProvider->get( $context->getTitle(), $taskType );
+					$isTask = $this->isSuggestedTask( $context->getUser(), $taskType, $context->getTitle(), $clickId );
+					$recommendation = $isTask
+						? $recommendationProvider->get( $context->getTitle(), $taskType )
+						: null;
 					if ( $recommendation instanceof Recommendation ) {
 						$serializedRecommendation = $recommendation->toArray();
+					} elseif ( $recommendation === null ) {
+						$serializedRecommendation = [ 'error' => 'The page is not a ' . $taskType->getId() . ' task' ];
 					} else {
 						Util::logStatus( $recommendation );
 						$serializedRecommendation = [
-							'error' => Status::wrap( $recommendation )->getWikiText( false, false, 'en' ),
+							'error' => $this->statusFormatter->getWikiText( $recommendation, [ 'lang' => 'en' ] ),
 						];
 					}
 
 					$taskSet = $this->taskSuggesterFactory->create()->suggest(
 						$context->getUser(),
-						new TaskSetFilters(
-							$userTaskTypes,
-							$this->newcomerTasksUserOptionsLookup->getTopics( $context->getUser() ),
-							$this->newcomerTasksUserOptionsLookup->getTopicsMatchMode( $context->getUser() )
+						$this->taskSetFiltersFactory->newFromUser(
+							$context->getUser(),
+							$userTaskTypes
 						),
 						1
 					);
@@ -548,6 +544,65 @@ class HomepageHooks implements
 				$skin->getOutput()->addModules( 'skins.minerva.talk' );
 			}
 		}
+	}
+
+	/**
+	 * Check in the search index that the page is a task of the given type. Task links do not
+	 * always come from the task feed: some tools make them by hand for any page.
+	 */
+	private function isSuggestedTask(
+		UserIdentity $user, TaskType $taskType, LinkTarget $title, string $clickId
+	): bool {
+		$taskSet = new TaskSet(
+			[ new Task( $taskType, $title ) ],
+			1,
+			0,
+			new TaskSetFilters( [ $taskType->getId() ] )
+		);
+		$filteredTaskSet = $this->taskSuggesterFactory->create()->filter( $user, $taskSet );
+		if ( !$filteredTaskSet instanceof TaskSet ) {
+			// Do not block real tasks when the search backend fails.
+			Util::logStatus( $filteredTaskSet );
+			return true;
+		}
+		if ( $filteredTaskSet->count() ) {
+			return true;
+		}
+
+		LoggerFactory::getInstance( 'GrowthExperiments' )->info(
+			'Page {title} from a task link is not a {task_type} task',
+			[
+				'title' => $title->getDBkey(),
+				'task_type' => $taskType->getId(),
+				'click_id' => $clickId,
+			]
+		);
+		$this->statsFactory->withComponent( 'GrowthExperiments' )
+			->getCounter( 'suggested_edit_link_not_a_task_total' )
+			->setLabel( 'task_type', $taskType->getId() )
+			->increment();
+		return false;
+	}
+
+	/**
+	 * Log a click ID which GrowthExperiments did not make. Task links are not for later use,
+	 * thus such a link usually comes from a tool which makes task links by hand.
+	 */
+	private function checkClickIdFormat( string $clickId, TaskType $taskType ): void {
+		if ( preg_match( self::CLICK_ID_REGEX, $clickId ) ) {
+			return;
+		}
+		LoggerFactory::getInstance( 'GrowthExperiments' )->info(
+			'Task link for a {task_type} task has a click ID with an unknown format',
+			[
+				'task_type' => $taskType->getId(),
+				'click_id' => $clickId,
+			]
+		);
+		$this->statsFactory->withComponent( 'GrowthExperiments' )
+			->getCounter( 'suggested_edit_link_unknown_click_id_total' )
+			->setLabel( 'task_type', $taskType->getId() )
+			->increment();
 	}
 
 	private static function titleIsUserPageOrUserTalk( Title $title, User $user ): bool {
@@ -719,7 +774,6 @@ class HomepageHooks implements
 		$keysToExclude = array_merge( $keysToExclude, [
 			self::HOMEPAGE_PREF_ENABLE,
 			self::HOMEPAGE_PREF_PT_LINK,
-			self::HOMEPAGE_MOBILE_DISCOVERY_NOTICE_SEEN,
 			Mentorship::QUESTION_PREF,
 			SuggestedEdits::PREACTIVATED_PREF,
 		] );
@@ -738,7 +792,6 @@ class HomepageHooks implements
 			return;
 		}
 
-		$context = RequestContext::getMain();
 		$this->userOptionsManager->setOption( $user, self::HOMEPAGE_PREF_ENABLE, 1 );
 		$this->userOptionsManager->setOption( $user, self::HOMEPAGE_PREF_PT_LINK, 1 );
 		// Default option is that the user has seen the tours/notices (so we don't prompt
@@ -767,32 +820,6 @@ class HomepageHooks implements
 				IMentorManager::MENTORSHIP_DISABLED
 			);
 		}
-		$wiki = WikiMap::getCurrentWikiId();
-		// Try to log newly registered account experiment exposure. Wrapped in a deferred update because
-		// CentralAuth generates the central user in a onLocalUserCreated hook, hence the order of execution is
-		// not guaranteed.
-		if ( $this->featureManager->useTestKitchen() ) {
-			DeferredUpdates::addCallableUpdate( function () use ( $wiki ) {
-				$assignments = $this->experimentManager->getAssignments();
-				if ( count( $assignments ) === 0 ) {
-					return;
-				}
-				foreach ( $assignments as $experiment => $variant ) {
-					if ( !$variant ) {
-						continue;
-					}
-					$this->statsFactory
-						->withComponent( 'GrowthExperiments' )
-						->getCounter( 'user_variant_total' )
-						->setLabel( 'wiki', $wiki )
-						->setLabel( 'variant', $variant )
-						->setLabel( 'experiment', $experiment )
-						->increment();
-				}
-			} );
-
-		}
-
 		// Place an empty user impact object in the database table cache, to avoid
 		// making an extra HTTP request on first visit to Special:Homepage.
 		DeferredUpdates::addCallableUpdate( function () use ( $user ) {
@@ -808,17 +835,16 @@ class HomepageHooks implements
 		if ( SuggestedEdits::isEnabledForAnyone( $this->config ) ) {
 			// Populate the cache of tasks with default task/topic selections
 			// so that when the user lands on Special:Homepage, the request to retrieve tasks
-			// will pull from the cached TaskSet instead of doing time consuming search queries.
+			// will pull from the cached TaskSet instead of doing time-consuming search queries.
 			// With nuances in how mobile/desktop users are onboarded, this may not be always
 			// necessary but does no harm to run for all newly created users.
 			DeferredUpdates::addCallableUpdate( function () use ( $user ) {
 				$taskSuggester = $this->taskSuggesterFactory->create();
 				$taskSuggester->suggest(
 					$user,
-					new TaskSetFilters(
-						$this->taskTypeManager->getTaskTypesForUser( $user ),
-						$this->newcomerTasksUserOptionsLookup->getTopics( $user ),
-						$this->newcomerTasksUserOptionsLookup->getTopicsMatchMode( $user )
+					$this->taskSetFiltersFactory->newFromUser(
+						$user,
+						$this->taskTypeManager->getTaskTypesForUser( $user )
 					)
 				);
 			} );
@@ -990,11 +1016,18 @@ class HomepageHooks implements
 	 */
 	public function onSiteNoticeAfter( &$siteNotice, $skin ) {
 		global $wgMinervaEnableSiteNotice;
-		if ( self::isHomepageEnabled( $skin->getUser() ) ) {
+		$user = $skin->getUser();
+		if ( self::isHomepageEnabled( $user ) ) {
+			if (
+				$this->featureManager->isEarlyOnboardingExperimentTreatment( $user ) &&
+				$skin->getTitle()->isSpecial( 'Homepage' )
+			) {
+				return true;
+			}
+
 			$siteNoticeGenerator = new SiteNoticeGenerator(
 				$this->userOptionsLookup,
 				$this->jobQueueGroup,
-				$this->config,
 			);
 			return $siteNoticeGenerator->setNotice(
 				$skin->getRequest()->getVal( 'source' ),
@@ -1079,7 +1112,7 @@ class HomepageHooks implements
 	 */
 	public static function getDefaultTaskTypesJson( RL\Context $context ) {
 		// Like with getTaskTypesJson, we ignore user-specific filtering here.
-		return SuggestedEdits::getDefaultTaskTypes( $context->getResourceLoader()->getConfig() );
+		return SuggestedEdits::getDefaultTaskTypes();
 	}
 
 	/**

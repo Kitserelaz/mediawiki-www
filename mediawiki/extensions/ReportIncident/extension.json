@@ -11,7 +11,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"EventLogging": "*"
 		}
@@ -20,8 +20,8 @@
 		"CommunityConfiguration": {
 			"Validators": {
 				"reportincident": {
-					"class": "MediaWiki\\Extension\\ReportIncident\\Config\\ReportIncidentConfigValidator",
-					"factory": "MediaWiki\\Extension\\ReportIncident\\Config\\ReportIncidentConfigValidator::factory",
+					"class": "MediaWiki\\Extension\\ReportIncident\\Config\\Schemas\\ReportIncidentConfigValidator",
+					"factory": "MediaWiki\\Extension\\ReportIncident\\Config\\Schemas\\ReportIncidentConfigValidator::factory",
 					"services": [
 						"TitleParser",
 						"PageStore",
@@ -30,7 +30,7 @@
 						"CommunityConfiguration.ValidatorFactory"
 					],
 					"args": [
-						"MediaWiki\\Extension\\ReportIncident\\Config\\ReportIncidentSchema"
+						"MediaWiki\\Extension\\ReportIncident\\Config\\Schemas\\ReportIncidentSchema"
 					]
 				}
 			},
@@ -52,6 +52,9 @@
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\ReportIncident\\": "src/"
+	},
+	"TestAutoloadClasses": {
+		"MediaWiki\\Extension\\CommunityConfiguration\\Maintenance\\MigrateConfig": "../CommunityConfiguration/maintenance/migrateConfig.php"
 	},
 	"config": {
 		"ReportIncidentReportButtonEnabled": {
@@ -112,6 +115,14 @@
 			],
 			"description": "Defines what non-emergency categories are seen and in what order. See Constants.harassmentTypes for a list of available categories.",
 			"merge_strategy": "provide_default"
+		},
+		"ReportIncidentIsStaggeredRollout": {
+			"value": false,
+			"description": "Whether or not IRS is being deployed as a staggered rollout via the Test Kitchen experimentation platform"
+		},
+		"ReportIncidentEnableDirectReporting": {
+			"value": false,
+			"description": "Whether or not to enable direct emails of reports to community-configured email-based help methods. Direct reporting overrides any other configured methods for a category."
 		}
 	},
 	"AvailableRights": [
@@ -127,6 +138,9 @@
 			"class": "MediaWiki\\Extension\\ReportIncident\\Hooks\\Handlers\\MainHooksHandler",
 			"services": [
 				"ReportIncidentController"
+			],
+			"optional_services": [
+				"TestKitchen.InstrumentManager"
 			]
 		},
 		"DiscussionToolsHooks": {
@@ -151,7 +165,7 @@
 		"reportincident": {
 			"&can-bypass": false,
 			"user": [
-				5,
+				50,
 				86400
 			],
 			"newbie": [
@@ -198,6 +212,7 @@
 				"components/ReportImmediateHarmStep.vue",
 				"components/EmergencySubmitSuccessStep.vue",
 				"components/NonEmergencySubmitSuccessStep.vue",
+				"components/NonEmergencyPostSubmitSuccessStep.vue",
 				"composables/useInstrument.js",
 				"stores/Form.js",
 				{
@@ -329,7 +344,17 @@
 				"reportincident-nonemergency-disruptiveediting-nextstep-default",
 				"reportincident-dialog-harassment-type-other",
 				"reportincident-nonemergency-other-notice",
-				"reportincident-nonemergency-other-nextstep-default"
+				"reportincident-nonemergency-other-nextstep-default",
+				"reportincident-nonemergency-directreport-header",
+				"reportincident-nonemergency-directreport-footer",
+				"reportincident-nonemergency-directreport-submitsuccess-header",
+				"reportincident-nonemergency-directreport-submitsuccess-banner",
+				"reportincident-nonemergency-directreport-submitsuccess-next-header",
+				"reportincident-nonemergency-directreport-submitsuccess-next-info",
+				"reportincident-nonemergency-directreport-reportlabel",
+				"reportincident-nonemergency-directreport-inputempty-error",
+				"reportincident-nonemergency-directreport-requesthelp-1",
+				"reportincident-nonemergency-directreport-requesthelp-2"
 			],
 			"dependencies": [
 				"mediawiki.jqueryMsg",

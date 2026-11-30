@@ -1,11 +1,13 @@
 // @author DannyS712
 
 const { defineStore } = require( 'pinia' );
+const { applyUrlParams } = require( '../urlParams.js' );
+const { normalizeUsernames } = require( '../usernames.js' );
 
 const submissionNumbers = [ '~invalid~', 'unsubmitted', 'pending', 'reviewing', 'declined' ];
 
 // Default API parameters; mode, showunreviewed, and showothers map to settings
-const defaultParams = {
+const defaultParams = Object.freeze( {
 	mode: 'npp',
 	namespace: 0,
 	showunreviewed: 1,
@@ -13,7 +15,7 @@ const defaultParams = {
 	format: 'json',
 	formatversion: 2,
 	version: 2
-};
+} );
 
 // 'queueMode', 'nppSortDir', or 'afcSort'
 const defaultImmediate = Object.freeze( {
@@ -32,8 +34,8 @@ const defaultSettings = Object.freeze( {
 	nppIncludeOthers: true,
 	nppFilter: 'all',
 	afcFilter: 'all',
-	afcFilterUser: '',
-	nppFilterUser: '',
+	afcFilterUser: [],
+	nppFilterUser: [],
 	afcFilterKeyword: '',
 	nppFilterKeyword: '',
 	nppPredictedRating: {
@@ -73,7 +75,8 @@ const defaultSettings = Object.freeze( {
 	afcDate: {
 		from: '',
 		to: ''
-	}
+	},
+	excludeFilter: 'none'
 } );
 
 const filtersToParams = {
@@ -90,6 +93,21 @@ const filtersToParams = {
 	keyword: 'keyword'
 };
 
+/**
+ * Whether an API parameter should be treated as an active filter.
+ * Empty arrays are falsy here so a stored `"username": []` does not
+ * select the username filter.
+ *
+ * @param {*} value
+ * @return {boolean}
+ */
+const isSetParam = ( value ) => {
+	if ( Array.isArray( value ) ) {
+		return value.length > 0;
+	}
+	return !!value;
+};
+
 const initState = () => {
 	// Named users store params ( user-centric ) in a user option, other users store params
 	// in localStorage ( client-centric )
@@ -97,10 +115,12 @@ const initState = () => {
 	return {
 		immediate: JSON.parse( JSON.stringify( defaultImmediate ) ),
 		controlMenuOpen: false,
+		// True when URL query parameters overrode feed filters for this session
+		urlOverridesActive: false,
 		applied: JSON.parse( JSON.stringify( defaultSettings ) ),
 		unsaved: JSON.parse( JSON.stringify( defaultSettings ) ),
 		// Load stored API parameters if possible, else defaults
-		params: JSON.parse( paramsJson ) || defaultParams,
+		params: JSON.parse( paramsJson ) || JSON.parse( JSON.stringify( defaultParams ) ),
 		currentFilteredCount: -1
 	};
 };
@@ -179,22 +199,27 @@ module.exports = {
 					keyword: 'keyword'
 				};
 				for ( const param in settings ) {
-					if ( params[ param ] ) {
+					if ( isSetParam( params[ param ] ) ) {
 						return settings[ param ];
 					}
 				}
 			},
 			// Map NPP API parameters to form values
 			nppParamsToFilters: function () {
-				this.unsaved.nppFilterUser = this.params.username || '';
+				this.unsaved.nppFilterUser = normalizeUsernames( this.params.username );
 				this.unsaved.nppFilterKeyword = this.params.keyword || '';
 				this.unsaved.nppFilter = this.paramsToFilter( this.params ) || 'all';
 			},
 			// Map AFC API parameters to form values
 			afcParamsToFilters: function () {
-				this.unsaved.afcFilterUser = this.params.username || '';
+				this.unsaved.afcFilterUser = normalizeUsernames( this.params.username );
 				this.unsaved.afcFilterKeyword = this.params.keyword || '';
 				this.unsaved.afcFilter = this.paramsToFilter( this.params ) || 'all';
+			},
+			// Map hide-own-pages API parameter to the Exclude radio group
+			excludeParamToFilter: function () {
+				this.unsaved.excludeFilter =
+					this.params.hideownpages && !mw.user.isAnon() ? 'own' : 'none';
 			},
 			/* Map date API parameters to form values
 			 *  @param {Object} NPP or AFC date forms setting object
@@ -238,6 +263,11 @@ module.exports = {
 						this.unsaved.afcPredictedRating );
 					this.dateParamsToFilters( this.unsaved.afcDate );
 				}
+				this.excludeParamToFilter();
+				// Overlay session-only URL params after saved prefs are loaded
+				if ( applyUrlParams( this ) ) {
+					this.urlOverridesActive = true;
+				}
 				// Apply new form settings
 				this.update( this.unsaved );
 			},
@@ -255,6 +285,18 @@ module.exports = {
 				// deep copy
 				this.applied = JSON.parse( JSON.stringify( newVal ) );
 				this.setApiParams();
+			},
+			// User explicitly applied filters; persist even if this session
+			// started from URL query parameters
+			saveFilters: function () {
+				this.urlOverridesActive = false;
+				this.update( this.unsaved );
+				this.controlMenuOpen = false;
+			},
+			// Close the overlay without persisting session URL overlays
+			dismissMenu: function () {
+				this.unsaved = JSON.parse( JSON.stringify( this.applied ) );
+				this.controlMenuOpen = false;
 			},
 			reset: function () {
 				this.unsaved = JSON.parse( JSON.stringify( defaultSettings ) );
@@ -276,6 +318,12 @@ module.exports = {
 				} else {
 					delete this.params[ paramName ];
 				}
+			},
+			addExcludeFilter: function () {
+				this.addIfToggled(
+					'hideownpages',
+					this.applied.excludeFilter === 'own' && !mw.user.isAnon()
+				);
 			},
 			// Map ORES form values to API parameters
 			addOresFilters: function ( optionsObj, paramPrefix ) {
@@ -311,13 +359,13 @@ module.exports = {
 			// Map NPP form values to API parameters and unset user form value if needed
 			addNppFilter: function () {
 				// username and keyword filters require text input
-				if ( this.applied.nppFilter === 'username' && this.applied.nppFilterUser ) {
-					this.params.username = this.applied.nppFilterUser;
+				if ( this.applied.nppFilter === 'username' && this.applied.nppFilterUser.length ) {
+					this.params.username = normalizeUsernames( this.applied.nppFilterUser );
 				} else if ( this.applied.nppFilter === 'keyword' && this.applied.nppFilterKeyword ) {
 					this.params.keyword = this.applied.nppFilterKeyword;
 				} else {
 					// unset username and keyword when another filter is selected
-					this.unsaved.nppFilterUser = '';
+					this.unsaved.nppFilterUser = [];
 					this.unsaved.nppFilterKeyword = '';
 					// everything else is logically boolean and should set a numeric API
 					// parameter if defined
@@ -333,21 +381,21 @@ module.exports = {
 				}
 
 				// Bug fix T394100
-				if ( this.params.username === 1 && !this.applied.nppFilterUser ) {
+				if ( this.params.username === 1 && !this.applied.nppFilterUser.length ) {
 					this.params.username = undefined;
-					this.unsaved.nppFilterUser = '';
+					this.unsaved.nppFilterUser = [];
 					this.unsaved.nppFilter = 'all';
 				}
 			},
 			addAfcFilter: function () {
 				// username requires text input
-				if ( this.applied.afcFilter === 'username' && this.applied.afcFilterUser ) {
-					this.params.username = this.applied.afcFilterUser;
+				if ( this.applied.afcFilter === 'username' && this.applied.afcFilterUser.length ) {
+					this.params.username = normalizeUsernames( this.applied.afcFilterUser );
 				} else if ( this.applied.afcFilter === 'keyword' && this.applied.afcFilterKeyword ) {
 					this.params.keyword = this.applied.afcFilterKeyword;
 				} else {
 					// unset username when another filter is selected
-					this.unsaved.afcFilterUser = '';
+					this.unsaved.afcFilterUser = [];
 					this.unsaved.afcFilterKeyword = '';
 					// everything else is logically boolean and should set a numeric API
 					// parameter if defined
@@ -363,9 +411,9 @@ module.exports = {
 				}
 
 				// Bug fix T394100
-				if ( this.params.username === 1 && !this.applied.afcFilterUser ) {
+				if ( this.params.username === 1 && !this.applied.afcFilterUser.length ) {
 					this.params.username = undefined;
-					this.unsaved.afcFilterUser = '';
+					this.unsaved.afcFilterUser = [];
 					this.unsaved.afcFilter = 'all';
 				}
 			},
@@ -399,6 +447,11 @@ module.exports = {
 					this.params.dir = this.immediate.afcSort;
 					this.afcStateFilterToParam( this.applied.afcSubmissionState );
 					this.addDateFilters( this.applied.afcDate.from, this.applied.afcDate.to );
+				}
+				this.addExcludeFilter();
+				// URL overrides are session-only; do not overwrite saved prefs
+				if ( this.urlOverridesActive ) {
+					return;
 				}
 				const paramsJson = JSON.stringify( this.params );
 				// Set the filter parameters to a users option

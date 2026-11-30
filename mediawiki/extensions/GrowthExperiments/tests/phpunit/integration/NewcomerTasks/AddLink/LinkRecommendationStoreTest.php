@@ -4,9 +4,11 @@ declare( strict_types = 1 );
 
 namespace GrowthExperiments\Tests\Integration;
 
+use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\NewcomerTasks\AddLink\LinkRecommendation;
 use GrowthExperiments\NewcomerTasks\AddLink\LinkRecommendationLink;
 use GrowthExperiments\NewcomerTasks\AddLink\LinkRecommendationMetadata;
+use GrowthExperiments\NewcomerTasks\AddLink\LinkRecommendationState;
 use GrowthExperiments\NewcomerTasks\AddLink\LinkRecommendationStore;
 use GrowthExperiments\NewcomerTasks\AddLink\NullLinkRecommendation;
 use MediaWiki\Revision\RevisionRecord;
@@ -24,7 +26,7 @@ class LinkRecommendationStoreTest extends MediaWikiIntegrationTestCase {
 	public function testGrowthexperimentsLinkRecommendationsCrud(): void {
 		$store = new LinkRecommendationStore(
 			$this->getServiceContainer()->getConnectionProvider(),
-			$this->getServiceContainer()->getDBLoadBalancer(),
+			GrowthExperimentsServices::wrap( $this->getServiceContainer() )->getGrowthConnectionProvider(),
 			$this->getServiceContainer()->getTitleFactory(),
 			$this->getServiceContainer()->getLinkBatchFactory(),
 			$this->getServiceContainer()->getPageStore(),
@@ -36,9 +38,8 @@ class LinkRecommendationStoreTest extends MediaWikiIntegrationTestCase {
 		foreach ( [ 'T1', 'T2', 'T3', 'T4', 'T5', 'T6' ] as $titleText ) {
 			foreach ( [ 'r1', 'r2', 'r3' ] as $revisionText ) {
 				$status = $this->editPage( $titleText, $revisionText );
-				if ( !$status->isOK() ) {
-					$this->fail( $status->getWikiText() );
-				}
+				$this->assertStatusOK( $status );
+
 				/** @var RevisionRecord $revisionRecord */
 				$revisionRecord = $status->getValue()['revision-record'];
 				$pageIds[$titleText] = $revisionRecord->getPageId();
@@ -92,7 +93,7 @@ class LinkRecommendationStoreTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'v1', $linkRecommendation->getMetadata()->getApplicationVersion() );
 		$this->assertSame( $timestamp, $linkRecommendation->getMetadata()->getTaskTimestamp() );
 		$this->assertSame(
-			LinkRecommendationStore::RECOMMENDATION_AVAILABLE,
+			LinkRecommendationState::AVAILABLE,
 			$store->getRecommendationStateByRevision( $revisionIds['T2']['r3'] )
 		);
 
@@ -110,7 +111,7 @@ class LinkRecommendationStoreTest extends MediaWikiIntegrationTestCase {
 		$this->assertNull( $store->getByRevId( $revisionIds['T3']['r3'] ) );
 		$this->assertNull( $store->getByPageId( $pageIds['T3'] ) );
 		$this->assertSame(
-			LinkRecommendationStore::RECOMMENDATION_UNKNOWN,
+			LinkRecommendationState::UNKNOWN,
 			$store->getRecommendationStateByRevision( $revisionIds['T3']['r3'] )
 		);
 
@@ -118,7 +119,7 @@ class LinkRecommendationStoreTest extends MediaWikiIntegrationTestCase {
 		$this->assertNull( $store->getByRevId( $revisionIds['T5']['r3'] ) );
 		$this->assertNull( $store->getByPageId( $pageIds['T5'] ) );
 		$this->assertSame(
-			LinkRecommendationStore::RECOMMENDATION_NOT_AVAILABLE,
+			LinkRecommendationState::NOT_AVAILABLE,
 			$store->getRecommendationStateByRevision( $revisionIds['T5']['r3'] )
 		);
 
@@ -159,7 +160,7 @@ class LinkRecommendationStoreTest extends MediaWikiIntegrationTestCase {
 		$this->assertNull( $store->getByPageId( $pageIds['T1'] ) );
 		$this->assertNull( $store->getByPageId( $pageIds['T4'] ) );
 		$this->assertSame(
-			LinkRecommendationStore::RECOMMENDATION_UNKNOWN,
+			LinkRecommendationState::UNKNOWN,
 			$store->getRecommendationStateByRevision( $revisionIds['T5']['r3'] )
 		);
 	}

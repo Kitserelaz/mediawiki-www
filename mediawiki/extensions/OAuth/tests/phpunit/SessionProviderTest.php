@@ -24,23 +24,32 @@ use MediaWiki\Extension\OAuth\Backend\Utils;
 use MediaWiki\Extension\OAuth\Control\ConsumerAcceptanceSubmitControl;
 use MediaWiki\Extension\OAuth\Control\ConsumerSubmitControl;
 use MediaWiki\Extension\OAuth\Entity\AccessTokenEntity;
+use MediaWiki\Extension\OAuth\Entity\ClaimEntity;
 use MediaWiki\Extension\OAuth\Entity\ClientEntity;
+use MediaWiki\Extension\OAuth\Entity\UserEntity;
 use MediaWiki\Extension\OAuth\Lib\OAuthSignatureMethodHmacSha1;
 use MediaWiki\Extension\OAuth\Lib\OAuthUtil;
 use MediaWiki\Extension\OAuth\OAuthConfigNames;
-use MediaWiki\Extension\OAuth\Repository\AccessTokenRepository;
+use MediaWiki\Extension\OAuth\OAuthServices;
 use MediaWiki\Extension\OAuth\SessionProvider;
 use MediaWiki\MainConfigNames;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\Request\FauxRequest;
+use MediaWiki\Request\WebRequest;
 use MediaWiki\Session\CookieSessionProvider;
+use MediaWiki\Session\Session;
 use MediaWiki\Session\SessionInfo;
 use MediaWiki\Session\SessionManager;
 use MediaWiki\Status\Status;
 use MediaWiki\Tests\Mocks\Json\PlainJsonJwtCodec;
 use MediaWiki\Tests\Session\SessionProviderTestTrait;
+use MediaWiki\User\ActorStore;
+use MediaWiki\User\ActorStoreFactory;
 use MediaWiki\User\CentralId\CentralIdLookup;
+use MediaWiki\User\CentralId\CentralIdLookupFactory;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentityValue;
 use MediaWiki\Utils\MWRestrictions;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
@@ -49,6 +58,8 @@ use Psr\Log\LogLevel;
 use Psr\Log\NullLogger;
 use TestLogger;
 use Wikimedia\LightweightObjectStore\ExpirationAwareness;
+use Wikimedia\Rdbms\IDBAccessObject;
+use Wikimedia\ScopedCallback;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
@@ -65,6 +76,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 	public function setUp(): void {
 		$this->overrideConfigValues( [
 			'MWOAuthCentralWiki' => WikiMap::getCurrentWikiId(),
+			'OAuth2ClientCredentialsOwnerAuthCutover' => '20000101000000',
 			'OAuthAutoApprove' => [ [
 				'grants' => [ 'mwoauth-authonly', 'mwoauth-authonlyprivate', 'basic' ],
 			] ],
@@ -82,7 +94,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 
 	public function testSafeAgainstCsrf() {
 		$provider = $this->getMockBuilder( SessionProvider::class )
-			->setMethodsExcept( [ 'safeAgainstCsrf' ] )
+			->onlyMethods( [] )
 			->disableOriginalConstructor()
 			->getMock();
 		$this->assertTrue( $provider->safeAgainstCsrf() );
@@ -145,7 +157,6 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testOnRecentChangeSave( $expectedConsumerId ) {
 		$provider = $this->getMockBuilder( SessionProvider::class )
-			->setMethodsExcept( [ 'onRecentChange_save' ] )
 			->onlyMethods( [ 'getPublicConsumerId' ] )
 			->disableOriginalConstructor()
 			->getMock();
@@ -176,6 +187,52 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
+	/** @dataProvider provideChangeTagMetadata */
+	public function testChangeTags( array $metadata, ?string $expectedTag ) {
+		$this->assertChangeTags( $metadata, $expectedTag );
+	}
+
+	private function assertChangeTags( array $metadata, ?string $expectedTag ): void {
+		$provider = $this->getProvider();
+		$user = $this->createMock( User::class );
+		$user->method( 'equals' )->with( $user )->willReturn( true );
+		$session = $this->createMock( Session::class );
+		$session->method( 'getProvider' )->willReturn( $provider );
+		$session->method( 'getUser' )->willReturn( $user );
+		$session->method( 'getProviderMetadata' )->willReturn( $metadata );
+		$request = $this->createMock( WebRequest::class );
+		$request->method( 'getSession' )->willReturn( $session );
+		$user->method( 'getRequest' )->willReturn( $request );
+
+		$rc = $this->createMock( RecentChange::class );
+		$rc->method( 'getPerformerIdentity' )->willReturn( $user );
+		if ( $expectedTag === null ) {
+			$rc->expects( $this->never() )->method( 'addTags' );
+		} else {
+			$rc->expects( $this->once() )->method( 'addTags' )->with( $expectedTag );
+		}
+		$provider->onRecentChange_save( $rc );
+
+		$tags = [ 'Unrelated tag' ];
+		$provider->onMarkPatrolled( 1, $user, false, false, $tags );
+		$this->assertSame( $expectedTag === null ? [ 'Unrelated tag' ] : [ 'Unrelated tag', $expectedTag ], $tags );
+	}
+
+	public static function provideChangeTagMetadata(): iterable {
+		yield 'client credentials' => [
+			[ 'consumerId' => 123, 'grantType' => ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS ], null,
+		];
+		yield 'authorization code' => [
+			[ 'consumerId' => 123, 'grantType' => ClientEntity::GRANT_TYPE_AUTHORIZATION_CODE ], 'OAuth CID: 123',
+		];
+		yield 'refresh token' => [
+			[ 'consumerId' => 123, 'grantType' => ClientEntity::GRANT_TYPE_REFRESH_TOKEN ], 'OAuth CID: 123',
+		];
+		yield 'owner only' => [ [ 'consumerId' => null, 'grantType' => 'owner_only' ], null ];
+		yield 'legacy metadata' => [ [ 'consumerId' => 123 ], 'OAuth CID: 123' ];
+		yield 'unknown grant type' => [ [ 'consumerId' => 123, 'grantType' => null ], 'OAuth CID: 123' ];
+	}
+
 	public function testBasics() {
 		$provider = $this->getProvider();
 
@@ -192,6 +249,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 			new MultiConfig( [ $this->getConfig(), $this->getServiceContainer()->getMainConfig() ] ),
 			new NullLogger,
 			$this->getServiceContainer()->getCentralIdLookup(),
+			$this->getServiceContainer()->getCentralIdLookupFactory()->getLocalLookup(),
 			$this->getServiceContainer()->getHookContainer(),
 			$this->getServiceContainer()->getObjectFactory(),
 			$this->getServiceContainer()->getProxyLookup(),
@@ -284,7 +342,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotNull( $info?->__toString() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 				[ LogLevel::INFO, 'JWT validation failed: JWT error: wrong issuer' ],
 			],
 			$this->logger->getBuffer()
@@ -302,7 +360,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotEmpty( $info->getId() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 				[ LogLevel::INFO, 'JWT validation failed: JWT error: wrong subject' ],
 			],
 			$this->logger->getBuffer()
@@ -320,7 +378,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertFalse( $info->forceHTTPS() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 			],
 			$this->logger->getBuffer()
 		);
@@ -333,7 +391,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertTrue( $info->getProviderMetadata()['refreshJwtCookie'] );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 			],
 			$this->logger->getBuffer()
 		);
@@ -348,7 +406,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotNull( $info->getUserInfo() );
 		$this->assertSame( $user->getName(), $info->getUserInfo()->getName() );
 		$this->assertSame(
-			[ [ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ] ],
+			[ [ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ] ],
 			$this->logger->getBuffer()
 		);
 		$this->logger->clearBuffer();
@@ -361,7 +419,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotNull( $info?->__toString() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 				[ LogLevel::INFO, 'JWT validation failed: The token is expired' ],
 			],
 			$this->logger->getBuffer()
@@ -409,7 +467,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotNull( $info?->__toString() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 				[ LogLevel::INFO, 'JWT validation failed: JWT error: wrong issuer' ],
 			],
 			$this->logger->getBuffer()
@@ -426,7 +484,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotEmpty( $info->getId() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 				[ LogLevel::INFO, 'JWT validation failed: JWT error: wrong subject' ],
 			],
 			$this->logger->getBuffer()
@@ -444,7 +502,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertFalse( $info->forceHTTPS() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 			],
 			$this->logger->getBuffer()
 		);
@@ -457,7 +515,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertTrue( $info->getProviderMetadata()['refreshJwtCookie'] );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 			],
 			$this->logger->getBuffer()
 		);
@@ -472,7 +530,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotNull( $info->getUserInfo() );
 		$this->assertSame( $user->getName(), $info->getUserInfo()->getName() );
 		$this->assertSame(
-			[ [ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ] ],
+			[ [ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ] ],
 			$this->logger->getBuffer()
 		);
 		$this->logger->clearBuffer();
@@ -485,7 +543,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$this->assertNotNull( $info?->__toString() );
 		$this->assertSame(
 			[
-				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer} by user {user}' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
 				[ LogLevel::INFO, 'JWT validation failed: The token is expired' ],
 			],
 			$this->logger->getBuffer()
@@ -536,8 +594,10 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		// Should pass if the consumer was approved successfully.
 		$this->assertStatusGood( $status );
 
-		$cmrAc = ConsumerAcceptance::newFromId( $this->getDb(), $consumer->getId() );
-		$accessTokenRepo = new AccessTokenRepository();
+		$cmrAc = OAuthServices::wrap( $this->getServiceContainer() )
+			->getConsumerAcceptanceRepository()
+			->getById( $consumer->getId() );
+		$accessTokenRepo = OAuthServices::wrap( $this->getServiceContainer() )->getAccessTokenRepository();
 		/** @var AccessTokenEntity $accessToken */
 		$accessToken = $accessTokenRepo->getNewToken( $consumer, $consumer->getScopes(), $cmrAc->getUserId() );
 		$accessToken->setExpiryDateTime( ( new DateTimeImmutable() )->add(
@@ -558,6 +618,206 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		$responseOAuth2 = RequestContext::getMain()->getRequest()->response();
 		// OAuth2 non-owner-only consumers shouldn't emit a `sessionJwt` cookie.
 		$this->assertArrayNotHasKey( 'sessionJwt', $responseOAuth2->getCookies() );
+	}
+
+	/** @dataProvider provideOAuth2TokenGrantTypes */
+	public function testOAuth2ClientCredentialsOwnerAuthProvideSessionInfo( array $allowedGrants, string $grantType ) {
+		$centralIdMap = &$this->mockCentralIdLookup();
+
+		$config = $this->getConfig();
+		$config->set( MainConfigNames::UseSessionCookieJwt, false );
+		$config->set( OAuthConfigNames::OAuthUseJwtCookie, false );
+		$config->set(
+			MainConfigNames::CanonicalServer,
+			$this->getServiceContainer()->getUrlUtils()->getCanonicalServer()
+		);
+
+		$provider = $this->getProvider();
+		$this->initProvider( $provider, $this->logger, $config, $this->getServiceContainer()->getSessionManager() );
+
+		$user = $this->getTestSysop()->getUser();
+		$centralIdMap = [ $user->getName() => 123 ];
+
+		$status = $this->createOAuth2ClientCredentialsOwnerAuthConsumer( $user );
+		/** @var ClientEntity $consumer */
+		$consumer = $status->getValue()['result']['consumer'];
+		// Existing clients can allow multiple grants even though new registrations cannot.
+		$consumerRepository = OAuthServices::wrap( $this->getServiceContainer() )->getConsumerRepository();
+		$consumer = $consumerRepository->getById( $consumer->getId(), IDBAccessObject::READ_LATEST );
+		$consumer->setField( 'oauth2GrantTypes', $allowedGrants );
+		$consumerRepository->save( $consumer );
+		$this->assertFalse( $consumer->getOwnerOnly() );
+		$this->assertTrue( $consumer->clientCredentialsAuthenticateAsOwner() );
+
+		$accessTokenRepo = OAuthServices::wrap( $this->getServiceContainer() )->getAccessTokenRepository();
+		/** @var AccessTokenEntity $accessToken */
+		$accessToken = $accessTokenRepo->getNewToken( $consumer, $consumer->getScopes(), $consumer->getUserId() );
+		$accessToken->setExpiryDateTime( ( new DateTimeImmutable() )->add(
+			new DateInterval( 'PT1H' )
+		) );
+		$accessToken->setPrivateKeyFromConfig();
+		$accessToken->setIdentifier( bin2hex( random_bytes( 40 ) ) );
+		$accessToken->setUserIdentifier( $consumer->getUserId() );
+		$accessToken->addClaim( new ClaimEntity( 'grant_type', $grantType ) );
+		$accessTokenRepo->persistNewAccessToken( $accessToken );
+
+		$info = $provider->provideSessionInfo( $this->getOAuth2RequestWithNoJwtHeader( (string)$accessToken ) );
+		$this->assertInstanceOf( SessionInfo::class, $info );
+		$this->assertNotNull( $info->getUserInfo() );
+		$this->assertSame( $user->getName(), $info->getUserInfo()->getName() );
+		$this->assertSame( $consumer->getId(), $info->getProviderMetadata()['consumerId'] );
+		$this->assertSame( $grantType, $info->getProviderMetadata()['grantType'] );
+		$this->assertChangeTags(
+			$info->getProviderMetadata(),
+			$grantType === ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS
+				? null : Utils::getTagName( $consumer->getId() )
+		);
+		$this->assertSame(
+			[ [ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ] ],
+			$this->logger->getBuffer()
+		);
+		$this->logger->clearBuffer();
+
+		$consumerAcceptanceRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )
+			->getConsumerAcceptanceRepository();
+		$acceptance = $consumerAcceptanceRepository->getByUserConsumerWiki(
+			UserEntity::newFromMWUser( $consumer->getUser() ),
+			$consumer,
+			$consumer->getWiki(),
+			0,
+		);
+		$this->assertInstanceOf( ConsumerAcceptance::class, $acceptance );
+		$acceptance->delete( $this->getDb() );
+
+		$info = $provider->provideSessionInfo( $this->getOAuth2RequestWithNoJwtHeader( (string)$accessToken ) );
+		$this->assertNotNull( $info?->__toString() );
+		$this->assertSame(
+			[ [ LogLevel::INFO, 'Bad OAuth request from {ip}' ] ],
+			$this->logger->getBuffer()
+		);
+		$this->logger->clearBuffer();
+	}
+
+	public static function provideOAuth2TokenGrantTypes(): iterable {
+		yield 'client credentials only' => [
+			[ ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS ], ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS,
+		];
+		$mixedGrants = [
+			ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS,
+			ClientEntity::GRANT_TYPE_AUTHORIZATION_CODE,
+			ClientEntity::GRANT_TYPE_REFRESH_TOKEN,
+		];
+		foreach ( $mixedGrants as $grantType ) {
+			yield 'mixed grants: ' . $grantType => [ $mixedGrants, $grantType ];
+		}
+	}
+
+	#[\NoDiscard]
+	private function scopedSetService( string $name, object $service ): ScopedCallback {
+		$original = $this->getServiceContainer()->get( $name );
+		$this->setService( $name, $service );
+		return new ScopedCallback( function () use ( $original, $name ) {
+			$this->setService( $name, $original );
+		} );
+	}
+
+	/**
+	 * @return string Access token
+	 */
+	private function createConsumerOnAnotherWiki( string $username ): string {
+		// In a real-world scenario, this consumer would be created on another wiki, where the user
+		// would be registered. To create it on *this* wiki in the test, mock a registered User object
+		// with the same name.
+		$mockUser = $this->createMock( User::class );
+		$mockUser->method( 'getId' )->willReturn( 999 );
+		$mockUser->method( 'isRegistered' )->willReturn( true );
+		$mockUser->method( 'getName' )->willReturn( $username );
+		$mockUser->method( 'isEmailConfirmed' )->willReturn( true );
+		$mockUser->method( 'getEmail' )->willReturn( 'owner@wiki.domain' );
+
+		// We need a more thorough mock than in other tests to allow operations using the mock User object to succeed
+		$lookup = $this->createMock( CentralIdLookup::class );
+		$lookup->method( 'getScope' )->willReturn( 'mock:' );
+		$lookup->method( 'getProviderId' )->willReturn( 'mock' );
+		$lookup->method( 'lookupOwnedUserNames' )->willReturn( [ $username => 456 ] );
+		$lookup->method( 'centralIdFromName' )->willReturn( 456 );
+		$lookup->method( 'centralIdFromLocalUser' )->willReturn( 456 );
+		$lookup->method( 'nameFromCentralId' )->willReturn( $username );
+		$lookup->method( 'localUserFromCentralId' )->willReturn( UserIdentityValue::newRegistered( 999, $username ) );
+		$lookup->method( 'isAttached' )->willReturn( true );
+		$lookup->method( 'isOwned' )->willReturn( true );
+		$reset[] = $this->scopedSetService( 'CentralIdLookup', $lookup );
+
+		$lookupFactory = $this->createMock( CentralIdLookupFactory::class );
+		$lookupFactory->method( 'getLookup' )->willReturn( $lookup );
+		$reset[] = $this->scopedSetService( 'CentralIdLookupFactory', $lookupFactory );
+
+		// Ensure that registering the consumer doesn't create broken actor entries
+		$reset[] = $this->scopedSetService( 'ActorStore', $this->createMock( ActorStore::class ) );
+		$reset[] = $this->scopedSetService( 'ActorStoreFactory', $this->createMock( ActorStoreFactory::class ) );
+
+		$status = $this->createOAuth2OwnerOnlyConsumer( $mockUser );
+		$accessToken = $status->getValue()['result']['accessToken'];
+		return $accessToken;
+	}
+
+	/**
+	 * This should work with any kind of consumer. The test uses OAuth 2 owner-only to keep things simple.
+	 */
+	public function testAutocreateFromSession() {
+		$config = $this->getConfig();
+		// Let's ensure this issuer matches with wgMWOAuthCentralWiki which happens to
+		// be a wiki ID and must match whatever URL we set here.
+		$issuer = $this->getServiceContainer()->getUrlUtils()->getCanonicalServer();
+		$config->set( MainConfigNames::UseSessionCookieJwt, false );
+		$config->set( OAuthConfigNames::OAuthUseJwtCookie, false );
+		$config->set( MainConfigNames::CanonicalServer, $issuer );
+
+		$username = __METHOD__;
+		$unregisteredUser = User::newFromName( $username );
+		$this->assertFalse( $unregisteredUser->isRegistered() );
+
+		$accessToken = $this->createConsumerOnAnotherWiki( $username );
+
+		// Now mock an owned, non-attached user.
+		$lookup = $this->createMock( CentralIdLookup::class );
+		$lookup->method( 'getScope' )->willReturn( 'mock:' );
+		$lookup->method( 'getProviderId' )->willReturn( 'mock' );
+		$lookup->method( 'lookupOwnedUserNames' )->willReturn( [ $username => 456 ] );
+		$lookup->method( 'centralIdFromName' )->willReturn( 456 );
+		$lookup->method( 'centralIdFromLocalUser' )->willReturn( 0 );
+		$lookup->method( 'nameFromCentralId' )->willReturn( $username );
+		$lookup->method( 'localUserFromCentralId' )->willReturn( null );
+		$lookup->method( 'isAttached' )->willReturn( false );
+		$lookup->method( 'isOwned' )->willReturn( true );
+		$this->setService( 'CentralIdLookup', $lookup );
+
+		$lookupFactory = $this->createMock( CentralIdLookupFactory::class );
+		$lookupFactory->method( 'getLookup' )->willReturn( $lookup );
+		$this->setService( 'CentralIdLookupFactory', $lookupFactory );
+
+		$provider = $this->getProvider();
+		$this->initProvider( $provider, $this->logger, $config, $this->getServiceContainer()->getSessionManager() );
+
+		$requestOAuth2 = $this->getOAuth2RequestWithNoJwtHeader( $accessToken );
+
+		$info = $provider->provideSessionInfo( $requestOAuth2 );
+		$this->assertNotNull( $info?->__toString() );
+		$this->assertNotNull( $info->getUserInfo() );
+		$this->assertSame( $username, $info->getUserInfo()->getName() );
+		$this->assertTrue( $info->getUserInfo()->isVerified() );
+		$this->assertSame(
+			[
+				[ LogLevel::DEBUG, 'OAuth request for missing local user {user}, will be autocreated later' ],
+				[ LogLevel::DEBUG, 'OAuth request for consumer {consumer_key} by user {user}' ],
+			],
+			$this->logger->getBuffer()
+		);
+		$this->logger->clearBuffer();
+
+		$sessionUser = $requestOAuth2->getSession()->getUser();
+		$this->assertTrue( $sessionUser->equals( $unregisteredUser ) );
+		$this->assertFalse( $sessionUser->isRegistered() );
 	}
 
 	/**
@@ -670,13 +930,22 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function &mockCentralIdLookup(): array {
+		// stops Echo from breaking the tests
+		$this->clearHook( 'UserSaveSettings' );
+
 		$centralIdMap = [];
 		// the class is abstract but the mocked methods aren't and that apparently breaks createNoOpAbstractMock
 		$lookup = $this->createNoOpMock( CentralIdLookup::class,
-			[ 'lookupOwnedUserNames', 'getScope', 'getProviderId' ] );
+			[ 'lookupOwnedUserNames', 'centralIdFromName', 'getScope', 'getProviderId' ] );
 		$lookup->method( 'lookupOwnedUserNames' )->willReturnCallback(
 			static function ( $nameToId ) use ( &$centralIdMap ) {
 				return array_intersect_key( $centralIdMap, $nameToId );
+			}
+		);
+		// Called via User::setEmail() since core change I0eed32e6bbf3
+		$lookup->method( 'centralIdFromName' )->willReturnCallback(
+			static function ( $name ) use ( &$centralIdMap ) {
+				return $centralIdMap[$name] ?? 0;
 			}
 		);
 		$lookup->method( 'getScope' )->willReturn( 'mock:' );
@@ -910,6 +1179,7 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		// NOTE: Owner-only consumers are approved on submission automatically, so no extra
 		// approval step is needed.
 		$actualStatus = $control->submit();
+		$this->assertStatusGood( $actualStatus );
 		/** @var ClientEntity $consumer */
 		$consumer = $actualStatus->getValue()['result']['consumer'];
 		$this->assertInstanceOf( ClientEntity::class, $consumer );
@@ -956,6 +1226,49 @@ class SessionProviderTest extends MediaWikiIntegrationTestCase {
 		// NOTE: Owner-only consumers are approved on submission automatically, so no extra
 		// approval step is needed.
 		$actualStatus = $control->submit();
+		/** @var ClientEntity $consumer */
+		$consumer = $actualStatus->getValue()['result']['consumer'];
+		$this->assertInstanceOf( ClientEntity::class, $consumer );
+
+		return $actualStatus;
+	}
+
+	/**
+	 * Create and approve an OAuth2 client-credentials owner-auth consumer.
+	 * @return Status
+	 */
+	private function createOAuth2ClientCredentialsOwnerAuthConsumer( User $user ) {
+		$context = RequestContext::getMain();
+		$user->setEmail( 'owner@wiki.domain' );
+		$user->confirmEmail();
+		$user->saveSettings();
+		$context->setUser( $user );
+
+		$dbw = $this->getDb();
+		$control = new ConsumerSubmitControl( $context, [], $dbw );
+		$control->registerValidators( [] );
+		$control->setInputParameters( [
+			'oauthVersion' => Consumer::OAUTH_VERSION_2,
+			'name' => 'OAuth2 client credentials owner-auth consumer',
+			'version' => '1.0',
+			'description' => 'test',
+			'ownerOnly' => false,
+			'callbackUrl' => '',
+			'callbackIsPrefix' => false,
+			'email' => 'owner@wiki.domain',
+			'wiki' => '*',
+			'oauth2IsConfidential' => false,
+			'oauth2GrantTypes' => [ 'client_credentials' ],
+			'granttype' => 'normal',
+			'grants' => json_encode( [ 'basic', 'editpage' ] ),
+			'restrictions' => MWRestrictions::newDefault(),
+			'rsaKey' => '',
+			'agreement' => true,
+			'action' => 'propose',
+		] );
+
+		$actualStatus = $control->submit();
+		$this->assertStatusGood( $actualStatus );
 		/** @var ClientEntity $consumer */
 		$consumer = $actualStatus->getValue()['result']['consumer'];
 		$this->assertInstanceOf( ClientEntity::class, $consumer );

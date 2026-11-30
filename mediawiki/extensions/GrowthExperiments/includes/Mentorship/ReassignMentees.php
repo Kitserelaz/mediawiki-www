@@ -3,26 +3,26 @@
 namespace GrowthExperiments\Mentorship;
 
 use GrowthExperiments\Mentorship\Store\MentorStore;
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\JobQueue\JobQueueGroupFactory;
 use MediaWiki\JobQueue\JobSpecification;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
-use MediaWiki\WikiMap\WikiMap;
 use Psr\Log\LoggerInterface;
 use Wikimedia\LightweightObjectStore\ExpirationAwareness;
-use Wikimedia\Rdbms\IDatabase;
+use Wikimedia\LockManager\ILockManager;
 
 class ReassignMentees {
 
 	public function __construct(
 		private LoggerInterface $logger,
-		private IDatabase $dbw,
 		private IMentorManager $mentorManager,
 		private MentorStore $mentorStore,
 		private ChangeMentorFactory $changeMentorFactory,
 		private JobQueueGroupFactory $jobQueueGroupFactory,
 		private UserFactory $userFactory,
+		private ILockManager $lockManager,
 		private UserIdentity $performer,
 		private UserIdentity $mentor,
 		private MessageLocalizer $messageLocalizer
@@ -38,8 +38,36 @@ class ReassignMentees {
 	 */
 	public function scheduleReassignMenteesJob(
 		string $reassignMessageKey,
-	   ...$reassignMessageAdditionalParams
+			   ...$reassignMessageAdditionalParams
 	) {
+		// Use deferred updates to ensure the job release timestamp is computed at the time when
+		// the job is actually sent (lazyPush uses a deferred update itself).
+		// Without this, jobReleaseTimestamp in doScheduleReassignMenteesJob is not taking effect
+		// at all.
+		DeferredUpdates::addCallableUpdate(
+			function () use ( $reassignMessageKey, $reassignMessageAdditionalParams ) {
+				$this->doScheduleReassignMenteesJob( $reassignMessageKey, $reassignMessageAdditionalParams );
+			}
+		);
+	}
+
+	/**
+	 * Actually schedule a new job to reassign mentees
+	 *
+	 * @param string $reassignMessageKey
+	 * @param mixed[] $reassignMessageAdditionalParams
+	 * @return void
+	 */
+	private function doScheduleReassignMenteesJob(
+		string $reassignMessageKey,
+		array $reassignMessageAdditionalParams
+	) {
+		$this->logger->info(
+			'ReassignMentees schedules ' . ReassignMenteesJob::JOB_NAME . ' for {mentor}',
+			[
+				'mentor' => $this->mentor->getName(),
+			]
+		);
 		$jobQueueGroup = $this->jobQueueGroupFactory->makeJobQueueGroup();
 		$jobQueue = $jobQueueGroup->get( ReassignMenteesJob::JOB_NAME );
 
@@ -55,13 +83,24 @@ class ReassignMentees {
 		if ( $jobQueue->delayedJobsEnabled() ) {
 			$jobParams['jobReleaseTimestamp'] = (int)wfTimestamp() + ExpirationAwareness::TTL_MINUTE;
 		} else {
-			$this->logger->debug(
+			$this->logger->info(
 				'ReassignMentees failed to delay reassignMenteesJob, delays are not supported'
 			);
 		}
 
 		$jobQueueGroup->lazyPush(
-			new JobSpecification( ReassignMenteesJob::JOB_NAME, $jobParams )
+			new JobSpecification(
+				ReassignMenteesJob::JOB_NAME,
+				$jobParams,
+				[
+					'removeDuplicates' => true,
+					'removeDuplicatesIgnoreParams' => [
+						'performerId',
+						'reassignMessageKey',
+						'reassignMessageAdditionalParams',
+					],
+				]
+			)
 		);
 	}
 
@@ -105,9 +144,8 @@ class ReassignMentees {
 		string $reassignMessageKey,
 		...$reassignMessageAdditionalParams
 	): bool {
-		$lockName = 'GrowthExperiments-ReassignMentees-' . $this->mentor->getId() .
-			WikiMap::getCurrentWikiId();
-		if ( !$this->dbw->lock( $lockName, __METHOD__, 0 ) ) {
+		$lock = $this->lockManager->scopedLock( 'GrowthExperiments-ReassignMentees-' . $this->mentor->getId() );
+		if ( !$lock ) {
 			$this->logger->warning(
 				__METHOD__ . ' failed to acquire a lock for {mentor}', [
 					'mentor' => $this->mentor->getName(),
@@ -152,6 +190,7 @@ class ReassignMentees {
 			if ( $menteeUser->isHidden() ) {
 				$this->logger->info( __METHOD__ . ' dropping relationship for {mentee}, user is hidden', [
 					'mentee' => $mentee->getName(),
+					'mentor' => $this->mentor->getName(),
 				] );
 				$this->mentorStore->dropMenteeRelationship( $mentee );
 				continue;
@@ -160,9 +199,12 @@ class ReassignMentees {
 			// T418992: Use same eligibility rules as MentorManager (T351234, onBlockIpComplete)
 			if ( $this->mentorManager->isUserIneligibleForMentorship( $mentee ) ) {
 				$this->logger->info(
-					__METHOD__ . ' dropping relationship for {mentee}, user ineligible for mentorship', [
+					__METHOD__ . ' dropping relationship for {mentee}, user ineligible for mentorship',
+					[
 						'mentee' => $mentee->getName(),
-						] );
+						'mentor' => $this->mentor->getName(),
+					]
+				);
 				$this->mentorStore->dropMenteeRelationship( $mentee );
 				continue;
 			}
@@ -198,11 +240,6 @@ class ReassignMentees {
 			);
 		}
 
-		if ( !$this->dbw->unlock( $lockName, __METHOD__ ) ) {
-			$this->logger->error( 'ReassignMentees failed to release its lock', [
-				'mentor' => $this->mentor->getName(),
-			] );
-		}
 		return true;
 	}
 }

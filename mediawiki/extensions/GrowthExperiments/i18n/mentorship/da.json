@@ -7,6 +7,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "Brugeren er ikke mentoreret",
+	"growthexperiments-exception-no-mentored-text": "Brugeren har ingen mentor, hvilket betyder, at {{GENDER:$1|han|hun|de}} ikke kan stille {{GENDER:$1|hans|hendes|deres}} mentor et spørgsmål",
 	"growthexperiments-mentor-dashboard-title": "Mentor-dashboard",
 	"growthexperiments-mentor-dashboard-pt-link": "Mentor-dashboard",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "For at aktivere mentor-dashboardet skal du først [[$1|tilmelde dig som mentor]].",
@@ -57,6 +58,7 @@
 	"growthexperiments-mentor-dashboard-mentee-overview-recent-edits-text": "{{GENDER:|Du}} kan se de ændringer, der er foretaget af alle {{GENDER:|dine}} mentees, ved at besøge denne [$1 filtrerede visning af seneste ændringer].",
 	"growthexperiments-mentor-dashboard-mentee-overview-error-title": "Der opstod en ukendt fejl under indlæsning af listen over mentees",
 	"growthexperiments-mentor-dashboard-mentee-overview-error-description": "Hvis dette fortsætter, bedes du rapportere det som en fejl til udviklerne.",
+	"growthexperiments-mentor-dashboard-mentee-overview-error-notification": "Der opstod en ukendt fejl. Prøv igen senere.",
 	"growthexperiments-mentor-dashboard-resources-headline": "Ressourcer",
 	"growthexperiments-mentor-dashboard-resources-link-manage-mentors": "Administrer mentorer",
 	"growthexperiments-mentor-dashboard-resources-link-view-mentor-list": "Se listen over mentorer",
@@ -171,11 +173,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Gem",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Annullér",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Dine personlige rosindstillinger blev gemt.",
-	"growthexperiments-mentor-list-missing-key": "Nøglen <code>$1</code> mangler",
-	"growthexperiments-mentor-list-datatype-mismatch": "<code>$1</code> forventes at være <code>$2</code>, men er <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "<code>$1</code> forventes at være et gyldigt, konvertibelt tidsstempel, bruger-ID: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "Mentordefinitionen indeholder en uventet nøgle <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "<code>$1</code> forventes at være en af: <code>$2</code>, men er <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "Mentor $1 var allerede føjet til mentorlisten",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "Mentor $1 er ikke på mentorlisten",
 	"growthexperiments-mentor-writer-error-anonymous-user": "Mentor $1 er ikke en registreret bruger",
@@ -241,5 +239,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Kun brugere med mindst $1 {{PLURAL:$1|redigering|redigeringer}} og $2 {{PLURAL:$2|dag|dage}} tilstedeværelse kan tilmelde sig som mentorer.",
 	"tag-mentor_list_change": "Ændring af mentorlisten",
 	"tag-mentor_list_change-description": "Tag anvendt på redigeringer foretaget på den strukturerede mentorliste via GrowthExperiments",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Mentorskab er i øjeblikket slået fra. Administratorer kan aktivere mentorskab via [[$1]]."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Mentorskab er i øjeblikket slået fra. Administratorer kan aktivere mentorskab via [[$1]].",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Markerer mentor $1 som væk, inaktiv i $2 dage",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Fjerner mentor $1, inaktiv i $2 dage"
 }

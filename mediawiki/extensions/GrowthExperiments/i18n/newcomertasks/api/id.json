@@ -2,10 +2,10 @@
 	"@metadata": {
 		"authors": [
 			"BAPerdana-WMF",
+			"Bayahiu",
 			"Naufal06",
 			"Notanotheramy",
-			"Rachmat04",
-			"Bayahiu"
+			"Rachmat04"
 		]
 	},
 	"apihelp-query+growthtasks-summary": "Dapatkan saranan tugas yang sesuai bagi pendatang baru.",

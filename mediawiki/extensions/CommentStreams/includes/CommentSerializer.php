@@ -2,10 +2,10 @@
 
 namespace MediaWiki\Extension\CommentStreams;
 
-use HtmlArmor;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Html\Html;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Page\PageIdentity;
@@ -17,7 +17,7 @@ use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\Utils\MWTimestamp;
-use RepoGroup;
+use Wikimedia\HtmlArmor\HtmlArmor;
 use Wikimedia\ObjectCache\HashBagOStuff;
 
 class CommentSerializer {
@@ -222,8 +222,8 @@ class CommentSerializer {
 		if ( !$timestamp ) {
 			return null;
 		}
-		$timestamp->offsetForUser( $user );
 		if ( $this->timeFormat ) {
+			$timestamp->offsetForUser( $user );
 			return $timestamp->format( $this->timeFormat );
 		}
 		$language = RequestContext::getMain()->getLanguage();

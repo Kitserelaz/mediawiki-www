@@ -6,9 +6,9 @@ use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\NewcomerTasks\CachedSuggestionsInfo;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\TopicDecorator;
 use GrowthExperiments\NewcomerTasks\SuggestionsInfo;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\Maintenance\MaintenanceFatalError;
 use MediaWiki\WikiMap\WikiMap;
 
 // @codeCoverageIgnoreStart
@@ -38,13 +38,11 @@ class ListTaskCounts extends Maintenance {
 		$this->addOption( 'topic', 'Topics to query, specify multiple times for multiple ' .
 									  'topics. Defaults to all topics.', false, true, false, true );
 		$this->addOption( 'topictype', "Topic type to use ('ores' or 'growth').", false, true );
-		$this->addOption( 'statsd', 'Send topic counts to statsd. For link recommendations only.' );
+		$this->addOption( 'statsd', 'Send the number of tasks for each task type to statsd.' );
 		$this->addOption( 'output', "'ascii-table' (default), 'json' or 'none'", false, true );
 	}
 
-	/** @inheritDoc
-	 * @throws MaintenanceFatalError
-	 */
+	/** @inheritDoc */
 	public function execute() {
 		$growthServices = GrowthExperimentsServices::wrap( $this->getServiceContainer() );
 		if ( !$growthServices->getFeatureManager()->isNewcomerTasksAvailable() ) {
@@ -81,7 +79,6 @@ class ListTaskCounts extends Maintenance {
 	 * Get task types to list task counts for
 	 *
 	 * @return string[] task type ID list
-	 * @throws MaintenanceFatalError
 	 */
 	private function getTaskTypes(): array {
 		$allTaskTypes = array_keys( $this->taskTypesAndTopics->getTaskTypes() );
@@ -97,7 +94,6 @@ class ListTaskCounts extends Maintenance {
 	 * Get topics to list task counts for
 	 *
 	 * @return string[] topic ID list
-	 * @throws MaintenanceFatalError
 	 */
 	private function getTopics(): array {
 		$allTopics = array_keys( $this->taskTypesAndTopics->getTopics() );
@@ -127,6 +123,7 @@ class ListTaskCounts extends Maintenance {
 		// Cache stats for Growth topics since they're also used in SpecialNewcomerTasksInfo
 		$shouldCacheStats = $this->topicType === 'growth';
 		$suggestionsInfoService = new SuggestionsInfo(
+			$mwServices->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
 			$services->getTaskSuggesterFactory(),
 			$services->getTaskTypeHandlerRegistry(),
 			$this->taskTypesAndTopics,

@@ -15,10 +15,11 @@ use MediaWiki\Search\ISearchResultSet;
 use MediaWiki\Search\SearchEngine;
 use MediaWiki\Search\SearchEngineFactory;
 use MediaWiki\Status\Status;
+use MediaWiki\Status\StatusFormatter;
+use MediaWiki\Title\TitleParser;
 use MediaWikiUnitTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
 use StatusValue;
-use Wikimedia\Stats\Metrics\TimingMetric;
 use Wikimedia\Stats\StatsFactory;
 use Wikimedia\TestingAccessWrapper;
 
@@ -57,9 +58,12 @@ class LocalSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 			$this->createNoOpMock( SearchStrategy::class ),
 			$this->getNewcomerTasksUserOptionsLookup(),
 			$this->createNoOpMock( LinkBatchFactory::class ),
+			$this->createNoOpMock( StatusFormatter::class ),
+			$this->createNoOpMock( TitleParser::class ),
 			[],
 			[],
-			$this->getStatsFactory()
+			StatsFactory::newUnitTestingHelper()->getStatsFactory(),
+			'somewiki'
 		);
 		$wrappedSuggester = TestingAccessWrapper::newFromObject( $suggester );
 
@@ -70,11 +74,11 @@ class LocalSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 		$result = $wrappedSuggester->search( $query, $limit, $offset, false );
 		if ( $expectedResult instanceof ApiRawMessage ) {
 			$this->assertInstanceOf( StatusValue::class, $result );
-			/** @var StatusValue $result */
-			$this->assertNotEmpty( $result->getErrors() );
-			$message = $result->getErrors()[0]['message'];
+			$messages = $result->getMessages();
+			$this->assertNotEmpty( $messages );
+
+			$message = $messages[0];
 			$this->assertInstanceOf( ApiRawMessage::class, $message );
-			/** @var ApiRawMessage $message */
 			$this->assertSame( $expectedResult->getApiCode(), $message->getApiCode() );
 		} else {
 			$this->assertSame( $expectedResult, $result );
@@ -170,17 +174,5 @@ class LocalSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 		$lookup = $this->createNoOpMock( NewcomerTasksUserOptionsLookup::class, [ 'filterTaskTypes' ] );
 		$lookup->method( 'filterTaskTypes' )->willReturnArgument( 0 );
 		return $lookup;
-	}
-
-	private function getStatsFactory(): StatsFactory {
-		$stats = $this->createMock( StatsFactory::class );
-		$this->setService( 'StatsFactory', $stats );
-		$stats->method( 'withComponent' )->willReturnSelf();
-
-		$timing = $this->createMock( TimingMetric::class );
-		$timing->method( 'setLabel' )->willReturnSelf();
-		$stats->method( 'getTiming' )->willReturn( $timing );
-
-		return $stats;
 	}
 }

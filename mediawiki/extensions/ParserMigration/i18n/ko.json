@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Tensama0415",
 			"YeBoy371",
-			"Ykhwong",
-			"Tensama0415"
+			"Ykhwong"
 		]
 	},
 	"parsermigration-desc": "파서 이관 도구",

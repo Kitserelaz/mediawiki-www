@@ -3,10 +3,10 @@
 		"authors": [
 			"Anakmalaysia",
 			"Hakimi97",
+			"Mirlim",
 			"Tofeiku",
 			"Ultron90",
-			"Zahirulnukman",
-			"Mirlim"
+			"Zahirulnukman"
 		]
 	},
 	"wminc-code-macrolanguage": "[[wikipedia:$2 language|Bahasa \"$3\"]] merupakan salah satu [[wikipedia:ISO 639 macrolanguage|bahasa makro]] yang terdiri daripada beberapa ahli bahasa seperti berikut:",
@@ -58,5 +58,6 @@
 	"wminc-infopage-content-project-q": "Wikipetik",
 	"wminc-infopage-content-project-s": "Wikisumber",
 	"wminc-infopage-content-project-t": "Wikikamus",
-	"wminc-infopage-content-project-y": "Wikilayar"
+	"wminc-infopage-content-project-y": "Wikilayar",
+	"wminc-infopage-title-n": "Wikiberita $1"
 }

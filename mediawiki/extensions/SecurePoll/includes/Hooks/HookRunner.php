@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Hooks;
 
 use MediaWiki\Extension\SecurePoll\Pages\VotePage;
@@ -20,9 +22,6 @@ class HookRunner implements
 	/** @var HookContainer */
 	private $hookContainer;
 
-	/**
-	 * @param HookContainer $hookContainer
-	 */
 	public function __construct( HookContainer $hookContainer ) {
 		$this->hookContainer = $hookContainer;
 	}

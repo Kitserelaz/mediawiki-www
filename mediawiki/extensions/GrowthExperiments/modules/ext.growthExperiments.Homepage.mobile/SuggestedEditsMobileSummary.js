@@ -2,6 +2,11 @@ const TaskPreviewWidget = require( './TaskPreviewWidget.js' ),
 	MobileNoTasksWidget = require( './MobileNoTasksWidget.js' );
 
 /**
+ * Route that opens the suggested edits overlay, which is where the interest selector lives.
+ */
+const SUGGESTED_EDITS_ROUTE = '#/homepage/suggested-edits';
+
+/**
  * Mobile-summary view of the suggested edits module
  *
  * @class mw.libs.ge.SuggestedEditsMobileSummary
@@ -12,13 +17,11 @@ const TaskPreviewWidget = require( './TaskPreviewWidget.js' ),
  * @param {Object} config
  * @param {jQuery} config.$element
  * @param {mw.libs.ge.NewcomerTaskLogger} config.newcomerTaskLogger
- * @param {mw.libs.ge.HomepageModuleLogger} config.homepageModuleLogger
  * @param {mw.libs.ge.DataStore} rootStore
  */
 function SuggestedEditsMobileSummary( config, rootStore ) {
 	SuggestedEditsMobileSummary.super.call( this );
 	this.newcomerTaskLogger = config.newcomerTaskLogger;
-	this.homepageModuleLogger = config.homepageModuleLogger;
 	this.rootStore = rootStore;
 	this.tasksStore = rootStore.newcomerTasks;
 	this.$element = config.$element;
@@ -60,6 +63,7 @@ SuggestedEditsMobileSummary.prototype.showPreviewForCurrentTask = function () {
 		taskPosition: this.tasksStore.getQueuePosition() + 1,
 		taskCount: this.tasksStore.getTaskCount(),
 		taskTypes: this.rootStore.CONSTANTS.ALL_TASK_TYPES,
+		selectsInterests: this.tasksStore.filters.selectsInterests(),
 	} ) );
 };
 
@@ -72,7 +76,6 @@ SuggestedEditsMobileSummary.prototype.initialize = function () {
 	const taskPreviewData = mw.config.get( 'homepagemodules' )[ 'suggested-edits' ][ 'task-preview' ],
 		tasksStore = this.tasksStore,
 		newcomerTaskLogger = this.newcomerTaskLogger,
-		homepageModuleLogger = this.homepageModuleLogger,
 		deferred = $.Deferred();
 
 	if ( taskPreviewData && taskPreviewData.title ) {
@@ -80,20 +83,6 @@ SuggestedEditsMobileSummary.prototype.initialize = function () {
 		tasksStore.fetchExtraDataForCurrentTask( 'mobilesummary' ).then( () => {
 			const task = tasksStore.getCurrentTask();
 			newcomerTaskLogger.log( task, 0 );
-			homepageModuleLogger.log(
-				'suggested-edits',
-				'mobile-summary',
-				'se-task-impression',
-				{ newcomerTaskToken: task.token },
-			);
-		} ).catch( ( jqXHR, textStatus, errorThrown ) => {
-			// Error loading extra data for the task
-			homepageModuleLogger.log(
-				'suggested-edits',
-				'mobile-summary',
-				'se-task-pseudo-impression',
-				{ type: 'error', errorMessage: textStatus + ' ' + errorThrown },
-			);
 		} ).always( () => {
 			this.showPreviewForCurrentTask();
 			deferred.resolve();
@@ -105,16 +94,30 @@ SuggestedEditsMobileSummary.prototype.initialize = function () {
 
 	} else if ( taskPreviewData && taskPreviewData.error ) {
 		// Error loading the task, on the server side
-		homepageModuleLogger.log(
-			'suggested-edits',
-			'mobile-summary',
-			'se-task-pseudo-impression',
-			{ type: 'error', errorMessage: taskPreviewData.error },
-		);
 		deferred.reject();
 	}
 
 	return deferred.promise();
+};
+
+/**
+ * Send the call to action that offers to select interests to the interest selector, instead of
+ * letting it fall through to the link that wraps the whole module.
+ *
+ * The button is a span inside that link (browsers break nested links), so the click has to be
+ * stopped here before the delegated handler in index.js navigates to the plain overlay route.
+ */
+SuggestedEditsMobileSummary.prototype.enableInterestSelector = function () {
+	this.$element.on( 'click', '.suggested-edits-preview-select-interests', ( e ) => {
+		e.preventDefault();
+		e.stopPropagation();
+		// Open the module, which brings in the code that owns the selector, and ask for the
+		// selector itself. The request is a hook rather than a route because the overlay is
+		// cached after its first visit, so routing to it a second time runs no new code.
+		// Keep the hook name in sync with FiltersButtonGroupWidget.js, which handles it.
+		require( 'mediawiki.router' ).navigate( SUGGESTED_EDITS_ROUTE );
+		mw.hook( 'growthExperiments.openInterestSelector' ).fire();
+	} );
 };
 
 /**
@@ -130,9 +133,6 @@ SuggestedEditsMobileSummary.prototype.enableSuggestedEditsActivation = function 
 		new mw.Api().saveOptions( activationSettings ).then( () => {
 			mw.user.options.set( activationSettings );
 		} );
-		// Set state to activated so that HomepageLogger uses correct value for
-		// subsequent log events.
-		mw.config.set( 'wgGEHomepageModuleState-suggested-edits', 'activated' );
 		$element.off( 'click', onModuleClicked );
 	} );
 };

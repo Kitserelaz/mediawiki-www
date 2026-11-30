@@ -2,34 +2,34 @@
 
 namespace MediaWiki\Extension\OAuth\Control;
 
-use Composer\Semver\VersionParser;
 use Exception;
 use LogicException;
-use MediaWiki\Api\ApiMessage;
 use MediaWiki\Context\IContextSource;
-use MediaWiki\Extension\Notifications\Model\Event;
 use MediaWiki\Extension\OAuth\Backend\Consumer;
 use MediaWiki\Extension\OAuth\Backend\ConsumerAcceptance;
 use MediaWiki\Extension\OAuth\Backend\MWOAuthDataStore;
 use MediaWiki\Extension\OAuth\Backend\Utils;
 use MediaWiki\Extension\OAuth\Entity\ClientEntity;
+use MediaWiki\Extension\OAuth\Entity\UserEntity;
+use MediaWiki\Extension\OAuth\OAuthConfigNames;
 use MediaWiki\Extension\OAuth\OAuthServices;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\Logging\ManualLogEntry;
 use MediaWiki\MediaWikiServices;
-use MediaWiki\Parser\Sanitizer;
-use MediaWiki\Registration\ExtensionRegistry;
+use MediaWiki\Notification\RecipientSet;
+use MediaWiki\Notification\Types\AgentNotification;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Status\Status;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
 use MediaWiki\Utils\MWCryptRand;
 use MediaWiki\WikiMap\WikiMap;
-use StatusValue;
-use UnexpectedValueException;
 use Wikimedia\Rdbms\IDatabase;
+use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\SelectQueryBuilder;
+use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
  * (c) Aaron Schulz 2013, GPL
@@ -57,12 +57,6 @@ class ConsumerSubmitControl extends SubmitControl {
 	protected $dbw;
 
 	/**
-	 * MySQL Blob Size is 2^16 - 1 = 65535 as per "L + 2 bytes, where L < 216" on
-	 * https://dev.mysql.com/doc/refman/8.0/en/storage-requirements.html
-	 */
-	public const BLOB_SIZE = 65535;
-
-	/**
 	 * @param IContextSource $context
 	 * @param array $params
 	 * @param IDatabase $dbw Result of Utils::getOAuthDB( DB_PRIMARY )
@@ -74,151 +68,53 @@ class ConsumerSubmitControl extends SubmitControl {
 
 	/** @inheritDoc */
 	protected function getRequiredFields() {
-		$validateRsaKey = static function ( $s ) {
-			if ( trim( $s ) === '' ) {
-				return true;
-			}
-			if ( strlen( $s ) > self::BLOB_SIZE ) {
-				return false;
-			}
-			$key = openssl_pkey_get_public( $s );
-			if ( $key === false ) {
-				return false;
-			}
-			$info = openssl_pkey_get_details( $key );
-
-			return ( $info['type'] === OPENSSL_KEYTYPE_RSA );
-		};
+		$expectedConsumerFields = [
+			// list of Consumer properties which appear as fields on the proposal form
+			Consumer::FIELD_NAME,
+			Consumer::FIELD_VERSION,
+			Consumer::FIELD_OAUTH_VERSION,
+			Consumer::FIELD_CALLBACK_URL,
+			Consumer::FIELD_DESCRIPTION,
+			Consumer::FIELD_WIKI,
+			Consumer::FIELD_OAUTH2_GRANT_TYPES,
+			Consumer::FIELD_GRANTS,
+			Consumer::FIELD_RESTRICTIONS,
+			Consumer::FIELD_RSA_KEY,
+			// FIXME DEVELOPER_AGREEMENT is omitted because the form uses a different field name
+		];
+		$validator = OAuthServices::wrap( MediaWikiServices::getInstance() )->getConsumerValidator();
+		$validatorCallbacks = $validator->getValidatorCallbacks();
+		$validateRsaKey = $validatorCallbacks[Consumer::FIELD_RSA_KEY];
+		$validateRestrictions = $validatorCallbacks[Consumer::FIELD_RESTRICTIONS];
+		$validateDeveloperAgreement = $validatorCallbacks[Consumer::FIELD_DEVELOPER_AGREEMENT];
+		$validatorCallbacks = array_intersect_key( $validatorCallbacks,
+			array_fill_keys( $expectedConsumerFields, true ) );
 
 		$suppress = [ 'suppress' => '/^[01]$/' ];
 		$base = [
 			'consumerKey'  => '/^[0-9a-f]{32}$/',
 			'reason'       => '/^.{0,255}$/',
-			'changeToken'  => '/^[0-9a-f]{40}$/'
+			'changeToken'  => '/^[0-9a-f]{40}$/',
 		];
 
-		$validateBlobSize = static function ( $s ) {
-			return strlen( $s ?? '' ) < self::BLOB_SIZE;
-		};
-
 		return [
-			// Proposer (application administrator) actions:
-			'propose' => [
-				'name' => '/^.{1,128}$/',
-				'version' => static function ( $s ) {
-					if ( strlen( $s ) > 32 ) {
-						return false;
-					}
-					$parser = new VersionParser();
-					try {
-						$parser->normalize( $s );
-						return true;
-					} catch ( UnexpectedValueException ) {
-						return false;
-					}
-				},
-				'oauthVersion' => static function ( $i ) {
-					return in_array( $i, [ Consumer::OAUTH_VERSION_1, Consumer::OAUTH_VERSION_2 ] );
-				},
-				'callbackUrl' => static function ( $s, $vals ) {
-					$isOAuth1 = (int)$vals['oauthVersion'] === Consumer::OAUTH_VERSION_1;
-					$isOAuth2 = !$isOAuth1;
-					$clientIsConfidential = $isOAuth1 || $vals['oauth2IsConfidential'];
-
-					if ( strlen( $s ?? '' ) > 2000 ) {
-						return false;
-					} elseif ( $vals['ownerOnly'] ) {
-						return true;
-					}
-
-					$urlUtils = MediaWikiServices::getInstance()->getUrlUtils();
-					$urlParts = $urlUtils->parse( $s );
-					if ( !$urlParts ) {
-						return false;
-					}
-					$isCustomProtocol = !in_array( $urlParts['scheme'], [ '', 'http', 'https' ], true );
-
-					if ( $isCustomProtocol ) {
-						if ( $clientIsConfidential ) {
-							// Custom protocols are handled by an application installed on the device;
-							// so it cannot possibly be confidential.
-							return StatusValue::newFatal(
-								new ApiMessage( 'mwoauth-error-callback-url-custom-protocol-nonconfidential',
-									'invalid_callback_url' )
-							);
-						}
-					} elseif ( $isOAuth2 && !self::isSecureContext( $urlParts ) ) {
-						// The OAuth 2 spec requires an encrypted transport.
-						return StatusValue::newFatal(
-							new ApiMessage( 'mwoauth-error-callback-url-must-be-https', 'invalid_callback_url' )
-						);
-					} elseif ( $clientIsConfidential && WikiMap::getWikiFromUrl( $s ) ) {
-						// Reduce noise from clueless people using Wikipedia's URL as callback
-						// (except for public clients; it can be valid e.g. for gadgets).
-						return StatusValue::newGood()->warning(
-							new ApiMessage( 'mwoauth-error-callback-server-url', 'invalid_callback_url' )
-						);
-					} elseif ( ( $isOAuth2 || !$vals['callbackIsPrefix'] )
-						&& in_array( $urlParts['path'] ?? '', [ '', '/' ], true )
-						&& !( $urlParts['query'] ?? false )
-						&& !( $urlParts['fragment'] ?? false )
-					) {
-						// Warn people using a bare domain name with no path or query part as
-						// the exact callback URL. It is valid, but it's rare that they actually mean it.
-						$message = $isOAuth1
-							? 'mwoauth-error-callback-bare-domain-oauth1'
-							: 'mwoauth-error-callback-bare-domain-oauth2';
-						return StatusValue::newGood()->warning(
-							new ApiMessage( $message, 'invalid_callback_url' )
-						);
-					}
-					return true;
-				},
-				'description' => $validateBlobSize,
-				'email' => static function ( $s ) {
-					return Sanitizer::validateEmail( $s );
-				},
-				'wiki' => static function ( $s ) {
-					global $wgConf;
-					return ( $s === '*'
-						|| in_array( $s, $wgConf->getLocalDatabases() )
-						|| in_array( $s, Utils::getAllWikiNames() )
-					);
-				},
-				'oauth2GrantTypes' => static function ( $a, $vals ) {
-					if ( $vals['oauthVersion'] == Consumer::OAUTH_VERSION_1 ) {
-						return true;
-					}
-
-					// OAuth 2 apps must have at least one grant type
-					return count( $a ) > 0 && strlen( FormatJson::encode( $a ) ) <= self::BLOB_SIZE;
-				},
+			// Proposer (application owner) actions:
+			'propose' => $validatorCallbacks + [
 				'granttype' => '/^(authonly|authonlyprivate|normal)$/',
-				'grants' => static function ( $s ) {
-					if ( strlen( $s ) > self::BLOB_SIZE ) {
-						return false;
-					}
-					$grants = FormatJson::decode( $s, true );
-					return is_array( $grants ) && Utils::grantsAreValid( $grants );
-				},
-				'restrictions' => $validateBlobSize,
-				'rsaKey' => $validateRsaKey,
-				'agreement' => static function ( $s ) {
-					return ( $s == true );
-				},
+				'agreement' => $validateDeveloperAgreement,
 			],
 			'update' => array_merge( $base, [
-				'restrictions' => $validateBlobSize,
+				'restrictions' => $validateRestrictions,
 				'rsaKey' => $validateRsaKey,
 				'resetSecret' => static function ( $s ) {
 					return is_bool( $s );
 				},
 			] ),
-			// Approver (project administrator) actions:
+			// Approver (OAuth admin) actions:
 			'approve'     => $base,
 			'reject'      => array_merge( $base, $suppress ),
 			'disable'     => array_merge( $base, $suppress ),
-			'reenable'    => $base
+			'reenable'    => $base,
 		];
 	}
 
@@ -227,7 +123,7 @@ class ConsumerSubmitControl extends SubmitControl {
 		global $wgBlockDisablesLogin;
 		$user = $this->getUser();
 		$readOnlyMode = MediaWikiServices::getInstance()->getReadOnlyMode();
-		if ( !$user->getId() ) {
+		if ( !$user->isRegistered() ) {
 			return $this->failure( 'not_logged_in', 'badaccess-group0' );
 		} elseif ( $user->isLocked() || ( $wgBlockDisablesLogin && $user->getBlock() ) ) {
 			return $this->failure( 'user_blocked', 'badaccess-group0' );
@@ -242,15 +138,17 @@ class ConsumerSubmitControl extends SubmitControl {
 
 	/** @inheritDoc */
 	protected function processAction( $action ): Status {
+		$consumerRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )->getConsumerRepository();
 		$context = $this->getContext();
-		// proposer or admin
-		$user = $this->getUser();
 		$dbw = $this->dbw;
 
-		$centralUserId = Utils::getCentralIdFromLocalUser( $user );
-		if ( !$centralUserId ) {
+		// proposer or admin
+		$user = $this->getUser();
+		$userEntity = UserEntity::newFromMWUser( $user );
+		if ( !$userEntity ) {
 			return $this->failure( 'permission_denied', 'badaccess-group0' );
 		}
+		$centralUserId = $userEntity->getCentralId();
 
 		$permissionManager = MediaWikiServices::getInstance()->getPermissionManager();
 
@@ -260,13 +158,10 @@ class ConsumerSubmitControl extends SubmitControl {
 					return $this->failure( 'permission_denied', 'badaccess-group0' );
 				} elseif ( !$user->isEmailConfirmed() ) {
 					return $this->failure( 'email_not_confirmed', 'mwoauth-consumer-email-unconfirmed' );
-				} elseif ( $user->getEmail() !== $this->vals['email'] ) {
-					// @TODO: allow any email and don't set emailAuthenticated below
-					return $this->failure( 'email_mismatched', 'mwoauth-consumer-email-mismatched' );
 				}
 
-				if ( Consumer::newFromNameVersionUser(
-					$dbw, $this->vals['name'], $this->vals['version'], $centralUserId
+				if ( $consumerRepository->getByNameVersionUser(
+					$this->vals['name'], $this->vals['version'], $userEntity, IDBAccessObject::READ_LATEST
 				) ) {
 					return $this->failure( 'consumer_exists', 'mwoauth-consumer-alreadyexists' );
 				}
@@ -290,11 +185,21 @@ class ConsumerSubmitControl extends SubmitControl {
 						'mwoauth-consumer-alreadyexistsversion', $curVer );
 				}
 
-				// Handle owner-only mode
-				if ( $this->vals['ownerOnly'] ) {
+				$now = wfTimestampNow();
+				$isClientCredentialsOwnerAuth = (int)$this->vals['oauthVersion'] === Consumer::OAUTH_VERSION_2
+					&& count( $this->vals['oauth2GrantTypes'] ) === 1
+					&& in_array( ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS, $this->vals['oauth2GrantTypes'], true )
+					&& $this->clientCredentialsOwnerAuthCutoverApplies( $now );
+
+				// Handle owner-only mode and OAuth 2 client credentials owner-auth mode.
+				if ( $this->vals['ownerOnly'] || $isClientCredentialsOwnerAuth ) {
 					$this->vals['callbackUrl'] = SpecialPage::getTitleFor( 'OAuth', 'verified' )
 						->getLocalURL();
 					$this->vals['callbackIsPrefix'] = '';
+					if ( $isClientCredentialsOwnerAuth ) {
+						$this->vals['callbackUrl'] = '';
+						$this->vals['oauth2IsConfidential'] = true;
+					}
 					$stage = Consumer::STAGE_APPROVED;
 				} else {
 					$stage = Consumer::STAGE_PROPOSED;
@@ -320,7 +225,6 @@ class ConsumerSubmitControl extends SubmitControl {
 						break;
 				}
 
-				$now = wfTimestampNow();
 				$cmr = Consumer::newFromArray(
 					[
 						'id'                 => null,
@@ -346,23 +250,25 @@ class ConsumerSubmitControl extends SubmitControl {
 				if ( $cmr->getOwnerOnly() ) {
 					// FIXME the stage is set a few dozen lines earlier - should simplify this
 					$logAction = 'create-owner-only';
+				} elseif ( $isClientCredentialsOwnerAuth ) {
+					$logAction = 'propose-autoapproved';
 				} elseif ( $autoApproved ) {
 					$cmr->setField( 'stage', Consumer::STAGE_APPROVED );
 					$logAction = 'propose-autoapproved';
 				}
 
-				$cmr->save( $dbw );
+				$consumerRepository->save( $cmr );
 				$this->makeLogEntry( Utils::getCentralWikiDB(), $cmr, $logAction, $user, $this->vals['description'] );
-				if ( !$cmr->getOwnerOnly() && !$autoApproved ) {
+				if ( !$cmr->getOwnerOnly() && !$isClientCredentialsOwnerAuth && !$autoApproved ) {
 					// Notify admins if the consumer needs to be approved.
 					if ( $cmr->getStage() === Consumer::STAGE_PROPOSED ) {
 						$this->notify( $cmr, $user, $action, '' );
 					}
 				}
 
-				// If it's owner-only, automatically accept it for the user too.
+				// If it's owner-only or client-credentials owner-auth, automatically accept it for the user too.
 				$accessToken = null;
-				if ( $cmr->getOwnerOnly() ) {
+				if ( $cmr->getOwnerOnly() || $isClientCredentialsOwnerAuth ) {
 					$accessToken = MWOAuthDataStore::newToken();
 					$cmra = ConsumerAcceptance::newFromArray( [
 						'id'           => null,
@@ -375,8 +281,10 @@ class ConsumerSubmitControl extends SubmitControl {
 						'accepted'     => $now,
 						'oauth_version' => $cmr->getOAuthVersion()
 					] );
-					$cmra->save( $dbw );
-					if ( $cmr instanceof ClientEntity ) {
+					OAuthServices::wrap( MediaWikiServices::getInstance() )
+						->getConsumerAcceptanceRepository()
+						->save( $cmra );
+					if ( $cmr->getOwnerOnly() && $cmr instanceof ClientEntity ) {
 						// OAuth2 client
 						try {
 							$accessToken = $cmr->getOwnerOnlyAccessToken( $cmra );
@@ -387,6 +295,8 @@ class ConsumerSubmitControl extends SubmitControl {
 								$ex->getMessage()
 							);
 						}
+					} elseif ( $isClientCredentialsOwnerAuth ) {
+						$accessToken = null;
 					}
 				}
 
@@ -396,10 +306,10 @@ class ConsumerSubmitControl extends SubmitControl {
 					return $this->failure( 'permission_denied', 'badaccess-group0' );
 				}
 
-				$cmr = Consumer::newFromKey( $dbw, $this->vals['consumerKey'] );
+				$cmr = $consumerRepository->getByKey( $this->vals['consumerKey'], IDBAccessObject::READ_LATEST );
 				if ( !$cmr ) {
 					return $this->failure( 'invalid_consumer_key', 'mwoauth-invalid-consumer-key' );
-				} elseif ( $cmr->getUserId() !== $centralUserId ) {
+				} elseif ( !$cmr->isOwnedBy( $userEntity ) ) {
 					return $this->failure( 'permission_denied', 'badaccess-group0' );
 				} elseif (
 					$cmr->getStage() !== Consumer::STAGE_APPROVED
@@ -422,14 +332,14 @@ class ConsumerSubmitControl extends SubmitControl {
 				] );
 
 				// Log if something actually changed
-				if ( $cmr->save( $dbw ) ) {
+				if ( $consumerRepository->save( $cmr ) ) {
 					$this->makeLogEntry( Utils::getCentralWikiDB(), $cmr, $action, $user, $this->vals['reason'] );
 					$this->notify( $cmr, $user, $action, $this->vals['reason'] );
 				}
 
 				$accessToken = null;
 				if ( $cmr->getOwnerOnly() && $this->vals['resetSecret'] ) {
-					$cmra = $cmr->getCurrentAuthorization( $user, WikiMap::getCurrentWikiId() );
+					$cmra = $cmr->getCurrentAuthorization( $userEntity, WikiMap::getCurrentWikiId() );
 					$accessToken = MWOAuthDataStore::newToken();
 					$fields = [
 						'wiki'         => $cmr->getWiki(),
@@ -449,7 +359,9 @@ class ConsumerSubmitControl extends SubmitControl {
 							'accepted'     => wfTimestampNow(),
 						] );
 					}
-					$cmra->save( $dbw );
+					OAuthServices::wrap( MediaWikiServices::getInstance() )
+						->getConsumerAcceptanceRepository()
+						->save( $cmra );
 					if ( $cmr instanceof ClientEntity ) {
 						$accessToken = $cmr->getOwnerOnlyAccessToken( $cmra, true );
 					}
@@ -461,7 +373,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					return $this->failure( 'permission_denied', 'badaccess-group0' );
 				}
 
-				$cmr = Consumer::newFromKey( $dbw, $this->vals['consumerKey'] );
+				$cmr = $consumerRepository->getByKey( $this->vals['consumerKey'], IDBAccessObject::READ_LATEST );
 				if ( !$cmr ) {
 					return $this->failure( 'invalid_consumer_key', 'mwoauth-invalid-consumer-key' );
 				} elseif ( !in_array( $cmr->getStage(), [
@@ -482,7 +394,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					'deleted'        => 0 ] );
 
 				// Log if something actually changed
-				if ( $cmr->save( $dbw ) ) {
+				if ( $consumerRepository->save( $cmr ) ) {
 					$this->makeLogEntry( Utils::getCentralWikiDB(), $cmr, $action, $user, $this->vals['reason'] );
 					$this->notify( $cmr, $user, $action, $this->vals['reason'] );
 				}
@@ -493,7 +405,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					return $this->failure( 'permission_denied', 'badaccess-group0' );
 				}
 
-				$cmr = Consumer::newFromKey( $dbw, $this->vals['consumerKey'] );
+				$cmr = $consumerRepository->getByKey( $this->vals['consumerKey'], IDBAccessObject::READ_LATEST );
 				if ( !$cmr ) {
 					return $this->failure( 'invalid_consumer_key', 'mwoauth-invalid-consumer-key' );
 				} elseif ( $cmr->getStage() !== Consumer::STAGE_PROPOSED ) {
@@ -512,7 +424,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					'deleted'        => $this->vals['suppress'] ] );
 
 				// Log if something actually changed
-				if ( $cmr->save( $dbw ) ) {
+				if ( $consumerRepository->save( $cmr ) ) {
 					$this->makeLogEntry( Utils::getCentralWikiDB(), $cmr, $action, $user, $this->vals['reason'] );
 					$this->notify( $cmr, $user, $action, $this->vals['reason'] );
 				}
@@ -525,7 +437,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					return $this->failure( 'permission_denied', 'badaccess-group0' );
 				}
 
-				$cmr = Consumer::newFromKey( $dbw, $this->vals['consumerKey'] );
+				$cmr = $consumerRepository->getByKey( $this->vals['consumerKey'], IDBAccessObject::READ_LATEST );
 				if ( !$cmr ) {
 					return $this->failure( 'invalid_consumer_key', 'mwoauth-invalid-consumer-key' );
 				} elseif ( $cmr->getStage() !== Consumer::STAGE_APPROVED
@@ -544,7 +456,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					'deleted'        => $this->vals['suppress'] ] );
 
 				// Log if something actually changed
-				if ( $cmr->save( $dbw ) ) {
+				if ( $consumerRepository->save( $cmr ) ) {
 					$this->makeLogEntry( Utils::getCentralWikiDB(), $cmr, $action, $user, $this->vals['reason'] );
 					$this->notify( $cmr, $user, $action, $this->vals['reason'] );
 				}
@@ -555,7 +467,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					return $this->failure( 'permission_denied', 'badaccess-group0' );
 				}
 
-				$cmr = Consumer::newFromKey( $dbw, $this->vals['consumerKey'] );
+				$cmr = $consumerRepository->getByKey( $this->vals['consumerKey'], IDBAccessObject::READ_LATEST );
 				if ( !$cmr ) {
 					return $this->failure( 'invalid_consumer_key', 'mwoauth-invalid-consumer-key' );
 				} elseif ( $cmr->getStage() !== Consumer::STAGE_DISABLED ) {
@@ -572,7 +484,7 @@ class ConsumerSubmitControl extends SubmitControl {
 					'deleted'        => 0 ] );
 
 				// Log if something actually changed
-				if ( $cmr->save( $dbw ) ) {
+				if ( $consumerRepository->save( $cmr ) ) {
 					$this->makeLogEntry( Utils::getCentralWikiDB(), $cmr, $action, $user, $this->vals['reason'] );
 					$this->notify( $cmr, $user, $action, $this->vals['reason'] );
 				}
@@ -581,13 +493,30 @@ class ConsumerSubmitControl extends SubmitControl {
 		}
 	}
 
+	private function clientCredentialsOwnerAuthCutoverApplies( string $timestamp ): bool {
+		$cutover = OAuthServices::wrap( MediaWikiServices::getInstance() )
+			->getConfig()
+			->get( OAuthConfigNames::OAuth2ClientCredentialsOwnerAuthCutover );
+		if ( !$cutover ) {
+			return false;
+		}
+
+		$cutoverTimestamp = ConvertibleTimestamp::convert( TS_MW, $cutover );
+		if ( $cutoverTimestamp === false ) {
+			return false;
+		}
+
+		return $timestamp >= $cutoverTimestamp;
+	}
+
 	/**
 	 * @param IDatabase $db
 	 * @param int $userId
 	 * @return Title
 	 */
 	protected function getLogTitle( IDatabase $db, $userId ) {
-		$name = Utils::getCentralUserNameFromId( $userId );
+		$name = Utils::getCentralIdLookup()->nameFromCentralId( $userId );
+		// @phan-suppress-next-line PhanTypeMismatchArgumentNullable
 		return Title::makeTitleSafe( NS_USER, $name );
 	}
 
@@ -603,8 +532,7 @@ class ConsumerSubmitControl extends SubmitControl {
 	) {
 		$logEntry = new ManualLogEntry( 'mwoauthconsumer', $action );
 		$logEntry->setPerformer( $performer );
-		$target = $this->getLogTitle( $dbw, $cmr->getUserId() );
-		$logEntry->setTarget( $target );
+		$logEntry->setTarget( $this->getLogTitle( $dbw, $cmr->getUserId() ) );
 		$logEntry->setComment( $comment );
 		$logEntry->setParameters( [ '4:consumer' => $cmr->getConsumerKey() ] );
 		$logEntry->setRelations( [
@@ -613,75 +541,40 @@ class ConsumerSubmitControl extends SubmitControl {
 		$logEntry->insert( $dbw );
 
 		LoggerFactory::getInstance( 'OAuth' )->info(
-			'{user} performed action {action} on consumer {consumer}', [
+			'{user} performed action {action} on consumer {consumer_key}', [
 				'action' => $action,
 				'user' => $performer->getName(),
-				'consumer' => $cmr->getConsumerKey(),
-				'target' => $target->getText(),
 				'comment' => $comment,
 				'clientip' => $this->getContext()->getRequest()->getIP(),
-			]
+			] + $cmr->getLogContext(),
 		);
 	}
 
 	/**
 	 * @param Consumer $cmr Consumer which was the subject of the action
-	 * @param User $user User who performed the action
+	 * @param UserIdentity $user User who performed the action
 	 * @param string $actionType
 	 * @param string $comment
 	 */
 	protected function notify( $cmr, $user, $actionType, $comment ) {
 		if ( !in_array( $actionType, self::$actions, true ) ) {
 			throw new LogicException( "Invalid action type: $actionType" );
-		} elseif ( !ExtensionRegistry::getInstance()->isLoaded( 'Echo' ) ) {
-			return;
 		} elseif ( !Utils::isCentralWiki() ) {
 			# sanity; should never get here on a replica wiki
 			return;
 		}
 
-		Event::create( [
-			'type' => 'oauth-app-' . $actionType,
-			'agent' => $user,
-			'extra' => [
+		MediaWikiServices::getInstance()->getNotificationService()->notify(
+			new AgentNotification( 'oauth-app-' . $actionType, $user, [
 				'action' => $actionType,
 				'app-key' => $cmr->getConsumerKey(),
 				'owner-id' => $cmr->getUserId(),
 				'comment' => $comment,
-			],
-		] );
-	}
-
-	/**
-	 * Decide whether the given (parsed) URL corresponds to a secure context.
-	 * (This is only an approximation of the algorithm browsers use,
-	 * since some considerations such as frames don't apply here.)
-	 *
-	 * @see https://developer.mozilla.org/en-US/docs/Web/Security/Secure_Contexts
-	 *
-	 * @param array $urlParts As returned by {@link UrlUtils::parse()}.
-	 * @return bool
-	 */
-	protected static function isSecureContext( array $urlParts ): bool {
-		if ( $urlParts['scheme'] === 'https' ) {
-			return true;
-		}
-
-		$host = $urlParts['host'];
-		if ( $host === 'localhost'
-			|| $host === '127.0.0.1'
-			|| $host === '[::1]'
-			|| str_ends_with( $host, '.localhost' )
-			// The wmftest.{com,net,org} domains hosted by the Wikimedia
-			// Foundation include a '*.local IN A 127.0.0.1' that is used in
-			// some local development environments.
-			|| str_ends_with( $host, '.local.wmftest.com' )
-			|| str_ends_with( $host, '.local.wmftest.net' )
-			|| str_ends_with( $host, '.local.wmftest.org' )
-		) {
-			return true;
-		}
-
-		return false;
+			] ),
+			// The actual recipients (admins or the app owner, depending on action) are
+			// resolved by Echo via the notification type's own user-locators config
+			// (Utils::locateUsersToNotify()).
+			new RecipientSet( [] )
+		);
 	}
 }

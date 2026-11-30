@@ -1,11 +1,11 @@
 {
 	"include": [
 		"modules/index.d.ts",
-		"modules/ext.growthExperiments.StructuredTask.PreEdit/dev/**/*.ts"
+		"modules/vue-dev/**/*.ts"
 	],
 	"compilerOptions": {
-		"moduleResolution": "node",
-		"lib": [ "ES2015", "DOM" ],
+		"moduleResolution": "bundler",
+		"lib": [ "ES2019", "DOM" ],
 		"module": "ESNext",
 		"strict": true,
 		"allowJs": true,

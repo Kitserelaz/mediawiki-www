@@ -2,23 +2,29 @@
 
 namespace MediaWiki\Extension\OAuth\Backend;
 
+use MediaWiki\Api\ApiMessage;
+use MediaWiki\Config\Config;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Deferred\AutoCommitUpdate;
 use MediaWiki\Deferred\DeferredUpdates;
-use MediaWiki\Exception\MWException;
 use MediaWiki\Extension\Notifications\Model\Event;
 use MediaWiki\Extension\OAuth\Control\ConsumerSubmitControl;
-use MediaWiki\Extension\OAuth\Control\SubmitControl;
 use MediaWiki\Extension\OAuth\Lib\OAuthSignatureMethodHmacSha1;
+use MediaWiki\Extension\OAuth\Lib\OAuthSignatureMethodPlaintext;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
-use MediaWiki\Permissions\Authority;
 use MediaWiki\Request\WebRequest;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
 use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\CentralId\LocalIdLookup;
 use MediaWiki\User\User;
+use MediaWiki\Utils\UrlUtils;
 use MediaWiki\WikiMap\WikiMap;
+use StatusValue;
+use Wikimedia\Message\ListParam;
+use Wikimedia\Message\ListType;
 use Wikimedia\ObjectCache\BagOStuff;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\ILBFactory;
@@ -57,9 +63,8 @@ class Utils {
 	 * @return false|IDatabase
 	 */
 	public static function getCentralWikiDB() {
-		$lbFactory = MediaWikiServices::getInstance()->getDBLoadBalancerFactory();
-
-		return $lbFactory->getMainLB( self::getCentralWiki() )->getConnection( DB_PRIMARY );
+		$connectionProvider = MediaWikiServices::getInstance()->getConnectionProvider();
+		return $connectionProvider->getPrimaryDatabase( self::getCentralWiki() );
 	}
 
 	/**
@@ -124,21 +129,26 @@ class Utils {
 
 	/**
 	 * @param IDatabase $db
-	 * @return int[]
+	 * @param bool $includeOwnerOnly Whether to count owner-only consumers
+	 * @return int[] Number of consumers, keyed by Consumer::STAGE_* constant
 	 */
-	public static function getConsumerStateCounts( IDatabase $db ) {
-		$res = $db->newSelectQueryBuilder()
+	public static function getConsumerStateCounts( IDatabase $db, bool $includeOwnerOnly = true ) {
+		$queryBuilder = $db->newSelectQueryBuilder()
 			->select( [ 'oarc_stage', 'count' => 'COUNT(*)' ] )
 			->from( 'oauth_registered_consumer' )
 			->groupBy( 'oarc_stage' )
-			->caller( __METHOD__ )
-			->fetchResultSet();
+			->caller( __METHOD__ );
+		if ( !$includeOwnerOnly ) {
+			$queryBuilder->where( [ 'oarc_owner_only' => 0 ] );
+		}
+		$res = $queryBuilder->fetchResultSet();
 		$table = [
 			Consumer::STAGE_APPROVED => 0,
 			Consumer::STAGE_DISABLED => 0,
 			Consumer::STAGE_EXPIRED  => 0,
 			Consumer::STAGE_PROPOSED => 0,
 			Consumer::STAGE_REJECTED => 0,
+			Consumer::STAGE_CONFIGURATION_BASED => 0,
 		];
 		foreach ( $res as $row ) {
 			$table[(int)$row->oarc_stage] = (int)$row->count;
@@ -271,52 +281,22 @@ class Utils {
 	 * @return MWOAuthServer with default configurations
 	 */
 	public static function newMWOAuthServer() {
+		global $wgOAuthAllowInsecurePlaintextSignature;
+
 		$store = static::newMWOAuthDataStore();
 		$server = new MWOAuthServer( $store );
 		$server->add_signature_method( new OAuthSignatureMethodHmacSha1() );
 		$server->add_signature_method( new MWOAuthSignatureMethodRsaSha1( $store ) );
+		if ( $wgOAuthAllowInsecurePlaintextSignature ) {
+			$server->add_signature_method( new OAuthSignatureMethodPlaintext() );
+		}
 
 		return $server;
 	}
 
 	public static function newMWOAuthDataStore(): MWOAuthDataStore {
 		$lb = MediaWikiServices::getInstance()->getDBLoadBalancer();
-		$dbr = self::getOAuthDB( DB_REPLICA );
-		$dbw = $lb->getServerCount() > 1 ? self::getOAuthDB( DB_PRIMARY ) : null;
-		return new MWOAuthDataStore( $dbr, $dbw, self::getSessionCache(), self::getNonceCache() );
-	}
-
-	/**
-	 * Given a central wiki user ID, get a central username
-	 *
-	 * @param int $userId
-	 * @param bool|User|string $audience show hidden names based on this user, or false for public
-	 * @throws MWException
-	 * @return string|bool Username, false if not found, empty string if name is hidden
-	 */
-	public static function getCentralUserNameFromId( $userId, $audience = false ) {
-		return self::getCentralIdLookup()->nameFromCentralId(
-			$userId,
-			$audience === 'raw'
-				? CentralIdLookup::AUDIENCE_RAW
-				: ( $audience ?: CentralIdLookup::AUDIENCE_PUBLIC )
-		) ?? false;
-	}
-
-	/**
-	 * Given a central wiki user ID, get a local User object.
-	 * No audience checks are done for the lookup.
-	 *
-	 * @param int $userId
-	 * @return User|false False if not found
-	 */
-	public static function getLocalUserFromCentralId( $userId ) {
-		$lookup = self::getCentralIdLookup();
-		$user = $lookup->localUserFromCentralId( $userId, CentralIdLookup::AUDIENCE_RAW );
-		if ( $user === null || !$lookup->isAttached( $user ) ) {
-			return false;
-		}
-		return User::newFromIdentity( $user );
+		return new MWOAuthDataStore( $lb, self::getSessionCache(), self::getNonceCache() );
 	}
 
 	public static function getCentralIdLookup(): CentralIdLookup {
@@ -329,48 +309,6 @@ class Utils {
 
 	private static function usingCentralIds(): bool {
 		return !( self::getCentralIdLookup() instanceof LocalIdLookup );
-	}
-
-	/**
-	 * Given a local User object, get the user ID for that user on the central wiki.
-	 * No audience checks are done for the lookup.
-	 *
-	 * @param User $user
-	 * @return int|bool ID or false if not found
-	 */
-	public static function getCentralIdFromLocalUser( User $user ) {
-		// T227688 do not rely on array auto-creation for non-stdClass
-		if ( !isset( $user->oAuthUserData ) ) {
-			$user->oAuthUserData = [];
-		}
-
-		if ( isset( $user->oAuthUserData['centralId'] ) ) {
-			$id = $user->oAuthUserData['centralId'];
-		} else {
-			$lookup = self::getCentralIdLookup();
-			if ( !$lookup->isAttached( $user ) ) {
-				$id = false;
-			} else {
-				$id = $lookup->centralIdFromLocalUser( $user, CentralIdLookup::AUDIENCE_RAW );
-				if ( $id === 0 ) {
-					$id = false;
-				}
-			}
-			// Process cache the result to avoid queries
-			$user->oAuthUserData['centralId'] = $id;
-		}
-
-		return $id;
-	}
-
-	/**
-	 * Given a username, get the user ID for that user on the central wiki.
-	 * @param string $username
-	 * @param int|Authority $audience CentralIdLookup::AUDIENCE_* flag or user
-	 * @return int|bool ID or false if not found
-	 */
-	public static function getCentralIdFromUserName( $username, $audience = CentralIdLookup::AUDIENCE_PUBLIC ) {
-		return self::getCentralIdLookup()->centralIdFromName( $username, $audience ) ?: false;
 	}
 
 	/**
@@ -416,12 +354,17 @@ class Utils {
 	 * @param array $grants
 	 * @return bool
 	 */
-	public static function grantsAreValid( array $grants ) {
-		// Remove our special grants before calling the core method
-		$grants = array_diff( $grants, SubmitControl::AUTH_ONLY_GRANTS );
-		return MediaWikiServices::getInstance()
-			->getGrantsInfo()
-			->grantsAreValid( $grants );
+	public static function grantsAreValid( array $grants, ?StatusValue $status = null ) {
+		$grantsInfo = MediaWikiServices::getInstance()->getGrantsInfo();
+		$invalidGrants = array_diff( $grants, $grantsInfo->getValidGrants(), Consumer::AUTH_ONLY_GRANTS );
+		if ( $status && $invalidGrants ) {
+			$status->fatal( new ApiMessage(
+				[ 'mwoauth-invalid-grants', new ListParam( ListType::COMMA, $invalidGrants ), count( $invalidGrants ) ],
+				'invalid_grants',
+				[ 'invalid_grants' => $invalidGrants ]
+			) );
+		}
+		return $invalidGrants === [];
 	}
 
 	/**
@@ -432,7 +375,8 @@ class Utils {
 	 */
 	public static function locateUsersToNotify( Event $event ) {
 		$agent = $event->getAgent();
-		$owner = self::getLocalUserFromCentralId( $event->getExtraParam( 'owner-id' ) );
+		$owner = self::getCentralIdLookup()
+			->localUserFromCentralId( $event->getExtraParam( 'owner-id' ), CentralIdLookup::AUDIENCE_RAW );
 
 		$users = [];
 		switch ( $event->getType() ) {
@@ -452,8 +396,8 @@ class Utils {
 			case 'oauth-app-disable':
 			case 'oauth-app-reenable':
 				// notify owner if someone else changed the status of the app
-				if ( !$owner->equals( $agent ) ) {
-					$users[$owner->getId()] = $owner;
+				if ( $owner && !$owner->equals( $agent ) ) {
+					$users[$owner->getId()] = User::newFromIdentity( $owner );
 				}
 				break;
 		}
@@ -491,6 +435,17 @@ class Utils {
 	}
 
 	/**
+	 * Get an HTML link to mediawiki.org page about an error code, such as E001.
+	 */
+	public static function getErrorLink( string $code ): string {
+		return MediaWikiServices::getInstance()->getLinkRenderer()->makeExternalLink(
+			'https://www.mediawiki.org/wiki/Special:MyLanguage/Help:OAuth/Errors#' . $code,
+			$code,
+			SpecialPage::getTitleFor( 'Badtitle' )
+		);
+	}
+
+	/**
 	 * Return a list of all OAuth admins (or the first 5000 in the unlikely case that there is more
 	 * than that).
 	 * Should be called on the central OAuth wiki.
@@ -504,5 +459,23 @@ class Utils {
 		}
 
 		return iterator_to_array( User::findUsersByGroup( $wgOAuthGroupsToNotify ) );
+	}
+
+	/**
+	 * Get a UrlUtils instance suitable for validating OAuth app callback URLs.
+	 * Currently this allows using any protocols, not just those valid in wikitext links. (T412542)
+	 */
+	public static function getOAuthUrlUtils( ?Config $config = null ): UrlUtils {
+		$config ??= MediaWikiServices::getInstance()->getMainConfig();
+		// Yes, UrlUtils is @newable, so this is fine. (If you're here because you dislike that,
+		// consider migrating the validation code to use PHP 8.5 Uri\WhatWg\Url class.)
+		return new UrlUtils( [
+			UrlUtils::SERVER => $config->get( MainConfigNames::Server ),
+			UrlUtils::CANONICAL_SERVER => $config->get( MainConfigNames::CanonicalServer ),
+			UrlUtils::INTERNAL_SERVER => $config->get( MainConfigNames::InternalServer ),
+			UrlUtils::FALLBACK_PROTOCOL => WebRequest::detectProtocol(),
+			UrlUtils::HTTPS_PORT => $config->get( MainConfigNames::HttpsPort ),
+			UrlUtils::VALID_PROTOCOLS => UrlUtils::ALL_PROTOCOLS,
+		] );
 	}
 }

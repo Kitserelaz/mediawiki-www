@@ -18,7 +18,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "Người dùng không có cố vấn",
-	"growthexperiments-exception-no-mentored-text": "Người dùng không có cố vấn để đặt câu hỏi.",
+	"growthexperiments-exception-no-mentored-text": "{{GENDER:$1|Người dùng}} không có cố vấn để đặt câu hỏi.",
 	"growthexperiments-mentor-dashboard-title": "Bảng điều khiển cố vấn",
 	"growthexperiments-mentor-dashboard-pt-link": "Bảng điều khiển cố vấn",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Để bật trang chủ cố vấn, trước hết {{GENDER:|bạn}} cần phải [[$1|đăng ký làm cố vấn]].",
@@ -184,11 +184,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Lưu",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Hủy bỏ",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Cài đặt lời động viên cá nhân của bạn đã được lưu.",
-	"growthexperiments-mentor-list-missing-key": "Khóa <code>$1</code> bị thiếu",
-	"growthexperiments-mentor-list-datatype-mismatch": "<code>$1</code> dự kiến sẽ được <code>$2</code>, nhưng <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "<code>$1</code> nên là dấu thời gian chuyển đổi hợp lệ, ID người dùng: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "Định nghĩa cố vấn chứa một khóa <code>$1</code> không mong đợi",
-	"growthexperiments-mentor-list-invalid-weight": "<code>$1</code> nên là một trong: <code>$2</code>, nhưng hiện tại đang là <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "Thành viên $1 đã có mặt trong danh sách cố vấn trước đó",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "Thành viên $1 chưa có mặt trong danh sách cố vấn",
 	"growthexperiments-mentor-writer-error-anonymous-user": "Thành viên $1 không phải là một thành viên đã đăng ký",
@@ -254,5 +250,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Chỉ các thành viên có ít nhất $1 {{PLURAL:$1|edit|sửa đổi}} và đã mở tài khoản {{PLURAL:$2|day|ngày}} mới có thể đăng ký làm cố vấn.",
 	"tag-mentor_list_change": "Thay đổi về danh sách cố vấn",
 	"tag-mentor_list_change-description": "Đã áp dụng thẻ cho các sửa đổi được thực hiện cho danh sách cố vấn có cấu trúc thông qua GrowthExperiments",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Tính năng cố vấn hiện đang bị tắt. Bảo quản viên có thể bật tính năng cố vấn thông qua [[$1]]."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Tính năng cố vấn hiện đang bị tắt. Bảo quản viên có thể bật tính năng cố vấn thông qua [[$1]].",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Đánh dấu cố vấn $1 là vắng mặt vì không hoạt động trong $2 ngày",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Xóa cố vấn $1 vì không hoạt động trong $2 ngày"
 }

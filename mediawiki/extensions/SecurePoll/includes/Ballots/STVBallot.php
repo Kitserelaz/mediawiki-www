@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Ballots;
 
 use MediaWiki\Extension\SecurePoll\Entities\Question;
@@ -21,11 +23,7 @@ class STVBallot extends Ballot {
 	/** @var int */
 	private $numberOfSeats = 1;
 
-	/**
-	 * Get a list of names of tallying methods, which may be used to produce a
-	 * result from this ballot type.
-	 * @return array
-	 */
+	/** @inheritDoc */
 	public static function getTallyTypes(): array {
 		return [
 			'droop-quota'
@@ -81,7 +79,7 @@ class STVBallot extends Ballot {
 		$this->numberOfSeats = $question->getProperty( 'min-seats' );
 
 		$data = [
-			'questionId' => (int)$question->getId(),
+			'questionId' => $question->getId(),
 			'maxSeats' => $this->seatsLimit ? $this->numberOfSeats : count( $options ),
 			'selectedItems' => []
 		];

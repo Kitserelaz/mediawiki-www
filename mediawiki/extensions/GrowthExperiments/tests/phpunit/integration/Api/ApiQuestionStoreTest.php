@@ -73,12 +73,14 @@ class ApiQuestionStoreTest extends ApiTestCase {
 		$questionPoster = new HomepageMentorQuestionPoster(
 			$services->getWikiPageFactory(),
 			$services->getTitleFactory(),
+			$services->getRedirectLookup(),
 			new StaticMentorManager( [
 				$user->getName() => new Mentor( $mentor, '', '', IMentorWeights::WEIGHT_NORMAL ),
 			] ),
 			$geServices->getMentorStatusManager(),
 			$services->getPermissionManager(),
 			$services->getStatsFactory(),
+			$services->getUserFactory(),
 			ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'Flow' ),
 			$context,

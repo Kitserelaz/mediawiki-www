@@ -37,7 +37,7 @@ let routerInited = false;
  */
 function getMapData( element ) {
 	const $el = $( element );
-	const $caption = $el.parent().find( '.thumbcaption' );
+	const $caption = $el.parent().find( 'figcaption' );
 	let captionText = '';
 
 	if ( $caption[ 0 ] ) {
@@ -94,8 +94,6 @@ mw.hook( 'wikipage.content' ).add( ( $content ) => {
 		} );
 
 		const data = getMapData( container );
-
-		data.enableFullScreenButton = true;
 
 		maplinks[ index ] = kartolink.link( {
 			featureType: 'mapframe',

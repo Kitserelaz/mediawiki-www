@@ -15,10 +15,15 @@
 	],
 	"url": "https://www.mediawiki.org/wiki/Extension:GrowthExperiments",
 	"requires": {
-		"MediaWiki": ">= 1.46",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"CommunityConfiguration": "*",
 			"VisualEditor": "*"
+		}
+	},
+	"suggests": {
+		"extensions": {
+			"PersonalDashboard": "*"
 		}
 	},
 	"AutoloadNamespaces": {
@@ -28,7 +33,7 @@
 		"GrowthExperiments\\Maintenance\\RefreshLinkRecommendations": "maintenance/refreshLinkRecommendations.php",
 		"GrowthExperiments\\Maintenance\\RevalidateLinkRecommendations": "maintenance/revalidateLinkRecommendations.php",
 		"GrowthExperiments\\Maintenance\\PurgeExpiredMentorStatus": "maintenance/purgeExpiredMentorStatus.php",
-		"GrowthExperiments\\Tests\\InvokedBetween": "tests/phpunit/InvokedBetween.php",
+		"GrowthExperiments\\Maintenance\\UpdateIsActiveFlagForMentees": "maintenance/updateIsActiveFlagForMentees.php",
 		"GrowthExperiments\\Tests\\Unit\\SearchTaskSuggesterFactoryTestBase": "tests/phpunit/unit/SearchTaskSuggesterFactoryTestBase.php",
 		"GrowthExperiments\\Tests\\Integration\\MentorStoreTestCase": "tests/phpunit/integration/Mentorship/Store/MentorStoreTestCase.php",
 		"GrowthExperiments\\Tests\\Unit\\ChangeMentorForTests": "tests/phpunit/unit/Mentorship/ChangeMentorForTests.php",
@@ -66,7 +71,7 @@
 			"class": "GrowthExperiments\\NewcomerTasks\\TaskSuggester\\NewcomerTasksCacheRefreshJob",
 			"services": [
 				"UserIdentityLookup",
-				"GrowthExperimentsNewcomerTasksUserOptionsLookup",
+				"GrowthExperimentsTaskSetFiltersFactory",
 				"GrowthExperimentsTaskSuggesterFactory"
 			]
 		},
@@ -110,7 +115,6 @@
 		"notificationKeepGoingJob": {
 			"class": "GrowthExperiments\\LevelingUp\\NotificationKeepGoingJob",
 			"services": [
-				"MainConfig",
 				"StatsFactory",
 				"UserIdentityLookup",
 				"SpecialPageFactory",
@@ -120,7 +124,6 @@
 		"notificationGetStartedJob": {
 			"class": "GrowthExperiments\\LevelingUp\\NotificationGetStartedJob",
 			"services": [
-				"MainConfig",
 				"StatsFactory",
 				"UserIdentityLookup",
 				"SpecialPageFactory",
@@ -197,8 +200,6 @@
 			"services": [
 				"GrowthExperimentsNewcomerTasksConfigurationLoader",
 				"GrowthExperimentsAddImageSubmissionHandler",
-				"GrowthExperimentsTaskSuggesterFactory",
-				"GrowthExperimentsNewcomerTasksUserOptionsLookup",
 				"TitleFactory",
 				"GrowthExperimentsFeatureManager"
 			]
@@ -234,7 +235,9 @@
 				"GrowthExperimentsImageRecommendationFilter",
 				"GrowthExperimentsProtectionFilter",
 				"GrowthExperimentsTopicRegistry",
-				"GrowthExperimentsFeatureManager"
+				"GrowthExperimentsFeatureManager",
+				"GrowthExperimentsTaskSetFiltersFactory",
+				"GrowthExperimentsInterestValidator"
 			]
 		},
 		"growthstarredmentees": {
@@ -285,6 +288,22 @@
 		"includes/Rest/growthexperiments.v0.json"
 	],
 	"HookHandlers": {
+		"accountsetup": {
+			"class": "GrowthExperiments\\AccountSetup\\AccountSetupHooks",
+			"services": [
+				"SpecialPageFactory",
+				"GrowthExperimentsFeatureManager",
+				"TitleFactory",
+				"ExtensionRegistry",
+				"UserIdentityUtils",
+				"UserOptionsManager",
+				"RedirectLookup",
+				"GrowthExperimentsPostSignupOnboardingEligibility"
+			],
+			"optional_services": [
+				"TestKitchen.ExperimentManager"
+			]
+		},
 		"communityconfig": {
 			"class": "GrowthExperiments\\Config\\CommunityConfigurationHooks",
 			"services": [
@@ -309,7 +328,8 @@
 				"UserEditTracker",
 				"UserOptionsManager",
 				"GrowthExperimentsMentorManager",
-				"GrowthExperimentsMentorStatusManager"
+				"GrowthExperimentsMentorStatusManager",
+				"GrowthExperimentsHelpPanel"
 			]
 		},
 		"homepage": {
@@ -323,17 +343,16 @@
 				"TitleFactory",
 				"StatsFactory",
 				"JobQueueGroup",
+				"FormatterFactory",
 				"GrowthExperimentsNewcomerTasksConfigurationLoader",
 				"GrowthExperimentsCampaignConfig",
-				"GrowthExperimentsExperimentUserManager",
 				"GrowthExperimentsTaskTypeHandlerRegistry",
 				"GrowthExperimentsTaskSuggesterFactory",
-				"GrowthExperimentsNewcomerTasksUserOptionsLookup",
+				"GrowthExperimentsTaskSetFiltersFactory",
 				"SpecialPageFactory",
 				"GrowthExperimentsNewcomerTasksChangeTagsManager",
 				"GrowthExperimentsUserImpactLookup_Computed",
 				"GrowthExperimentsUserImpactStore",
-				"GrowthExperimentsInteractionLogger",
 				"GrowthExperimentsTaskTypeManager",
 				"GrowthExperimentsLevelingUpManager",
 				"GrowthExperimentsFeatureManager"
@@ -366,7 +385,8 @@
 				"GenderCache",
 				"GrowthExperimentsMentorManager",
 				"GrowthExperimentsMentorProvider",
-				"GrowthExperimentsMentorStore"
+				"GrowthExperimentsMentorStore",
+				"UserRegistrationLookup"
 			]
 		},
 		"mentordashboard": {
@@ -395,13 +415,7 @@
 		},
 		"personalizedpraise": {
 			"class": "GrowthExperiments\\MentorDashboard\\PersonalizedPraise\\PersonalizedPraiseHooks",
-			"services": [
-				"GrowthExperimentsConfig",
-				"GrowthExperimentsMentorManager",
-				"GrowthExperimentsUserImpactLookup",
-				"GrowthExperimentsPraiseworthyConditionsLookup",
-				"GrowthExperimentsPraiseworthyMenteeSuggester"
-			]
+			"services": []
 		},
 		"schema": {
 			"class": "GrowthExperiments\\SchemaHooks"
@@ -409,7 +423,9 @@
 		"tour": {
 			"class": "GrowthExperiments\\TourHooks",
 			"services": [
-				"UserOptionsLookup"
+				"UserOptionsLookup",
+				"GrowthExperimentsFeatureManager",
+				"JobQueueGroup"
 			]
 		},
 		"variant": {
@@ -417,10 +433,10 @@
 			"services": [
 				"UserOptionsManager",
 				"GrowthExperimentsCampaignConfig",
+				"MainConfig",
 				"SpecialPageFactory",
-				"GrowthExperimentsExperimentUserManager",
 				"GrowthExperimentsCampaignLoader",
-				"GrowthExperimentsFeatureManager"
+				"StatsFactory"
 			]
 		},
 		"visualeditor": {
@@ -430,35 +446,29 @@
 				"GrowthExperimentsNewcomerTasksConfigurationLoader",
 				"GrowthExperimentsTaskTypeHandlerRegistry",
 				"StatsFactory",
-				"UserIdentityUtils"
+				"UserIdentityUtils",
+				"FormatterFactory"
 			]
 		},
 		"welcomeSurvey": {
 			"class": "GrowthExperiments\\WelcomeSurveyHooks",
 			"services": [
 				"MainConfig",
-				"TitleFactory",
 				"SpecialPageFactory",
 				"GrowthExperimentsWelcomeSurveyFactory",
 				"GrowthExperimentsCampaignConfig",
-				"GrowthExperimentsCampaignLoader"
-			]
-		},
-		"confirmEmail": {
-			"class": "GrowthExperiments\\ConfirmEmailHooks",
-			"services": [
-				"TitleFactory",
+				"GrowthExperimentsCampaignLoader",
 				"GrowthExperimentsFeatureManager",
-				"MainConfig",
-				"GrowthExperimentsExperimentUserManager",
-				"StatsFactory"
+				"GrowthExperimentsPostSignupOnboardingEligibility"
+			],
+			"optional_services": [
+				"TestKitchen.ExperimentManager"
 			]
 		}
 	},
 	"Hooks": {
 		"APIGetAllowedParams": "visualeditor",
 		"AuthChangeFormFields": [
-			"confirmEmail",
 			"variant",
 			"mentor"
 		],
@@ -479,6 +489,7 @@
 			"mentor"
 		],
 		"CentralAuthPostLoginRedirect": [
+			"accountsetup",
 			"welcomeSurvey"
 		],
 		"ChangesListSpecialPageStructuredFilters": "mentorfilters",
@@ -498,6 +509,7 @@
 			"mentor"
 		],
 		"GetPreferences": [
+			"accountsetup",
 			"helppanel",
 			"homepage",
 			"mentordashboard",
@@ -513,9 +525,8 @@
 			"mentor"
 		],
 		"LoadExtensionSchemaUpdates": "schema",
-		"CreateAccountShouldShowUsernamePolicyPopover": "confirmEmail",
 		"LocalUserCreated": [
-			"confirmEmail",
+			"accountsetup",
 			"helppanel",
 			"homepage",
 			"mentor",
@@ -529,6 +540,7 @@
 		"MessageCacheFetchOverrides": "earlylifecycle",
 		"ParserFirstCallInit": "parserfunctions",
 		"PostLoginRedirect": [
+			"accountsetup",
 			"variant",
 			"welcomeSurvey"
 		],
@@ -543,12 +555,15 @@
 			"mentoruseroptions",
 			"variant"
 		],
-		"ResourceLoaderGetConfigVars": "variant",
 		"ResourceLoaderRegisterModules": "tour",
 		"SpecialContributionsBeforeMainOutput": "homepage",
 		"SidebarBeforeOutput": "homepage",
-		"SiteNoticeAfter": "homepage",
+		"SiteNoticeAfter": [
+			"homepage",
+			"tour"
+		],
 		"SkinAddFooterLinks": "variant",
+		"SkinAfterBottomScripts": "accountsetup",
 		"SkinMinervaOptionsInit": [
 			"GrowthExperiments\\HomepageHooks::onSkinMinervaOptionsInit"
 		],
@@ -556,14 +571,12 @@
 			"homepage",
 			"mentordashboarddiscovery"
 		],
-		"SpecialCreateAccountBenefits": "variant",
 		"SpecialPage_initList": [
 			"config",
 			"homepage",
 			"welcomeSurvey"
 		],
 		"SpecialPageBeforeExecute": [
-			"variant",
 			"welcomeSurvey"
 		],
 		"UserGetDefaultOptions": [
@@ -633,7 +646,9 @@
 			]
 		},
 		{
-			"events": [ "PageLatestRevisionChanged" ],
+			"events": [
+				"PageLatestRevisionChanged"
+			],
 			"class": "GrowthExperiments\\NewcomerTasks\\MediaWikiEventIngress\\NewcomerMilestoneIngress",
 			"services": [
 				"UserEditTracker",
@@ -642,15 +657,6 @@
 				"GrowthExperimentsUserImpactLookup_Computed",
 				"MainConfig"
 			]
-		},
-		{
-			"events": [
-				"PageLatestRevisionChanged"
-			],
-			"class": "GrowthExperiments\\NewcomerTasks\\MediaWikiEventIngress\\ReviseToneExperimentEditIngress",
-			"services": [
-				"GrowthExperimentsReviseToneExperimentInteractionLogger"
-			]
 		}
 	],
 	"ResourceFileModulePaths": {
@@ -658,14 +664,6 @@
 		"remoteExtPath": "GrowthExperiments/modules"
 	},
 	"attributes": {
-		"EventLogging": {
-			"Schemas": {
-				"HelpPanel": "/analytics/legacy/helppanel/1.4.1",
-				"HomepageModule": "/analytics/legacy/homepagemodule/1.6.7",
-				"NewcomerTask": "/analytics/legacy/newcomertask/1.2.0",
-				"HomepageVisit": "/analytics/legacy/homepagevisit/1.6.2"
-			}
-		},
 		"CirrusSearch": {
 			"RescoreProfiles": {
 				"growth_underlinked": {
@@ -699,10 +697,7 @@
 			"ProviderClasses": {
 				"GrowthSuggestedEdits": {
 					"class": "GrowthExperiments\\Config\\Providers\\SuggestedEditsConfigProvider",
-					"services": [
-						"MainConfig",
-						"GrowthExperimentsFeatureManager"
-					]
+					"services": []
 				},
 				"GrowthMentorList": {
 					"class": "GrowthExperiments\\Config\\Providers\\MentorListConfigProvider"
@@ -810,15 +805,317 @@
 					}
 				}
 			}
+		},
+		"EventLogging": {
+			"Schemas": {
+				"HelpPanel": "/analytics/legacy/helppanel/1.4.1",
+				"HomepageModule": "/analytics/legacy/homepagemodule/1.6.7",
+				"NewcomerTask": "/analytics/legacy/newcomertask/1.2.0",
+				"HomepageVisit": "/analytics/legacy/homepagevisit/1.6.2"
+			}
+		},
+		"PersonalDashboard": {
+			"Modules": {
+				"ext.growthExperiments.mentorship": {
+					"class": "GrowthExperiments\\PersonalDashboard\\Mentorship",
+					"services": [
+						"GrowthExperimentsMentorManager",
+						"UserEditTracker",
+						"UserFactory",
+						"GenderCache"
+					]
+				},
+				"ext.growthExperiments.impact": {
+					"class": "GrowthExperiments\\PersonalDashboard\\Impact",
+					"services": [
+						"GrowthExperimentsUserDatabaseHelper",
+						"UserOptionsLookup"
+					]
+				},
+				"ext.growthExperiments.PersonalDashboard.SuggestedEdits": {
+					"class": "GrowthExperiments\\PersonalDashboard\\SuggestedEdits",
+					"services": [
+						"GrowthExperimentsFeatureManager",
+						"GrowthExperimentsNewcomerTasksUserOptionsLookup",
+						"UserOptionsLookup"
+					]
+				}
+			},
+			"ModuleGroups": {
+				"home": {
+					"description": "Newcomer Homepage modules reimagined for the Personal Dashboard",
+					"version": 0,
+					"groups": [
+						{
+							"name": "main",
+							"enabled": true,
+							"subgroups": [
+								{
+									"name": "primary",
+									"enabled": true,
+									"modules": [
+										{
+											"name": "ext.growthExperiments.PersonalDashboard.SuggestedEdits",
+											"enabled": true,
+											"style": "thin"
+										},
+										{
+											"name": "ext.growthExperiments.mentorship",
+											"enabled": true
+										}
+									]
+								}
+							]
+						},
+						{
+							"name": "sidebar",
+							"enabled": true,
+							"subgroups": [
+								{
+									"name": "primary",
+									"enabled": true,
+									"modules": [
+										{
+											"name": "ext.growthExperiments.impact",
+											"enabled": true
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			}
 		}
 	},
 	"ResourceModules": {
-		"ext.growthExperiments.NotificationsTracking": {
-			"localBasePath": "modules/ext.growthExperiments.NotificationsTracking",
-			"remoteExtPath": "GrowthExperiments/modules/ext.growthExperiments.NotificationsTracking",
+		"ext.growthExperiments.AccountSetup": {
+			"localBasePath": "modules/ext.growthExperiments.AccountSetup",
+			"remoteExtPath": "GrowthExperiments/modules/ext.growthExperiments.AccountSetup",
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxButton",
+				"CdxCard",
+				"CdxDialog",
+				"CdxField",
+				"CdxIcon",
+				"CdxMultiselectLookup",
+				"CdxProgressBar",
+				"useModelWrapper"
+			],
+			"packageFiles": [
+				"init.js",
+				"AccountSetup.vue",
+				"AccountSetupStore.js",
+				{
+					"name": "InterestSelector.vue",
+					"file": "../vue-components/InterestSelector.vue"
+				},
+				"../utils/sendOnboardingReadyEvent.js",
+				{
+					"name": "codex-icons.json",
+					"callback": "MediaWiki\\ResourceLoader\\CodexModule::getIcons",
+					"callbackParam": [
+						"cdxIconPrevious",
+						"cdxIconClose"
+					]
+				}
+			],
+			"dependencies": [
+				"mediawiki.api",
+				"mediawiki.user",
+				"mediawiki.util",
+				"vue",
+				"pinia"
+			],
+			"messages": [
+				"growthexperiments-account-setup-a11y-title",
+				"growthexperiments-account-setup-skip-a11y-label",
+				"growthexperiments-account-setup-back-a11y-label",
+				"growthexperiments-account-setup-step-counter",
+				"growthexperiments-account-setup-step-1-title",
+				"growthexperiments-account-setup-step-1-progress-button",
+				"growthexperiments-account-setup-step-2-title",
+				"growthexperiments-account-setup-step-2-skip-button",
+				"growthexperiments-account-setup-step-3-title",
+				"growthexperiments-account-setup-step-3-finish-button",
+				"growthexperiments-account-setup-motivation-option-reading-title",
+				"growthexperiments-account-setup-motivation-option-reading-description",
+				"growthexperiments-account-setup-motivation-option-editing-title",
+				"growthexperiments-account-setup-motivation-option-editing-description",
+				"growthexperiments-account-setup-motivation-option-both-title",
+				"growthexperiments-account-setup-motivation-option-both-description",
+				"growthexperiments-interest-selector-no-results-found",
+				"growthexperiments-interest-selector-no-related-articles-found",
+				"growthexperiments-interest-selector-a11y-label",
+				"growthexperiments-interest-selector-placeholder",
+				"growthexperiments-interest-selector-related-articles-heading",
+				"growthexperiments-interest-selector-random-articles-heading",
+				"growthexperiments-interest-selector-success"
+			]
+		},
+		"ext.growthExperiments.AccountSetup.styles": {
+			"styles": [
+				"ext.growthExperiments.AccountSetup/AccountSetupStyles.less"
+			]
+		},
+		"ext.growthExperiments.PersonalDashboard.SuggestedEdits": {
+			"localBasePath": "modules/ext.growthExperiments.PersonalDashboard.SuggestedEdits",
+			"remoteExtPath": "GrowthExperiments/modules/ext.growthExperiments.PersonalDashboard.SuggestedEdits",
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxCard",
+				"CdxCheckbox",
+				"CdxDialog",
+				"CdxField",
+				"CdxIcon",
+				"CdxMessage",
+				"CdxMultiselectLookup",
+				"CdxProgressBar",
+				"useModelWrapper"
+			],
 			"packageFiles": [
 				"index.js",
-				"EchoNotificationsTracker.js"
+				"App.vue",
+				"TaskCard.vue",
+				"TaskTypesDialog.vue",
+				"useSuggestedEditsFeed.js",
+				{
+					"name": "InterestSelectorDialog.vue",
+					"file": "../ext.growthExperiments.Homepage.SuggestedEdits/InterestSelectorDialog.vue"
+				},
+				{
+					"name": "InterestSelector.vue",
+					"file": "../vue-components/InterestSelector.vue"
+				},
+				"../ext.growthExperiments.DataStore/InterestFilters.js",
+				"../ext.growthExperiments.Homepage.SuggestedEdits/NewcomerTaskLogger.js",
+				{
+					"name": "icons.json",
+					"callback": "MediaWiki\\ResourceLoader\\CodexModule::getIcons",
+					"callbackParam": [
+						"cdxIconChartBar",
+						"cdxIconConfigure",
+						"cdxIconLightbulb"
+					]
+				}
+			],
+			"dependencies": [
+				"vue",
+				"mediawiki.api",
+				"mediawiki.jqueryMsg",
+				"mediawiki.language",
+				"mediawiki.util",
+				"mediawiki.user",
+				"ext.growthExperiments.DataStore"
+			],
+			"messages": [
+				"growthexperiments-homepage-startediting-dialog-difficulty-level-easy-label",
+				"growthexperiments-homepage-startediting-dialog-difficulty-level-hard-label",
+				"growthexperiments-homepage-startediting-dialog-difficulty-level-medium-label",
+				"growthexperiments-homepage-suggestededits-about-body",
+				"growthexperiments-homepage-suggestededits-difficulty-filter-error",
+				"growthexperiments-homepage-suggestededits-difficulty-filters-cancel",
+				"growthexperiments-homepage-suggestededits-difficulty-filters-close",
+				"growthexperiments-homepage-suggestededits-difficulty-filters-subtitle-count",
+				"growthexperiments-homepage-suggestededits-difficulty-filters-title",
+				"growthexperiments-homepage-suggestededits-interest-filters-cancel",
+				"growthexperiments-homepage-suggestededits-interest-filters-close",
+				"growthexperiments-homepage-suggestededits-interest-filters-title",
+				"growthexperiments-homepage-suggestededits-interest-selector-article-count",
+				"growthexperiments-homepage-suggestededits-menu-about",
+				"growthexperiments-homepage-suggestededits-menu-button-label",
+				"growthexperiments-homepage-suggestededits-menu-interests",
+				"growthexperiments-homepage-suggestededits-menu-interests-selected",
+				"growthexperiments-homepage-suggestededits-menu-tasktypes",
+				"growthexperiments-homepage-suggestededits-menu-tasktypes-selected",
+				"growthexperiments-homepage-suggestededits-mobilesummary-footer-button",
+				"growthexperiments-homepage-suggestededits-no-results",
+				"growthexperiments-homepage-suggestededits-progress-bar-aria-label",
+				"growthexperiments-homepage-suggestededits-tasktype-machine-description",
+				"growthexperiments-homepage-suggestededits-tasktype-name-copyedit",
+				"growthexperiments-homepage-suggestededits-tasktype-name-expand",
+				"growthexperiments-homepage-suggestededits-tasktype-name-image-recommendation",
+				"growthexperiments-homepage-suggestededits-tasktype-name-link-recommendation",
+				"growthexperiments-homepage-suggestededits-tasktype-name-links",
+				"growthexperiments-homepage-suggestededits-tasktype-name-references",
+				"growthexperiments-homepage-suggestededits-tasktype-name-revise-tone",
+				"growthexperiments-homepage-suggestededits-tasktype-name-section-image-recommendation",
+				"growthexperiments-homepage-suggestededits-tasktype-name-update",
+				"growthexperiments-interest-selector-a11y-label",
+				"growthexperiments-interest-selector-no-related-articles-found",
+				"growthexperiments-interest-selector-no-results-found",
+				"growthexperiments-interest-selector-placeholder",
+				"growthexperiments-interest-selector-random-articles-heading",
+				"growthexperiments-interest-selector-related-articles-heading",
+				"growthexperiments-interest-selector-success"
+			]
+		},
+		"ext.growthExperiments.PersonalDashboard.Impact.styles": {
+			"styles": [
+				"vue-components/Skeleton.less",
+				"ext.growthExperiments.Homepage.Impact/styles/Impact.less",
+				"ext.growthExperiments.Homepage.Impact/components/Impact.less",
+				"ext.growthExperiments.Homepage.Impact/components/LayoutWrapper.less",
+				"vue-components/CScoreCard.less",
+				"vue-components/CScoreCards.less"
+			]
+		},
+		"ext.growthExperiments.PersonalDashboard.Mentorship.styles": {
+			"localBasePath": "modules/ext.growthExperiments.PersonalDashboard.Mentorship.styles",
+			"remoteExtPath": "GrowthExperiments/modules/ext.growthExperiments.PersonalDashboard.Mentorship.styles",
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexStyleOnly": true,
+			"codexComponents": [
+				"CdxButton"
+			],
+			"styles": [
+				"index.less"
+			]
+		},
+		"ext.growthExperiments.PersonalDashboard.Mentorship": {
+			"localBasePath": "modules/ext.growthExperiments.PersonalDashboard.Mentorship",
+			"remoteExtPath": "GrowthExperiments/modules/ext.growthExperiments.PersonalDashboard.Mentorship",
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxButton",
+				"CdxDialog",
+				"CdxField",
+				"CdxTextArea"
+			],
+			"packageFiles": [
+				"init.js",
+				"QuestionDialog.vue",
+				"MentorshipStatusDialog.vue",
+				"AboutMentorshipDialog.vue",
+				"state.js"
+			],
+			"dependencies": [
+				"vue",
+				"mediawiki.api"
+			],
+			"messages": [
+				"growthexperiments-help-panel-question-placeholder",
+				"growthexperiments-help-panel-submit-question-button-text",
+				"growthexperiments-homepage-mentorship-question-error",
+				"growthexperiments-homepage-mentorship-confirm-dialog-cancel",
+				"growthexperiments-homepage-mentorship-confirm-dialog-continue",
+				"growthexperiments-homepage-mentorship-confirm-dialog-header",
+				"growthexperiments-homepage-mentorship-confirm-dialog-text",
+				"growthexperiments-homepage-mentorship-optout-cancel",
+				"growthexperiments-homepage-mentorship-optout-confirmation-done",
+				"growthexperiments-homepage-mentorship-optout-header",
+				"growthexperiments-homepage-mentorship-optout-optout",
+				"growthexperiments-homepage-mentorship-optout-text",
+				"growthexperiments-homepage-mentorship-ellipsis-menu-about",
+				"growthexperiments-homepage-mentorship-ellipsis-menu-optout",
+				"growthexperiments-homepage-mentorship-about-header",
+				"growthexperiments-homepage-mentorship-about-subheader-mentor",
+				"growthexperiments-homepage-mentorship-about-mentor-par1",
+				"growthexperiments-homepage-mentorship-about-mentor-par2",
+				"growthexperiments-homepage-mentorship-about-subheader-optout",
+				"growthexperiments-homepage-mentorship-about-optout-par1",
+				"growthexperiments-homepage-mentorship-about-done"
 			]
 		},
 		"ext.growthExperiments.mobileMenu.icons": {
@@ -901,7 +1198,6 @@
 			"packageFiles": [
 				"ext.growthExperiments.Homepage.mobile/index.js",
 				"ext.growthExperiments.Homepage.mobile/MobileOverlay.js",
-				"ext.growthExperiments.Homepage.Logger/index.js",
 				"ext.growthExperiments.Homepage.SuggestedEdits/NewcomerTaskLogger.js",
 				"ext.growthExperiments.Homepage.mobile/TaskPreviewWidget.js",
 				"ext.growthExperiments.Homepage.mobile/MobileNoTasksWidget.js",
@@ -933,6 +1229,7 @@
 				"growthexperiments-homepage-welcome-notice-button-text-variant-d",
 				"growthexperiments-homepage-suggestededits-tasktype-machine-description",
 				"growthexperiments-homepage-suggestededits-mobilesummary-footer-button",
+				"growthexperiments-homepage-suggestededits-mobilesummary-select-interests-button",
 				"growthexperiments-homepage-suggestededits-mobilesummary-notasks-title",
 				"growthexperiments-homepage-suggestededits-mobilesummary-notasks-subtitle",
 				"growthexperiments-homepage-suggestededits-mobilesummary-footer"
@@ -950,11 +1247,7 @@
 			"packageFiles": [
 				"homepage.init.js",
 				"ext.growthExperiments.Homepage.ConfirmEmailNotice/index.js",
-				"ext.growthExperiments.Homepage.WelcomeSurveyReminder/index.js",
-				"ext.growthExperiments.Homepage.Logger/index.js",
-				"ext.growthExperiments.Homepage.Logger/useInstrument.js",
-				"ext.growthExperiments.Homepage.Logging/index.js",
-				"utils/Utils.js"
+				"ext.growthExperiments.Homepage.WelcomeSurveyReminder/index.js"
 			],
 			"messages": [
 				"confirmemail_loggedin",
@@ -995,12 +1288,10 @@
 				"ext.growthExperiments.Homepage.Impact/components/StreakGraph.vue",
 				"ext.growthExperiments.Homepage.Impact/components/ArticlesList.vue",
 				"ext.growthExperiments.Homepage.Impact/components/ArticlesListItem.vue",
-				"ext.growthExperiments.Homepage.Logger/index.js",
 				"lib/d3/d3.min.js",
 				"utils/Utils.js",
 				"utils/filters.js",
 				"vue-components/directives/click-outside.directive.js",
-				"vue-components/plugins/logger.js",
 				"vue-components/CSparkline.vue",
 				"vue-components/CText.vue",
 				"vue-components/CList.vue",
@@ -1069,6 +1360,7 @@
 				"growthexperiments-info-tooltip-close-label"
 			],
 			"dependencies": [
+				"mediawiki.api",
 				"mediawiki.user",
 				"moment",
 				"vue",
@@ -1081,7 +1373,6 @@
 				"ext.growthExperiments.Homepage.Mentorship/QuestionPoster.js",
 				"ext.growthExperiments.Homepage.Mentorship/RecentQuestions.js",
 				"ext.growthExperiments.Homepage.Mentorship/OptIn.js",
-				"ext.growthExperiments.Homepage.Logger/index.js",
 				"utils/Utils.js",
 				"ext.growthExperiments.Homepage.Mentorship/EllipsisMenu.js",
 				"ext.growthExperiments.Homepage.Mentorship/MentorshipOptoutDialog.js",
@@ -1096,6 +1387,7 @@
 				"mediawiki.api",
 				"mediawiki.jqueryMsg",
 				"mediawiki.router",
+				"mediawiki.util",
 				"oojs-ui-widgets"
 			],
 			"messages": [
@@ -1129,9 +1421,19 @@
 		"ext.growthExperiments.Homepage.SuggestedEdits": {
 			"localBasePath": "modules/ext.growthExperiments.Homepage.SuggestedEdits",
 			"remoteExtPath": "GrowthExperiments/modules/ext.growthExperiments.Homepage.SuggestedEdits",
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxCard",
+				"CdxDialog",
+				"CdxField",
+				"CdxMultiselectLookup",
+				"CdxProgressBar",
+				"useModelWrapper"
+			],
 			"packageFiles": [
 				"index.js",
 				"../ext.growthExperiments.DataStore/TopicFilters.js",
+				"../ext.growthExperiments.DataStore/InterestFilters.js",
 				"SuggestedEditsModule.js",
 				"EditCardWidget.js",
 				"EndOfQueueWidget.js",
@@ -1145,6 +1447,7 @@
 				"FiltersDialog.js",
 				"DifficultyFiltersDialog.js",
 				"TopicFiltersDialog.js",
+				"InterestSelectorDialog.vue",
 				"MatchModeSelectWidget.js",
 				"ArticleCountWidget.js",
 				"NewcomerTaskLogger.js",
@@ -1156,13 +1459,15 @@
 				"SuggestionGroupWidget.js",
 				"../ext.growthExperiments.StructuredTask/addimage/ImageSuggestionInteractionLogger.js",
 				"../ext.growthExperiments.StructuredTask/addlink/LinkSuggestionInteractionLogger.js",
-				"../ext.growthExperiments.StructuredTask/revisetone/useExperiment.js",
 				"../ext.growthExperiments.StructuredTask/StructuredTaskLogger.js",
-				"../ext.growthExperiments.Homepage.Logger/index.js",
 				"../utils/Utils.js",
 				"../utils/IconUtils.js",
 				"../ui-components/SuggestedEditsPeek.js",
-				"../ui-components/SwipePane.js"
+				"../ui-components/SwipePane.js",
+				{
+					"name": "InterestSelector.vue",
+					"file": "../vue-components/InterestSelector.vue"
+				}
 			],
 			"styles": [
 				"ArticleCountWidget.less",
@@ -1174,6 +1479,7 @@
 				"TopicSelectionWidget.less"
 			],
 			"dependencies": [
+				"vue",
 				"mediawiki.api",
 				"mediawiki.jqueryMsg",
 				"mediawiki.language",
@@ -1229,6 +1535,7 @@
 				"growthexperiments-homepage-suggestededits-topics-match-mode-any",
 				"growthexperiments-homepage-suggestededits-difficulty-filter-error",
 				"growthexperiments-homepage-suggestededits-difficulty-filters-article-count",
+				"growthexperiments-homepage-suggestededits-interest-selector-article-count",
 				"growthexperiments-homepage-suggestededits-tasktype-machine-description",
 				"growthexperiments-homepage-suggestededits-topics-more",
 				"growthexperiments-homepage-suggestededits-topics-selectall",
@@ -1289,15 +1596,79 @@
 				"growthexperiments-homepage-suggestededits-tasktype-time-expand",
 				"growthexperiments-homepage-suggestededits-topic-filter-select-interests",
 				"growthexperiments-homepage-suggestededits-topics-button-topic-count",
+				"growthexperiments-homepage-suggestededits-interest-filter-select-interests",
+				"growthexperiments-homepage-suggestededits-interests-button-interest-count",
 				"growthexperiments-homepage-suggestededits-topic-filters-title",
+				"growthexperiments-homepage-suggestededits-interest-filters-title",
 				"growthexperiments-homepage-suggestededits-topic-filters-close",
+				"growthexperiments-homepage-suggestededits-interest-filters-close",
+				"growthexperiments-homepage-suggestededits-interest-filters-cancel",
 				"growthexperiments-homepage-topic-filters-dialog-intro-topic-selector-header",
 				"growthexperiments-addimage-daily-task-limit-exceeded",
 				"growthexperiments-addimage-daily-task-limit-exceeded-dialog-button",
 				"growthexperiments-addsectionimage-daily-task-limit-exceeded",
 				"growthexperiments-addsectionimage-daily-task-limit-exceeded-dialog-button",
 				"growthexperiments-addlink-daily-task-limit-exceeded",
-				"growthexperiments-addlink-daily-task-limit-exceeded-dialog-button"
+				"growthexperiments-addlink-daily-task-limit-exceeded-dialog-button",
+				"growthexperiments-interest-selector-no-results-found",
+				"growthexperiments-interest-selector-no-related-articles-found",
+				"growthexperiments-interest-selector-a11y-label",
+				"growthexperiments-interest-selector-placeholder",
+				"growthexperiments-interest-selector-related-articles-heading",
+				"growthexperiments-interest-selector-random-articles-heading",
+				"growthexperiments-interest-selector-success"
+			]
+		},
+		"ext.growthExperiments.Homepage.ReadingRecommendations": {
+			"localBasePath": "modules/ext.growthExperiments.Homepage.ReadingRecommendations",
+			"remoteExtPath": "GrowthExperiments/modules/ext.growthExperiments.Homepage.ReadingRecommendations",
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxCard",
+				"CdxDialog",
+				"CdxField",
+				"CdxMultiselectLookup",
+				"CdxProgressBar",
+				"useModelWrapper"
+			],
+			"packageFiles": [
+				"init.js",
+				"InterestSelectorDialog.vue",
+				{
+					"name": "InterestSelector.vue",
+					"file": "../vue-components/InterestSelector.vue"
+				}
+			],
+			"dependencies": [
+				"mediawiki.api",
+				"mediawiki.user",
+				"mediawiki.util",
+				"vue",
+				"pinia"
+			],
+			"messages": [
+				"growthexperiments-interest-selector-no-results-found",
+				"growthexperiments-interest-selector-no-related-articles-found",
+				"growthexperiments-interest-selector-a11y-label",
+				"growthexperiments-interest-selector-placeholder",
+				"growthexperiments-interest-selector-related-articles-heading",
+				"growthexperiments-interest-selector-random-articles-heading",
+				"growthexperiments-interest-selector-success",
+				"growthexperiments-interest-selector-dialog-title",
+				"growthexperiments-interest-selector-dialog-save-button-label",
+				"growthexperiments-interest-selector-dialog-cancel-button-label"
+			]
+		},
+		"ext.growthExperiments.Homepage.ReadingRecommendations.styles": {
+			"class": "MediaWiki\\ResourceLoader\\CodexModule",
+			"codexComponents": [
+				"CdxButton",
+				"CdxCard",
+				"CdxThumbnail"
+			],
+			"codexStyleOnly": true,
+			"styles": [
+				"ext.growthExperiments.Homepage.ReadingRecommendations.styles/ReadingRecommendations.less"
 			]
 		},
 		"ext.growthExperiments.Homepage.styles": {
@@ -1384,7 +1755,6 @@
 				"ext.growthExperiments.StructuredTask/addsectionimage/RecommendedSectionImageRejectionDialog.js",
 				"ext.growthExperiments.StructuredTask/revisetone/ReviseToneInitializer.js",
 				"ext.growthExperiments.StructuredTask/revisetone/GrowthSuggestionToneCheck.js",
-				"ext.growthExperiments.StructuredTask/revisetone/useExperiment.js",
 				"utils/SimpleLevenshtein.js",
 				"utils/Utils.js",
 				"ui-components/HelpPanelButton.js",
@@ -1598,7 +1968,6 @@
 				"ext.growthExperiments.StructuredTask.PreEdit/index.js",
 				"ext.growthExperiments.StructuredTask.PreEdit/StructuredTaskOnboardingDialog.js",
 				"ext.growthExperiments.StructuredTask.PreEdit/StructuredTaskOnboardingContent.js",
-				"ext.growthExperiments.StructuredTask.PreEdit/common/MultiPane.vue",
 				"ext.growthExperiments.StructuredTask.PreEdit/common/OnboardingDialog.vue",
 				"ext.growthExperiments.StructuredTask.PreEdit/common/OnboardingStepper.vue",
 				"ext.growthExperiments.StructuredTask.PreEdit/addlink/AddLinkOnboardingContent.js",
@@ -1610,13 +1979,11 @@
 				"ext.growthExperiments.StructuredTask.PreEdit/revisetone/QuizGame.vue",
 				"ext.growthExperiments.StructuredTask.PreEdit/revisetone/ReviseToneOnboarding.vue",
 				"ext.growthExperiments.StructuredTask.PreEdit/revisetone/quizData.json",
-				"ext.growthExperiments.StructuredTask/revisetone/useExperiment.js",
-				"ext.growthExperiments.StructuredTask/revisetone/ReviseToneInteractionLogger.js",
 				"ext.growthExperiments.StructuredTask.PreEdit/App.vue",
 				"ext.growthExperiments.StructuredTask/StructuredTaskLogger.js",
 				"ext.growthExperiments.StructuredTask/addlink/LinkSuggestionInteractionLogger.js",
 				"ext.growthExperiments.StructuredTask/addimage/ImageSuggestionInteractionLogger.js",
-				"ext.growthExperiments.StructuredTask/revisetone/useExperiment.js",
+				"vue-components/MultiPane.vue",
 				"ui-components/MultiPaneDialog.js",
 				"ui-components/SwipePane.js",
 				"utils/Utils.js",
@@ -1999,16 +2366,14 @@
 				"growthexperiments-homepage-suggestededits-tasktype-name-revise-tone"
 			]
 		},
-		"ext.growthExperiments.Account": {
+		"ext.growthExperiments.WelcomeSurvey": {
 			"packageFiles": [
-				"ext.growthExperiments.Account/index.js",
-				"ext.growthExperiments.Account/ConfirmEmail.js",
-				"ext.growthExperiments.Account/ULSTagMultiselectWidget.js",
-				"ext.growthExperiments.Account/WelcomeSurvey.js",
-				"ext.growthExperiments.Account/WE18ExperimentV1.js"
+				"ext.growthExperiments.WelcomeSurvey/index.js",
+				"ext.growthExperiments.WelcomeSurvey/ULSTagMultiselectWidget.js",
+				"ext.growthExperiments.WelcomeSurvey/WelcomeSurvey.js",
+				"utils/sendOnboardingReadyEvent.js"
 			],
 			"messages": [
-				"growthexperiments-confirmemail-emailwarning",
 				"welcomesurvey-question-languages-placeholder",
 				"welcomesurvey-question-languages-maximum"
 			],
@@ -2019,9 +2384,7 @@
 		},
 		"ext.growthExperiments.Account.styles": {
 			"styles": [
-				"ext.growthExperiments.Account.styles/DonorSignupCampaign.less",
 				"ext.growthExperiments.Account.styles/SpecialContributions.less",
-				"ext.growthExperiments.Account.styles/WE18ExperimentV1.less",
 				"ext.growthExperiments.Account.styles/WelcomeSurvey.less"
 			]
 		},
@@ -2423,6 +2786,7 @@
 				"ext.growthExperiments.DataStore/TaskTypesAbFilter.js",
 				"ext.growthExperiments.DataStore/Topics.js",
 				"ext.growthExperiments.DataStore/TopicFilters.js",
+				"ext.growthExperiments.DataStore/InterestFilters.js",
 				"ext.growthExperiments.DataStore/constants.js",
 				"utils/Utils.js",
 				{
@@ -2496,10 +2860,6 @@
 			"tests/qunit/utils/Utils.test.js",
 			"modules/ext.growthExperiments.Homepage.SuggestedEdits/NewcomerTaskLogger.js",
 			"tests/qunit/ext.growthExperiments.Homepage.SuggestedEdits/NewcomerTaskLogger.test.js",
-			"modules/ext.growthExperiments.Homepage.Logger/index.js",
-			"modules/ext.growthExperiments.Homepage.Logger/useInstrument.js",
-			"tests/qunit/ext.growthExperiments.Homepage.Logger/index.test.js",
-			"tests/qunit/ext.growthExperiments.Homepage.Logger/useInstrument.test.js",
 			"modules/utils/HelpPanelLogger.js",
 			"tests/qunit/ext.growthExperiments.Help/HelpPanelLogger.test.js",
 			"modules/ext.growthExperiments.Help/HelpPanelProcessDialog.js",
@@ -2541,6 +2901,7 @@
 			"tests/qunit/ext.growthExperiments.Homepage.mobile/SuggestedEditsMobileSummary.test.js",
 			"modules/ext.growthExperiments.DataStore/constants.js",
 			"modules/ext.growthExperiments.DataStore/TopicFilters.js",
+			"modules/ext.growthExperiments.DataStore/InterestFilters.js",
 			"modules/ext.growthExperiments.DataStore/GrowthTasksApi.js",
 			"tests/qunit/ext.growthExperiments.DataStore/GrowthTasksApi.test.js",
 			"modules/ext.growthExperiments.DataStore/Topics.js",
@@ -2613,10 +2974,6 @@
 			"description": "The task type count threshold to use when determining whether to prompt a user to try a new task type. If the user has completed more than this number of a particular task type, it will not be suggested as a next task type to try. If a user completes edits for a task type in a multiple of of this number (e.g. 3, 6, or 12 with the default value), then the user is prompted to try a new task type.",
 			"value": 3
 		},
-		"GELevelingUpNotificationsTrackingEnabled": {
-			"description": "Feature flag to enable click-through rate tracking for leveling up notifications.",
-			"value": false
-		},
 		"GERefreshUserImpactDataMaintenanceScriptEnabled": {
 			"description": "Feature flag to determine if the refreshUserImpactData.php maintenance script may run.",
 			"value": true
@@ -2651,6 +3008,10 @@
 				"revise-tone": "visualeditor"
 			}
 		},
+		"GEHomeEnabled": {
+			"description": "Feature flag that controls if the Home experience shipped in November 2026 is enabled",
+			"value": false
+		},
 		"WelcomeSurveyEnabled": {
 			"description": "Global ON/OFF switch for the Welcome survey feature.",
 			"value": true
@@ -2667,10 +3028,6 @@
 			"description": "Number of days a reminder on Special:Homepage should be shown for if the user has not filled out the welcome survey yet. Set to 0 to disable the reminder.",
 			"value": 30
 		},
-		"GEHomepageDefaultVariant": {
-			"description": "Experiment variant to use for users on sites where TestKitchen is not available (non-WMF). Valid values: virtually anything, there's no validation, in practice this should be a string representing a valid variant name for the current experiment.",
-			"value": "control"
-		},
 		"GEMentorshipNewAccountEnablePercentage": {
 			"description": "Percentage of new homepage-enabled users who will receive the mentorship module.",
 			"value": 100
@@ -2678,6 +3035,10 @@
 		"GEMentorshipReassignMenteesBatchSize": {
 			"description": "Batch size for reassignMenteesJob",
 			"value": 5000
+		},
+		"GEMentorshipCleanupEnabled": {
+			"description": "Feature flag controlling whether the mentor list cleanup (cleanMentorList.php) is enabled.",
+			"value": true
 		},
 		"GEPersonalizedPraiseBackendEnabled": {
 			"description": "Feature flag controlling whether personalized praise's backend is enabled",
@@ -2704,6 +3065,18 @@
 				"personalized-praise": true
 			}
 		},
+		"GEReadingRecommendationsFixtureFile": {
+			"description": "Path of a JSON file whose rows the reading recommendations module shows instead of computed recommendations, so the UI can be developed without CirrusSearch. Only honored when GEDeveloperSetup is also enabled. See docs/ReadingRecommendations.md.",
+			"value": null
+		},
+		"GEHomepageReadingRecommendationsFeaturedCategory": {
+			"description": "Full title of the category the reading recommendations general pool draws from, e.g. 'Category:Featured articles'. When empty, the pool is empty.",
+			"value": ""
+		},
+		"GEReadingRecommendationsCacheEnabled": {
+			"description": "Reuse the daily reading recommendations caches. Set to false to recompute on every request; that is only honored when GEDeveloperSetup is also enabled, so a production wiki cannot turn the caches off. Every page view then runs the searches again.",
+			"value": true
+		},
 		"GEHomepageSuggestedEditsEnabled": {
 			"description": "Global ON/OFF switch for the suggested edits feature on the homepage.",
 			"value": true
@@ -2729,8 +3102,7 @@
 						"GrowthExperimentsNewcomerTasksConfigurationValidator",
 						"TitleParser",
 						"GrowthExperimentsLinkRecommendationProvider",
-						"GrowthExperimentsAddLinkSubmissionHandler",
-						"GrowthExperimentsConfig"
+						"GrowthExperimentsAddLinkSubmissionHandler"
 					]
 				},
 				"image-recommendation": {
@@ -2759,9 +3131,6 @@
 						"GrowthExperimentsReviseToneRecommendationProvider",
 						"MainConfig"
 					]
-				},
-				"null": {
-					"class": "GrowthExperiments\\NewcomerTasks\\TaskType\\NullTaskTypeHandler"
 				}
 			}
 		},
@@ -2795,10 +3164,6 @@
 		"GELinkRecommendationsFrontendEnabled": {
 			"description": "Global ON/OFF switch for the link recommendations feature. Depending on the state, either the 'links' or the 'link-recommendation' task type is hidden. Can be overridden by SuggestedEdits::LINK_RECOMMENDATIONS_ENABLED_PREF.",
 			"value": true
-		},
-		"GELinkRecommendationsRefreshByIteratingThroughAllTitles": {
-			"description": "Whether to refresh link recommendations by iterating through all titles. Temporary config while rolling out this new system, see T386250",
-			"value": false
 		},
 		"GETopicsMatchModeEnabled": {
 			"description": "Global ON/OFF switch for the topics match mode UI feature.",
@@ -2864,7 +3229,7 @@
 			]
 		},
 		"GECampaigns": {
-			"description": "A map of campaign ID to campaign configuration. Campaign configuration currently includes these fields:\n* pattern: a regexp matched against the \"campaign\" request parameter during signup to determine whether the user should be included in some campaign\n* signupPageTemplate: a template name to use for the \"benefits\" block of Special:CreateAccount\n* signupPageTemplateParameters: a map of parameters to pass to the template\n* topics: an array of topic IDs (which are defined in GECampaignTopics) to include on the top of the topic selector as custom topics\n\nExamples can be found at https://www.mediawiki.org/wiki/Extension:GrowthExperiments/Technical_documentation/Special:EditGrowthConfig.",
+			"description": "A map of campaign ID to campaign configuration. Campaign configuration currently includes these fields:\n* pattern: a regexp matched against the \"campaign\" request parameter during signup to determine whether the user should be included in some campaign\n* topics: an array of topic IDs (which are defined in GECampaignTopics) to include on the top of the topic selector as custom topics\n\nExamples can be found at https://www.mediawiki.org/wiki/Extension:GrowthExperiments/Technical_documentation/Special:EditGrowthConfig.",
 			"value": {}
 		},
 		"GECampaignTopics": {
@@ -2891,10 +3256,6 @@
 			"description": "Are Community Updates enabled?",
 			"value": true
 		},
-		"GELinkRecommendationMinimumTasksPerTopic": {
-			"value": 500,
-			"description": "Minimum number of link recommendation tasks to maintain per ORES topic."
-		},
 		"GEUserImpactMaxEdits": {
 			"value": 1000,
 			"description": "Maximum number of edits to process for Impact Module statistics"
@@ -2906,14 +3267,6 @@
 		"GEReviseToneSuggestedEditEnabled": {
 			"value": false,
 			"description": "Enable the Revise Tone feature so newcomers can spot non-neutral wording and receive in-context guidance to help users rewrite a sentence in a more encyclopedic tone."
-		},
-		"GEReviseToneExcludedTemplates": {
-			"value": [],
-			"description": "List of templates used for excluding articles for the ReviseTone task"
-		},
-		"GEReviseToneExcludedCategories": {
-			"value": [],
-			"description": "List of categories used for excluding articles for the ReviseTone task"
 		},
 		"GEReviseToneParagraphScoreThreshold": {
 			"value": 0.8,
@@ -2930,6 +3283,18 @@
 		"GEReviseToneRecommendationProvider": {
 			"description": "Corresponding Recommendation Provider to use for the Revise Tone recommendations; can be 'production' (ApiReviseToneRecommendationProvider), or 'subpage' (SubpageReviseToneRecommendationProvider).",
 			"value": "production"
+		},
+		"GEAccountSetupExperimentStartRegistrationDate": {
+			"description": "The experiment will only consider new users that register after the given date. ISO",
+			"value": null
+		},
+		"GENewcomerTasksInterestBasedTaskPoolSize": {
+			"description": "The maximum pool of interest-based tasks to build and cache for each user. Can be reduced to soften the load on the search cluster. See also GENewcomerTasksMaxInterestsForQueries config option. Never set below 20, because that would cause ALL requests to be uncached!",
+			"value": 50
+		},
+		"GENewcomerTasksMaxInterestsForQueries": {
+			"description": "The maximum number of user-provided interests to take into account when fetching new tasks with 'morelikethis:'. This will momentarily cause more queries due to the cache being invalidated for them, but should over time soften the load on the search cluster. See also GENewcomerTasksInterestBasedTaskPoolSize config option.",
+			"value": 10
 		}
 	},
 	"SpecialPages": {
@@ -2946,7 +3311,7 @@
 			"class": "GrowthExperiments\\Specials\\SpecialManageMentors",
 			"services": [
 				"UserIdentityLookup",
-				"UserEditTracker",
+				"GrowthExperimentsLastActionTimestampLookup",
 				"GrowthExperimentsMentorProvider",
 				"GrowthExperimentsMentorWriter",
 				"GrowthExperimentsMentorStatusManager",

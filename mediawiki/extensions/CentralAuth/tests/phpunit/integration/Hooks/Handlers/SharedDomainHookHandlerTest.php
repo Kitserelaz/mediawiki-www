@@ -18,7 +18,6 @@ use MediaWiki\Extension\CentralAuth\CentralAuthSharedDomainPreAuthenticationProv
 use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
 use MediaWiki\Extension\CentralAuth\Hooks\Handlers\SharedDomainHookHandler;
 use MediaWiki\Extension\CentralAuth\SharedDomainUtils;
-use MediaWiki\HookContainer\HookRunner;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\Logger\Spi;
 use MediaWiki\MainConfigNames;
@@ -31,6 +30,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LogLevel;
 use StatusValue;
 use TestLogger;
+use Wikimedia\ScopedCallback;
 use Wikimedia\TestingAccessWrapper;
 
 /**
@@ -256,8 +256,7 @@ class SharedDomainHookHandlerTest extends ApiTestCase {
 			'shared' => false,
 			'sul3' => true,
 		] ) );
-		$logProvider = $this->getLogProvider();
-		LoggerFactory::registerProvider( $logProvider );
+		[ $logProvider, $scope ] = $this->overrideLogProvider();
 
 		$authManager = $this->getServiceContainer()->getAuthManager();
 		$response = $authManager->beginAuthentication( [], 'http://example.com' );
@@ -299,8 +298,7 @@ class SharedDomainHookHandlerTest extends ApiTestCase {
 			'sul3' => true,
 		] );
 		$this->setService( 'CentralAuth.SharedDomainUtils', $sharedDomainUtils );
-		$logProvider = $this->getLogProvider();
-		LoggerFactory::registerProvider( $logProvider );
+		[ $logProvider, $scope ] = $this->overrideLogProvider();
 
 		$authManager = $this->getServiceContainer()->getAuthManager();
 		$response = $authManager->beginAuthentication( [], 'http://example.com' );
@@ -429,10 +427,8 @@ class SharedDomainHookHandlerTest extends ApiTestCase {
 			->setConstructorArgs( [
 				$this->getServiceContainer()->getMainConfig(),
 				$this->getServiceContainer()->getSpecialPageFactory(),
-				new HookRunner( $this->getServiceContainer()->getHookContainer() ),
 				null,
-				false,
-				$this->getServiceContainer()->getTempUserConfig()
+				false
 			] )
 			->onlyMethods( [ 'isSharedDomain', 'isSul3Enabled' ] )
 			->getMock();
@@ -441,8 +437,11 @@ class SharedDomainHookHandlerTest extends ApiTestCase {
 		return $sharedDomainUtils;
 	}
 
-	private function getLogProvider(): Spi {
-		return new class() implements Spi {
+	/**
+	 * @return array{Spi,ScopedCallback}
+	 */
+	private function overrideLogProvider(): array {
+		$logProvider = new class() implements Spi {
 
 			public array $logs = [];
 
@@ -451,6 +450,12 @@ class SharedDomainHookHandlerTest extends ApiTestCase {
 				return $this->logs[$channel];
 			}
 		};
+		$oldProvider = LoggerFactory::getProvider();
+		LoggerFactory::registerProvider( $logProvider );
+		$scope = new ScopedCallback( static function () use ( $oldProvider ) {
+			LoggerFactory::registerProvider( $oldProvider );
+		} );
+		return [ $logProvider, $scope ];
 	}
 
 	private function assertLogged(

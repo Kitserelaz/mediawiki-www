@@ -2,36 +2,25 @@
 
 namespace MediaWiki\Extension\CentralAuth\User;
 
-use MediaWiki\Config\ServiceOptions;
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
-use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Language\RawMessage;
 use MediaWiki\Message\Message;
 use MediaWiki\User\User;
 use Psr\Log\LoggerInterface;
 use StatusValue;
-use Wikimedia\Rdbms\IConnectionProvider;
 
 class CentralAuthAntiSpoofManager {
 
-	/** @internal Only public for service wiring use. */
-	public const CONSTRUCTOR_OPTIONS = [
-		CAMainConfigNames::CentralAuthOldNameAntiSpoofWiki,
-	];
-
 	public function __construct(
-		private readonly ServiceOptions $options,
 		private readonly LoggerInterface $logger,
-		private readonly IConnectionProvider $connectionProvider,
-		private readonly CentralAuthDatabaseManager $databaseManager
+		private readonly CentralAuthConnectionProvider $caConnectionProvider,
 	) {
-		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
 	public function getSpoofUser( string $name ): CentralAuthSpoofUser {
 		return new CentralAuthSpoofUser(
 			$name,
-			$this->databaseManager
+			$this->caConnectionProvider
 		);
 	}
 
@@ -59,10 +48,6 @@ class CentralAuthAntiSpoofManager {
 		if ( $spoof->isLegal() ) {
 			$normalized = $spoof->getNormalized();
 			$conflicts = $spoof->getConflicts();
-			$oldUserName = $this->getOldRenamedUserName( $name );
-			if ( $oldUserName !== null ) {
-				$conflicts[] = $oldUserName;
-			}
 			if ( !$conflicts ) {
 				$logger->info( "{$mode}PASS new account '$name' [$normalized]" );
 			} else {
@@ -97,40 +82,5 @@ class CentralAuthAntiSpoofManager {
 			}
 		}
 		return StatusValue::newGood();
-	}
-
-	/**
-	 * Given a username, find the old name
-	 *
-	 * @param string $name Name to lookup
-	 *
-	 * @return ?string Old username, or null
-	 */
-	public function getOldRenamedUserName( string $name ): ?string {
-		$dbrLogWiki = $this->connectionProvider->getReplicaDatabase(
-			// If nobody has set this variable, it will be false,
-			// which will mean the current wiki, which sounds like as
-			// good a default as we can get.
-			$this->options->get( CAMainConfigNames::CentralAuthOldNameAntiSpoofWiki )
-		);
-
-		$newNameOfUser = $dbrLogWiki->newSelectQueryBuilder()
-			->select( 'log_title' )
-			->from( 'logging' )
-			->join( 'log_search', null, 'ls_log_id=log_id' )
-			->where( [
-				'ls_field' => 'oldname',
-				'ls_value' => $name,
-				'log_type' => 'gblrename',
-				'log_namespace' => NS_SPECIAL
-			] )
-			->caller( __METHOD__ )
-			->fetchField();
-		$slashPos = strpos( $newNameOfUser ?: '', '/' );
-		if ( $newNameOfUser && $slashPos ) {
-			// We have to remove the Special:CentralAuth prefix.
-			return substr( $newNameOfUser, $slashPos + 1 );
-		}
-		return null;
 	}
 }

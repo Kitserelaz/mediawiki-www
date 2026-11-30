@@ -11,7 +11,7 @@
 	"license-name": "CC0-1.0",
 	"manifest_version": 2,
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"config": {
 		"ParserMigrationEnableQuickSurvey": {
@@ -21,6 +21,10 @@
 		"ParserMigrationEnableQueryString": {
 			"value": true,
 			"description": "Whether to enable the ?useparsoid=1 query string for article views"
+		},
+		"ParserMigrationEnableParsoid": {
+			"value": null,
+			"description": "Whether to use Parsoid (and percentage enabled) indexed by desktop/mobile status and by namespace"
 		},
 		"ParserMigrationEnableParsoidTalkPages": {
 			"value": true,
@@ -41,6 +45,10 @@
 		"ParserMigrationEnableParsoidMobileTalkPages": {
 			"value": true,
 			"description": "Whether to use Parsoid by default on mobile domains for talk pages, intersecting with the other default configs"
+		},
+		"ParserMigrationExcludePageProps": {
+			"value": [],
+			"description": "Whether to exclude use of Parsoid Read Views by default on pages which have the given page properties set, intersecting with the other default configs"
 		},
 		"ParserMigrationEnableIndicator": {
 			"value": false,
@@ -90,12 +98,19 @@
 		"src/ServiceWiring.php"
 	],
 	"Actions": {
-		"parsermigration-edit": "MediaWiki\\Extension\\ParserMigration\\EditAction"
+		"parsermigration-edit": {
+			"class": "MediaWiki\\Extension\\ParserMigration\\EditAction",
+			"services": [
+				"ContentRenderer",
+				"ContentTransformer"
+			]
+		}
 	},
 	"APIModules": {
 		"parser-migration": {
 			"class": "MediaWiki\\Extension\\ParserMigration\\ApiParserMigration",
 			"services": [
+				"ContentRenderer",
 				"RedirectLookup",
 				"RevisionLookup"
 			]
@@ -220,6 +235,13 @@
 				"UserOptionsManager",
 				"ParserMigration.Oracle"
 			]
+		},
+		"ConfirmEdit": {
+			"class": "MediaWiki\\Extension\\ParserMigration\\HookHandler\\ConfirmEditHandler",
+			"services": [
+				"MainConfig",
+				"TitleParser"
+			]
 		}
 	},
 	"Hooks": {
@@ -231,7 +253,7 @@
 		"ListDefinedTags": "ParserMigrationHooks",
 		"ChangeTagsListActive": "ParserMigrationHooks",
 		"ChangeTagsAllowedAdd": "ParserMigrationHooks",
-		"ConfirmEditTriggersCaptcha": "MediaWiki\\Extension\\ParserMigration\\Hooks::onConfirmEditTriggersCaptcha",
-		"QuickSurveysEnabled": "MediaWiki\\Extension\\ParserMigration\\Hooks::onQuickSurveysEnabled"
+		"ConfirmEditTriggersCaptcha": "ConfirmEdit",
+		"QuickSurveysEnabled": "ParserMigrationHooks"
 	}
 }

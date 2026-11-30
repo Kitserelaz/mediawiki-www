@@ -2,12 +2,11 @@
 
 namespace MediaWiki\Extension\OAuth\Backend;
 
+use MediaWiki\Extension\OAuth\Lib\OAuthException;
+use MediaWiki\Extension\OAuth\Lib\OAuthRequest;
 use MediaWiki\Extension\OAuth\Lib\OAuthServer;
-use MediaWiki\Linker\Linker;
-use MediaWiki\MediaWikiServices;
-use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\User\User;
+use Wikimedia\Message\MessageValue;
 
 class MWOAuthServer extends OAuthServer {
 	/** @var MWOAuthDataStore */
@@ -27,7 +26,7 @@ class MWOAuthServer extends OAuthServer {
 	 * Process a request_token request returns the request token on success. This
 	 * also checks the IP restriction, which the OAuthServer method did not.
 	 *
-	 * @param MWOAuthRequest &$request
+	 * @param OAuthRequest &$request
 	 * @return MWOAuthToken
 	 * @throws MWOAuthException
 	 */
@@ -39,31 +38,23 @@ class MWOAuthServer extends OAuthServer {
 
 		// Consumer must not be owner-only
 		if ( $consumer->getOwnerOnly() ) {
-			throw new MWOAuthException( 'mwoauthserver-consumer-owner-only', [
-				'consumer_name' => $consumer->getName(),
-				'update_url' => SpecialPage::getTitleFor(
-					'OAuthConsumerRegistration', 'update/' . $consumer->getConsumerKey()
-				),
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E010',
-					'E010',
-					true
-				) ),
-				'consumer' => $consumer->getConsumerKey(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthserver-consumer-owner-only' )
+					->params( $consumer->getName(), SpecialPage::getTitleFor(
+						'OAuthConsumerRegistration', 'update/' . $consumer->getConsumerKey()
+					)->getPrefixedText() )
+					->rawParams( Utils::getErrorLink( 'E010' ) ),
+				$consumer->getLogContext()
+			);
 		}
 
 		// Consumer must have a key for us to verify
 		if ( !$consumer->getSecretKey() && !$consumer->getRsaKey() ) {
-			throw new MWOAuthException( 'mwoauthserver-consumer-no-secret', [
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E011',
-					'E011',
-					true
-				) ),
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthserver-consumer-no-secret' )
+					->rawParams( Utils::getErrorLink( 'E011' ) ),
+				$consumer->getLogContext()
+			);
 		}
 
 		$this->checkSourceIP( $consumer, $request );
@@ -108,42 +99,39 @@ class MWOAuthServer extends OAuthServer {
 	private function checkCallback( $consumer, $callback ) {
 		if ( !$consumer->getCallbackIsPrefix() ) {
 			if ( $callback !== 'oob' ) {
-				throw new MWOAuthException( 'mwoauth-callback-not-oob', [
-					'consumer' => $consumer->getConsumerKey(),
-					'consumer_name' => $consumer->getName(),
-					'callback_url' => $callback,
-				] );
+				throw new MWOAuthException(
+					MessageValue::new( 'mwoauth-callback-not-oob' ),
+					[ 'callback_url' => $callback ] + $consumer->getLogContext()
+				);
 			}
 
 			return;
 		}
 
 		if ( !$callback ) {
-			throw new MWOAuthException( 'mwoauth-callback-not-oob-or-prefix', [
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauth-callback-not-oob-or-prefix' ),
+				$consumer->getLogContext()
+			);
 		}
 		if ( $callback === 'oob' ) {
 			return;
 		}
 
-		$urlUtils = MediaWikiServices::getInstance()->getUrlUtils();
+		$urlUtils = Utils::getOAuthUrlUtils();
 
 		$reqCallback = $urlUtils->parse( $callback );
 		if ( $reqCallback === null ) {
-			throw new MWOAuthException( 'mwoauth-callback-not-oob-or-prefix', [
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-				'callback_url' => $callback,
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauth-callback-not-oob-or-prefix' ),
+				[ 'callback_url' => $callback ] + $consumer->getLogContext()
+			);
 		} elseif ( isset( $reqCallback['user'] ) || isset( $reqCallback['pass'] ) ) {
 			// T428324 no need for user/pass and it could be used to confuse URL parsing
-			throw new MWOAuthException( 'mwoauth-callback-not-oob-or-prefix', [
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-				'callback_url' => $callback,
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauth-callback-not-oob-or-prefix' ),
+				[ 'callback_url' => $callback ] + $consumer->getLogContext()
+			);
 		}
 
 		$knownCallback = $urlUtils->parse( $consumer->getCallbackUrl() ) ?? [];
@@ -171,12 +159,13 @@ class MWOAuthServer extends OAuthServer {
 			static::componentMatches( 'query', $knownCallback, $reqCallback );
 
 		if ( !$match ) {
-			throw new MWOAuthException( 'mwoauth-callback-not-oob-or-prefix', [
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-				'callback_url' => $callback,
-				'consumer_callback_prefix' => $consumer->getCallbackUrl(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauth-callback-not-oob-or-prefix' ),
+				[
+					'callback_url' => $callback,
+					'consumer_callback_prefix' => $consumer->getCallbackUrl(),
+				] + $consumer->getLogContext()
+			);
 		}
 	}
 
@@ -241,43 +230,35 @@ class MWOAuthServer extends OAuthServer {
 	 * process an access_token request
 	 * returns the access token on success
 	 *
-	 * @param MWOAuthRequest &$request
+	 * @param OAuthRequest &$request
+	 * @param Consumer|null &$consumer output parameter
 	 * @return MWOAuthToken
-	 * @throws MWOAuthException
+	 * @throws OAuthException
 	 */
-	public function fetch_access_token( &$request ) {
+	public function fetch_access_token( &$request, &$consumer = null ) {
 		$this->get_version( $request );
 
-		/** @var Consumer $consumer */
 		$consumer = $this->get_consumer( $request );
 
 		// Consumer must not be owner-only
 		if ( $consumer->getOwnerOnly() ) {
-			throw new MWOAuthException( 'mwoauthserver-consumer-owner-only', [
-				'consumer_name' => $consumer->getName(),
-				'update_url' => SpecialPage::getTitleFor(
-					'OAuthConsumerRegistration', 'update/' . $consumer->getConsumerKey()
-				),
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E010',
-					'E010',
-					true
-				) ),
-				'consumer' => $consumer->getConsumerKey(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthserver-consumer-owner-only' )
+					->params( $consumer->getName(), SpecialPage::getTitleFor(
+						'OAuthConsumerRegistration', 'update/' . $consumer->getConsumerKey()
+					)->getPrefixedText() )
+					->rawParams( Utils::getErrorLink( 'E010' ) ),
+				$consumer->getLogContext()
+			);
 		}
 
 		// Consumer must have a key for us to verify
 		if ( !$consumer->getSecretKey() && !$consumer->getRsaKey() ) {
-			throw new MWOAuthException( 'mwoauthserver-consumer-no-secret', [
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E011',
-					'E011',
-					true
-				) ),
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthserver-consumer-no-secret' )
+					->rawParams( Utils::getErrorLink( 'E011' ) ),
+				$consumer->getLogContext()
+			);
 		}
 
 		$this->checkSourceIP( $consumer, $request );
@@ -288,11 +269,10 @@ class MWOAuthServer extends OAuthServer {
 
 		if ( !$token->secret ) {
 			// This token has a blank secret.. something is wrong
-			throw new MWOAuthException( 'mwoauthdatastore-bad-token', [
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-				'token' => $token->key,
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthdatastore-bad-token' ),
+				[ 'token' => $token->key ] + $consumer->getLogContext()
+			);
 		}
 
 		$this->check_signature( $request, $consumer, $token );
@@ -306,11 +286,12 @@ class MWOAuthServer extends OAuthServer {
 	/**
 	 * Wrap the call to the parent function and check that the source IP of
 	 * the request is allowed by this consumer's restrictions.
-	 * @param MWOAuthRequest &$request
-	 * @return array
+	 * @param OAuthRequest &$request
+	 * @return array{0:Consumer,1:MWOAuthToken}
 	 */
 	public function verify_request( &$request ) {
 		[ $consumer, $token ] = parent::verify_request( $request );
+		/** @var MWOAuthToken $token */'@phan-var MWOAuthToken $token';
 		$this->checkSourceIP( $consumer, $request );
 		return [ $consumer, $token ];
 	}
@@ -320,56 +301,17 @@ class MWOAuthServer extends OAuthServer {
 	 * setup by the Consumer. It throws an exception if IP address is invalid.
 	 *
 	 * @param Consumer $consumer
-	 * @param MWOAuthRequest $request
+	 * @param OAuthRequest $request
 	 * @throws MWOAuthException
 	 */
 	private function checkSourceIP( $consumer, $request ) {
+		/** @var MWOAuthRequest $request */'@phan-var MWOAuthRequest $request';
 		$restrictions = $consumer->getRestrictions();
 		if ( !$restrictions->checkIP( $request->getSourceIP() ) ) {
-			throw new MWOAuthException( 'mwoauthdatastore-bad-source-ip', [
-				'consumer' => $consumer->getConsumerKey(),
-				'consumer_name' => $consumer->getName(),
-				'request_ip' => $request->getSourceIP(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthdatastore-bad-source-ip' ),
+				[ 'request_ip' => $request->getSourceIP() ] + $consumer->getLogContext()
+			);
 		}
-	}
-
-	/**
-	 * @deprecated User MWOAuthConsumer::authorize(...)
-	 *
-	 * @param string $consumerKey
-	 * @param string $requestTokenKey
-	 * @param User $mwUser
-	 * @param bool $update
-	 * @return string
-	 */
-	public function authorize( $consumerKey, $requestTokenKey, User $mwUser, $update ) {
-		$dbr = Utils::getOAuthDB( DB_REPLICA );
-		$consumer = Consumer::newFromKey( $dbr, $consumerKey );
-		return $consumer->authorize( $mwUser, $update, $consumer->getGrants(), $requestTokenKey );
-	}
-
-	/**
-	 * Attempts to find an authorization by this user for this consumer. Since a user can
-	 * accept a consumer multiple times (once for "*" and once for each specific wiki),
-	 * there can several access tokens per-wiki (with varying grants) for a consumer.
-	 * This will choose the most wiki-specific access token. The precedence is:
-	 * a) The acceptance for wiki X if the consumer is applicable only to wiki X
-	 * b) The acceptance for wiki $wikiId (if the consumer is applicable to it)
-	 * c) The acceptance for wikis "*" (all wikis)
-	 *
-	 * Users might want more grants on some wikis than on "*". Note that the reverse would not
-	 * make sense, since the consumer could just use the "*" acceptance if it has more grants.
-	 *
-	 * @param User $mwUser (local wiki user) User who may or may not have authorizations
-	 * @param Consumer $consumer
-	 * @param string $wikiId
-	 * @throws MWOAuthException
-	 * @return ConsumerAcceptance
-	 * @deprecated Use MWOAuthConsumer::getCurrentAuthorization(...)
-	 */
-	public function getCurrentAuthorization( User $mwUser, $consumer, $wikiId ) {
-		wfDeprecated( __METHOD__ );
-		return $consumer->getCurrentAuthorization( $mwUser, $wikiId );
 	}
 }

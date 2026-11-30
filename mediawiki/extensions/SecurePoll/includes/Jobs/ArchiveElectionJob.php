@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Jobs;
 
 use MediaWiki\Extension\SecurePoll\Context;
@@ -22,7 +24,7 @@ class ArchiveElectionJob extends Job {
 	public function run() {
 		$electionId = $this->params['electionId'];
 		$context = new Context();
-		$dbw = $context->getDB( DB_PRIMARY );
+		$dbw = $context->getPrimaryDB();
 
 		$isArchived = $dbw->newSelectQueryBuilder()
 			->select( 'pr_value' )

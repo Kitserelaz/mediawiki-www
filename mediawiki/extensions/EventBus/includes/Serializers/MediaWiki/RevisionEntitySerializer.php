@@ -22,40 +22,20 @@ namespace MediaWiki\Extension\EventBus\Serializers\MediaWiki;
 
 use MediaWiki\Extension\EventBus\Serializers\EventSerializer;
 use MediaWiki\Revision\RevisionRecord;
-use MediaWiki\Revision\RevisionSlots;
 
 /**
  * Converts a RevisionRecord to an array matching the fragment/mediawiki/state/entity/revision schema
  */
 class RevisionEntitySerializer {
-
 	/**
-	 * @var RevisionSlotEntitySerializer
+	 * The earliest schema version supported by this serializer.
 	 */
-	private RevisionSlotEntitySerializer $revisionSlotEntitySerializer;
+	private const SCHEMA_VERSION_EARLIEST = '2.0.0';
 
-	/**
-	 * @var UserEntitySerializer
-	 */
-	private UserEntitySerializer $userEntitySerializer;
-
-	/**
-	 * @param RevisionSlotEntitySerializer $contentEntitySerializer
-	 * @param UserEntitySerializer $userEntitySerializer
-	 */
-	public function __construct(
-		RevisionSlotEntitySerializer $contentEntitySerializer,
-		UserEntitySerializer $userEntitySerializer
-	) {
-		$this->userEntitySerializer = $userEntitySerializer;
-		$this->revisionSlotEntitySerializer = $contentEntitySerializer;
-	}
-
-	/**
-	 * @param RevisionRecord $revisionRecord
-	 * @return array
-	 */
-	public function toArray( RevisionRecord $revisionRecord ): array {
+	public function toArray(
+		RevisionRecord $revisionRecord,
+		string $schemaVersion = self::SCHEMA_VERSION_EARLIEST
+	): array {
 		$revAttrs = [
 			'rev_id' => $revisionRecord->getId(),
 			'rev_dt' => EventSerializer::timestampToDt( $revisionRecord->getTimestamp() ),
@@ -64,10 +44,13 @@ class RevisionEntitySerializer {
 			'rev_size' => $revisionRecord->getSize()
 		];
 
-		// The rev_parent_id attribute is not required, but when supplied
-		// must have a minimum value of 1, so omit it entirely when there is no
-		// parent revision (i.e. page creation).
-		if ( $revisionRecord->getParentId() !== null && $revisionRecord->getParentId() > 0 ) {
+		// Set rev_parent_id unless getParentId is null.
+		// A rev_parent_id value of 0 indicates that there is no parent revision,
+		// while null indicates that the parent revision is unknown.
+		// See:
+		// https://gerrit.wikimedia.org/r/plugins/gitiles/mediawiki/core/+/b8ce64464379bff6fbc00d992e1946e4a155b7e9/includes/Revision/RevisionStoreRecord.php#82
+		// https://phabricator.wikimedia.org/T420974#11887286
+		if ( $revisionRecord->getParentId() !== null ) {
 			$revAttrs['rev_parent_id'] = $revisionRecord->getParentId();
 		}
 
@@ -78,35 +61,10 @@ class RevisionEntitySerializer {
 			$revAttrs['comment'] = $revisionRecord->getComment()->text;
 		}
 
-		if ( $revisionRecord->getUser() ) {
-			$revAttrs['editor'] = $this->userEntitySerializer->toArray( $revisionRecord->getUser() );
-		}
-
 		// Include this revision's visibility settings.
 		$revAttrs += self::bitsToVisibilityAttrs( $revisionRecord->getVisibility() );
 
-		// Include info about the revision content slots, as long as slots are not empty.
-		// Note that this DOES NOT include actual content bodies,
-		// just metadata about the content in each slot.
-		$contentSlots = $this->revisionSlotsToArray( $revisionRecord->getSlots() );
-		if ( $contentSlots ) {
-			$revAttrs['content_slots'] = $contentSlots;
-		}
-
 		return $revAttrs;
-	}
-
-	/**
-	 * Converts RevisionSlots to a fragment/mediawiki/state/entity/revision_slots map type entity
-	 * @param RevisionSlots $revisionSlots
-	 * @return array
-	 */
-	public function revisionSlotsToArray( RevisionSlots $revisionSlots ): array {
-		$slotsAttrs = [];
-		foreach ( $revisionSlots->getSlots() as $slotRole => $slotRecord ) {
-			$slotsAttrs[$slotRole] = $this->revisionSlotEntitySerializer->toArray( $slotRecord );
-		}
-		return $slotsAttrs;
 	}
 
 	/**

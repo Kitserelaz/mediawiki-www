@@ -7,10 +7,11 @@ use GrowthExperiments\MentorDashboard\MentorTools\MentorStatusManager;
 use GrowthExperiments\Mentorship\IMentorManager;
 use GrowthExperiments\Mentorship\UserNotMentoredException;
 use MediaWiki\Context\IContextSource;
+use MediaWiki\Page\RedirectLookup;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Title\TitleFactory;
-use MediaWiki\User\User;
+use MediaWiki\User\UserFactory;
 use Wikimedia\Assert\Assert;
 use Wikimedia\Stats\StatsFactory;
 
@@ -19,27 +20,25 @@ use Wikimedia\Stats\StatsFactory;
  */
 abstract class MentorQuestionPoster extends QuestionPoster {
 
-	protected IMentorManager $mentorManager;
-	protected MentorStatusManager $mentorStatusManager;
-
 	public function __construct(
 		WikiPageFactory $wikiPageFactory,
 		TitleFactory $titleFactory,
-		IMentorManager $mentorManager,
-		MentorStatusManager $mentorStatusManager,
+		RedirectLookup $redirectLookup,
+		protected IMentorManager $mentorManager,
+		protected MentorStatusManager $mentorStatusManager,
 		PermissionManager $permissionManager,
 		StatsFactory $statsFactory,
+		protected UserFactory $userFactory,
 		bool $confirmEditInstalled,
 		bool $flowInstalled,
 		IContextSource $context,
 		string $body,
 		string $relevantTitleRaw = ''
 	) {
-		$this->mentorManager = $mentorManager;
-		$this->mentorStatusManager = $mentorStatusManager;
 		parent::__construct(
 			$wikiPageFactory,
 			$titleFactory,
+			$redirectLookup,
 			$permissionManager,
 			$statsFactory,
 			$confirmEditInstalled,
@@ -58,7 +57,7 @@ abstract class MentorQuestionPoster extends QuestionPoster {
 	 */
 	protected function verifyCanPostQuestions(): void {
 		if ( !$this->userHasAMentor( $this->getContext() ) ) {
-			throw new UserNotMentoredException();
+			throw new UserNotMentoredException( $this->getContext()->getUser()->getName() );
 		}
 	}
 
@@ -90,7 +89,7 @@ abstract class MentorQuestionPoster extends QuestionPoster {
 		// TODO: This is actually not guaranteed by anything; invalid API calls will violate this
 		// condition. See T386567.
 		Assert::invariant( $mentor !== null, 'MentorQuestionPoster called without a mentor present' );
-		return User::newFromIdentity( $mentor->getUserIdentity() )->getTalkPage();
+		return $this->userFactory->newFromUserIdentity( $mentor->getUserIdentity() )->getTalkPage();
 	}
 
 	/**

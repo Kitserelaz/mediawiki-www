@@ -4,6 +4,7 @@ namespace GrowthExperiments\Specials;
 
 use GrowthExperiments\MentorDashboard\MentorTools\IMentorWeights;
 use GrowthExperiments\MentorDashboard\MentorTools\MentorStatusManager;
+use GrowthExperiments\Mentorship\Cleaner\LastActionTimestampLookup;
 use GrowthExperiments\Mentorship\Mentor;
 use GrowthExperiments\Mentorship\MentorRemover;
 use GrowthExperiments\Mentorship\Provider\IMentorWriter;
@@ -18,41 +19,25 @@ use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Html\Html;
 use MediaWiki\Linker\Linker;
 use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\User\UserEditTracker;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\Utils\MWTimestamp;
 use OOUI\ButtonWidget;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 class SpecialManageMentors extends SpecialPage {
 
-	private UserIdentityLookup $userIdentityLookup;
-	private UserEditTracker $userEditTracker;
-	private MentorProvider $mentorProvider;
-	private IMentorWriter $mentorWriter;
-	private MentorStatusManager $mentorStatusManager;
-	private MentorRemover $mentorRemover;
-	private Config $wikiConfig;
-
 	public function __construct(
-		UserIdentityLookup $userIdentityLookup,
-		UserEditTracker $userEditTracker,
-		MentorProvider $mentorProvider,
-		IMentorWriter $mentorWriter,
-		MentorStatusManager $mentorStatusManager,
-		MentorRemover $mentorRemover,
-		Config $wikiConfig
+		private UserIdentityLookup $userIdentityLookup,
+		private LastActionTimestampLookup $lastActionTimestampLookup,
+		private MentorProvider $mentorProvider,
+		private IMentorWriter $mentorWriter,
+		private MentorStatusManager $mentorStatusManager,
+		private MentorRemover $mentorRemover,
+		private Config $wikiConfig
 	) {
 		parent::__construct( 'ManageMentors' );
-
-		$this->userIdentityLookup = $userIdentityLookup;
-		$this->userEditTracker = $userEditTracker;
-		$this->mentorProvider = $mentorProvider;
-		$this->mentorWriter = $mentorWriter;
-		$this->mentorStatusManager = $mentorStatusManager;
-		$this->mentorRemover = $mentorRemover;
-		$this->wikiConfig = $wikiConfig;
 	}
 
 	/** @inheritDoc */
@@ -87,14 +72,14 @@ class SpecialManageMentors extends SpecialPage {
 	}
 
 	private function getLastActiveTimestamp( UserIdentity $user ): MWTimestamp {
-		return new MWTimestamp( $this->userEditTracker->getLatestEditTimestamp( $user ) );
+		return new MWTimestamp(
+			$this->lastActionTimestampLookup->getLastActionTimestampForUser( $user ) ?? 0
+		);
 	}
 
 	private function makeUserLink( UserIdentity $user ): string {
-		return Linker::userLink(
-			$user->getId(),
-			$user->getName()
-		) . Linker::userToolLinks( $user->getId(), $user->getName() );
+		return $this->getLinkRenderer()->makeUserLink( $user, $this->getContext() )
+			. Linker::userToolLinks( $user->getId(), $user->getName() );
 	}
 
 	/**
@@ -145,7 +130,7 @@ class SpecialManageMentors extends SpecialPage {
 						$this->msg( 'growthexperiments-manage-mentors-status-away-until' )
 							->params( $this->getLanguage()->userDate( $ts, $this->getUser() ) )
 							->text(),
-						(int)ConvertibleTimestamp::convert( TS_UNIX, $ts ),
+						(int)ConvertibleTimestamp::convert( TimestampFormat::UNIX, $ts ),
 					];
 				}
 				// if the reason is a timestamp, but we've got no timestamp, just pretend they are active
@@ -175,7 +160,7 @@ class SpecialManageMentors extends SpecialPage {
 			),
 			Html::element(
 				'td',
-				[ 'data-sort-value' => $ts->getTimestamp( TS_UNIX ) ],
+				[ 'data-sort-value' => $ts->getTimestamp( TimestampFormat::UNIX ) ],
 				$this->getContext()->getLanguage()->userTimeAndDate( $ts, $this->getUser() )
 			),
 			Html::element( 'td', [ 'data-sort-value' => $weightRank ], $weightText ),

@@ -1,10 +1,12 @@
 @import 'mediawiki.skin.variables.less';
 
-/* stylelint-disable no-descending-specificity */
 .mw-kartographer-interactive {
 	z-index: 0;
 
 	&.leaflet-container {
+		// Replace Leaflet's white with the most common (land) color on Wikimedia maps. Reduces the
+		// distracting FOUC effect when map tiles are progressively loaded.
+		background-color: #f8f4f0;
 		color: @color-base;
 		// Default to Vector's base font-size
 		font-size: 14px;
@@ -20,13 +22,13 @@
 				object-fit: cover;
 			}
 
-			.tleft,
-			.tright {
+			.mw-halign-left,
+			.mw-halign-right {
 				float: none;
 				margin: 0;
 			}
 
-			.thumbinner {
+			figure.mw-kartographer-container {
 				width: auto !important; /* stylelint-disable-line declaration-no-important */
 
 				img {
@@ -109,6 +111,7 @@
 	}
 
 	.leaflet-draw-actions,
+	/* stylelint-disable-next-line no-descending-specificity */
 	.leaflet-control-layers,
 	.leaflet-bar {
 		background-color: @background-color-interactive-subtle;
@@ -122,8 +125,10 @@
 		background-color: unset;
 	}
 
+	/* stylelint-disable no-descending-specificity */
 	.leaflet-draw-actions a,
 	.leaflet-bar > a {
+		/* stylelint-enable no-descending-specificity */
 		background-color: @background-color-interactive-subtle; // Override Leaflet.Draw default
 		color: @color-base;
 		box-sizing: content-box;
@@ -200,4 +205,11 @@
 	.mapbox-icon {
 		opacity: @opacity-base;
 	}
+}
+
+/* stylelint-disable-next-line no-descending-specificity */
+.leaflet-control-zoom-in,
+.leaflet-control-zoom-out {
+	// T429179: Fix issue with Leaflet's text-indent hack with RTL languages
+	overflow: hidden;
 }

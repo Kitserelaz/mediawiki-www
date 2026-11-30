@@ -1,4 +1,5 @@
 <?php
+declare( strict_types = 1 );
 
 namespace GrowthExperiments\NewcomerTasks\TaskSuggester;
 
@@ -9,6 +10,7 @@ use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchQuery;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchStrategy;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeHandlerRegistry;
+use GrowthExperiments\NewcomerTasks\Topic\InterestBasedTopic;
 use GrowthExperiments\NewcomerTasks\Topic\Topic;
 use MediaWiki\Api\ApiRawMessage;
 use MediaWiki\Page\LinkBatchFactory;
@@ -16,6 +18,8 @@ use MediaWiki\Search\ISearchResultSet;
 use MediaWiki\Search\SearchEngine;
 use MediaWiki\Search\SearchEngineFactory;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Status\StatusFormatter;
+use MediaWiki\Title\TitleParser;
 use MediaWiki\User\UserIdentity;
 use StatusValue;
 use Wikimedia\Stats\StatsFactory;
@@ -25,9 +29,6 @@ use Wikimedia\Stats\StatsFactory;
  */
 class LocalSearchTaskSuggester extends SearchTaskSuggester {
 
-	/** @var SearchEngineFactory */
-	private $searchEngineFactory;
-
 	private StatsFactory $statsFactory;
 
 	/**
@@ -36,23 +37,27 @@ class LocalSearchTaskSuggester extends SearchTaskSuggester {
 	 * @param SearchStrategy $searchStrategy
 	 * @param NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup
 	 * @param LinkBatchFactory $linkBatchFactory
+	 * @param StatusFormatter $statusFormatter
+	 * @param TitleParser $titleParser
 	 * @param TaskType[] $taskTypes
 	 * @param Topic[] $topics
 	 * @param StatsFactory $statsFactory
 	 */
 	public function __construct(
 		TaskTypeHandlerRegistry $taskTypeHandlerRegistry,
-		SearchEngineFactory $searchEngineFactory,
+		private readonly SearchEngineFactory $searchEngineFactory,
 		SearchStrategy $searchStrategy,
 		NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup,
 		LinkBatchFactory $linkBatchFactory,
+		StatusFormatter $statusFormatter,
+		TitleParser $titleParser,
 		array $taskTypes,
 		array $topics,
-		StatsFactory $statsFactory
+		StatsFactory $statsFactory,
+		private readonly string $wikiId,
 	) {
 		parent::__construct( $taskTypeHandlerRegistry, $searchStrategy, $newcomerTasksUserOptionsLookup,
-			$linkBatchFactory, $taskTypes, $topics );
-		$this->searchEngineFactory = $searchEngineFactory;
+			$linkBatchFactory, $statusFormatter, $titleParser, $taskTypes, $topics );
 		$this->statsFactory = $statsFactory->withComponent( 'GrowthExperiments' );
 	}
 
@@ -63,45 +68,48 @@ class LocalSearchTaskSuggester extends SearchTaskSuggester {
 		?int $limit = null,
 		?int $offset = null,
 		array $options = []
-	) {
-		$start = microtime( true );
+	): TaskSet|StatusValue {
+		$queryType = $taskSetFilters->getInterestFilters() ? 'interests' : 'topics';
+		$timer = $this->statsFactory->getTiming( 'local_search_task_suggester_suggest_seconds' )
+			->setLabel( 'wiki', $this->wikiId )
+			->setLabel( 'query_type', $queryType )
+			->start();
 		$suggest = parent::suggest( $user, $taskSetFilters, $limit, $offset, $options );
-		$suggestTimeInSeconds = microtime( true ) - $start;
-		$this->statsFactory->getTiming( 'search_task_suggester_seconds' )
-			->setLabel( 'task_suggester', 'local' )
-			->setLabel( 'action', 'suggest' )
-			->observeSeconds( $suggestTimeInSeconds );
+		$timer->stop();
 
 		return $suggest;
 	}
 
 	/** @inheritDoc */
-	public function filter( UserIdentity $user, TaskSet $taskSet ) {
-		$start = microtime( true );
+	public function filter( UserIdentity $user, TaskSet $taskSet ): TaskSet|StatusValue {
+		$timer = $this->statsFactory->getTiming( 'local_search_task_suggester_filter_seconds' )
+			->setLabel( 'wiki', $this->wikiId )
+			->setLabel( 'query_type', $taskSet->getFilters()->getInterestFilters() ? 'interests' : 'topics' )
+			->start();
 		$filter = parent::filter( $user, $taskSet );
-		$filterTimeInSeconds = microtime( true ) - $start;
-		$this->statsFactory->getTiming( 'search_task_suggester_seconds' )
-			->setLabel( 'task_suggester', 'local' )
-			->setLabel( 'action', 'filter' )
-			->observeSeconds( $filterTimeInSeconds );
+		$timer->stop();
 
 		return $filter;
 	}
 
-	/**
-	 * @inheritDoc
-	 */
+	/** @inheritDoc */
 	protected function search(
 		SearchQuery $query,
 		int $limit,
 		int $offset,
-		bool $debug
-	) {
-		$start = microtime( true );
+		bool $debug,
+	): ISearchResultSet|StatusValue {
+		$isInterestsQuery = $query->getTopics() && $query->getTopics()[0] instanceof InterestBasedTopic;
+		$timer = $this->statsFactory->getTiming( 'local_search_task_suggester_search_seconds' )
+			->setLabel( 'wiki', $this->wikiId )
+			->setLabel( 'query_type', $isInterestsQuery ? 'interests' : 'topics' )
+			->start();
 		$searchEngine = $this->searchEngineFactory->create();
 		$searchEngine->setLimitOffset( $limit, $offset );
 		$searchEngine->setNamespaces( [ NS_MAIN ] );
 		$searchEngine->setShowSuggestion( false );
+		// Only consume results from the local wiki.
+		$searchEngine->setFeatureData( 'interwiki', false );
 		$searchEngine->setFeatureData(
 			SearchEngine::FT_QUERY_INDEP_PROFILE_TYPE,
 			$query->getRescoreProfile() ?? 'classic_noboostlinks'
@@ -138,18 +146,14 @@ class LocalSearchTaskSuggester extends SearchTaskSuggester {
 			$query->setDebugUrl( SpecialPage::getTitleFor( 'Search' )
 				->getFullURL( $params, false, PROTO_CANONICAL ) );
 		}
-		$elapsedInSeconds = microtime( true ) - $start;
+		$timer->setLabel( 'status', $matches instanceof ISearchResultSet ? 'success' : 'error' );
+		$timer->stop();
 		$this->logger->debug( 'LocalSearchTaskSuggester query', [
 			'query' => $query->getQueryString(),
 			'sort' => $query->getSort(),
 			'limit' => $limit,
 			'success' => $matches instanceof ISearchResultSet,
-			'elapsedTime' => $elapsedInSeconds,
 		] );
-		$this->statsFactory->getTiming( 'search_task_suggester_seconds' )
-			->setLabel( 'task_suggester', 'local' )
-			->setLabel( 'action', 'search' )
-			->observeSeconds( $elapsedInSeconds );
 
 		return $matches;
 	}

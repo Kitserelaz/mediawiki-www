@@ -1,9 +1,7 @@
 <?php
 
 use MediaWiki\Config\HashConfig;
-use MediaWiki\Extension\EventBus\Redirects\RedirectTarget;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\PageEntitySerializer;
-use MediaWiki\Linker\LinkTarget;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Page\WikiPage;
 use MediaWiki\Title\Title;
@@ -20,13 +18,9 @@ class PageEntitySerializerTest extends MediaWikiUnitTestCase {
 	private const MOCK_PAGE_TITLE = 'MyPage';
 	private const MOCK_PAGE_ID = 50;
 	private const MOCK_NAMESPACE_ID = 0;
+	private const MOCK_CONTENT_NAMESPACE_ID = 42;
 	private const MOCK_IS_REDIRECT = false;
 	private const MOCK_EXISTS = true;
-	private const MOCK_REDIRECT_PAGE_ID = 51;
-	private const MOCK_REDIRECT_PAGE_TITLE = 'MyPage_Redirect';
-	private const MOCK_REDIRECT_TEXT = 'MyPage Redirect';
-	private const MOCK_REDIRECT_NAMESPACE_ID = 1;
-	private const MOCK_REDIRECT_INTERWIKI = 'OtherWiki';
 
 	/**
 	 * System under test.
@@ -53,6 +47,7 @@ class PageEntitySerializerTest extends MediaWikiUnitTestCase {
 		$config = new HashConfig( [
 			MainConfigNames::CanonicalServer => self::MOCK_CANONICAL_SERVER,
 			MainConfigNames::ArticlePath => self::MOCK_ARTICLE_PATH,
+			MainConfigNames::ContentNamespaces => [ self::MOCK_NAMESPACE_ID, self::MOCK_CONTENT_NAMESPACE_ID ],
 		] );
 
 		$titleFormatter = $this->createMock( TitleFormatter::class );
@@ -105,46 +100,38 @@ class PageEntitySerializerTest extends MediaWikiUnitTestCase {
 
 	/**
 	 * @covers ::toArray
-	 * @covers ::formatLinkTarget
-	 * @covers ::formatPageTitle
 	 */
-	public function testToArrayWithRedirectTarget() {
-		$expected = [
-			'page_id' => self::MOCK_REDIRECT_PAGE_ID,
-			'page_title' => self::MOCK_REDIRECT_PAGE_TITLE,
-			'namespace_id' => self::MOCK_REDIRECT_NAMESPACE_ID,
-			'is_redirect' => true,
-			'redirect_page_link' => [
-				'page_title' => self::MOCK_PAGE_TITLE,
-				'namespace_id' => self::MOCK_NAMESPACE_ID,
-				'interwiki_prefix' => self::MOCK_REDIRECT_INTERWIKI,
-				'page_id' => self::MOCK_PAGE_ID,
-				'is_redirect' => false
-			],
-		];
-
-		$wikiPage = $this->wikiPage;
-
-		$wikiPageRedirectPage = $this->createMock( WikiPage::class );
-		$wikiPageRedirectPage->method( 'getId' )->willReturn( self::MOCK_REDIRECT_PAGE_ID );
-		$wikiPageRedirectPage->method( 'getTitle' )->willReturn(
-			Title::newFromLinkTarget( new TitleValue( 0, self::MOCK_REDIRECT_PAGE_TITLE ) )
+	public function testToArray_schema21_contentNamespace() {
+		$contentPage = $this->createMock( WikiPage::class );
+		$contentPage->method( 'getId' )->willReturn( self::MOCK_PAGE_ID );
+		$contentPage->method( 'getTitle' )->willReturn(
+			Title::newFromLinkTarget( new TitleValue( self::MOCK_CONTENT_NAMESPACE_ID, self::MOCK_PAGE_TITLE ) )
 		);
-		$wikiPageRedirectPage->method( 'getNamespace' )->willReturn( self::MOCK_REDIRECT_NAMESPACE_ID );
-		$wikiPageRedirectPage->method( 'isRedirect' )->willReturn( true );
+		$contentPage->method( 'getNamespace' )->willReturn( self::MOCK_CONTENT_NAMESPACE_ID );
+		$contentPage->method( 'isRedirect' )->willReturn( self::MOCK_IS_REDIRECT );
+		$contentPage->method( 'exists' )->willReturn( self::MOCK_EXISTS );
 
-		$wikiPageLinkTarget = $this->createMock( LinkTarget::class );
-		$wikiPageLinkTarget->method( 'getDBkey' )->willReturn( self::MOCK_PAGE_TITLE );
-		$wikiPageLinkTarget->method( 'getText' )->willReturn( self::MOCK_REDIRECT_TEXT );
-		$wikiPageLinkTarget->method( 'getNamespace' )->willReturn( self::MOCK_NAMESPACE_ID );
-		$wikiPageLinkTarget->method( 'getInterwiki' )->willReturn( self::MOCK_REDIRECT_INTERWIKI );
+		$actual = $this->pageEntitySerializer->toArray( $this->wikiPage, '2.1.0' );
+		$this->assertArrayHasKey( 'namespace_is_content', $actual );
+		$this->assertTrue( $actual['namespace_is_content'] );
+	}
 
-		$wikiPageRedirectTarget = $this->createMock( RedirectTarget::class );
-		$wikiPageRedirectTarget->method( 'getPage' )->willReturn( $wikiPage );
-		$wikiPageRedirectTarget->method( 'getLink' )->willReturn( $wikiPageLinkTarget );
+	/**
+	 * @covers ::toArray
+	 */
+	public function testToArray_schema21_notContentNamespace() {
+		$talkPage = $this->createMock( WikiPage::class );
+		$talkPage->method( 'getId' )->willReturn( self::MOCK_PAGE_ID );
+		$talkPage->method( 'getTitle' )->willReturn(
+			Title::newFromLinkTarget( new TitleValue( NS_TALK, self::MOCK_PAGE_TITLE ) )
+		);
+		$talkPage->method( 'getNamespace' )->willReturn( NS_TALK );
+		$talkPage->method( 'isRedirect' )->willReturn( self::MOCK_IS_REDIRECT );
+		$talkPage->method( 'exists' )->willReturn( self::MOCK_EXISTS );
 
-		$actual = $this->pageEntitySerializer->toArray( $wikiPageRedirectPage, $wikiPageRedirectTarget );
-		$this->assertEquals( $expected, $actual, 'Should convert WikiPage to Page entity array' );
+		$actual = $this->pageEntitySerializer->toArray( $talkPage, '2.1.0' );
+		$this->assertArrayHasKey( 'namespace_is_content', $actual );
+		$this->assertFalse( $actual['namespace_is_content'] );
 	}
 
 	/**

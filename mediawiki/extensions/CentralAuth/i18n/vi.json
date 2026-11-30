@@ -24,8 +24,8 @@
 			"Skye Darcy",
 			"Tryvix1509",
 			"Trần Nguyễn Minh Huy",
-			"Vinhtantran",
-			"Veritas Sapientiae"
+			"Veritas Sapientiae",
+			"Vinhtantran"
 		]
 	},
 	"abusefilter-edit-builder-vars-global-user-editcount": "Số sửa đổi toàn cục của người dùng ($1)",
@@ -94,7 +94,7 @@
 	"centralauth-admin-lookup-rw": "Quản lý tài khoản người dùng",
 	"centralauth-admin-manage": "Quản lý dữ liệu tài khoản",
 	"centralauth-admin-merge": "Hợp nhất lựa chọn",
-	"centralauth-admin-multi-botcheck": "Đánh dấu các mục trên [[Special:RecentChanges|{{int:recentchanges}}]] là mục bot.",
+	"centralauth-admin-multi-botcheck": "Đánh dấu các mục trên [[Special:RecentChanges|{{int:recentchanges}}]] là mục bot",
 	"centralauth-admin-multi-intro": "Cập nhật nhiều tài khoản toàn cục cùng một lúc",
 	"centralauth-admin-multi-notfound": "Không tìm thấy tên người dùng.",
 	"centralauth-admin-multi-searchprefix": "Hoặc tìm kiếm tên người dùng theo tiền tố",
@@ -425,7 +425,6 @@
 	"globalrenamequeue-request-unknown-body": "Không tìm thấy lời yêu cầu.",
 	"globalrenamequeue-request-unknown-title": "Không tìm thấy yêu cầu",
 	"globalrenamequeue-request-userinfo-global": "* tên người dùng hiện tại: [[Special:CentralAuth/$1|$1]]\n* wiki chính: $2\n* tên người dùng mới: [[Special:CentralAuth/$3|$3]]\n* số sửa đổi toàn cục: $4",
-	"globalrenamequeue-request-userinfo-local": "* thành viên: [[Special:CentralAuth/$1|$1]]\n* wiki chính: $2\n* tên mới: [[Special:CentralAuth/$3|$3]]",
 	"globalrenamequeue-request-vanish-approve-text": "Chấp nhận yêu cầu biến mất",
 	"globalrenamequeue-request-vanish-deny-text": "Từ chối yêu cầu biến mất",
 	"globalrenamequeue-request-vanish-header": "<strong>[$1 $2]</strong> đang yêu cầu đổi tên thành <strong>$3</strong> để thực hiện quyền biến mất.",
@@ -444,7 +443,6 @@
 	"globalrenamerequest-email-why-explain": "Chúng tôi cần một địa chỉ thư điện tử trong quy trình này để chắc chắn rằng bạn không mất quyền truy cập tài khoản này.<br />Bạn có thể xóa địa chỉ thư điện tử sau khi tài khoản được đổi tên xong xuôi.",
 	"globalrenamerequest-email2-help": "Nhập cùng địa chỉ thư điện tử như bên trên để xác nhận nó.",
 	"globalrenamerequest-email2-label": "Xác nhận địa chỉ thư điện tử:",
-	"globalrenamerequest-forced": "Cụm wiki này đang thống nhất các tên người dùng trên tất cả các dự án. Tên người dùng này được xác định là cũng được sử dụng trên những wiki khác và phải đổi tên để hoàn tất quy trình thống nhất. Xin hãy chọn một tên người dùng mới để sử dụng.",
 	"globalrenamerequest-legend": "Yêu cầu đổi tên để hợp nhất",
 	"globalrenamerequest-newname-err-invalid": "Bạn đã chỉ định một tên người dùng không hợp lệ.",
 	"globalrenamerequest-newname-err-taken": "Tên người dùng được nhập đã có người lấy. Hãy chọn một tên khác.",
@@ -475,7 +473,6 @@
 	"globalvanishrequest-blocked-error": "Tài khoản của bạn đã bị cấm, và do đó, bạn không thể yêu cầu quyền biến mất.",
 	"globalvanishrequest-pending-request-error": "Bạn đã mở yêu cầu biến mất tài khoản rồi. Truy cập [[Special:GlobalVanishRequest/status|trang trạng thái yêu cầu]] để biết thêm thông tin.",
 	"globalvanishrequest-autoapprove-note": "Yêu cầu biến mất tài khoản đã được xử lý.",
-	"globalvanishrequest-rejected-body-notification": "Một yêu cầu biến mất tài khoản đã bị từ chối với các thông tin dưới đây\n\nTên người dùng: $1\nWiki nhà: $2\nSố sửa đổi toàn cục: $3\nBị cấm: $4\nLý do yêu cầu: $5\nBị từ chối bởi: $6\nLý do từ chối: $7\nNgày yêu cầu: $8\nHoàn thành vào lúc: $9",
 	"globalusers": "Danh sách tài khoản toàn cục",
 	"grant-createlocalaccount": "Ép buộc mở một tài khoản cục bộ cho một tài khoản toàn cục",
 	"grant-setglobalaccountstatus": "Quản lý tình trạng tài khoản toàn cục",

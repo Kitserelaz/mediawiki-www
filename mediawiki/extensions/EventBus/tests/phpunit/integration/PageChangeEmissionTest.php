@@ -10,7 +10,6 @@ use MediaWiki\Extension\EventBus\EventBusFactory;
 use MediaWiki\Extension\EventBus\EventFactory;
 use MediaWiki\Extension\EventBus\MediaWikiEventSubscribers\PageChangeEventIngress;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\PageChangeEventSerializer;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\ProperPageIdentity;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\RevisionDelete\RevisionDeleter;
@@ -39,8 +38,8 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 	 * This method tries to reconstruct temporal ordering from semantic event
 	 * types rather than using actual timestamps.
 	 *
-	 * @param array $events
-	 * @return array
+	 * @param array[] $events
+	 * @return array[]
 	 * @throws \Exception
 	 */
 	private static function sortMoveActionsByKind( array $events ): array {
@@ -118,11 +117,11 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 		?string $streamName = null,
 		bool $skipCommonAssertions = false
 	): EventBusFactory {
-		$invocationCounter = $this->exactly( $expectedNumberOfEvents );
+		$invocationCount = 0;
 		$capturedEvents = [];
 
 		$commonAssertionCallback = function ( $events ) use (
-			$invocationCounter,
+			&$invocationCount,
 			$expectedNumberOfEvents,
 			&$capturedEvents,
 			$sendCallback,
@@ -147,7 +146,8 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 				$capturedEvents = array_merge( $capturedEvents, $events );
 			}
 
-			if ( $invocationCounter->getInvocationCount() === $expectedNumberOfEvents ) {
+			$invocationCount++;
+			if ( $invocationCount === $expectedNumberOfEvents ) {
 				$sendCallback( $capturedEvents );
 			}
 		};
@@ -157,7 +157,7 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 		// For example, the mocked instances will only be injected (and asserted on)
 		// for mediawiki.page_change.v1 streams.
 		$spyEventBus = $this->createNoOpMock( EventBus::class, [ 'send', 'getFactory' ] );
-		$spyEventBus->expects( $invocationCounter )
+		$spyEventBus->expects( $this->exactly( $expectedNumberOfEvents ) )
 			->method( 'send' )
 			->willReturnCallback( $commonAssertionCallback );
 
@@ -217,8 +217,7 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 	 * @param string $streamName
 	 */
 	public function testPageCreateEdit( string $streamName ) {
-		$pageTitle =
-			Title::newFromText( "TestPageCreateEdit", $this->getDefaultWikitextNS() );
+		$pageTitle = Title::makeTitle( $this->getDefaultWikitextNS(), 'TestPageCreateEdit' );
 
 		// Flush any pending events in the queue
 		$this->runDeferredUpdates();
@@ -255,8 +254,7 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 	 * @param string $streamName
 	 */
 	public function testPageDeleteThenUndelete( string $streamName ) {
-		$pageTitle =
-			Title::newFromText( "TestPageDeleteUndelete", $this->getDefaultWikitextNS() );
+		$pageTitle = Title::makeTitle( $this->getDefaultWikitextNS(), 'TestPageDeleteUndelete' );
 
 		// Flush any pending events in the queue
 		$this->runDeferredUpdates();
@@ -335,7 +333,7 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 		);
 		$this->setService( 'EventBus.EventBusFactory', $eventBusFactory );
 
-		MediaWikiServices::getInstance()
+		$this->getServiceContainer()
 			->getUndeletePageFactory()
 			->newUndeletePage( $page, $this->getTestUser()->getAuthority() )
 			->undeleteUnsafe( "Undelete page" );
@@ -358,15 +356,8 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 		bool $createRedirect = true,
 		int $expectedNumberOfEvents = 3
 	) {
-		$moveFrom = Title::newFromText(
-			$sourceTitle,
-			$this->getDefaultWikitextNS()
-		);
-
-		$moveTo = Title::newFromText(
-			$destinationTitle,
-			$this->getDefaultWikitextNS()
-		);
+		$moveFrom = Title::makeTitle( $this->getDefaultWikitextNS(), $sourceTitle );
+		$moveTo = Title::makeTitle( $this->getDefaultWikitextNS(), $destinationTitle );
 
 		// Flush any pending events in the queue
 		$this->runDeferredUpdates();
@@ -409,7 +400,7 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 
 		Assert::assertTrue( $moveFrom->isMovable() );
 
-		MediaWikiServices::getInstance()
+		$this->getServiceContainer()
 			->getMovePageFactory()
 			->newMovePage( $moveFrom->toPageIdentity(), $moveTo->toPageIdentity() )
 			->move( $this->getTestUser()->getUserIdentity(), null, $createRedirect );
@@ -435,10 +426,7 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 		// flush
 		$this->runDeferredUpdates();
 
-		$pageTile = Title::newFromText(
-			"TestRevisionVisibilityChange",
-			$this->getDefaultWikitextNS()
-		);
+		$pageTile = Title::makeTitle( $this->getDefaultWikitextNS(), 'TestRevisionVisibilityChange' );
 
 		// Don't assert on page creation and edit.
 		// We need these operation to create a new test page,
@@ -599,8 +587,6 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 	/**
 	 * Page move scenarios combined with multiple stream names,
 	 * to test Hooks and Domain Event serialization code paths.
-	 *
-	 * @return array
 	 */
 	public static function providePageMove(): array {
 		$streamNames = static::provideStreamName();
@@ -758,14 +744,19 @@ class PageChangeEmissionTest extends \MediaWikiIntegrationTestCase {
 		);
 
 		Assert::assertArrayHasKey( "prior_state", $destinationEvent );
+
+		// assert that the page title and namespace id of the destination event
+		// are the same as the source event. If the page title or namespace id
+		// has not changed, the prior state should not have these fields.
 		Assert::assertSame(
 			$sourceEvent['page']['page_title'],
 			$destinationEvent['prior_state']['page']['page_title']
 		);
 		Assert::assertSame(
 			$sourceEvent['page']['namespace_id'],
-			$destinationEvent['prior_state']['page']['namespace_id']
+			$destinationEvent['page']['namespace_id']
 		);
+		Assert::assertArrayNotHasKey( "namespace_id", $destinationEvent['prior_state']['page'] );
 
 		// The moved page carries information about the parent revision's prior state.
 		// Some fields. like edit_count of an editor subkey, might diverge. Here we explicitly

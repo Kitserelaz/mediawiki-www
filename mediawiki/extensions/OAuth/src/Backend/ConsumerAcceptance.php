@@ -3,11 +3,12 @@
 namespace MediaWiki\Extension\OAuth\Backend;
 
 use MediaWiki\Context\IContextSource;
-use MediaWiki\Extension\OAuth\Control\ConsumerSubmitControl;
+use MediaWiki\Extension\OAuth\Control\ConsumerValidator;
+use MediaWiki\Extension\OAuth\Entity\UserEntity;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
-use Wikimedia\Rdbms\IDBAccessObject;
+use Wikimedia\Message\MessageValue;
 use Wikimedia\Rdbms\IReadableDatabase;
 
 /**
@@ -64,6 +65,7 @@ class ConsumerAcceptance extends MWOAuthDAO {
 				'accepted'        => 'oaac_accepted',
 				'oauth_version'   => 'oaac_oauth_version',
 			],
+			'extraFields'         => [],
 			'idField'             => 'id',
 			'autoIncrField'       => 'id',
 		];
@@ -80,69 +82,6 @@ class ConsumerAcceptance extends MWOAuthDAO {
 			'accepted'      => 'userCanSee',
 			'oauth_version' => 'userCanSee',
 		];
-	}
-
-	/**
-	 * @param IReadableDatabase $db
-	 * @param string $token Access token
-	 * @param int $flags ConsumerAcceptance::READ_* bitfield
-	 * @return ConsumerAcceptance|bool
-	 */
-	public static function newFromToken( IReadableDatabase $db, $token, $flags = 0 ) {
-		$queryBuilder = $db->newSelectQueryBuilder()
-			->select( array_values( static::getFieldColumnMap() ) )
-			->from( static::getTable() )
-			->where( [ 'oaac_access_token' => (string)$token ] )
-			->caller( __METHOD__ );
-		if ( $flags & IDBAccessObject::READ_LOCKING ) {
-			$queryBuilder->forUpdate();
-		}
-		$row = $queryBuilder->fetchRow();
-
-		if ( $row ) {
-			$consumer = new self();
-			$consumer->loadFromRow( $db, $row );
-			return $consumer;
-		} else {
-			return false;
-		}
-	}
-
-	/**
-	 * @param IReadableDatabase $db
-	 * @param int $userId of user who authorized (central wiki's id)
-	 * @param Consumer $consumer
-	 * @param string $wiki wiki associated with the acceptance
-	 * @param int $flags ConsumerAcceptance::READ_* bitfield
-	 * @param int $oauthVersion
-	 * @return ConsumerAcceptance|bool
-	 */
-	public static function newFromUserConsumerWiki(
-		IReadableDatabase $db, $userId, $consumer,
-		$wiki, $flags = 0, $oauthVersion = Consumer::OAUTH_VERSION_1
-	) {
-		$queryBuilder = $db->newSelectQueryBuilder()
-			->select( array_values( static::getFieldColumnMap() ) )
-			->from( static::getTable() )
-			->where( [
-				'oaac_user_id' => $userId,
-				'oaac_consumer_id' => $consumer->getId(),
-				'oaac_oauth_version' => $oauthVersion,
-				'oaac_wiki' => (string)$wiki
-			] )
-			->caller( __METHOD__ );
-		if ( $flags & IDBAccessObject::READ_LOCKING ) {
-			$queryBuilder->forUpdate();
-		}
-		$row = $queryBuilder->fetchRow();
-
-		if ( $row ) {
-			$consumer = new self();
-			$consumer->loadFromRow( $db, $row );
-			return $consumer;
-		} else {
-			return false;
-		}
 	}
 
 	/**
@@ -232,7 +171,7 @@ class ConsumerAcceptance extends MWOAuthDAO {
 	 */
 	protected function encodeRow( IReadableDatabase $db, $row ) {
 		if ( (int)$row['oaac_user_id'] === 0 ) {
-			throw new MWOAuthException( 'mwoauth-consumer-access-no-user', [
+			throw new MWOAuthException( MessageValue::new( 'mwoauth-consumer-access-no-user' ), [
 				'consumer_id' => $row['oaac_consumer_id'],
 			] );
 		}
@@ -246,8 +185,8 @@ class ConsumerAcceptance extends MWOAuthDAO {
 
 		$grants = FormatJson::encode( $row['oaac_grants'] );
 
-		if ( strlen( $grants ) > ConsumerSubmitControl::BLOB_SIZE ) {
-			throw new MWOAuthException( 'mwoauth-consumer-access-grants-too-long' );
+		if ( strlen( $grants ) > ConsumerValidator::BLOB_SIZE ) {
+			throw new MWOAuthException( MessageValue::new( 'mwoauth-consumer-access-grants-too-long' ) );
 		}
 
 		$row['oaac_grants'] = $grants;
@@ -272,15 +211,23 @@ class ConsumerAcceptance extends MWOAuthDAO {
 	}
 
 	/**
+	 * Check if the acceptance was authorized by $user.
+	 *
+	 * Always false when $user is null (as a convenience for using methods which return a UserEntity or null).
+	 */
+	public function isAuthorizedBy( ?UserEntity $user ): bool {
+		return $user && $this->userId === $user->getCentralId();
+	}
+
+	/**
 	 * @param string $name
 	 * @param IContextSource $context
 	 * @return Message|true
 	 */
 	protected function userCanSee( $name, IContextSource $context ) {
-		$centralUserId = Utils::getCentralIdFromLocalUser( $context->getUser() );
 		$permissionManager = MediaWikiServices::getInstance()->getPermissionManager();
 
-		if ( $this->userId != $centralUserId
+		if ( !$this->isAuthorizedBy( UserEntity::newFromMWUser( $context->getUser() ) )
 			&& !$permissionManager->userHasRight( $context->getUser(), 'mwoauthviewprivate' )
 		) {
 			return $context->msg( 'mwoauth-field-private' );

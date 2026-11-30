@@ -7,7 +7,7 @@
 
 namespace MediaWiki\Extension\CentralAuth\GlobalGroup;
 
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Extension\CentralAuth\WikiSet;
 use StatusValue;
 use Wikimedia\ObjectCache\WANObjectCache;
@@ -32,7 +32,7 @@ class GlobalGroupManager {
 
 	public function __construct(
 		private readonly WANObjectCache $wanCache,
-		private readonly CentralAuthDatabaseManager $dbManager
+		private readonly CentralAuthConnectionProvider $caConnectionProvider
 	) {
 	}
 
@@ -42,7 +42,7 @@ class GlobalGroupManager {
 	 * @return string[]
 	 */
 	public function getDefinedGroups( int $flags = IDBAccessObject::READ_NORMAL ): array {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 		return $dbr->newSelectQueryBuilder()
 			->select( 'ggp_group' )
 			->distinct()
@@ -66,19 +66,19 @@ class GlobalGroupManager {
 			return $this->getRightsForGroupInternal( $group, $flags );
 		}
 
-		$rights = $this->wanCache->getWithSetCallback(
-			$this->makePermissionsCacheKey( $group ),
-			WANObjectCache::TTL_MONTH,
-			function () use ( $group ) {
+		$rights = $this->wanCache->buildGetWithSetCallback()
+			->globalKey( 'global_group_permissions', $group )
+			->keepForAMonth()
+			->longProcessCache()
+			->callback( function () use ( $group ) {
 				$rights = $this->getRightsForGroupInternal( $group, IDBAccessObject::READ_NORMAL );
 				if ( $rights === [] ) {
 					// Don't cache inexistent groups
 					return false;
 				}
 				return $rights;
-			},
-			[ 'pcTTL' => WANObjectCache::TTL_PROC_LONG ]
-		);
+			} )
+			->fetch();
 		if ( $rights === false ) {
 			return [];
 		}
@@ -89,7 +89,7 @@ class GlobalGroupManager {
 	 * Backend for {@see getRightsForGroup}
 	 */
 	private function getRightsForGroupInternal( string $group, int $flags ): array {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 		return $dbr->newSelectQueryBuilder()
 			->select( 'ggp_permission' )
 			->from( 'global_group_permissions' )
@@ -108,7 +108,7 @@ class GlobalGroupManager {
 	 * @return string[] internal global group names with the given permission
 	 */
 	public function getGroupsWithPermission( string $permission, int $flags = IDBAccessObject::READ_NORMAL ): array {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 		return $dbr->newSelectQueryBuilder()
 			->select( 'ggp_group' )
 			->from( 'global_group_permissions' )
@@ -124,7 +124,7 @@ class GlobalGroupManager {
 	 * @since 1.46
 	 */
 	public function isGroupEmpty( string $groupName, int $flags = IDBAccessObject::READ_NORMAL ): bool {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 		$memberCount = $dbr->newSelectQueryBuilder()
 			->select( 'gug_group' )
 			->from( 'global_user_groups' )
@@ -135,28 +135,55 @@ class GlobalGroupManager {
 	}
 
 	/**
-	 * Returns the wiki set associated with the group. This method uses cache
+	 * Returns a mapping of all global groups to their WikiSet restriction IDs.
+	 * Groups without a WikiSet restriction will not be included in the result.
 	 *
 	 * @since 1.46
+	 * @return array<string,int> Map of group name => WikiSet ID
 	 */
-	public function getGroupWikiSet( string $groupName ): ?WikiSet {
-		if ( !in_array( $groupName, $this->updatedGroups ) ) {
-			$wikiSetId = $this->wanCache->getWithSetCallback(
-				$this->makeWikiSetCacheKey( $groupName ),
-				WANObjectCache::TTL_MONTH,
-				static function () use ( $groupName ) {
-					return WikiSet::getWikiSetForGroup( $groupName );
-				},
-				[ 'pcTTL' => WANObjectCache::TTL_PROC_LONG ]
-			);
-		} else {
-			$wikiSetId = WikiSet::getWikiSetForGroup( $groupName );
+	public function getAllGroupWikiSetRestrictions(): array {
+		if ( $this->updatedGroups ) {
+			return $this->fetchAllGroupWikiSetRestrictions();
 		}
 
-		if ( $wikiSetId === 0 ) {
-			return null;
+		return $this->wanCache->buildGetWithSetCallback()
+			->rawKey( $this->makeAllRestrictionsCacheKey() )
+			->keepForAMonth()
+			->longProcessCache()
+			->callback( function () {
+				return $this->fetchAllGroupWikiSetRestrictions();
+			} )
+			->fetch();
+	}
+
+	/**
+	 * Backend for {@see getAllGroupWikiSetRestrictions}
+	 * @return array<string,int>
+	 */
+	private function fetchAllGroupWikiSetRestrictions(): array {
+		$dbr = $this->caConnectionProvider->getReplicaDatabase();
+		$res = $dbr->newSelectQueryBuilder()
+			->select( [ 'ggr_group', 'ggr_set' ] )
+			->from( 'global_group_restrictions' )
+			->caller( __METHOD__ )
+			->fetchResultSet();
+
+		$map = [];
+		foreach ( $res as $row ) {
+			$map[$row->ggr_group] = (int)$row->ggr_set;
 		}
-		return WikiSet::newFromID( $wikiSetId );
+
+		return $map;
+	}
+
+	/**
+	 * Wrapper for WikiSet::getWikiSetIdsForWiki to allow mocking in unit tests.
+	 *
+	 * @since 1.46
+	 * @return int[]
+	 */
+	public function getWikiSetIdsForWiki( string $wiki ): array {
+		return WikiSet::getWikiSetIdsForWiki( $wiki );
 	}
 
 	/**
@@ -174,7 +201,7 @@ class GlobalGroupManager {
 			return StatusValue::newGood();
 		}
 
-		$dbw = $this->dbManager->getCentralPrimaryDB();
+		$dbw = $this->caConnectionProvider->getPrimaryDatabase();
 
 		$insertRows = [];
 		foreach ( $rights as $right ) {
@@ -220,7 +247,7 @@ class GlobalGroupManager {
 			return $this->removeGroup( $groupName );
 		}
 
-		$dbw = $this->dbManager->getCentralPrimaryDB();
+		$dbw = $this->caConnectionProvider->getPrimaryDatabase();
 
 		// Delete the rights from DB
 		$dbw->newDeleteQueryBuilder()
@@ -242,7 +269,7 @@ class GlobalGroupManager {
 	 * @since 1.46
 	 */
 	public function removeGroup( string $groupName ): StatusValue {
-		$dbw = $this->dbManager->getCentralPrimaryDB();
+		$dbw = $this->caConnectionProvider->getPrimaryDatabase();
 
 		// First, ensure that the group has no members
 		if ( !$this->isGroupEmpty( $groupName, IDBAccessObject::READ_LATEST ) ) {
@@ -280,7 +307,7 @@ class GlobalGroupManager {
 			return StatusValue::newFatal( 'centralauth-editgroup-rename-taken', $newName );
 		}
 
-		$dbw = $this->dbManager->getCentralPrimaryDB();
+		$dbw = $this->caConnectionProvider->getPrimaryDatabase();
 		$updates = [
 			'global_group_permissions' => 'ggp_group',
 			'global_group_restrictions' => 'ggr_group',
@@ -314,7 +341,7 @@ class GlobalGroupManager {
 			return StatusValue::newFatal( 'centralauth-editgroup-nonexistent', $groupName );
 		}
 
-		$dbw = $this->dbManager->getCentralPrimaryDB();
+		$dbw = $this->caConnectionProvider->getPrimaryDatabase();
 
 		if ( $wikiSetId === 0 || $wikiSetId === null ) {
 			$dbw->newDeleteQueryBuilder()
@@ -338,15 +365,15 @@ class GlobalGroupManager {
 	private function invalidateGroupCache( string $groupName ): void {
 		$this->updatedGroups[] = $groupName;
 		$this->wanCache->delete( $this->makePermissionsCacheKey( $groupName ) );
-		$this->wanCache->delete( $this->makeWikiSetCacheKey( $groupName ) );
+		$this->wanCache->delete( $this->makeAllRestrictionsCacheKey() );
 	}
 
 	private function makePermissionsCacheKey( string $groupName ): string {
 		return $this->wanCache->makeGlobalKey( 'global_group_permissions', $groupName );
 	}
 
-	private function makeWikiSetCacheKey( string $groupName ): string {
-		return $this->wanCache->makeGlobalKey( 'global_group_wikiset', $groupName );
+	private function makeAllRestrictionsCacheKey(): string {
+		return $this->wanCache->makeGlobalKey( 'centralauth-globalgrouprestrictions' );
 	}
 }
 

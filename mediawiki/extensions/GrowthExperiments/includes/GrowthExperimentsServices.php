@@ -3,9 +3,7 @@
 namespace GrowthExperiments;
 
 use GrowthExperiments\Campaigns\CampaignLoader;
-use GrowthExperiments\EventLogging\GrowthExperimentsInteractionLogger;
 use GrowthExperiments\EventLogging\PersonalizedPraiseLogger;
-use GrowthExperiments\EventLogging\ReviseToneExperimentInteractionLogger;
 use GrowthExperiments\HelpPanel\QuestionPoster\QuestionPosterFactory;
 use GrowthExperiments\HelpPanel\Tips\TipNodeRenderer;
 use GrowthExperiments\HelpPanel\Tips\TipsAssembler;
@@ -23,6 +21,9 @@ use GrowthExperiments\MentorDashboard\PersonalizedPraise\PersonalizedPraiseSetti
 use GrowthExperiments\MentorDashboard\PersonalizedPraise\PraiseworthyConditionsLookup;
 use GrowthExperiments\MentorDashboard\PersonalizedPraise\PraiseworthyMenteeSuggester;
 use GrowthExperiments\Mentorship\ChangeMentorFactory;
+use GrowthExperiments\Mentorship\Cleaner\Actions\ActionFactory;
+use GrowthExperiments\Mentorship\Cleaner\LastActionTimestampLookup;
+use GrowthExperiments\Mentorship\Cleaner\MentorListCleaner;
 use GrowthExperiments\Mentorship\IMentorManager;
 use GrowthExperiments\Mentorship\MenteeGraduation;
 use GrowthExperiments\Mentorship\MenteeGraduationProcessor;
@@ -52,6 +53,7 @@ use GrowthExperiments\NewcomerTasks\CampaignConfig;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationLoader;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationValidator;
 use GrowthExperiments\NewcomerTasks\ImageRecommendationFilter;
+use GrowthExperiments\NewcomerTasks\InterestValidator;
 use GrowthExperiments\NewcomerTasks\LinkRecommendationFilter;
 use GrowthExperiments\NewcomerTasks\NewcomerTasksChangeTagsManager;
 use GrowthExperiments\NewcomerTasks\NewcomerTasksInfo;
@@ -59,19 +61,25 @@ use GrowthExperiments\NewcomerTasks\NewcomerTasksUserOptionsLookup;
 use GrowthExperiments\NewcomerTasks\ProtectionFilter;
 use GrowthExperiments\NewcomerTasks\RecommendationProvider;
 use GrowthExperiments\NewcomerTasks\ReviseTone\ReviseToneWeightedTagManager;
+use GrowthExperiments\NewcomerTasks\Task\TaskSetFiltersFactory;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\TaskSuggesterFactory;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeHandlerRegistry;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeManager;
 use GrowthExperiments\NewcomerTasks\TemplateBasedTaskSubmissionHandler;
 use GrowthExperiments\NewcomerTasks\Topic\ITopicRegistry;
 use GrowthExperiments\PeriodicMetrics\MetricsFactory;
+use GrowthExperiments\ReadingRecommendations\FeaturedArticlePool;
+use GrowthExperiments\ReadingRecommendations\InterestArticlesLookup;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsCachePolicy;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsFormatter;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsSearcher;
+use GrowthExperiments\ReadingRecommendations\ReadingRecommendationsService;
 use GrowthExperiments\UserImpact\UserImpactFormatter;
 use GrowthExperiments\UserImpact\UserImpactLookup;
 use GrowthExperiments\UserImpact\UserImpactStore;
 use MediaWiki\Config\Config;
 use MediaWiki\MediaWikiServices;
 use Psr\Log\LoggerInterface;
-use Wikimedia\Rdbms\ILoadBalancer;
 
 /**
  * A simple wrapper for MediaWikiServices, to support type safety when accessing
@@ -113,16 +121,12 @@ class GrowthExperimentsServices {
 		return $this->coreServices->get( 'GrowthExperimentsCommunityConfig' );
 	}
 
-	public function getLoadBalancer(): ILoadBalancer {
-		return $this->coreServices->getDBLoadBalancerFactory()->getLoadBalancer( SchemaHooks::VIRTUAL_DOMAIN );
+	public function getGrowthConnectionProvider(): GrowthConnectionProvider {
+		return $this->coreServices->get( 'GrowthExperimentsConnectionProvider' );
 	}
 
-	public function getExperimentUserManager(): IExperimentManager {
-		return $this->coreServices->get( 'GrowthExperimentsExperimentUserManager' );
-	}
-
-	public function getGrowthExperimentsInteractionLogger(): GrowthExperimentsInteractionLogger {
-		return $this->coreServices->get( 'GrowthExperimentsInteractionLogger' );
+	public function getHelpPanel(): HelpPanel {
+		return $this->coreServices->get( 'GrowthExperimentsHelpPanel' );
 	}
 
 	public function getHomepageModuleRegistry(): HomepageModuleRegistry {
@@ -181,6 +185,10 @@ class GrowthExperimentsServices {
 		return $this->coreServices->get( 'GrowthExperimentsMenteeOverviewDataProviderUncached' );
 	}
 
+	public function getLastActionTimestampLookup(): LastActionTimestampLookup {
+		return $this->coreServices->get( 'GrowthExperimentsLastActionTimestampLookup' );
+	}
+
 	public function getLogger(): LoggerInterface {
 		return $this->coreServices->get( 'GrowthExperimentsLogger' );
 	}
@@ -191,6 +199,14 @@ class GrowthExperimentsServices {
 
 	public function getMentorDashboardModuleRegistry(): MentorDashboardModuleRegistry {
 		return $this->coreServices->get( 'GrowthExperimentsMentorDashboardModuleRegistry' );
+	}
+
+	public function getMentorListCleaner(): MentorListCleaner {
+		return $this->coreServices->get( 'GrowthExperimentsMentorListCleaner' );
+	}
+
+	public function getActionFactory(): ActionFactory {
+		return $this->coreServices->get( 'GrowthExperimentsActionFactory' );
 	}
 
 	public function getMentorManager(): IMentorManager {
@@ -253,6 +269,10 @@ class GrowthExperimentsServices {
 		return $this->coreServices->get( 'GrowthExperimentsImageRecommendationFilter' );
 	}
 
+	public function getInterestValidator(): InterestValidator {
+		return $this->coreServices->get( 'GrowthExperimentsInterestValidator' );
+	}
+
 	public function getPersonalizedPraiseLogger(): PersonalizedPraiseLogger {
 		return $this->coreServices->get( 'GrowthExperimentsPersonalizedPraiseLogger' );
 	}
@@ -277,6 +297,30 @@ class GrowthExperimentsServices {
 		return $this->coreServices->get( 'GrowthExperimentsQuestionPosterFactory' );
 	}
 
+	public function getInterestArticlesLookup(): InterestArticlesLookup {
+		return $this->coreServices->get( 'GrowthExperimentsInterestArticlesLookup' );
+	}
+
+	public function getReadingRecommendationsCachePolicy(): ReadingRecommendationsCachePolicy {
+		return $this->coreServices->get( 'GrowthExperimentsReadingRecommendationsCachePolicy' );
+	}
+
+	public function getReadingRecommendationsFeaturedArticlePool(): FeaturedArticlePool {
+		return $this->coreServices->get( 'GrowthExperimentsReadingRecommendationsFeaturedArticlePool' );
+	}
+
+	public function getReadingRecommendationsFormatter(): ReadingRecommendationsFormatter {
+		return $this->coreServices->get( 'GrowthExperimentsReadingRecommendationsFormatter' );
+	}
+
+	public function getReadingRecommendationsSearcher(): ReadingRecommendationsSearcher {
+		return $this->coreServices->get( 'GrowthExperimentsReadingRecommendationsSearcher' );
+	}
+
+	public function getReadingRecommendationsService(): ReadingRecommendationsService {
+		return $this->coreServices->get( 'GrowthExperimentsReadingRecommendationsService' );
+	}
+
 	public function getReassignMenteesFactory(): ReassignMenteesFactory {
 		return $this->coreServices->get( 'GrowthExperimentsReassignMenteesFactory' );
 	}
@@ -287,6 +331,10 @@ class GrowthExperimentsServices {
 
 	public function getSuggestionsInfo(): NewcomerTasksInfo {
 		return $this->coreServices->get( 'GrowthExperimentsSuggestionsInfo' );
+	}
+
+	public function getTaskSetFiltersFactory(): TaskSetFiltersFactory {
+		return $this->coreServices->get( 'GrowthExperimentsTaskSetFiltersFactory' );
 	}
 
 	public function getTaskSuggesterFactory(): TaskSuggesterFactory {
@@ -392,10 +440,6 @@ class GrowthExperimentsServices {
 
 	public function getReviseToneRecommendationProvider(): RecommendationProvider {
 		return $this->coreServices->get( 'GrowthExperimentsReviseToneRecommendationProvider' );
-	}
-
-	public function getReviseToneExperimentInteractionLogger(): ReviseToneExperimentInteractionLogger {
-		return $this->coreServices->get( 'GrowthExperimentsReviseToneExperimentInteractionLogger' );
 	}
 
 	public function getReviseToneWeightedTagManager(): ReviseToneWeightedTagManager {

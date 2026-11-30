@@ -15,6 +15,7 @@ $specialPageAliases = [];
 /** English (English) */
 $specialPageAliases['en'] = [
 	'WelcomeSurvey' => [ 'WelcomeSurvey' ],
+	'Home' => [ 'Home' ],
 	'Homepage' => [ 'Homepage' ],
 	'Impact' => [ 'Impact' ],
 	'ClaimMentee' => [ 'ClaimMentee' ],
@@ -278,10 +279,16 @@ $specialPageAliases['mr'] = [
 
 /** Malay (Bahasa Melayu) */
 $specialPageAliases['ms'] = [
-	'WelcomeSurvey' => [ 'Penyiasatan_Selamat_Datang' ],
-	'Homepage' => [ 'Laman_Utama' ],
-	'Impact' => [ 'Kesan' ],
-	'ClaimMentee' => [ 'Tuntut_pendatang_baru' ],
+	'WelcomeSurvey' => [ 'Tinjauan_aluan', 'Penyiasatan_Selamat_Datang' ],
+	'Homepage' => [ 'Laman_pemula', 'Laman_Utama' ],
+	'Impact' => [ 'Impak', 'Kesan' ],
+	'ClaimMentee' => [ 'Tuntut_menti', 'Tuntut_pendatang_baru' ],
+	'NewcomerTasksInfo' => [ 'Tugasan_pengguna_baharu' ],
+	'EditGrowthConfig' => [ 'Sunting_konfigurasi_Growth' ],
+	'MentorDashboard' => [ 'Papan_pemuka_mentor' ],
+	'QuitMentorship' => [ 'Keluar_daripada_sesi_bimbingan' ],
+	'ManageMentors' => [ 'Urus_mentor' ],
+	'EnrollAsMentor' => [ 'Daftar_sebagai_mentor' ],
 ];
 
 /** Norwegian Bokmål (norsk bokmål) */
@@ -457,6 +464,9 @@ $specialPageAliases['uk'] = [
 	'WelcomeSurvey' => [ 'Вітальне_опитування' ],
 	'Homepage' => [ 'Домашня_сторінка' ],
 	'Impact' => [ 'Вплив' ],
+	'NewcomerTasksInfo' => [ 'Завдання_новачку', 'Інформація_про_завдання_новачку' ],
+	'MentorDashboard' => [ 'Панель_наставника' ],
+	'EnrollAsMentor' => [ 'Записатися_у_наставники' ],
 ];
 
 /** Urdu (اردو) */
@@ -476,10 +486,14 @@ $specialPageAliases['ur'] = [
 $specialPageAliases['vi'] = [
 	'WelcomeSurvey' => [ 'Bảng_câu_hỏi_chào_mừng' ],
 	'Homepage' => [ 'Trang_nhà' ],
+	'Impact' => [ 'Ảnh_hưởng' ],
 	'ClaimMentee' => [ 'Nhận_Người_được_cố_vấn' ],
+	'NewcomerTasksInfo' => [ 'Thông_tin_Nhiệm_vụ_người_mới' ],
 	'EditGrowthConfig' => [ 'Sửa_đổi_cấu_hình_Tăng_Trưởng' ],
 	'MentorDashboard' => [ 'Bảng_điều_khiển_cố_vấn' ],
 	'QuitMentorship' => [ 'Ngừng_làm_cố_vấn' ],
+	'ManageMentors' => [ 'Quản_lý_cố_vấn' ],
+	'EnrollAsMentor' => [ 'Đăng_ký_làm_cố_vấn' ],
 ];
 
 /** Chinese */

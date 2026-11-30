@@ -6,12 +6,12 @@
 			"Base",
 			"DDPAT",
 			"Ice bulldog",
+			"Jack Phoenix",
 			"Movses",
 			"Piramidion",
 			"RLuts",
 			"Vlad5250",
-			"Ата",
-			"Jack Phoenix"
+			"Ата"
 		]
 	},
 	"apihelp-commentblock-summary": "Commentblock API дозволяє заблокувати користувача за коментарем, за яким його можна відстежити, заповнивши такий параметр: CommentID.",
@@ -68,7 +68,7 @@
 	"comments-links-are-forbidden": "Зовнішні посилання у коментарях - заборонені!",
 	"comments-is-spam": "Поданий текст коментаря був сприйнятий як спам.",
 	"comments-missing-text": "Коментарі не можуть бути порожніми.",
-	"comments-ignore-item": "<a href=\"$1\">$2</a>, заблоковано $3 <a href=\"$4\">(розблокувати)</a>",
+	"comments-ignore-item": "[[User:$1|$1]], заблоковано $2 ([[Special:CommentIgnoreList/$1|розблокувати]])",
 	"comments-ignore-no-users": "Користувачів, яких наразі заблоковано, немає.",
 	"comments-ignore-remove-message": "Ви впевнені, що хочете розблокувати коментарі користувача <b>$1</b>?",
 	"comments-ignore-unblock": "Розблокувати",

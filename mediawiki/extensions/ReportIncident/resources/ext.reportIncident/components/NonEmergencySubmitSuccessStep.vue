@@ -1,6 +1,6 @@
 <template>
 	<div v-if="page" ref="pageContent">
-		<cdx-message v-if="isTestReport" type="warning">
+		<cdx-message v-if="isTestReport && !isDirectReportingCategory" type="warning">
 			{{ $i18n( 'reportincident-e2e-tester-notice' ).text() }}
 		</cdx-message>
 		<cdx-message :icon="icons.cdxIconUserGroup">
@@ -9,7 +9,7 @@
 			</p>
 			<p>{{ page.description.text }}</p>
 		</cdx-message>
-		<cdx-message v-if="page.notice && page.notice.shouldDisplay" type="warning">
+		<cdx-message v-if="page.notice && page.notice.shouldDisplay()" type="warning">
 			<p>{{ page.notice.text }}</p>
 		</cdx-message>
 		<h3 class="ext-reportincident-dialog__submit-success-section-header">
@@ -21,19 +21,51 @@
 			:key="key"
 			v-html="paragraph"
 		></p>
-		<!-- eslint-enable vue/no-v-html-->
 		<h3 class="ext-reportincident-dialog__submit-success-section-header">
 			{{ $i18n( 'reportincident-nonemergency-requesthelp-header' ).text() }}
 		</h3>
-		<ul>
-			<!-- eslint-disable vue/no-v-html-->
-			<li
-				v-for="( helpMethod, key ) in helpMethods"
-				:key="key"
-				v-html="helpMethod"
-			></li>
-			<!-- eslint-enable vue/no-v-html-->
-		</ul>
+		<template v-if="isDirectReportingCategory">
+			<ul>
+				<li>
+					{{ $i18n( 'reportincident-nonemergency-directreport-requesthelp-1' ).text() }}
+				</li>
+				<li
+					v-html="$i18n(
+						'reportincident-nonemergency-directreport-requesthelp-2',
+						...directReportMethodParams
+					).parse()"
+				></li>
+			</ul>
+			<form id="directreporting-form" class="ext-reportincident-dialog-nonemergency">
+				<cdx-field
+					class="ext-reportincident-dialog-nonemergency__direct-report"
+					:messages="shouldShowDirectReportFormValidationError ? formErrorMessages : {}"
+					:status="directReportFormStatus"
+				>
+					<template #label>
+						{{ $i18n( 'reportincident-nonemergency-directreport-reportlabel' ).text() }}
+					</template>
+					<character-limited-text-area
+						v-model:text-content="directReportTextInput"
+						:code-point-limit="directReportCharacterLimit"
+						class="ext-reportincident-dialog--nonemergency__direct-reporting-textarea"
+						:placeholder="$i18n(
+							'reportincident-dialog-additional-details-input-placeholder'
+						).text()"
+					>
+					</character-limited-text-area>
+				</cdx-field>
+			</form>
+		</template>
+		<template v-else>
+			<ul>
+				<li
+					v-for="( helpMethod, key ) in validNonEmergencyHelpMethods"
+					:key="key"
+					v-html="helpMethod"
+				></li>
+			</ul>
+		</template>
 		<h3 class="ext-reportincident-dialog__submit-success-section-header">
 			{{ $i18n( 'reportincident-nonemergency-other-header' ).text() }}
 		</h3>
@@ -44,416 +76,50 @@
 
 <script>
 
-const { onMounted, ref } = require( 'vue' );
+const { computed, onMounted, ref } = require( 'vue' );
+const { storeToRefs } = require( 'pinia' );
 const useFormStore = require( '../stores/Form.js' );
 const Constants = require( '../Constants.js' );
-const { CdxMessage } = require( '@wikimedia/codex' );
+const { CdxField, CdxMessage } = require( '@wikimedia/codex' );
+const CharacterLimitedTextArea = require( './CharacterLimitedTextArea.vue' );
 const useInstrument = require( '../composables/useInstrument.js' );
 const icons = require( '../components/icons.json' );
 
 // @vue/component
 module.exports = exports = {
 	name: 'ReportIncidentDialogNonEmergencySupport',
-	components: { CdxMessage },
+	components: { CdxField, CdxMessage, CharacterLimitedTextArea },
 	setup() {
 		const logEvent = useInstrument();
 		const pageContent = ref( null );
+		const store = useFormStore();
+		const behavior = store.inputBehavior;
+		const directReportCharacterLimit = Constants.detailsCodepointLimit;
+		const {
+			isDirectReportingCategory,
+			directReportMethodParams,
+			validNonEmergencyHelpMethods,
+			directReportTextInput,
+			shouldShowDirectReportFormValidationError,
+			isDirectReportFormValid
+		} = storeToRefs( store );
+
 		onMounted( () => {
-			logEvent( 'view', { source: 'get_support' } );
+			const source = isDirectReportingCategory.value ?
+				'direct_reporting' :
+				`get_support_${ behavior }`;
+			logEvent( 'view', { source: source } );
 
 			$( pageContent.value ).find( 'a' ).on( 'click', function () {
 				logEvent( 'click', {
 					context: $( this ).attr( 'href' ),
-					source: 'get_support'
+					source: source
 				} );
 			} );
 		} );
 
-		const store = useFormStore();
-		const behavior = store.inputBehavior;
-
-		const pages = {};
-
-		// Pages that describe next steps for the non-emergency incident. The type
-		// should match up with what's defined in Constants.harassmentTypes.
-		// A page is described by an object with the following keys:
-		// description: an object that summarizes the page; pass through the header (parsed
-		// message) and text (parsed message)
-		// notice (optional): an object that describes a notice displayed in a warning notice box;
-		// pass through the text (parsed message) and a boolean determining if the box should be
-		// displayed at all
-		// nextSteps: an array that describes messages to display in descending priority. When
-		// processed, it'll return the first valid message.
-		// helpMethods: an array that describes the possible contact methods. When processed, it'll
-		// return all valid messages.
-		// helpMethodDefault: If no helpMethods are valid, this message will be returned
-		pages[ Constants.harassmentTypes.INTIMIDATION ] = {
-			description: {
-				header: mw.msg( 'reportincident-nonemergency-intimidation-header' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-intimidation-nextstep-configured',
-					requiredParams: [ 'wgReportIncidentNonEmergencyIntimidationDisputeResolutionURL' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-intimidation-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencyIntimidationHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyIntimidationHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencyIntimidationHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.DOXING ] = {
-			description: {
-				header: mw.msg( 'reportincident-nonemergency-doxing-header' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			notice: {
-				text: mw.msg( 'reportincident-nonemergency-doxing-notice' ),
-				shouldDisplay: mw.config.get( 'wgReportIncidentNonEmergencyDoxingShowWarning' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-doxing-nextsteps-configured',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDoxingHideEditURL' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-doxing-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-wikiemailurl',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDoxingHelpMethodWikiEmailURL' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-otherurl',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDoxingHelpMethodOtherURL' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-emailstewards',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDoxingHelpMethodEmailStewards' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.SEXUAL_HARASSMENT ] = {
-			description: {
-				header: mw.msg( 'reportincident-nonemergency-sexualharassment-header' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-sexualharassment-nextstep'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencySexualHarassmentHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.TROLLING ] = {
-			description: {
-				header: mw.msg( 'reportincident-nonemergency-trolling-header' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-trolling-nextstep'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencyTrollingHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyTrollingHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencyTrollingHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.HATE_SPEECH ] = {
-			description: {
-				header: mw.msg( 'reportincident-nonemergency-hatespeech-header' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-hatespeech-nextstep'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencyHateSpeechHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyHateSpeechHelpMethodEmail' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.SPAM ] = {
-			description: {
-				header: mw.msg( 'reportincident-nonemergency-spam-header' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-spam-nextsteps-configured',
-					requiredParams: [ 'wgReportIncidentNonEmergencySpamSpamContentURL' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-spam-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencySpamHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencySpamHelpMethodEmail' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.SOMETHING_ELSE ] = {
-			description: {
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-somethingelse-nextstep-configured',
-					requiredParams: [ 'wgReportIncidentNonEmergencyOtherDisputeResolutionURL' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-somethingelse-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencySomethingElseHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencySomethingElseHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencySomethingElseHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.SOCKPUPPETRY ] = {
-			description: {
-				header: mw.msg( 'reportincident-dialog-harassment-type-sockpuppetry' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-sockpuppetry-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencySockpuppetryHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencySockpuppetryHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencySockpuppetryHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.VANDALISM ] = {
-			description: {
-				header: mw.msg( 'reportincident-dialog-harassment-type-vandalism' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-vandalism-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencyVandalismHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyVandalismHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencyVandalismHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.USER_DISPUTE ] = {
-			description: {
-				header: mw.msg( 'reportincident-dialog-harassment-type-userdispute' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-userdispute-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencyUserDisputeHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyUserDisputeHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencyUserDisputeHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.DISRUPTIVE_EDITING ] = {
-			description: {
-				header: mw.msg( 'reportincident-dialog-harassment-type-disruptiveediting' ),
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-disruptiveediting-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		pages[ Constants.harassmentTypes.OTHER ] = {
-			description: {
-				text: mw.msg( 'reportincident-nonemergency-generic-description' )
-			},
-			notice: {
-				text: mw.msg( 'reportincident-nonemergency-other-notice' ),
-				shouldDisplay: true
-			},
-			nextSteps: [
-				{
-					msgKey: 'reportincident-nonemergency-other-nextstep-default'
-				}
-			],
-			helpMethods: [
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactadmin',
-					requiredParams: [ 'wgReportIncidentNonEmergencyOtherHelpMethodContactAdmin' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-email',
-					requiredParams: [ 'wgReportIncidentNonEmergencyOtherHelpMethodEmail' ]
-				},
-				{
-					msgKey: 'reportincident-nonemergency-helpmethod-contactcommunity',
-					requiredParams: [ 'wgReportIncidentNonEmergencyOtherHelpMethodContactCommunity' ]
-				}
-			],
-			helpMethodDefault: {
-				msgKey: 'reportincident-nonemergency-helpmethod-default'
-			}
-		};
-
-		const page = pages[ behavior ];
+		const page = Object.values( Constants.harassmentTypesV2 )
+			.find( ( obj ) => obj.id === behavior );
 
 		// A message is considered valid if the requiredParams are found via mw.config.get()
 		// If no requiredParams are found, the message is considered valid by default.
@@ -495,35 +161,37 @@ module.exports = exports = {
 		}
 		nextStepMsg = nextStepMsg.split( '\n\n' );
 
-		// Cycle through all help method messages and return all valid ones
-		const helpMethods = [];
-		for ( const msg of page.helpMethods ) {
-			const msgParams = getValidMsgParams( msg );
-			if ( msgParams !== false ) {
-				// * reportincident-nonemergency-helpmethod-contactadmin
-				// * reportincident-nonemergency-helpmethod-email
-				// * reportincident-nonemergency-helpmethod-contactcommunity
-				helpMethods.push( mw.message( msg.msgKey, msgParams ).parse() );
-			}
-		}
-
-		// If no valid (configured) help methods were found, return the default fallback
-		if ( !helpMethods.length ) {
-			// * reportincident-nonemergency-helpmethod-default
-			// * HACK: linter wants at least 2 messages, remove when second one added
-			helpMethods.push( mw.message( page.helpMethodDefault.msgKey ).parse() );
-		}
-
+		// TODO: As the message this supports can now affect multiple steps, migrate
+		// the check and display to the parent component which should also fix a longstanding
+		// bug where emergency reports were also ignored but the notice saying so didn't.
 		const testers = mw.config.get( 'wgReportIncidentE2ETesterUsers' ) || [];
 		const isTestReport = testers.includes( mw.user.getName() );
+
+		const directReportFormStatus = computed( () => {
+			if ( !shouldShowDirectReportFormValidationError.value ) {
+				return 'default';
+			}
+
+			return isDirectReportFormValid.value ? 'default' : 'error';
+		} );
+		const formErrorMessages = computed( () => isDirectReportFormValid.value ? {} :
+			{ error: mw.msg( 'reportincident-nonemergency-directreport-inputempty-error' ) }
+		);
 
 		return {
 			page,
 			pageContent,
 			nextStepMsg,
-			helpMethods,
+			validNonEmergencyHelpMethods,
+			isDirectReportingCategory,
+			directReportMethodParams,
+			directReportFormStatus,
+			shouldShowDirectReportFormValidationError,
+			directReportCharacterLimit,
+			directReportTextInput,
 			icons,
-			isTestReport
+			isTestReport,
+			formErrorMessages
 		};
 	}
 };

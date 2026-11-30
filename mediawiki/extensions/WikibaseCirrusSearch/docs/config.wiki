@@ -1,20 +1,23 @@
-; UseCirrus
+; WBCSUseCirrus
 :boolean|null, whether we should use search functionality provided by this extension. If set to null, CirrusSearch is not used unless the request has useCirrus=1.
-; PrefixSearchProfile
+; WBCSPrefixSearchProfile
 : name of the label scoring profile to use for prefix search. The profile should be defined like examples in <code>config/EntityPrefixSearchProfiles.php</code>.
-; PrefixSearchProfiles
+; WBCSPrefixSearchProfiles
 : Loaded from <code>config/EntityPrefixSearchProfiles.php</code>, does not need to be defined manually.
-; DefaultPrefixRescoreProfile
+; WBCSDefaultPrefixRescoreProfile
 : name of the rescoring profile to use for prefix search. The profile should be defined in <code>config/ElasticSearchRescoreProfiles.php</code>.
-; FulltextSearchProfile
+; WBCSFulltextSearchProfile
 : name of the search profile to use for fulltext search. The profile should be defined like examples in <code>config/EntitySearchProfiles.php</code>.
-; FulltextSearchProfiles
+; WBCSFulltextSearchProfiles
 : search profiles to use for fulltext search.
-; DefaultFulltextRescoreProfile
+; WBCSDefaultFulltextRescoreProfile
 : name of the rescoring profile to use for fulltext search. The profile should be defined in <code>config/ElasticSearchRescoreProfiles.php</code>.
-; RescoreProfiles
+; WBCSRescoreProfiles
 : Loaded from <code>config/ElasticSearchRescoreProfiles.php</code>, does not have to be defined manually.
-; StatementBoost
+; WBCSStatementBoost
 : Configuration to boost or deboost certain statement values.
-; UseStemming
+; WBCSUseStemming
 : Configuration to use stemming analyzer for descriptions in certain languages. Array of two fields: index – use it for indexing, query – use main text field for querying.
+; WBCSAllowedStatementTimeProperties
+: List of statement time properties that are available to query with the <code>wbstatementtime</code> keyword. Properties must also be included in the Wikibase <code>searchIndexProperties</code> config, which allows the property to be included in the CirrusSearch mapping and to be indexed. The mapping should be rebuilt to include the property, and ideally also reindexed, before adding it to <code>WBCSAllowedStatementTimeProperties</code>. A bounded range can be expressed as <code>wbstatementtime:P571&gt;=2020-01-01&lt;2021-01-01</code>.
+: Up to 10 conditions can be combined with <code>|</code>.

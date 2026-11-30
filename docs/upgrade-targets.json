@@ -61,30 +61,31 @@
     },
     "EventLogging": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-EventLogging",
-      "branch": "REL1_46",
-      "commit": "9ca23eaf0e10344e6ae9cfd0eab393fe310af0d4",
+      "branch": "REL1_47",
+      "commit": "0f3dd3185230ae9509c3d3952217c730d99f4b19",
       "local_changes": [
         "Preserve stylelint cache preference",
         "Append isolated Composer autoloader after core"
-      ]
+      ],
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "CheckUser": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-CheckUser",
-      "branch": "REL1_46",
-      "commit": "3a35b98e2c4ec91471c644c1c12469a59557d942",
-      "source_port_report": "docs/upgrade-checkuser-source.json"
+      "branch": "REL1_47",
+      "commit": "8ffcfbd5d02ae2b663971da240cba4ceae5acfad",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "OAuth": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-OAuth",
-      "branch": "REL1_46",
-      "commit": "2943b449881b3504e74796da452ec724398072ab",
-      "source_port_report": "docs/upgrade-oauth-source.json"
+      "branch": "REL1_47",
+      "commit": "a85c30e97a6dc98fee166461a584bfc97c05698d",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "CentralAuth": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-CentralAuth",
-      "branch": "REL1_46",
-      "commit": "63b0137c9131d5172546969f5cdffc83cf571599",
-      "source_port_report": "docs/upgrade-centralauth-source.json"
+      "branch": "REL1_47",
+      "commit": "7de8682626c554fbed3f72de39f3c25ec2c0d2a0",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "OATHAuth": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-OATHAuth",
@@ -138,9 +139,9 @@
     },
     "Elastica": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Elastica",
-      "branch": "REL1_46",
-      "commit": "95f908d2f9f80939d4e0546023405305b436379b",
-      "source_port_report": "docs/upgrade-elastica-source.json"
+      "branch": "REL1_47",
+      "commit": "0b569d1423a4f0efab2e3684189a136cf474319d",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "QuickInstantCommons": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-QuickInstantCommons",
@@ -191,9 +192,9 @@
     },
     "Kartographer": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Kartographer",
-      "branch": "REL1_46",
-      "commit": "7ac856ee9ba8e2bd45a9b2b541e3331c07162f22",
-      "source_port_report": "docs/upgrade-kartographer-source.json",
+      "branch": "REL1_47",
+      "commit": "d1d547ca7819ec3ead5368af49b7f8ef6fb942d9",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json",
       "batch_port_report": "docs/upgrade-batch-1-ports.json"
     },
     "PageForms": {
@@ -224,8 +225,8 @@
     },
     "WikiCategoryTagCloud": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiCategoryTagCloud",
-      "branch": "REL1_47",
-      "commit": "509900917f767b6b7e2834eda6ef645116869f01",
+      "branch": "master",
+      "commit": "3bbda47e06616988f0dda0c34dacc73f09db0965",
       "source_port_report": "docs/upgrade-beta-extension-ports.json",
       "batch_port_report": "docs/upgrade-batch-1-ports.json"
     },
@@ -422,9 +423,9 @@
     },
     "IPInfo": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-IPInfo",
-      "branch": "REL1_46",
-      "commit": "a68611dd86fdb766dde36b54909c6a8999f86e9f",
-      "source_port_report": "docs/upgrade-ipinfo-source.json"
+      "branch": "REL1_47",
+      "commit": "34eea7781118d6d953b2e0a81df432229e6100b3",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "AdminLinks": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-AdminLinks",
@@ -473,9 +474,9 @@
     },
     "DeleteUserPages": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-DeleteUserPages",
-      "commit": "da9941c2d5dea9dfdf09457ed1f6291b9268e931",
+      "commit": "a9095e7b8c7fcd8ccf469550b2eed66db867c2ee",
       "batch_port_report": "docs/upgrade-batch-1-ports.json",
-      "branch": "REL1_47",
+      "branch": "master",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "DynamicSidebar": {
@@ -571,9 +572,9 @@
     },
     "ProtectionIndicator": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ProtectionIndicator",
-      "commit": "6b433def90ad2e16d8fadd88467b4002a14356db",
+      "commit": "a9716b9161bc1727707386920366b830cbe3b053",
       "batch_port_report": "docs/upgrade-batch-1-ports.json",
-      "branch": "REL1_47",
+      "branch": "master",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "RegexFunctions": {
@@ -651,9 +652,9 @@
     },
     "ApprovedRevs": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ApprovedRevs",
-      "commit": "d48941cd577ea9a44940a562d1ac3e5501e44979",
+      "commit": "2a34f062cbede494f07bf43b6edffc51c7619931",
       "batch_port_report": "docs/upgrade-batch-2-ports.json",
-      "branch": "REL1_47",
+      "branch": "2.4.3",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "ArticleCreationWorkflow": {
@@ -707,8 +708,10 @@
     },
     "CommentStreams": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-CommentStreams",
-      "commit": "b346608f716ae31992e8effa04a7dc0fe0fd6c4c",
-      "batch_port_report": "docs/upgrade-batch-2-ports.json"
+      "commit": "b391bc4472c687081b9ed27406d152533444f34e",
+      "batch_port_report": "docs/upgrade-batch-2-ports.json",
+      "branch": "REL1_47",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "ContactPage": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ContactPage",
@@ -746,9 +749,9 @@
     },
     "Description2": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Description2",
-      "commit": "47ea4c992f2349fe06f65f965703b8d08a229d8e",
+      "commit": "fe19f68d9aa19b7b54f411d2d5bab8719157d034",
       "batch_port_report": "docs/upgrade-batch-2-ports.json",
-      "branch": "REL1_47",
+      "branch": "master",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "Disambiguator": {
@@ -834,9 +837,9 @@
     },
     "HeaderTabs": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-HeaderTabs",
-      "commit": "cdb465a0e10a03b700b509ed1062eb95009cf5a2",
+      "commit": "58438a0ae08fd4cfb9f539ef7754564561f14453",
       "batch_port_report": "docs/upgrade-batch-2-ports.json",
-      "branch": "REL1_47",
+      "branch": "2.4.1",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "InterwikiSorting": {
@@ -1045,9 +1048,9 @@
     },
     "StructuredNavigation": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-StructuredNavigation",
-      "commit": "de143ef847835852096d17e5b4df6e1f4fa1030c",
+      "commit": "78a12cf5f6471ce764a1dd24007ba1d66faf00fa",
       "batch_port_report": "docs/upgrade-batch-2-ports.json",
-      "branch": "REL1_47",
+      "branch": "master",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "SubPageList3": {
@@ -1160,7 +1163,8 @@
     "mw-ScratchBlocks4": {
       "repository": "https://github.com/InternationalScratchWiki/mw-ScratchBlocks4",
       "branch": "master",
-      "commit": "b1e569d8bcf5a01b8c06fb7f0e788223d796f26f"
+      "commit": "faac55523d92472e6dbf25359f5cb45d98db74dc",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "mw-snapblocks": {
       "repository": "https://github.com/snap-blocks/mw-snapblocks",
@@ -1231,6 +1235,144 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-TwitterTag",
       "branch": "REL1_47",
       "commit": "6917fd658cee88b15207b5824082c5ab7e7a8151",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "ArticlePlaceholder": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticlePlaceholder",
+      "branch": "REL1_47",
+      "commit": "068ce7e340d023c88422fbbf5f3b4d6a945ba998",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "BlogPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-BlogPage",
+      "branch": "REL1_47",
+      "commit": "7c7c04ce51948ab48d939a2a32b91bb8a30003d1",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "Comments": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Comments",
+      "branch": "REL1_47",
+      "commit": "80701dcae04daec85896adc875a20d0e1ac4ac5a",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "EventBus": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventBus",
+      "branch": "REL1_47",
+      "commit": "cdfecac068e111dadfdcffe9ce2c6bb8e4429fe8",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "EventStreamConfig": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventStreamConfig",
+      "branch": "REL1_47",
+      "commit": "c529ad9bc19002ec60b7d945a57bd3840825fc77",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "GlobalCssJs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalCssJs",
+      "branch": "REL1_47",
+      "commit": "82645ed7f9d8fb1f52e920fa6bc394a1ac56db01",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "GrowthExperiments": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GrowthExperiments",
+      "branch": "REL1_47",
+      "commit": "bc179ee1768d1f92a7d39edb737d8eeadbe9fc83",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "MediaSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MediaSearch",
+      "branch": "REL1_47",
+      "commit": "dbd4bae67e77a1433b65ee1139ef564c408162a5",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "PageTriage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageTriage",
+      "branch": "REL1_47",
+      "commit": "c64b2c286ee6e50cee7d037e3863b5b27e567ff8",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "ParserMigration": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ParserMigration",
+      "branch": "REL1_47",
+      "commit": "9b35187588f38cf26258ef134056688ce67c5c13",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "ReportIncident": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ReportIncident",
+      "branch": "REL1_47",
+      "commit": "09086f4782d7f7d877ae03af390d970d275ced58",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "SecurePoll": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SecurePoll",
+      "branch": "REL1_47",
+      "commit": "98603532efec25d99d1fca8b70c729426cf583b3",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "StopForumSpam": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StopForumSpam",
+      "branch": "REL1_47",
+      "commit": "fe9ba515185bedff51452aab9bb0bdebc72e728b",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "TemplateSandbox": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateSandbox",
+      "branch": "REL1_47",
+      "commit": "7b0f3389f54d8c4f88ba5dedf85632468d82722f",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "TemplateWizard": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateWizard",
+      "branch": "REL1_47",
+      "commit": "2d33d88793625700909df099a1bb2771b085a77c",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "TranslationNotifications": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TranslationNotifications",
+      "branch": "REL1_47",
+      "commit": "00ffd6a46856849a39dc726580ab275b838d263b",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "TwoColConflict": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwoColConflict",
+      "branch": "REL1_47",
+      "commit": "59e62fdeceafd9353ba4ab48dbf3b4b2f9acc0f3",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "UserPageEditProtection": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserPageEditProtection",
+      "branch": "REL1_47",
+      "commit": "ec66e6a00c9cc650c180bfbcf875c5776b92eefa",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "WikibaseCirrusSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseCirrusSearch",
+      "branch": "REL1_47",
+      "commit": "753e081e26dee3d9a77b99b5bdb265488ec133f2",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "WikimediaIncubator": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikimediaIncubator",
+      "branch": "REL1_47",
+      "commit": "60bf02650186a0cfee622051e986914aa894741d",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "ImportDump": {
+      "repository": "https://github.com/miraheze/ImportDump",
+      "branch": "main",
+      "commit": "bd80cf4f57bd043053287d61e176033575379ae7",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "RequestSSL": {
+      "repository": "https://github.com/miraheze/RequestCustomDomain",
+      "branch": "main",
+      "commit": "3f04080f811c6c7cf15f67087ea3f9f13f59bd3d",
+      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+    },
+    "WikiDiscover": {
+      "repository": "https://github.com/miraheze/WikiDiscover",
+      "branch": "main",
+      "commit": "31d26fdc77e86defba9c300562f0d5b284819868",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     }
   },

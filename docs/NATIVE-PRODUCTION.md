@@ -17,7 +17,15 @@ You can also trigger a deploy from `https://admin.cloudwiki.us` -> Deployments -
 
 Application data lives under `/var/lib/cloudwiki-native`, with secrets and service configuration under `/etc/cloudwiki`. Because `/var/www` is the active checkout, keep `/var/www` clean (no uncommitted local edits). Configuration drift still requires review.
 
-Deployment preparation leaves the running application untouched. Activation serves maintenance responses, stops writers, snapshots data, changes the release link, runs the updater, and restarts the application. If database work has begun, a failure retains maintenance for a forward fix rather than switching application code over potentially incompatible data. The deployment worker and panel remain independent of the application.
+Deployment preparation leaves the running application untouched. A schema upgrade stops writers, snapshots data, activates the release, runs the updater, and restarts the application. If database work has begun and the upgrade fails, keep maintenance in effect until a forward fix is ready. The deployment worker and panel remain independent of the application.
+
+### Maintenance mode
+
+For planned maintenance, temporarily set MediaWiki's `$wgReadOnly` to a message that explains why edits are paused. The farm also supports `MW_FARM_READ_ONLY=1` in the PHP service environment for web requests. On native systemd, load any temporary environment file after `/etc/cloudwiki/production.env` so it takes precedence. Reload the PHP configuration, verify that wiki pages still load and that MediaWiki rejects edits, then remove the temporary setting and verify writes after maintenance.
+
+MediaWiki's read-only setting covers web requests. Stop background writers and coordinate database access separately when a backup or migration requires a write freeze.
+
+Reserve the Caddy HTTP 503 page that displays “CloudWiki is undergoing maintenance. Please retry shortly.” for break-glass situations where PHP is unavailable or serving wiki requests would be unsafe. The existing native maintenance deployment and snapshot commands invoke that page while they stop writers, including PHP.
 
 ## Migration
 

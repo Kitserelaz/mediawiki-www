@@ -64,6 +64,21 @@ To run MediaWiki `maintenance/run.php` directly on native production, pass `MW_S
 sudo -n MW_SECRETS_FILE=/etc/cloudwiki/secrets/farm.json php /var/www/mediawiki/maintenance/run.php getConfiguration --wiki=metawiki --regex='wgAutoCreateTempUser'
 ```
 
+### Outbound email with Resend
+
+Verify `mail.cloudwiki.us` in Resend and create a sending-only API key scoped to that domain. Set these values in `/etc/cloudwiki/production.env` and mirror them as strings in `/etc/cloudwiki/environment.json` for native operator commands.
+
+```dotenv
+MW_EMAIL_ENABLED=1
+MW_EMAIL_FROM=noreply@mail.cloudwiki.us
+MW_SMTP_HOST=ssl://smtp.resend.com
+MW_SMTP_PORT=465
+```
+
+Add `smtp_user` with the value `resend` and `smtp_password` with the API key to the existing `/etc/cloudwiki/secrets/farm.json`. Keep the file owned by `root:www-data` with mode `0640`. Restart `cloudwiki-php` and `cloudwiki-worker`, then verify that an email confirmation for a test account arrives and appears in the Resend dashboard.
+
+### Service access
+
 Native network services bind to loopback. PHP-FPM and Caddy administration use permission-restricted Unix sockets, inaccessible to the editor and build accounts. HAProxy retains public ports 80/443; Caddy uses 18088/18443. Counter uses 3001, creation events 8091, and the editor 8085. Grafana and Prometheus retain their existing loopback ports.
 
 Code-server stays available with a 768 MiB ceiling. Builds have a 768 MiB memory ceiling and 80% of one CPU. The editor may restart if an extension exceeds its memory budget. Native service state and application heartbeat health are reported separately in the admin panel. The existing 4 GiB swap remains enabled.

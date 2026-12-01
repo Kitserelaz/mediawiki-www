@@ -132,6 +132,11 @@ function farmRuntime(): void {
     $GLOBALS['wgCentralAuthSessionCacheType'] = 'redis';
     $wgJobTypeConf['default'] = ['class' => 'JobQueueRedis', 'redisServer' => $redis, 'redisConfig' => [], 'daemonized' => true, 'streamDispatch' => true];
     $GLOBALS['wgEnableEmail'] = farmEnv('MW_EMAIL_ENABLED', '1') === '1';
+    $mailFrom = farmEnv('MW_EMAIL_FROM', '');
+    if ($mailFrom !== '') {
+        $GLOBALS['wgPasswordSender'] = $mailFrom;
+        $GLOBALS['wgEmergencyContact'] = $mailFrom;
+    }
     $wgSMTP = ['host' => farmEnv('MW_SMTP_HOST', 'mailpit'), 'port' => (int)farmEnv('MW_SMTP_PORT', '1025'),
         'IDHost' => farmEnv('MW_DOMAIN', 'localhost'), 'auth' => !empty($farmSecrets['smtp_user']),
         'username' => $farmSecrets['smtp_user'] ?? '', 'password' => $farmSecrets['smtp_password'] ?? ''];

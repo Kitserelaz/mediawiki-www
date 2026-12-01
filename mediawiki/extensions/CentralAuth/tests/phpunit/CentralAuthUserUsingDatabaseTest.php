@@ -182,6 +182,25 @@ class CentralAuthUserUsingDatabaseTest extends MediaWikiIntegrationTestCase {
 		$this->assertFalse( $caUser->isClosed() );
 	}
 
+	public function testClosedUsernameCanBeReusedAndOldAccountRestored(): void {
+		$username = 'ClosedNameReuseTestUser';
+		$closedUser = CentralAuthUser::getPrimaryInstanceByName( $username );
+		$this->assertTrue( $closedUser->register( 'OldP@ssword1', null ) );
+		$this->assertStatusGood( $closedUser->closeAccountWithPassword( 'OldP@ssword1' ) );
+
+		$archivedUser = CentralAuthUser::getClosedAccountByOriginalName( $username );
+		$this->assertNotNull( $archivedUser );
+		$this->assertNotSame( $username, $archivedUser->getName() );
+
+		$replacementUser = CentralAuthUser::getPrimaryInstanceByName( $username );
+		$this->assertTrue( $replacementUser->register( 'NewP@ssword2', null ) );
+
+		$this->assertStatusGood( $archivedUser->restoreAccountWithPassword( 'OldP@ssword1' ) );
+		$this->assertFalse( $archivedUser->isClosed() );
+		$this->assertTrue( $replacementUser->exists() );
+		$this->assertTrue( CentralAuthUser::getPrimaryInstanceByName( $archivedUser->getName() )->exists() );
+	}
+
 	public function testClosureCheckWithoutMigrationIsReadOnly(): void {
 		$caUser = CentralAuthUser::getPrimaryInstanceByName( $this->getTestCentralAuthUserWithExistingLocalWikis() );
 		$this->assertTrue( $caUser->exists() );

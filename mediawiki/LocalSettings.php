@@ -351,7 +351,7 @@ if ( $wmgSharedDomainPathPrefix ) {
 
 
 
-$wgGroupPermissions['bureaucrat']['userrights'] = false;
+$wgGroupPermissions['bureaucrat']['userrights'] = true;
 
 $wgGroupPermissions['bureaucrat']['managewiki-namespaces'] = true;
 

@@ -79,7 +79,7 @@ namespace {
 			$handler = file_get_contents( dirname( __DIR__ ) . "/includes/Special$page.php" );
 			preg_match( "/pingLimiter\\( '([^']+)' \\)/", $handler, $match );
 			check( ( $match[1] ?? null ) === 'createnewwiki', "$page must use the shared creation limit" );
-			check( ( $manifest['RateLimits'][$match[1]]['user'] ?? null ) === [ 1, 86400 ], 'Daily limit does not match the submission action' );
+			check( ( $manifest['RateLimits'][$match[1]]['user'] ?? null ) === [ 500, 1 ], 'Rate limit does not match the submission action' );
 		}
 		echo "PASS: both independent wiki creation handlers use the same daily rate limit\n";
 

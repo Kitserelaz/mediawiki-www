@@ -66,7 +66,10 @@ class SpecialCloseAccount extends SpecialPage {
 
 		$globalUser = CentralAuthUser::getPrimaryInstanceByName( $target );
 		if ( !$globalUser->exists() ) {
-			return StatusValue::newFatal( 'closeaccount-no-global-account', $target );
+			$globalUser = CentralAuthUser::getClosedAccountByOriginalName( $target );
+			if ( !$globalUser ) {
+				return StatusValue::newFatal( 'closeaccount-no-global-account', $target );
+			}
 		}
 
 		if ( $globalUser->isClosed() ) {

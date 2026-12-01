@@ -70,16 +70,20 @@ class SpecialRestoreClosedAccount extends SpecialPage {
 			);
 		}
 
-		$centralUser = CentralAuthUser::getPrimaryInstanceByName( $username );
+		$centralUser = CentralAuthUser::getClosedAccountByOriginalName( $username );
+		if ( !$centralUser ) {
+			return StatusValue::newFatal( 'restoreaccount-invalid' );
+		}
 		$status = $centralUser->restoreAccountWithPassword( $data['password'] );
 		if ( !$status->isGood() ) {
 			return StatusValue::newFatal( 'restoreaccount-invalid' );
 		}
 
 		$throttler->clear( $username, $this->getRequest()->getIP() );
-		$this->getOutput()->addHTML(
-			Html::successBox( $this->msg( 'restoreaccount-success', $username )->parse() )
-		);
+		$message = $centralUser->getName() === $username
+			? $this->msg( 'restoreaccount-success', $username )
+			: $this->msg( 'restoreaccount-success-renamed', $username, $centralUser->getName() );
+		$this->getOutput()->addHTML( Html::successBox( $message->parse() ) );
 		return $status;
 	}
 }

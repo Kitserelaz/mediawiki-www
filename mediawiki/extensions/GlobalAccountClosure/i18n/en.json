@@ -34,6 +34,7 @@
 	"restoreaccount-submit": "Restore account",
 	"restoreaccount-invalid": "The account could not be restored. Check the username and password, and make sure the account is closed and not globally locked.",
 	"restoreaccount-success": "Your global account for \"<nowiki>$1</nowiki>\" has been restored. You can now log in.",
+	"restoreaccount-success-renamed": "Your closed global account for \"<nowiki>$1</nowiki>\" has been restored as \"<nowiki>$2</nowiki>\" because the original username is in use.",
 	"centralauth-contribs-closed": "This account is closed.\nSee [[Special:CentralAuth/$1|global account details]] for more information.",
 	"centralauth-contribs-closed-log": "This account is closed.\nThe latest closure log entry is provided below for reference:",
 	"closemyaccount": "Close my account",

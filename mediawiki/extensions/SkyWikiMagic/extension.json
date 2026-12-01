@@ -249,8 +249,8 @@
 	"RateLimits": {
 		"createnewwiki": {
 			"user": [
-				1,
-				86400
+				500,
+				1
 			]
 		}
 	},

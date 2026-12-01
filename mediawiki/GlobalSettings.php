@@ -325,6 +325,11 @@ if ( $wgRightsIcon ) {
 $wgCentralAuthStrict = true;
 $wgCentralAuthEnableSul3 = true;
 
+$wgPasswordResetRoutes = [
+        'username' => true,
+        'email' => true,
+];
+
 $wgCentralAuthAutoLoginWikis = $wmgCentralAuthAutoLoginWikis;
 
 if ( isset( $wgAuthManagerAutoConfig['primaryauth'][LocalPasswordPrimaryAuthenticationProvider::class] ) ) {

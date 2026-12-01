@@ -19,6 +19,7 @@ use MediaWiki\DAO\WikiAwareEntity;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\CentralAuth\CentralAuthReadOnlyError;
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
+use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameRequest;
 use MediaWiki\Extension\CentralAuth\Hooks\CentralAuthHookRunner;
 use MediaWiki\Extension\CentralAuth\LocalUserNotFoundException;
 use MediaWiki\Extension\CentralAuth\RCFeed\CARCFeedFormatter;
@@ -40,6 +41,7 @@ use MediaWiki\User\ExternalUserNames;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityValue;
+use MediaWiki\User\UserRigorOptions;
 use MediaWiki\Utils\MWCryptRand;
 use MediaWiki\WikiMap\WikiMap;
 use MWCryptHash;
@@ -863,6 +865,30 @@ class CentralAuthUser implements IDBAccessObject {
 			->fetchRow();
 
 		return $row !== false;
+	}
+
+	/**
+	 * Find a closed account by the name it had before closure.
+	 */
+	public static function getClosedAccountByOriginalName( string $username ): ?self {
+		$db = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		if ( !$db->tableExists( 'global_account_closures', __METHOD__ ) ) {
+			return null;
+		}
+
+		$row = $db->newSelectQueryBuilder()
+			->select( 'gac_closed_name' )
+			->from( 'global_account_closures' )
+			->where( [ 'gac_original_name' => $username ] )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		if ( !$row ) {
+			return null;
+		}
+
+		$closedUser = self::getPrimaryInstanceByName( $row->gac_closed_name );
+		return $closedUser->exists() && $closedUser->isClosed() ? $closedUser : null;
 	}
 
 	/**
@@ -2247,12 +2273,43 @@ class CentralAuthUser implements IDBAccessObject {
 			return StatusValue::newGood();
 		}
 
+		$services = MediaWikiServices::getInstance();
+		$userFactory = $services->getUserFactory();
+		$performer = $userFactory->newFromName( $closedBy );
+		$oldUser = $userFactory->newFromName( $this->getName() );
+		if ( !$performer || !$oldUser ) {
+			return StatusValue::newFatal( 'centralauth-rename-doesnotexist' );
+		}
+
+		$validator = $services->get( 'CentralAuth.GlobalRenameUserValidator' );
+		$closedNameBase = 'Closed account ' . $this->getId();
+		$closedName = $closedNameBase;
+		$suffix = 0;
+		do {
+			$closedUser = $userFactory->newFromName( $closedName, UserRigorOptions::RIGOR_CREATABLE );
+			if ( !$closedUser ) {
+				return StatusValue::newFatal( 'centralauth-rename-badusername' );
+			}
+			$renameStatus = $validator->validate( $oldUser, $closedUser );
+			if ( $renameStatus->isGood() ) {
+				break;
+			}
+
+			$closedCentralUser = self::getPrimaryInstance( $closedUser );
+			if ( !$closedCentralUser->exists() && !$closedCentralUser->listUnattached() ) {
+				return $renameStatus;
+			}
+
+			$suffix++;
+			$closedName = $closedNameBase . ' ' . $suffix;
+		} while ( true );
+
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'global_account_closures' )
 			->row( [
 				'gac_user_id' => $this->getId(),
 				'gac_original_name' => $this->getName(),
-				'gac_closed_name' => $this->getName(),
+				'gac_closed_name' => $closedName,
 				'gac_closed_by' => $closedBy,
 				'gac_timestamp' => $dbw->timestamp(),
 			] )
@@ -2263,7 +2320,24 @@ class CentralAuthUser implements IDBAccessObject {
 			return StatusValue::newFatal( 'closeaccount-already-closed', $this->getName() );
 		}
 
-		$this->invalidateCache();
+		$renameStatus = CentralAuthServices::getGlobalRenameFactory()
+			->newGlobalRenameUser( $performer, $this, $closedName )
+			->rename( [
+				'movepages' => false,
+				'suppressredirects' => true,
+				'reason' => 'Account closure',
+				'type' => GlobalRenameRequest::RENAME,
+			] );
+		if ( !$renameStatus->isGood() ) {
+			$dbw->newDeleteQueryBuilder()
+				->deleteFrom( 'global_account_closures' )
+				->where( [ 'gac_user_id' => $this->getId() ] )
+				->caller( __METHOD__ )
+				->execute();
+			$this->invalidateCache();
+			return $renameStatus;
+		}
+
 		return StatusValue::newGood();
 	}
 
@@ -2277,7 +2351,57 @@ class CentralAuthUser implements IDBAccessObject {
 			return StatusValue::newFatal( 'restoreaccount-invalid' );
 		}
 
+		$this->restoreOriginalNameIfAvailable();
 		return $this->removeClosure();
+	}
+
+	private function restoreOriginalNameIfAvailable( ?UserIdentity $performer = null ): void {
+		$db = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$row = $db->newSelectQueryBuilder()
+			->select( [ 'gac_original_name', 'gac_closed_name' ] )
+			->from( 'global_account_closures' )
+			->where( [ 'gac_user_id' => $this->getId() ] )
+			->caller( __METHOD__ )
+			->fetchRow();
+		if ( !$row || $row->gac_original_name === $row->gac_closed_name ) {
+			return;
+		}
+
+		$closedUser = self::getPrimaryInstanceByName( $row->gac_closed_name );
+		if ( !$closedUser->exists() ) {
+			return;
+		}
+
+		$services = MediaWikiServices::getInstance();
+		$userFactory = $services->getUserFactory();
+		$oldUser = $userFactory->newFromName( $row->gac_closed_name );
+		$newUser = $userFactory->newFromName( $row->gac_original_name, UserRigorOptions::RIGOR_CREATABLE );
+		if ( !$oldUser || !$newUser ) {
+			return;
+		}
+
+		$validator = $services->get( 'CentralAuth.GlobalRenameUserValidator' );
+		if ( !$validator->validate( $oldUser, $newUser )->isGood() ) {
+			return;
+		}
+
+		$performer ??= $userFactory->newFromName( $row->gac_closed_name );
+		if ( !$performer ) {
+			return;
+		}
+
+		CentralAuthServices::getGlobalRenameFactory()
+			->newGlobalRenameUser(
+				$performer,
+				$closedUser,
+				$row->gac_original_name
+			)
+			->rename( [
+				'movepages' => false,
+				'suppressredirects' => true,
+				'reason' => 'Account restoration',
+				'type' => GlobalRenameRequest::RENAME,
+			] );
 	}
 
 	private function removeClosure(): StatusValue {
@@ -2309,6 +2433,7 @@ class CentralAuthUser implements IDBAccessObject {
 			return StatusValue::newFatal( 'centralauth-admin-not-authorized' );
 		}
 
+		$this->restoreOriginalNameIfAvailable( $context->getUser() );
 		return $this->removeClosure();
 	}
 

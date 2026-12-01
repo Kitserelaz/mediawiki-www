@@ -386,6 +386,16 @@ if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) && getenv( 'MW_ENV' ) ==
     wfLoadExtension( 'PortableInfobox' );
 }
 
+// PortableInfobox needs the legacy parser to read its enclosing template's arguments.
+$portableInfoboxManifest = "$wgExtensionDirectory/PortableInfobox/extension.json";
+$extensionQueue = \MediaWiki\Registration\ExtensionRegistry::getInstance()->getQueue();
+if ( isset( $extensionQueue[$portableInfoboxManifest] ) ||
+    isset( $extensionQueue[realpath( $portableInfoboxManifest )] )
+) {
+    $wgUseParsoidParser = false;
+}
+unset( $extensionQueue, $portableInfoboxManifest );
+
 
 
 

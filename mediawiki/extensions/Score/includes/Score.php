@@ -1172,8 +1172,8 @@ LILYPOND;
 	 * @param string $type Type of shellout
 	 */
 	private static function recordShellout( $type ) {
-		$statsd = MediaWikiServices::getInstance()->getStatsdDataFactory();
-		$statsd->increment( "score.$type" );
+		MediaWikiServices::getInstance()->getStatsFactory()->withComponent( 'Score' )
+			->getCounter( 'shellout_total' )->setLabel( 'type', $type )->increment();
 	}
 
 	/**
@@ -1186,8 +1186,8 @@ LILYPOND;
 		if ( $key === false ) {
 			return;
 		}
-		$statsd = MediaWikiServices::getInstance()->getStatsdDataFactory();
-		$statsd->increment( "score_error.$key" );
+		MediaWikiServices::getInstance()->getStatsFactory()->withComponent( 'Score' )
+			->getCounter( 'error_total' )->setLabel( 'type', $key )->increment();
 	}
 
 	/**

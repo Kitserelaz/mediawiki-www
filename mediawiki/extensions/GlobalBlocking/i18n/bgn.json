@@ -1,8 +1,6 @@
 {
 	"@metadata": {
-		"authors": [
-			"Baloch Afghanistan"
-		]
+		"authors": []
 	},
-	"globalblocking-whitelist-reason": "دلیل:"
+	"globalblocking-local-status-reason": "دلیل:"
 }

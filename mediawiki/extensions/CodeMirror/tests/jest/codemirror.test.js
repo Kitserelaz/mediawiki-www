@@ -1,6 +1,8 @@
 const {
+	EditorState,
 	diagnosticCount,
 	forEachDiagnostic,
+	undo,
 	EditorView,
 	Prec
 } = require( 'ext.CodeMirror.lib' ); // eslint-disable-line n/no-missing-require
@@ -10,7 +12,6 @@ const { javascript } = require( '../../resources/modes/codemirror.mode.exporter.
 let textarea, cm, form;
 
 beforeEach( () => {
-	mw.hook.mockHooks = {};
 	form = document.createElement( 'form' );
 	textarea = document.createElement( 'textarea' );
 	textarea.value = 'Metallica';
@@ -22,11 +23,13 @@ beforeEach( () => {
 	jest.spyOn( cm, 'requestAnimationFrame' ).mockImplementation( ( cb ) => cb() );
 	// Suppress console warning about re-initialization, etc.
 	jest.spyOn( console, 'warn' ).mockImplementation( () => {} );
+	mw.hook.mockHooks = {};
 } );
 
 afterEach( () => {
 	document.body.innerHTML = '';
 	jest.restoreAllMocks();
+	mw.hook.mockHooks = {};
 } );
 
 describe( 'initialize', () => {
@@ -110,25 +113,6 @@ describe( 'initialize', () => {
 	} );
 } );
 
-describe( 'addDarkModeMutationObserver', () => {
-	it( 'should apply the oneDark theme when in dark mode for non-wikitext', async () => {
-		document.documentElement.classList.add( 'skin-theme-clientpref-os' );
-		const cm2 = new CodeMirror( textarea, javascript() );
-		const matchMedia = window.matchMedia;
-		window.matchMedia = jest.fn().mockImplementation( ( query ) => ( {
-			'(prefers-color-scheme: dark)': { matches: true, addEventListener: jest.fn() },
-			print: matchMedia( 'print' )
-			// Defer any other query, so that adding one elsewhere cannot break this mock.
-		}[ query ] || matchMedia( query ) ) );
-		cm2.initialize();
-		expect( cm2.extensionRegistry.isEnabled( 'darkMode', cm2.view ) ).toBeTruthy();
-		document.documentElement.classList.remove( 'skin-theme-clientpref-os' );
-		document.documentElement.classList.add( 'skin-theme-clientpref-day' );
-		await new Promise( process.nextTick );
-		expect( cm2.extensionRegistry.isEnabled( 'darkMode', cm2.view ) ).toBeFalsy();
-	} );
-} );
-
 describe( 'applyExtension', () => {
 	it( 'should apply the given Extension', () => {
 		cm.initialize();
@@ -178,6 +162,34 @@ describe( 'applyLinter', () => {
 				}
 			}, 0 );
 		} );
+	} );
+
+	it( 'should withhold quick fixes when the editor becomes read-only', async () => {
+		cm.initialize();
+		cm.applyLinter( () => [ {
+			from: 0,
+			to: 1,
+			severity: 'error',
+			message: 'Test diagnostic',
+			actions: [ { name: 'Fix', apply: () => {} } ]
+		} ], { delay: 0 } );
+		cm.extensionRegistry.toggle( 'lint', cm.view, true );
+		const actionsAfterLint = async () => {
+			await new Promise( ( resolve ) => {
+				setTimeout( resolve, 0 );
+			} );
+			let actions;
+			forEachDiagnostic( cm.view.state, ( diagnostic ) => {
+				actions = diagnostic.actions;
+			} );
+			return actions;
+		};
+
+		expect( await actionsAfterLint() ).toHaveLength( 1 );
+		cm.readOnly = true;
+		expect( await actionsAfterLint() ).toBeUndefined();
+		cm.readOnly = false;
+		expect( await actionsAfterLint() ).toHaveLength( 1 );
 	} );
 
 	it( 'should apply the given linter with an object argument', async () => {
@@ -300,6 +312,18 @@ describe( 'toggle', () => {
 		expect( document.activeElement ).not.toBe( cm.view.contentDOM );
 		cm.requestAnimationFrame.mockRestore();
 	} );
+
+	it( 'should put focus on the editor after using Live Preview', () => {
+		cm.initialize();
+		expect( document.activeElement ).toBe( cm.view.contentDOM );
+		document.activeElement.blur();
+		mw.hook( 'wikipage.editform' ).fire();
+		expect( document.activeElement ).toBe( cm.view.contentDOM );
+		document.activeElement.blur();
+		cm.preferences.setPreference( 'autofocus', false );
+		mw.hook( 'wikipage.editform' ).fire();
+		expect( document.activeElement ).not.toBe( cm.view.contentDOM );
+	} );
 } );
 
 describe( 'activate', () => {
@@ -332,6 +356,19 @@ describe( 'activate', () => {
 		expect( anchor ).toBe( 50 );
 		expect( head ).toBe( 70 );
 		expect( cm.view.scrollDOM.scrollTop ).toBe( 100 );
+	} );
+
+	it( 'should hand the textarea state to the editor through an overridable method', () => {
+		textarea.selectionStart = 3;
+		textarea.selectionEnd = 7;
+		textarea.scrollTop = 25;
+		cm = new CodeMirror( textarea );
+		const spy = jest.spyOn( cm, 'restoreSelectionAndScrollPosition' );
+		cm.initialize();
+		// The final argument is the focus state, which the autofocus preference forces on.
+		expect( spy ).toHaveBeenCalledWith( 3, 7, 25, true );
+		// IME is disabled on the hidden textarea, since CodeMirror handles input now.
+		expect( cm.textarea.classList.contains( 'noime' ) ).toBe( true );
 	} );
 } );
 
@@ -370,6 +407,96 @@ describe( 'destroy', () => {
 		cm.destroy();
 		expect( cm.formSubmitEventHandler ).toBeNull();
 		expect( events.submit ).toBeUndefined();
+	} );
+
+	it( 'should remove the hashchange event listener', () => {
+		const events = {};
+		window.addEventListener = jest.fn( ( event, callback ) => {
+			events[ event ] = callback;
+		} );
+		window.removeEventListener = jest.fn( ( event ) => {
+			delete events[ event ];
+		} );
+
+		cm.initialize();
+		expect( typeof cm.hashChangeEventHandler ).toBe( 'function' );
+		expect( events.hashchange ).toBe( cm.hashChangeEventHandler );
+		cm.destroy();
+		expect( cm.hashChangeEventHandler ).toBeNull();
+		expect( events.hashchange ).toBeUndefined();
+	} );
+
+	it( 'should detach the keymap from mw.hook', () => {
+		// Constructed here because the shared instance predates the hook registry reset.
+		const cm2 = new CodeMirror( textarea );
+		const handlers = Object.values( cm2.keymap.hookHandlers );
+		expect( handlers.length ).toBe( 2 );
+		// mw.hook holds every handler for the life of the page, so one that stays registered
+		// keeps its instance alive with it.
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.ready' ] )
+			.toContain( cm2.keymap.hookHandlers[ 'ext.CodeMirror.preferences.ready' ] );
+
+		cm2.initialize();
+		cm2.destroy();
+
+		for ( const hook in mw.hook.mockHooks ) {
+			for ( const handler of handlers ) {
+				expect( mw.hook.mockHooks[ hook ] ).not.toContain( handler );
+			}
+		}
+		expect( cm2.keymap.hookHandlers ).toStrictEqual( {} );
+	} );
+
+	it( 'should remove the edit recovery handler', () => {
+		cm.initialize();
+		const handler = cm.editRecoveryLoadEndHandler;
+		expect( typeof handler ).toBe( 'function' );
+		expect( mw.hook.mockHooks[ 'editRecovery.loadEnd' ] ).toContain( handler );
+		cm.destroy();
+		expect( cm.editRecoveryLoadEndHandler ).toBeNull();
+		expect( mw.hook.mockHooks[ 'editRecovery.loadEnd' ] ).not.toContain( handler );
+	} );
+
+	it( 'should not restore the selection after being destroyed', () => {
+		let frameCallback;
+		cm.requestAnimationFrame.mockImplementation( ( cb ) => {
+			// The first call to requestAnimationFrame is from restoreSelectionAndScrollPosition.
+			frameCallback = frameCallback || cb;
+		} );
+		textarea.value = 'Metallica';
+		textarea.selectionStart = 4;
+		textarea.selectionEnd = 9;
+		cm.initialize();
+		cm.destroy();
+		expect( () => frameCallback() ).not.toThrow();
+	} );
+
+	it( 'should clamp a stale selection to the current contents', () => {
+		let frameCallback;
+		cm.requestAnimationFrame.mockImplementation( ( cb ) => {
+			// The first call to requestAnimationFrame is from restoreSelectionAndScrollPosition.
+			frameCallback = frameCallback || cb;
+		} );
+		textarea.value = 'Metallica';
+		textarea.selectionStart = 4;
+		textarea.selectionEnd = 9;
+		cm.initialize();
+		// The contents shrank between requesting the frame and it running.
+		cm.view.dispatch( { changes: { from: 0, to: 9, insert: 'A' } } );
+		expect( () => frameCallback() ).not.toThrow();
+		expect( cm.view.state.selection.main.to ).toBe( 1 );
+	} );
+
+	it( 'should stop watching for dark mode changes', () => {
+		cm.initialize();
+		const observer = cm.themes.darkModeObserver;
+		const disconnect = jest.spyOn( observer, 'disconnect' );
+		const removeListener = jest.spyOn( cm.themes.matchMediaQuery, 'removeEventListener' );
+		cm.destroy();
+		expect( disconnect ).toHaveBeenCalled();
+		expect( removeListener ).toHaveBeenCalled();
+		expect( cm.themes.darkModeObserver ).toBeNull();
+		expect( cm.themes.matchMediaListener ).toBeNull();
 	} );
 } );
 
@@ -468,19 +595,71 @@ describe( 'addMwHook', () => {
 	} );
 } );
 
+describe( 'removeMwHooks', () => {
+	it( 'should remove all hooks handlers when called with no argument', () => {
+		cm.addMwHook( 'ext.CodeMirror.ready', () => {} );
+		cm.addMwHook( 'ext.CodeMirror.ready', () => {} );
+		cm.addMwHook( 'ext.CodeMirror.preferences.apply', () => {} );
+		expect( Object.keys( cm.hooks ).length ).toBe( 2 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.ready' ].length ).toBe( 2 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ].length ).toBe( 1 );
+		cm.removeMwHooks();
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.ready' ].length ).toBe( 0 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ].length ).toBe( 0 );
+		expect( Object.keys( cm.hooks ).length ).toBe( 0 );
+	} );
+
+	it( 'should remove handlers for a specific hook', () => {
+		cm.addMwHook( 'ext.CodeMirror.ready', () => {} );
+		cm.addMwHook( 'ext.CodeMirror.ready', () => {} );
+		cm.addMwHook( 'ext.CodeMirror.preferences.apply', () => {} );
+		expect( Object.keys( cm.hooks ).length ).toBe( 2 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.ready' ].length ).toBe( 2 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ].length ).toBe( 1 );
+		cm.removeMwHooks( 'ext.CodeMirror.ready' );
+		expect( cm.hooks[ 'ext.CodeMirror.ready' ] ).toBeUndefined();
+		expect( cm.hooks[ 'ext.CodeMirror.preferences.apply' ].size ).toBe( 1 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.ready' ].length ).toBe( 0 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ].length ).toBe( 1 );
+	} );
+
+	it( 'should remove a specific handler for a specific hook', () => {
+		const fn1 = () => {};
+		const fn2 = () => {};
+		cm.addMwHook( 'ext.CodeMirror.ready', fn1 );
+		cm.addMwHook( 'ext.CodeMirror.preferences.apply', fn1 );
+		cm.addMwHook( 'ext.CodeMirror.preferences.apply', fn2 );
+		expect( Array.from( cm.hooks[ 'ext.CodeMirror.ready' ].values() ) )
+			.toStrictEqual( [ fn1 ] );
+		expect( Array.from( cm.hooks[ 'ext.CodeMirror.preferences.apply' ].values() ) )
+			.toStrictEqual( [ fn1, fn2 ] );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.ready' ] ).toContain( fn1 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ] ).toContain( fn1 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ] ).toContain( fn2 );
+		cm.removeMwHooks( 'ext.CodeMirror.preferences.apply', fn1 );
+		expect( Array.from( cm.hooks[ 'ext.CodeMirror.ready' ].values() ) )
+			.toStrictEqual( [ fn1 ] );
+		expect( Array.from( cm.hooks[ 'ext.CodeMirror.preferences.apply' ].values() ) )
+			.toStrictEqual( [ fn2 ] );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.ready' ] ).toContain( fn1 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ] ).not.toContain( fn1 );
+		expect( mw.hook.mockHooks[ 'ext.CodeMirror.preferences.apply' ] ).toContain( fn2 );
+	} );
+} );
+
 describe( 'setCodeMirrorPreference', () => {
 	it( 'should save using the API with the correct value', () => {
 		mw.user.isNamed = jest.fn().mockReturnValue( true );
-		mw.user.options.get = jest.fn().mockReturnValue( 0 );
+		mockUserOptionsGet( { usecodemirror: '0' } );
 		cm.initialize();
 		cm.setCodeMirrorPreference( true );
-		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledWith( 'usecodemirror', 1 );
+		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledWith( 'usecodemirror', 1, { global: 'update' } );
 		expect( mw.user.options.set ).toHaveBeenCalledWith( 'usecodemirror', 1 );
 	} );
 
 	it( 'should not save if the user is not named', () => {
 		mw.user.isNamed = jest.fn().mockReturnValue( false );
-		mw.user.options.get = jest.fn().mockReturnValue( 0 );
+		mockUserOptionsGet( { usecodemirror: '0' } );
 		cm.initialize();
 		cm.setCodeMirrorPreference( true );
 		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledTimes( 0 );
@@ -489,12 +668,12 @@ describe( 'setCodeMirrorPreference', () => {
 
 	it( 'should not save if the preference hasn\'t changed', () => {
 		mw.user.isNamed = jest.fn().mockReturnValue( true );
-		mw.user.options.get = jest.fn().mockReturnValue( 0 );
+		mockUserOptionsGet( { usecodemirror: '0' } );
 		cm.initialize();
 		cm.setCodeMirrorPreference( true );
-		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledWith( 'usecodemirror', 1 );
+		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledWith( 'usecodemirror', 1, { global: 'update' } );
 		expect( mw.user.options.set ).toHaveBeenCalledWith( 'usecodemirror', 1 );
-		mw.user.options.get = jest.fn().mockReturnValue( 1 );
+		mockUserOptionsGet( { usecodemirror: '1' } );
 		cm.setCodeMirrorPreference( true );
 		expect( mw.Api.prototype.saveOption ).toHaveBeenCalledTimes( 1 );
 		expect( mw.user.options.set ).toHaveBeenCalledTimes( 1 );
@@ -514,13 +693,75 @@ describe( 'readonly', () => {
 		expect( cm.view.state.readOnly ).toEqual( true );
 	} );
 
-	it( 'should prevent transactions that make document changes from being dispatched', () => {
+	it( 'should let the integration that owns the view change the document', () => {
+		// The library only blocks changes the user makes. Programmatic dispatches are
+		// how an integration loads or syncs contents, so they must still go through.
+		cm.view.dispatch( { changes: { from: 0, to: 0, insert: 'foo' } } );
+		expect( cm.view.state.doc.toString() ).toEqual( 'fooMetallica' );
+	} );
+
+	it( 'should refuse document changes made through textSelection', () => {
+		cm.textSelection.setContents( 'Pantera' );
 		expect( cm.view.state.doc.toString() ).toEqual( 'Metallica' );
-		const transaction = cm.view.state.update( {
-			changes: { from: 0, to: 0, insert: 'foo' }
-		} );
-		cm.view.dispatch( transaction );
+		cm.textSelection.setSelection( { start: 0, end: 9 } );
+		cm.textSelection.replaceSelection( 'Pantera' );
 		expect( cm.view.state.doc.toString() ).toEqual( 'Metallica' );
+		cm.textSelection.encapsulateSelection( { pre: "'''", post: "'''" } );
+		expect( cm.view.state.doc.toString() ).toEqual( 'Metallica' );
+	} );
+
+	it( 'should still allow selection changes', () => {
+		cm.textSelection.setSelection( { start: 0, end: 5 } );
+		expect( cm.textSelection.getSelection() ).toEqual( 'Metal' );
+	} );
+
+	it( 'should follow the state when toggled', () => {
+		cm.readOnly = false;
+		expect( cm.readOnly ).toEqual( false );
+		expect( cm.view.state.readOnly ).toEqual( false );
+		cm.textSelection.setContents( 'Pantera' );
+		expect( cm.view.state.doc.toString() ).toEqual( 'Pantera' );
+
+		cm.readOnly = true;
+		expect( cm.readOnly ).toEqual( true );
+		expect( cm.view.state.readOnly ).toEqual( true );
+		cm.textSelection.setContents( 'Metallica' );
+		expect( cm.view.state.doc.toString() ).toEqual( 'Pantera' );
+
+		// Setting the same value again does nothing.
+		cm.readOnly = true;
+		expect( cm.view.state.readOnly ).toEqual( true );
+	} );
+
+	it( 'should keep the state a boolean', () => {
+		cm.readOnly = 0;
+		expect( cm.readOnly ).toEqual( false );
+		cm.readOnly = 'yes';
+		expect( cm.readOnly ).toEqual( true );
+	} );
+
+	it( 'should keep the undo history across a toggle', () => {
+		cm.readOnly = false;
+		cm.textSelection.setContents( 'Pantera' );
+		cm.readOnly = true;
+		cm.readOnly = false;
+		undo( cm.view );
+		expect( cm.view.state.doc.toString() ).toEqual( 'Metallica' );
+	} );
+
+	it( 'should warn and do nothing when set before initialization', () => {
+		const uninitialized = new CodeMirror( textarea );
+		uninitialized.readOnly = false;
+		expect( mw.log.warn ).toHaveBeenCalledWith(
+			'[CodeMirror] Cannot set readOnly before initialization.'
+		);
+		expect( uninitialized.readOnly ).toEqual( true );
+	} );
+
+	it( 'should fall back to the textarea once destroyed', () => {
+		cm.readOnly = false;
+		cm.destroy();
+		expect( cm.readOnly ).toEqual( true );
 	} );
 } );
 
@@ -545,4 +786,181 @@ describe( 'domEventHandlersExtension', () => {
 			expect.assertions( assertions );
 		}
 	);
+} );
+
+describe( 'extensionRegistryDefaults', () => {
+	it( 'should seed the registry with the preference-backed extensions', () => {
+		expect( Object.keys( cm.extensionRegistryDefaults ) ).toStrictEqual( [
+			'activeLine',
+			'autofocus',
+			'bracketMatching',
+			'closeBrackets',
+			'compactPanels',
+			'lineNumbering',
+			'lineWrapping',
+			'specialChars',
+			'trailingWhitespace',
+			'whitespace'
+		] );
+		expect( cm.extensionRegistry.names ).toStrictEqual(
+			Object.keys( cm.extensionRegistryDefaults )
+		);
+	} );
+} );
+
+describe( 'compactPanelsExtension', () => {
+	it( 'should add the class alongside the mode class, and toggle with the preference', () => {
+		cm.initialize();
+		expect( cm.view.dom.classList ).toContain( 'cm-mw-mode-mediawiki' );
+		expect( cm.view.dom.classList ).not.toContain( 'cm-mw-compact-panels' );
+		cm.preferences.lockPreference( 'compactPanels', cm.view, true );
+		expect( cm.view.dom.classList ).toContain( 'cm-mw-mode-mediawiki' );
+		expect( cm.view.dom.classList ).toContain( 'cm-mw-compact-panels' );
+	} );
+} );
+
+describe( 'supportedExtensions', () => {
+	it( 'should place no restriction on what the registry accepts', () => {
+		expect( cm.supportedExtensions ).toBeNull();
+		cm.initialize();
+		cm.extensionRegistry.register( 'gadgetThing', EditorView.theme(), cm.view, true );
+		expect( cm.extensionRegistry.isRegistered( 'gadgetThing', cm.view ) ).toBe( true );
+	} );
+} );
+
+describe( 'state', () => {
+	it( 'should be undefined until there is a view', () => {
+		expect( cm.state ).toBeUndefined();
+		cm.initialize();
+		expect( cm.state ).toBe( cm.view.state );
+	} );
+} );
+
+describe( 'getSourceContents', () => {
+	it( 'should read the value of the textarea', () => {
+		expect( cm.getSourceContents() ).toStrictEqual( 'Metallica' );
+		textarea.value = 'Soundgarden';
+		expect( cm.getSourceContents() ).toStrictEqual( 'Soundgarden' );
+	} );
+} );
+
+describe( 'getNewEditorState', () => {
+	it( 'should build a state from the source contents and given extensions', () => {
+		textarea.value = 'foo\nbar';
+		const state = cm.getNewEditorState( EditorView.editable.of( false ) );
+		expect( state.doc.toString() ).toStrictEqual( 'foo\nbar' );
+		expect( state.doc.lines ).toBe( 2 );
+	} );
+} );
+
+describe( 'addToDOM', () => {
+	it( 'should wrap the textarea and add the view to the container', () => {
+		cm.addToDOM( cm.defaultExtensions );
+		expect( cm.container.className ).toStrictEqual( 'ext-codemirror-wrapper' );
+		expect( textarea.parentElement ).toBe( cm.container );
+		expect( cm.view.dom.parentElement ).toBe( cm.container );
+	} );
+} );
+
+describe( 'hasFocus', () => {
+	it( 'should report the focus state of the view', () => {
+		cm.initialize();
+		expect( cm.hasFocus ).toStrictEqual( cm.view.hasFocus );
+	} );
+} );
+
+describe( 'syncEditorContentsToSource', () => {
+	it( 'should write the document back to the textarea', () => {
+		cm.initialize();
+		cm.view.dispatch( {
+			changes: { from: 0, to: cm.view.state.doc.length, insert: 'Soundgarden' }
+		} );
+		textarea.value = 'stale';
+		cm.syncEditorContentsToSource();
+		expect( textarea.value ).toStrictEqual( 'Soundgarden' );
+	} );
+} );
+
+describe( 'syncSelectionAndScrollPosition', () => {
+	it( 'should copy the selection and scroll position to the textarea', () => {
+		cm.initialize();
+		cm.syncSelectionAndScrollPosition( 5, 2, 40 );
+		expect( textarea.selectionStart ).toBe( 2 );
+		expect( textarea.selectionEnd ).toBe( 5 );
+		expect( textarea.scrollTop ).toBe( 40 );
+	} );
+} );
+
+describe( 'dispatch', () => {
+	it( 'should apply a transaction to the view', () => {
+		cm.initialize();
+		cm.dispatch( { changes: { from: 0, to: cm.state.doc.length, insert: 'Soundgarden' } } );
+		expect( cm.state.doc.toString() ).toStrictEqual( 'Soundgarden' );
+	} );
+
+	it( 'should let the instance stand in for an EditorView', () => {
+		cm.initialize();
+		// state and dispatch() are all the registry needs, so passing cm works
+		// wherever cm.view does.
+		cm.extensionRegistry.register( 'tabSize', EditorState.tabSize.of( 7 ), cm, true );
+		expect( cm.extensionRegistry.isEnabled( 'tabSize', cm ) ).toBe( true );
+		expect( cm.state.tabSize ).toBe( 7 );
+		cm.extensionRegistry.toggle( 'tabSize', cm, false );
+		expect( cm.extensionRegistry.isEnabled( 'tabSize', cm ) ).toBe( false );
+		expect( cm.state.tabSize ).toBe( 4 );
+	} );
+
+	it( 'should let preferences register extensions against the instance', () => {
+		cm.initialize();
+		const extension = EditorState.tabSize.of( 3 );
+		cm.preferences.setPreference( 'fooExtension', true );
+		cm.preferences.registerExtension( 'fooExtension', extension, cm );
+		expect( cm.extensionRegistry.isEnabled( 'fooExtension', cm ) ).toBe( true );
+		expect( cm.state.tabSize ).toBe( 3 );
+	} );
+
+	describe( 'getLineNumberingExtension', () => {
+		/**
+		 * Read the text of the line number gutter.
+		 *
+		 * @return {string[]}
+		 */
+		const gutterNumbers = () => Array.from(
+			cm.view.dom.querySelectorAll( '.cm-lineNumbers .cm-gutterElement' )
+		// The first element is the spacer CodeMirror uses to size the gutter.
+		).slice( 1 ).map( ( el ) => el.textContent );
+
+		it( 'should start at 1 by default', () => {
+			cm.initialize( [ cm.lineNumberingExtension ] );
+			cm.view.dispatch( {
+				changes: { from: 0, to: cm.view.state.doc.length, insert: 'a\nb\nc' }
+			} );
+			expect( gutterNumbers() ).toEqual( [ '1', '2', '3' ] );
+		} );
+
+		it( 'should start at the given line number', () => {
+			cm.initialize( [ cm.getLineNumberingExtension( 10 ) ] );
+			cm.view.dispatch( {
+				changes: { from: 0, to: cm.view.state.doc.length, insert: 'a\nb\nc' }
+			} );
+			expect( gutterNumbers() ).toEqual( [ '10', '11', '12' ] );
+		} );
+
+		it( 'should transform the digits of an offset number', () => {
+			const origTable = mw.language.getDigitTransformTable,
+				origGet = mw.config.get;
+			mw.language.getDigitTransformTable = jest.fn().mockReturnValue( { 1: '١', 2: '٢' } );
+			mw.config.get = jest.fn().mockImplementation( ( key ) => key === 'wgTranslateNumerals' );
+			try {
+				cm.initialize( [ cm.getLineNumberingExtension( 12 ) ] );
+				cm.view.dispatch( {
+					changes: { from: 0, to: cm.view.state.doc.length, insert: 'a' }
+				} );
+				expect( gutterNumbers() ).toEqual( [ '١٢' ] );
+			} finally {
+				mw.language.getDigitTransformTable = origTable;
+				mw.config.get = origGet;
+			}
+		} );
+	} );
 } );

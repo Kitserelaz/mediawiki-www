@@ -6,32 +6,28 @@ use GrowthExperiments\Mentorship\ChangeMentorFactory;
 use GrowthExperiments\Mentorship\Provider\MentorProvider;
 use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Html\Html;
-use MediaWiki\Linker\UserLinkRenderer;
 use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\FormSpecialPage;
 use MediaWiki\Status\Status;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
+use MediaWiki\User\UserIdentityLookup;
+use MediaWiki\User\UserIdentityUtils;
 
 class SpecialClaimMentee extends FormSpecialPage {
 
-	/** @var User[] */
+	/** @var UserIdentity[] */
 	private array $mentees;
 
 	private ?User $newMentor;
-	private MentorProvider $mentorProvider;
-	private ChangeMentorFactory $changeMentorFactory;
-	private UserLinkRenderer $userLinkRenderer;
 
 	public function __construct(
-		MentorProvider $mentorProvider,
-		ChangeMentorFactory $changeMentorFactory,
-		UserLinkRenderer $userLinkRenderer,
+		private MentorProvider $mentorProvider,
+		private ChangeMentorFactory $changeMentorFactory,
+		private UserIdentityLookup $userIdentityLookup,
+		private UserIdentityUtils $userIdentityUtils,
 	) {
 		parent::__construct( 'ClaimMentee' );
-
-		$this->mentorProvider = $mentorProvider;
-		$this->changeMentorFactory = $changeMentorFactory;
-		$this->userLinkRenderer = $userLinkRenderer;
 	}
 
 	/** @inheritDoc */
@@ -188,9 +184,10 @@ class SpecialClaimMentee extends FormSpecialPage {
 
 	public function onSuccess() {
 		$menteeLinks = [];
-		$context = $this->getContext();
 		foreach ( $this->mentees as $user ) {
-			$menteeLinks[] = Message::rawParam( $this->userLinkRenderer->userLink( $user, $context ) );
+			$menteeLinks[] = Message::rawParam( $this->getLinkRenderer()->makeUserLink(
+				$user, $this->getContext()
+			) );
 		}
 
 		$this->getOutput()->addWikiMsg(
@@ -209,8 +206,8 @@ class SpecialClaimMentee extends FormSpecialPage {
 		$this->mentees = [];
 
 		foreach ( $names as $name ) {
-			$user = User::newFromName( $name );
-			if ( $user !== false ) {
+			$user = $this->userIdentityLookup->getUserIdentityByName( $name );
+			if ( $user !== null ) {
 				$this->mentees[] = $user;
 			}
 		}
@@ -218,7 +215,7 @@ class SpecialClaimMentee extends FormSpecialPage {
 
 	private function validateMentees(): bool {
 		foreach ( $this->mentees as $mentee ) {
-			if ( !( $mentee instanceof User && $mentee->isNamed() ) ) {
+			if ( !$this->userIdentityUtils->isNamed( $mentee ) ) {
 				return false;
 			}
 		}

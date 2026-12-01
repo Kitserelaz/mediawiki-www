@@ -28,6 +28,7 @@ class NodeProp {
         this.deserialize = config.deserialize || (() => {
             throw new Error("This node type doesn't define a deserialize function");
         });
+        this.combine = config.combine || null;
     }
     /**
     This is meant to be used with
@@ -127,10 +128,17 @@ class MountedTree {
     /**
     The parser used to create this subtree.
     */
-    parser) {
+    parser, 
+    /**
+    [Indicates](#common.IterMode.EnterBracketed) that the nested
+    content is delineated with some kind
+    of bracket token.
+    */
+    bracketed = false) {
         this.tree = tree;
         this.overlay = overlay;
         this.parser = parser;
+        this.bracketed = bracketed;
     }
     /**
     @internal
@@ -292,7 +300,10 @@ class NodeSet {
                 if (add) {
                     if (!newProps)
                         newProps = Object.assign({}, type.props);
-                    newProps[add[0].id] = add[1];
+                    let value = add[1], prop = add[0];
+                    if (prop.combine && prop.id in newProps)
+                        value = prop.combine(newProps[prop.id], value);
+                    newProps[prop.id] = value;
                 }
             }
             newTypes.push(newProps ? new NodeType(type.name, newProps, type.id, type.flags) : type);
@@ -332,6 +343,13 @@ exports.IterMode = void 0;
     position.
     */
     IterMode[IterMode["IgnoreOverlays"] = 8] = "IgnoreOverlays";
+    /**
+    When set, positions on the boundary of a mounted overlay tree
+    that has its [`bracketed`](#common.NestedParse.bracketed) flag
+    set will enter that tree regardless of side. Only supported in
+    [`enter`](#common.SyntaxNode.enter), not in cursors.
+    */
+    IterMode[IterMode["EnterBracketed"] = 16] = "EnterBracketed";
 })(exports.IterMode || (exports.IterMode = {}));
 /**
 A piece of syntax tree. There are two ways to approach these
@@ -731,8 +749,11 @@ class TreeNode extends BaseNode {
     nextChild(i, dir, pos, side, mode = 0) {
         for (let parent = this;;) {
             for (let { children, positions } = parent._tree, e = dir > 0 ? children.length : -1; i != e; i += dir) {
-                let next = children[i], start = positions[i] + parent.from;
-                if (!checkSide(side, pos, start, start + next.length))
+                let next = children[i], start = positions[i] + parent.from, mounted;
+                if (!((mode & exports.IterMode.EnterBracketed) && next instanceof Tree &&
+                    (mounted = MountedTree.get(next)) && !mounted.overlay && mounted.bracketed &&
+                    pos >= start && pos <= start + next.length) &&
+                    !checkSide(side, pos, start, start + next.length))
                     continue;
                 if (next instanceof TreeBuffer) {
                     if (mode & exports.IterMode.ExcludeBuffers)
@@ -747,7 +768,7 @@ class TreeNode extends BaseNode {
                         return new TreeNode(mounted.tree, start, i, parent);
                     let inner = new TreeNode(next, start, i, parent);
                     return (mode & exports.IterMode.IncludeAnonymous) || !inner.type.isAnonymous ? inner
-                        : inner.nextChild(dir < 0 ? next.children.length - 1 : 0, dir, pos, side);
+                        : inner.nextChild(dir < 0 ? next.children.length - 1 : 0, dir, pos, side, mode);
                 }
             }
             if ((mode & exports.IterMode.IncludeAnonymous) || !parent.type.isAnonymous)
@@ -765,13 +786,14 @@ class TreeNode extends BaseNode {
     get lastChild() { return this.nextChild(this._tree.children.length - 1, -1, 0, 4 /* Side.DontCare */); }
     childAfter(pos) { return this.nextChild(0, 1, pos, 2 /* Side.After */); }
     childBefore(pos) { return this.nextChild(this._tree.children.length - 1, -1, pos, -2 /* Side.Before */); }
+    prop(prop) { return this._tree.prop(prop); }
     enter(pos, side, mode = 0) {
         let mounted;
         if (!(mode & exports.IterMode.IgnoreOverlays) && (mounted = MountedTree.get(this._tree)) && mounted.overlay) {
-            let rPos = pos - this.from;
+            let rPos = pos - this.from, enterBracketed = (mode & exports.IterMode.EnterBracketed) && mounted.bracketed;
             for (let { from, to } of mounted.overlay) {
-                if ((side > 0 ? from <= rPos : from < rPos) &&
-                    (side < 0 ? to >= rPos : to > rPos))
+                if ((side > 0 || enterBracketed ? from <= rPos : from < rPos) &&
+                    (side < 0 || enterBracketed ? to >= rPos : to > rPos))
                     return new TreeNode(mounted.tree, mounted.overlay[0].from + this.from, -1, this);
             }
         }
@@ -858,6 +880,7 @@ class BufferNode extends BaseNode {
     get lastChild() { return this.child(-1, 0, 4 /* Side.DontCare */); }
     childAfter(pos) { return this.child(1, pos, 2 /* Side.After */); }
     childBefore(pos) { return this.child(-1, pos, -2 /* Side.Before */); }
+    prop(prop) { return this.type.prop(prop); }
     enter(pos, side, mode = 0) {
         if (mode & exports.IterMode.ExcludeBuffers)
             return null;
@@ -959,12 +982,7 @@ class TreeCursor {
     /**
     @internal
     */
-    constructor(node, 
-    /**
-    @internal
-    */
-    mode = 0) {
-        this.mode = mode;
+    constructor(node, mode = 0) {
         /**
         @internal
         */
@@ -975,6 +993,7 @@ class TreeCursor {
         */
         this.index = 0;
         this.bufferNode = null;
+        this.mode = mode & ~exports.IterMode.EnterBracketed;
         if (node instanceof TreeNode) {
             this.yieldNode(node);
         }
@@ -1275,7 +1294,7 @@ function buildTree(data) {
     function takeNode(parentStart, minPos, children, positions, inRepeat, depth) {
         let { id, start, end, size } = cursor;
         let lookAheadAtStart = lookAhead, contextAtStart = contextHash;
-        while (size < 0) {
+        if (size < 0) {
             cursor.next();
             if (size == -1 /* SpecialRecord.Reuse */) {
                 let node = reused[id];
@@ -1439,7 +1458,7 @@ function buildTree(data) {
             fork.next();
             while (fork.pos > startPos) {
                 if (fork.size < 0) {
-                    if (fork.size == -3 /* SpecialRecord.ContextChange */)
+                    if (fork.size == -3 /* SpecialRecord.ContextChange */ || fork.size == -4 /* SpecialRecord.LookAhead */)
                         localSkipped += 4;
                     else
                         break scan;
@@ -1766,10 +1785,11 @@ function parseMixed(nest) {
     return (parse, input, fragments, ranges) => new MixedParse(parse, nest, input, fragments, ranges);
 }
 class InnerParse {
-    constructor(parser, parse, overlay, target, from) {
+    constructor(parser, parse, overlay, bracketed, target, from) {
         this.parser = parser;
         this.parse = parse;
         this.overlay = overlay;
+        this.bracketed = bracketed;
         this.target = target;
         this.from = from;
     }
@@ -1779,12 +1799,13 @@ function checkRanges(ranges) {
         throw new RangeError("Invalid inner parse ranges given: " + JSON.stringify(ranges));
 }
 class ActiveOverlay {
-    constructor(parser, predicate, mounts, index, start, target, prev) {
+    constructor(parser, predicate, mounts, index, start, bracketed, target, prev) {
         this.parser = parser;
         this.predicate = predicate;
         this.mounts = mounts;
         this.index = index;
         this.start = start;
+        this.bracketed = bracketed;
         this.target = target;
         this.prev = prev;
         this.depth = 0;
@@ -1830,7 +1851,7 @@ class MixedParse {
             // presumably not aliased anywhere else) to hold the information
             // about the inner parse.
             let props = Object.assign(Object.create(null), inner.target.props);
-            props[NodeProp.mounted.id] = new MountedTree(done, inner.overlay, inner.parser);
+            props[NodeProp.mounted.id] = new MountedTree(done, inner.overlay, inner.parser, inner.bracketed);
             inner.target.props = props;
         }
         return null;
@@ -1880,11 +1901,18 @@ class MixedParse {
             }
             else if (!cursor.type.isAnonymous && (nest = this.nest(cursor, this.input)) &&
                 (cursor.from < cursor.to || !nest.overlay)) {
-                if (!cursor.tree)
+                if (!cursor.tree) {
                     materialize(cursor);
+                    // materialize create one more level of nesting
+                    // we need to add depth to active overlay for going backwards
+                    if (overlay)
+                        overlay.depth++;
+                    if (covered)
+                        covered.depth++;
+                }
                 let oldMounts = fragmentCursor.findMounts(cursor.from, nest.parser);
                 if (typeof nest.overlay == "function") {
-                    overlay = new ActiveOverlay(nest.parser, nest.overlay, oldMounts, this.inner.length, cursor.from, cursor.tree, overlay);
+                    overlay = new ActiveOverlay(nest.parser, nest.overlay, oldMounts, this.inner.length, cursor.from, !!nest.bracketed, cursor.tree, overlay);
                 }
                 else {
                     let ranges = punchRanges(this.ranges, nest.overlay ||
@@ -1893,7 +1921,7 @@ class MixedParse {
                         checkRanges(ranges);
                     if (ranges.length || !nest.overlay)
                         this.inner.push(new InnerParse(nest.parser, ranges.length ? nest.parser.startParse(this.input, enterFragments(oldMounts, ranges), ranges)
-                            : nest.parser.startParse(""), nest.overlay ? nest.overlay.map(r => new Range(r.from - cursor.from, r.to - cursor.from)) : null, cursor.tree, ranges.length ? ranges[0].from : cursor.from));
+                            : nest.parser.startParse(""), nest.overlay ? nest.overlay.map(r => new Range(r.from - cursor.from, r.to - cursor.from)) : null, !!nest.bracketed, cursor.tree, ranges.length ? ranges[0].from : cursor.from));
                     if (!nest.overlay)
                         enter = false;
                     else if (ranges.length)
@@ -1927,7 +1955,7 @@ class MixedParse {
                         let ranges = punchRanges(this.ranges, overlay.ranges);
                         if (ranges.length) {
                             checkRanges(ranges);
-                            this.inner.splice(overlay.index, 0, new InnerParse(overlay.parser, overlay.parser.startParse(this.input, enterFragments(overlay.mounts, ranges), ranges), overlay.ranges.map(r => new Range(r.from - overlay.start, r.to - overlay.start)), overlay.target, ranges[0].from));
+                            this.inner.splice(overlay.index, 0, new InnerParse(overlay.parser, overlay.parser.startParse(this.input, enterFragments(overlay.mounts, ranges), ranges), overlay.ranges.map(r => new Range(r.from - overlay.start, r.to - overlay.start)), overlay.bracketed, overlay.target, ranges[0].from));
                         }
                         overlay = overlay.prev;
                     }
@@ -2006,8 +2034,14 @@ class StructureCursor {
         let { cursor } = this, p = pos - this.offset;
         while (!this.done && cursor.from < p) {
             if (cursor.to >= pos && cursor.enter(p, 1, exports.IterMode.IgnoreOverlays | exports.IterMode.ExcludeBuffers)) ;
-            else if (!cursor.next(false))
-                this.done = true;
+            else if (cursor.to <= pos) {
+                if (!cursor.next(false))
+                    this.done = true;
+                // Moved to next node
+            }
+            else {
+                break;
+            }
         }
     }
     hasNode(cursor) {
@@ -2293,13 +2327,13 @@ class Stack {
         var _a;
         let depth = action >> 19 /* Action.ReduceDepthShift */, type = action & 65535 /* Action.ValueMask */;
         let { parser } = this.p;
-        let lookaheadRecord = this.reducePos < this.pos - 25 /* Lookahead.Margin */;
-        if (lookaheadRecord)
-            this.setLookAhead(this.pos);
+        let lookaheadRecord = this.reducePos < this.pos - 25 /* Lookahead.Margin */ && this.setLookAhead(this.pos);
         let dPrec = parser.dynamicPrecedence(type);
         if (dPrec)
             this.score += dPrec;
         if (depth == 0) {
+            if (type < parser.minRepeatTerm && this.reducePos < this.pos)
+                this.reducePos = this.pos;
             this.pushState(parser.getGoto(this.state, type, true), this.reducePos);
             // Zero-depth reductions are a special case—they add stuff to
             // the stack without popping anything off.
@@ -2314,7 +2348,10 @@ class Stack {
         // expression and the state that we'll be staying in, which should
         // be moved to `this.state`).
         let base = this.stack.length - ((depth - 1) * 3) - (action & 262144 /* Action.StayFlag */ ? 6 : 0);
-        let start = base ? this.stack[base - 2] : this.p.ranges[0].from, size = this.reducePos - start;
+        let start = base ? this.stack[base - 2] : this.p.ranges[0].from;
+        if (type < parser.minRepeatTerm && start == this.reducePos && this.reducePos < this.pos)
+            this.reducePos = this.pos;
+        let size = this.reducePos - start;
         // This is a kludge to try and detect overly deep left-associative
         // trees, which will not increase the parse stack depth and thus
         // won't be caught by the regular stack-depth limit check.
@@ -2354,16 +2391,12 @@ class Stack {
         if (term == 0 /* Term.Err */ &&
             (!this.stack.length || this.stack[this.stack.length - 1] < this.buffer.length + this.bufferBase)) {
             // Try to omit/merge adjacent error nodes
-            let cur = this, top = this.buffer.length;
-            if (top == 0 && cur.parent) {
-                top = cur.bufferBase - cur.parent.bufferBase;
-                cur = cur.parent;
-            }
-            if (top > 0 && cur.buffer[top - 4] == 0 /* Term.Err */ && cur.buffer[top - 1] > -1) {
+            let top = this.buffer.length;
+            if (top > 0 && this.buffer[top - 4] == 0 /* Term.Err */ && this.buffer[top - 1] > -1) {
                 if (start == end)
                     return;
-                if (cur.buffer[top - 2] >= start) {
-                    cur.buffer[top - 2] = end;
+                if (this.buffer[top - 2] >= start) {
+                    this.buffer[top - 2] = end;
                     return;
                 }
             }
@@ -2373,7 +2406,7 @@ class Stack {
         }
         else { // There may be skipped nodes that have to be moved forward
             let index = this.buffer.length;
-            if (index > 0 && this.buffer[index - 4] != 0 /* Term.Err */) {
+            if (index > 0 && (this.buffer[index - 4] != 0 /* Term.Err */ || this.buffer[index - 1] < 0)) {
                 let mustMove = false;
                 for (let scan = index; scan > 0 && this.buffer[scan - 2] > end; scan -= 4) {
                     if (this.buffer[scan - 1] >= 0) {
@@ -2409,12 +2442,12 @@ class Stack {
         }
         else if ((action & 262144 /* Action.StayFlag */) == 0) { // Regular shift
             let nextState = action, { parser } = this.p;
-            if (end > this.pos || type <= parser.maxNode) {
-                this.pos = end;
-                if (!parser.stateFlag(nextState, 1 /* StateFlag.Skipped */))
-                    this.reducePos = end;
-            }
-            this.pushState(nextState, start);
+            this.pos = end;
+            let skipped = parser.stateFlag(nextState, 1 /* StateFlag.Skipped */);
+            // Skipped or zero-length non-tree tokens don't move reducePos
+            if (!skipped && (end > start || type <= parser.maxNode))
+                this.reducePos = end;
+            this.pushState(nextState, skipped ? start : Math.min(start, this.reducePos));
             this.shiftContext(type, start);
             if (type <= parser.maxNode)
                 this.buffer.push(type, start, end, 4);
@@ -2462,6 +2495,10 @@ class Stack {
     split() {
         let parent = this;
         let off = parent.buffer.length;
+        // Leave off top error node, if there, because that might be
+        // merged with other nodes.
+        if (off && parent.buffer[off - 4] == 0 /* Term.Err */)
+            off -= 4;
         // Because the top of the buffer (after this.pos) may be mutated
         // to reorder reductions and skipped tokens, and shared buffers
         // should be immutable, this copies any outstanding skipped tokens
@@ -2686,10 +2723,11 @@ class Stack {
     @internal
     */
     setLookAhead(lookAhead) {
-        if (lookAhead > this.lookAhead) {
-            this.emitLookAhead();
-            this.lookAhead = lookAhead;
-        }
+        if (lookAhead <= this.lookAhead)
+            return false;
+        this.emitLookAhead();
+        this.lookAhead = lookAhead;
+        return true;
     }
     /**
     @internal
@@ -3548,8 +3586,10 @@ class Parse {
                     }
                 }
             }
-            if (newStacks.length > 12 /* Rec.MaxStackCount */)
+            if (newStacks.length > 12 /* Rec.MaxStackCount */) {
+                newStacks.sort((a, b) => b.score - a.score);
                 newStacks.splice(12 /* Rec.MaxStackCount */, newStacks.length - 12 /* Rec.MaxStackCount */);
+            }
         }
         this.minStackPos = newStacks[0].pos;
         for (let i = 1; i < newStacks.length; i++)
@@ -3650,7 +3690,7 @@ class Parse {
                     continue;
             }
             let force = stack.split(), forceBase = base;
-            for (let j = 0; force.forceReduce() && j < 10 /* Rec.ForceReduceLimit */; j++) {
+            for (let j = 0; j < 10 /* Rec.ForceReduceLimit */ && force.forceReduce(); j++) {
                 if (verbose)
                     console.log(forceBase + this.stackID(force) + " (via force-reduce)");
                 let done = this.advanceFully(force, newStacks);
@@ -3674,8 +3714,8 @@ class Parse {
                     console.log(base + this.stackID(stack) + ` (via recover-delete ${this.parser.getName(token)})`);
                 pushStackDedup(stack, newStacks);
             }
-            else if (!finished || finished.score < stack.score) {
-                finished = stack;
+            else if (!finished || finished.score < force.score) {
+                finished = force;
             }
         }
         return finished;
@@ -4057,7 +4097,7 @@ const noSemi = 316,
   questionDot = 3,
   JSXStartTag = 4,
   insertSemi = 318,
-  spaces = 320,
+  spaces$1 = 320,
   newline$1 = 321,
   LineComment = 5,
   BlockComment = 6,
@@ -4075,7 +4115,7 @@ const braceR = 125, semicolon = 59, slash$1 = 47, star = 42, plus = 43, minus = 
 const trackNewline = new ContextTracker({
   start: false,
   shift(context, term) {
-    return term == LineComment || term == BlockComment || term == spaces ? context : term == newline$1
+    return term == LineComment || term == BlockComment || term == spaces$1 ? context : term == newline$1
   },
   strict: false
 });
@@ -5108,98 +5148,909 @@ function css() {
     return new ext_CodeMirror_lib.LanguageSupport(cssLanguage, cssLanguage.data.of({ autocomplete: cssCompletionSource }));
 }
 
+// eslint-disable-next-line @stylistic/multiline-comment-style
+/*
+    json_parse.js
+    2016-05-02
+
+    Public Domain.
+
+    NO WARRANTY EXPRESSED OR IMPLIED. USE AT YOUR OWN RISK.
+
+    This file creates a json_parse function.
+
+        json_parse(text)
+            This method parses a JSON text and throws a SyntaxError exception.
+
+    This is a reference implementation. You are free to copy, modify, or redistribute.
+
+    Original source:
+        https://github.com/douglascrockford/JSON-js/blob/107fc93c94aa3a9c7b48548631593ecf3aac60d2/json_parse.js
+
+    Modifications:
+        - Only returns errors and warnings instead of the parsed value.
+        - Better agreement with JSON specification.
+        - Warnings for duplicate object keys and unsafe integers.
+
+    This code should be minified before deployment.
+    See http://javascript.crockford.com/jsmin.html
+
+    USE YOUR OWN COPY. IT IS EXTREMELY UNWISE TO LOAD CODE FROM SERVERS YOU DO NOT CONTROL.
+*/
+const escapee = {
+    '"': '"',
+    '\\': '\\',
+    '/': '/',
+    b: '\b',
+    f: '\f',
+    n: '\n',
+    r: '\r',
+    t: '\t',
+};
+const spaces = new Set([' ', '\t', '\n', '\r']);
+const stringify = (c) => {
+    if (c === '') {
+        return 'end of input';
+    }
+    return c === '"' ? `'"'` : JSON.stringify(c);
+};
+const factory = (jsonc) => {
+    // This is a function that can parse a JSON text.
+    // It is a simple, recursive descent parser.
+    // It does not use eval or regular expressions,
+    // so it can be used as a model for implementing a JSON parser in other languages.
+    // We are defining the function inside of another function to avoid creating global variables.
+    let at; // The index of the current character
+    let ch; // The current character
+    let text;
+    let warnings;
+    const prepareError = (e, from, to) => {
+        if (from === undefined) {
+            e.from = at - 1;
+        }
+        else {
+            e.from = from;
+            e.to = to !== null && to !== void 0 ? to : at - 1;
+        }
+    };
+    const warn = (message, from, to) => {
+        // Log warning when something is wrong.
+        const warning = {
+            message,
+            severity: 'warning',
+        };
+        prepareError(warning, from, to);
+        warnings.push(warning);
+    };
+    const error = (message, from, to) => {
+        // Call error when something is wrong.
+        const e = {
+            warnings,
+            message,
+            severity: 'error',
+        };
+        prepareError(e, from, to);
+        throw e;
+    };
+    const next = (c) => {
+        // If a c parameter is provided, verify that it matches the current character.
+        if (c && c !== ch) {
+            error(`Expected ${stringify(c)} instead of ${stringify(ch)}`);
+        }
+        // Get the next character. When there are no more characters, return the empty string.
+        ch = text.charAt(at);
+        at++;
+        return ch;
+    };
+    const number = () => {
+        // Parse a number value.
+        let string = '';
+        const from = at - 1;
+        if (ch === '-') {
+            string = '-';
+            next();
+        }
+        if (ch === '0') {
+            string += ch;
+            next();
+            if (ch >= '0' && ch <= '9') {
+                error('Bad number');
+            }
+        }
+        else if (ch >= '1' && ch <= '9') {
+            while (ch >= '0' && ch <= '9') {
+                string += ch;
+                next();
+            }
+        }
+        else {
+            error('No number after minus sign');
+        }
+        if (ch !== '.' && ch !== 'e' && ch !== 'E') {
+            const value = Number(string);
+            if (!Number.isSafeInteger(value)) {
+                warn('Not a safe integer', from);
+            }
+            return;
+        }
+        if (ch === '.') {
+            string += '.';
+            next();
+            if (ch < '0' || ch > '9') {
+                error('Unterminated fractional number');
+            }
+            while (ch >= '0' && ch <= '9') {
+                string += ch;
+                next();
+            }
+        }
+        if (ch === 'e' || ch === 'E') { // eslint-disable-line unicorn/prefer-else-if
+            string += ch;
+            next();
+            // @ts-expect-error `ch` modified
+            if (ch === '-' || ch === '+') {
+                string += ch;
+                next();
+            }
+            while (ch >= '0' && ch <= '9') {
+                string += ch;
+                next();
+            }
+        }
+        const value = Number(string);
+        if (!Number.isFinite(value)) {
+            error('Bad number');
+        }
+    };
+    const string = () => {
+        // Parse a string value.
+        let value = '';
+        // When parsing for string values, we must look for " and \ characters.
+        if (ch === '"') {
+            while (next()) {
+                if (ch === '"') {
+                    next();
+                    return value;
+                }
+                const from = at - 1;
+                if (ch === '\\') {
+                    next();
+                    if (ch === 'u') {
+                        let i = 0;
+                        let uffff = 0;
+                        for (; i < 4; i++) {
+                            const hex = parseInt(next(), 16);
+                            if (!isFinite(hex)) {
+                                break;
+                            }
+                            uffff = uffff * 16 + hex;
+                        }
+                        if (i < 4) {
+                            error('Bad unicode escape', from);
+                        }
+                        value += String.fromCodePoint(uffff);
+                    }
+                    else if (typeof escapee[ch] === 'string') {
+                        value += escapee[ch];
+                    }
+                    else {
+                        error('Bad escaped character', from, at);
+                    }
+                }
+                else if (ch < ' ') {
+                    error('Bad control character', from, at);
+                }
+                else {
+                    value += ch;
+                }
+            }
+        }
+        else {
+            error(`Expected '"' instead of ${JSON.stringify(ch)}`);
+        }
+        return error('Unterminated string');
+    };
+    const white = () => {
+        // Skip whitespace and comments (JSONC).
+        while (ch) {
+            // Skip whitespace.
+            while (ch && spaces.has(ch)) {
+                next();
+            }
+            if (jsonc && ch === '/') {
+                const peek = text.charAt(at);
+                if (peek === '/') {
+                    // Skip single-line comments.
+                    next(); // skip /
+                    next(); // skip /
+                    // @ts-expect-error `ch` modified
+                    while (ch && ch !== '\n' && ch !== '\r') {
+                        next();
+                    }
+                    continue;
+                }
+                else if (peek === '*') {
+                    // Skip multi-line comments.
+                    next(); // skip /
+                    next(); // skip *
+                    // @ts-expect-error `ch` modified
+                    while (ch && (ch !== '*' || text.charAt(at) !== '/')) {
+                        next();
+                    }
+                    if (ch === '*') {
+                        next(); // skip *
+                        next(); // skip /
+                    }
+                    continue;
+                }
+            }
+            break;
+        }
+    };
+    const word = () => {
+        // true, false, or null.
+        switch (ch) {
+            case 't':
+                next();
+                next('r');
+                next('u');
+                next('e');
+                return;
+            case 'f':
+                next();
+                next('a');
+                next('l');
+                next('s');
+                next('e');
+                return;
+            case 'n':
+                next();
+                next('u');
+                next('l');
+                next('l');
+                return;
+            default:
+                error(`Unexpected ${JSON.stringify(ch)}`);
+        }
+    };
+    const array = () => {
+        // Parse an array value.
+        next();
+        white();
+        if (ch === ']') {
+            next();
+            return; // empty array
+        }
+        else if (jsonc && ch === ',') {
+            next();
+            white();
+            next(']');
+            return;
+        }
+        let from;
+        while (ch) {
+            if (ch === ']') {
+                if (jsonc) {
+                    next();
+                    return;
+                }
+                error('Trailing comma in array', from, from + 1);
+            }
+            value();
+            white();
+            if (ch === ']') {
+                next();
+                return;
+            }
+            else if (ch === ',') {
+                from = at - 1;
+                next();
+                white();
+            }
+            else {
+                error(`Expected "," or "]" instead of ${stringify(ch)}`);
+            }
+        }
+        error('Unterminated array');
+    };
+    const object = () => {
+        // Parse an object value.
+        const keys = new Set();
+        next();
+        white();
+        if (ch === '}') {
+            next();
+            return; // empty object
+        }
+        else if (jsonc && ch === ',') {
+            next();
+            white();
+            next('}');
+            return;
+        }
+        let from;
+        while (ch) {
+            if (ch === '}') {
+                if (jsonc) {
+                    next();
+                    return;
+                }
+                error('Trailing comma in object', from, from + 1);
+            }
+            from = at;
+            const key = string();
+            const to = at - 2;
+            white();
+            next(':');
+            if (keys.has(key)) {
+                warn(`Duplicate key ${stringify(key)}`, from, to);
+            }
+            else {
+                keys.add(key);
+            }
+            value();
+            white();
+            if (ch === '}') {
+                next();
+                return;
+            }
+            else if (ch === ',') {
+                from = at - 1;
+                next();
+                white();
+            }
+            else {
+                error(`Expected "," or "}" instead of ${stringify(ch)}`);
+            }
+        }
+        error(`Expected '"'`);
+    };
+    const value = () => {
+        // Parse a JSON value. It could be an object, an array, a string, a number,
+        // or a word.
+        white();
+        switch (ch) {
+            case '':
+                break;
+            case '{':
+                object();
+                break;
+            case '[':
+                array();
+                break;
+            case '"':
+                return string();
+            case '-':
+                number();
+                break;
+            default:
+                (ch >= '0' && ch <= '9' ? number : word)();
+        }
+        return undefined;
+    };
+    // Return the json_parse function. It will have access to all of the above
+    // functions and variables.
+    return (source) => {
+        text = source;
+        warnings = [];
+        at = 0;
+        ch = ' ';
+        value();
+        white();
+        if (ch) {
+            error('Syntax error');
+        }
+        else if (warnings.length > 0) {
+            throw { warnings };
+        }
+    };
+};
+const json_parse = /* #__PURE__ */ factory(), jsonc_parse = /* #__PURE__ */ factory(true);
+
+/**
+ * 将0~255之间的整数转换为十六进制
+ * @param d 0~255之间的整数
+ * @param len 十六进制数的最小长度，默认为2
+ */
+const intToHex = (d, len = 2) => Math.round(d).toString(16).padStart(len, '0');
+/**
+ * 将0~1之间的数字转换为十六进制
+ * @param d 0~1之间的数字
+ */
+const numToHex = (d) => intToHex(d * 255);
+/**
+ * 按行分割字符串并记录每行的起止位置
+ * @param str 字符串
+ */
+const splitLines = (str) => {
+    const lines = [];
+    let start = 0;
+    for (const line of str.split('\n')) {
+        const end = start + line.length;
+        lines.push([line, start, end]);
+        start = end + 1;
+    }
+    return lines;
+};
+const mt2num = (mt) => mt && Number(mt[1]);
+const formatJsonError = (str, errors) => {
+    var _a;
+    let lines;
+    const offsetToPosition = (offset) => {
+        lines !== null && lines !== void 0 ? lines : (lines = splitLines(str));
+        const line = lines.findIndex(([, , end]) => offset <= end) + 1;
+        return {
+            line,
+            column: offset - lines[line - 1][1] + 1,
+        };
+    };
+    for (const error of errors) {
+        const { line, column, from, to } = error;
+        if (from === null || from === undefined) {
+            if (line) {
+                lines !== null && lines !== void 0 ? lines : (lines = splitLines(str));
+                (_a = error.column) !== null && _a !== void 0 ? _a : (error.column = 1);
+                error.from = lines[line - 1][1] + (error.column - 1);
+            }
+            else {
+                error.from = 0;
+                error.line = 1;
+                error.column = 1;
+            }
+        }
+        else if (!line || !column) {
+            Object.assign(error, offsetToPosition(from));
+        }
+        if (to !== undefined) {
+            ({ line: error.endLine, column: error.endColumn } = offsetToPosition(to));
+        }
+        error.position = error.from;
+    }
+    return errors;
+};
+/**
+ * 使用`JSON.parse()`诊断JSON字符串中的语法错误
+ * @param str JSON字符串
+ * @param force 是否强制诊断
+ */
+const lintJSONNative = (str, force) => {
+    if (str.trim()) {
+        try {
+            JSON.parse(str);
+        }
+        catch (e) {
+            const { message } = e, line = mt2num(/\bline (\d+)/u.exec(message)), column = mt2num(/\bcolumn (\d+)/u.exec(message)), from = mt2num(/\bposition (\d+)/u.exec(message));
+            return formatJsonError(str, [{ message, line, column, from, severity: 'error' }]);
+        }
+    }
+    return [];
+};
+const lintJSONBase = (str, parse) => {
+    try {
+        parse(str);
+    }
+    catch (e) {
+        if (!(e instanceof Error)) {
+            const { warnings, ...error } = e;
+            if (error.message) {
+                warnings.push(error);
+            }
+            return formatJsonError(str, warnings);
+        }
+    }
+    return [];
+};
+/**
+ * 诊断JSON字符串中的语法错误
+ * @param str JSON字符串
+ */
+const lintJSON = (str) => {
+    var _a;
+    if (!str.trim()) {
+        return [];
+    }
+    const errors = lintJSONBase(str, json_parse);
+    return ((_a = errors[errors.length - 1]) === null || _a === void 0 ? void 0 : _a.severity) === 'error' ? errors : [...errors, ...lintJSONNative(str)];
+};
+/**
+ * 诊断JSONC字符串中的语法错误
+ * @param str JSONC字符串
+ */
+const lintJSONC = (str) => str.trim() ? lintJSONBase(str, jsonc_parse) : [];
+
+/**
+ * Discovers colors in CSS code
+ * @implements
+ */
+const discoverColorsInCSS = (tree, { from, to, name: typeName }, doc) => {
+    var _a, _b;
+    switch (typeName) {
+        case 'UnquotedAttributeValue':
+        case 'AttributeValue': {
+            // CSS nested in an HTML attribute value
+            const overlayTree = (_b = (_a = tree.resolveInner(from, 0).tree) === null || _a === void 0 ? void 0 : _a.prop(NodeProp.mounted)) === null || _b === void 0 ? void 0 : _b.tree;
+            if ((overlayTree === null || overlayTree === void 0 ? void 0 : overlayTree.type.name) !== 'Styles') {
+                // Skip if the attribute value is not a style attribute, or if there is no mounted tree
+                return false;
+            }
+            const ret = [], 
+            // Account for the quotation mark in AttributeValue
+            offset = from + (typeName === 'AttributeValue' ? 1 : 0);
+            overlayTree.iterate({
+                from: 0,
+                to: overlayTree.length,
+                enter({ name, from: overlayFrom, to: overlayTo }) {
+                    const widgetOptions = discoverColorsInCSS(tree, {
+                        from: offset + overlayFrom,
+                        to: offset + overlayTo,
+                        name,
+                    });
+                    if (widgetOptions) {
+                        if (Array.isArray(widgetOptions)) {
+                            throw new Error('Unexpected nested overlays');
+                        }
+                        ret.push(widgetOptions);
+                    }
+                },
+            });
+            return ret;
+        }
+        case 'CallExpression':
+        case 'ColorLiteral':
+        case 'ValueName':
+            return { from, to };
+        default:
+            return undefined;
+    }
+};
+
+const transparent = /^(?:transparent|#0{4}|#0{8}|rgba?\(\s*0(?:(?:\s*,\s*0){3}|(?:\s+0){2}\s*\/\s*0)\s*\))$/iu, contextSettings = { alpha: true, willReadFrequently: true };
+let ctx;
+const rgba = (color) => {
+    if (ctx) ;
+    else if (typeof OffscreenCanvas === 'function') {
+        ctx = new OffscreenCanvas(1, 1).getContext('2d', contextSettings);
+    }
+    else {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        ctx = canvas.getContext('2d', contextSettings);
+    }
+    ctx.fillStyle = 'transparent';
+    ctx.fillStyle = color;
+    if (ctx.fillStyle === 'rgba(0, 0, 0, 0)' && !transparent.test(color)) {
+        return [];
+    }
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+    return [r, g, b, a / 255];
+};
+
+const parse = (color) => {
+    const result = rgba(color);
+    return result.length === 4 && {
+        color: result.slice(0, 3),
+        alpha: result[3],
+    };
+};
+/**
+ * Parses a CSS color function call expression (such as `rgb()`)
+ * @param callExp the full text of the call expression, including function name and parentheses
+ */
+const parseCallExpression = (callExp) => {
+    const color = parse(callExp);
+    return color && {
+        ...color,
+        colorType: callExp.split('(', 1)[0].toLowerCase(),
+        legacy: callExp.includes(','),
+        spaced: /\s/u.test(callExp),
+    };
+};
+/**
+ * Parses a hex color literal (e.g. `#ff0000`, `#f00`, `#ff000080`, `#f008`)
+ * @param colorLiteral the hex color literal text
+ */
+const parseColorLiteral = (colorLiteral) => {
+    const color = parse(colorLiteral), { length } = colorLiteral;
+    return color && {
+        ...color,
+        colorType: 'hex',
+        legacy: length === 4 || length === 7,
+        spaced: false,
+    };
+};
+/**
+ * Parses a named color (e.g. `red`, `blue`, `rebeccapurple`)
+ * @param colorName the named color text
+ */
+const parseNamedColor = (colorName) => {
+    const color = parse(colorName);
+    return color && {
+        ...color,
+        colorType: 'named',
+        legacy: true,
+        spaced: false,
+    };
+};
+const getDelimiter = (legacy, spaced) => legacy ? `,${spaced ? ' ' : ''}` : ' ';
+const alphaToString = (alpha, legacy, spaced) => (legacy ? `,${spaced ? ' ' : ''}` : ' / ')
+    + String(alpha === 0 ? alpha : Number(alpha.toFixed(2)));
+const colorToString = ({ color, alpha, colorType, legacy, spaced }, value) => {
+    const currentColor = [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
+    if (currentColor.every((c, i) => c === Math.round(color[i]))) {
+        return false;
+    }
+    const delimiter = getDelimiter(legacy, spaced), noAlpha = alpha === 1, rgbParams = `(${currentColor.join(delimiter)}${noAlpha ? '' : alphaToString(alpha, legacy, spaced)})`;
+    switch (colorType) {
+        case 'rgba':
+        case 'rgb':
+            return colorType + rgbParams;
+        case 'hex':
+            if (!noAlpha) {
+                return value + numToHex(alpha);
+            }
+        // fall through
+        default:
+            return noAlpha ? value : `rgba${rgbParams}`;
+    }
+};
+
+const wrapperClassName = 'cm-css-color-picker-wrapper';
+const pickerState = new WeakMap();
+class ColorPickerWidget extends ext_CodeMirror_lib.WidgetType {
+    /** @class */
+    constructor(state, readOnly) {
+        super();
+        this.state = state;
+        this.readonly = readOnly;
+    }
+    /** @override */
+    eq(other) {
+        return other.readonly === this.readonly
+            && other.state.from === this.state.from
+            && other.state.to === this.state.to
+            && other.state.colorType === this.state.colorType
+            && other.state.color === this.state.color
+            && other.state.alpha === this.state.alpha
+            && other.state.legacy === this.state.legacy
+            && other.state.spaced === this.state.spaced;
+    }
+    /** @override */
+    toDOM() {
+        const picker = document.createElement('input');
+        picker.type = 'color';
+        picker.value = `#${this.state.color.map(c => intToHex(c)).join('')}`;
+        picker.style.opacity = String(this.state.alpha);
+        if (this.readonly || this.state.colorType === 'unknown') {
+            picker.disabled = true;
+        }
+        pickerState.set(picker, this.state);
+        const wrapper = document.createElement('span');
+        wrapper.className = wrapperClassName;
+        wrapper.append(picker);
+        return wrapper;
+    }
+    /** @override */
+    ignoreEvent(e) {
+        return e.type !== 'change';
+    }
+}
+/**
+ * Compute color picker decorations
+ * @param view the editor view for which to compute decorations
+ * @param discoverColors the function to discover colors in a syntax node; return `false` to skip children
+ */
+const colorPickersDecorations = (view, discoverColors) => {
+    const widgets = [], { state, visibleRanges } = view, tree = ext_CodeMirror_lib.syntaxTree(state);
+    for (const { from, to } of visibleRanges) {
+        tree.iterate({
+            from,
+            to,
+            enter(node) {
+                const widgetOptions = discoverColors(tree, node, state.doc);
+                if (!widgetOptions) {
+                    return widgetOptions;
+                }
+                for (const wo of Array.isArray(widgetOptions) ? widgetOptions : [widgetOptions]) {
+                    if (wo.colorType !== 'unknown') {
+                        const value = state.sliceDoc(wo.from, wo.to);
+                        let data;
+                        if (value.includes('(')) {
+                            data = parseCallExpression(value);
+                        }
+                        else if (value.startsWith('#')) {
+                            data = parseColorLiteral(value);
+                        }
+                        else {
+                            data = parseNamedColor(value);
+                        }
+                        if (!data) {
+                            continue;
+                        }
+                        Object.assign(wo, data);
+                    }
+                    widgets.push(ext_CodeMirror_lib.Decoration.widget({
+                        widget: new ColorPickerWidget(wo, state.readOnly),
+                        side: 1,
+                    }).range(wo.from));
+                }
+                return undefined;
+            },
+        });
+    }
+    return ext_CodeMirror_lib.Decoration.set(widgets);
+};
+const getBgImage = (fg, bg) => `linear-gradient(45deg, ${fg} 25%, transparent 25%, transparent 75%, ${fg} 75%),
+linear-gradient(45deg, ${fg} 25%, ${bg} 25%, ${bg} 75%, ${fg} 75%)`;
+const colorPickerTheme = ext_CodeMirror_lib.EditorView.baseTheme({
+    [`.${wrapperClassName}`]: {
+        display: 'inline-block',
+        marginLeft: '0.6ch',
+        marginRight: '0.6ch',
+        height: '1em',
+        width: '1em',
+        outline: '1px solid #ddd',
+        position: 'relative',
+        transform: 'translateY(0.1em)',
+        backgroundSize: '0.4em 0.4em',
+        backgroundPosition: '0 0, 0.2em 0.2em',
+        '&>input[type="color"]': {
+            height: '100%',
+            width: '100%',
+            padding: 0,
+            appearance: 'none',
+            border: 'none',
+            borderRadius: 0,
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            '&:enabled': {
+                cursor: 'pointer',
+            },
+            '&::-webkit-color-swatch-wrapper': {
+                padding: 0,
+            },
+            '&::-webkit-color-swatch': {
+                border: 'none',
+                borderRadius: 0,
+            },
+            '&::-moz-color-swatch': {
+                border: 'none',
+                borderRadius: 0,
+            },
+        },
+    },
+    [`&light .${wrapperClassName}`]: {
+        backgroundImage: getBgImage('#aaa', '#fff'),
+    },
+    [`&dark .${wrapperClassName}`]: {
+        backgroundImage: getBgImage('#888', '#000'),
+    },
+});
+/**
+ * Factory function to create a color picker plugin with the given options
+ * @param discoverColors the function to discover colors in a syntax node; return `false` to skip children
+ */
+const makeColorPicker = (discoverColors) => [
+    ext_CodeMirror_lib.ViewPlugin.fromClass(class ColorPickerViewPlugin {
+        /** @class */
+        constructor(view) {
+            this.readOnly = view.state.readOnly;
+            this.decorations = colorPickersDecorations(view, discoverColors);
+        }
+        /** @implements */
+        update({ docChanged, viewportChanged, view }) {
+            const { readOnly } = view.state;
+            if (docChanged || viewportChanged || readOnly !== this.readOnly) {
+                this.readOnly = readOnly;
+                this.decorations = colorPickersDecorations(view, discoverColors);
+            }
+        }
+    }, {
+        decorations(v) {
+            return v.decorations;
+        },
+        eventHandlers: {
+            change(e, view) {
+                var _a;
+                const target = e.target;
+                if (target.nodeName !== 'INPUT'
+                    || target.type !== 'color'
+                    || !((_a = target.parentElement) === null || _a === void 0 ? void 0 : _a.classList.contains(wrapperClassName))) {
+                    return false;
+                }
+                const state = pickerState.get(target), insert = colorToString(state, target.value);
+                if (insert) {
+                    const { from, to } = state;
+                    view.dispatch({
+                        changes: { from, to, insert },
+                    });
+                }
+                return true;
+            },
+        },
+    }),
+    colorPickerTheme,
+];
+/** Default color picker plugin for CSS and HTML */
+const colorPicker = /* #__PURE__ */ makeColorPicker(discoverColorsInCSS);
+
 const jsonHighlighting = ext_CodeMirror_lib.styleTags({
-  String: ext_CodeMirror_lib.tags.string,
-  Number: ext_CodeMirror_lib.tags.number,
-  "True False": ext_CodeMirror_lib.tags.bool,
-  PropertyName: ext_CodeMirror_lib.tags.propertyName,
-  Null: ext_CodeMirror_lib.tags.null,
-  ", :": ext_CodeMirror_lib.tags.separator,
-  "[ ]": ext_CodeMirror_lib.tags.squareBracket,
-  "{ }": ext_CodeMirror_lib.tags.brace
+    LineComment: ext_CodeMirror_lib.tags.lineComment,
+    BlockComment: ext_CodeMirror_lib.tags.blockComment,
+    String: ext_CodeMirror_lib.tags.string,
+    Number: ext_CodeMirror_lib.tags.number,
+    'True False': ext_CodeMirror_lib.tags.bool,
+    PropertyName: ext_CodeMirror_lib.tags.propertyName,
+    Null: ext_CodeMirror_lib.tags.null,
+    ', :': ext_CodeMirror_lib.tags.separator,
+    '[ ]': ext_CodeMirror_lib.tags.squareBracket,
+    '{ }': ext_CodeMirror_lib.tags.brace,
 });
 
 // This file was generated by lezer-generator. You probably shouldn't edit it.
 const parser$2 = LRParser.deserialize({
   version: 14,
-  states: "$bOVQPOOOOQO'#Cb'#CbOnQPO'#CeOvQPO'#ClOOQO'#Cr'#CrQOQPOOOOQO'#Cg'#CgO}QPO'#CfO!SQPO'#CtOOQO,59P,59PO![QPO,59PO!aQPO'#CuOOQO,59W,59WO!iQPO,59WOVQPO,59QOqQPO'#CmO!nQPO,59`OOQO1G.k1G.kOVQPO'#CnO!vQPO,59aOOQO1G.r1G.rOOQO1G.l1G.lOOQO,59X,59XOOQO-E6k-E6kOOQO,59Y,59YOOQO-E6l-E6l",
-  stateData: "#O~OeOS~OQSORSOSSOTSOWQO_ROgPO~OVXOgUO~O^[O~PVO[^O~O]_OVhX~OVaO~O]bO^iX~O^dO~O]_OVha~O]bO^ia~O",
-  goto: "!kjPPPPPPkPPkqwPPPPk{!RPPP!XP!e!hXSOR^bQWQRf_TVQ_Q`WRg`QcZRicQTOQZRQe^RhbRYQR]R",
-  nodeNames: "⚠ JsonText True False Null Number String } { Object Property PropertyName : , ] [ Array",
-  maxTerm: 25,
+  states: "&YO]QPOOPtOPOOOOQO'#Cd'#CdOyQPO'#CgO!UQPO'#CoOOQO'#Cy'#CyQOQPOOP!`OSO'#C^POOO)C>j)C>jOOQO'#Ci'#CiO!hQPO'#ChO!mQQO'#C{OOQO'#C{'#C{OOQO,59R,59RO!uQPO,59RO!zQQO'#C|OOQO'#C|'#C|OOQO,59Z,59ZO#SQPO,59ZPOOO'#Cp'#CpP#XOSO,58xPOOO,58x,58xO]QPO,59SO#aQPO,59gO#iQQO,59gOOQO1G.m1G.mO#qQPO,59hO#xQQO,59hOOQO1G.u1G.uPOOO-E6n-E6nPOOO1G.d1G.dOOQO1G.n1G.nOOQO,59],59]O$QQPO1G/ROOQO-E6o-E6oOOQO,59^,59^O$YQPO1G/SOOQO-E6p-E6pP!PQPO'#CqP]QPO'#Cr",
+  stateData: "$e~OiOSPOSjPQ~OSTOTTOUTOVTOYRObSOnQO~OjVO~OX]O`[OnXO~O``OaaO~P]OkcOleO~O^fO~O_gOXoX~OXiO~O_jOapX~OalO~OkcOlnO~OnXOXoa~O_qOXoa~Oapa~P]O_tOapa~OnXOXoi~Oapi~P]OPj`~",
+  goto: "#TqPPrPPPPPuPPu}!VPPPPPu!]!c!iPPPPPP!oP!}#QRWP]TOSfjtwQZRVpgqvXYRgqvQdVRmdQhZRrhQk_RukQUOQ_SQofVsjtwR^RRbS",
+  nodeNames: "⚠ LineComment BlockComment JsonText True False Null Number String } { Object Property PropertyName : , , ] [ Array",
+  maxTerm: 32,
   nodeProps: [
-    ["isolate", -2,6,11,""],
-    ["openedBy", 7,"{",14,"["],
-    ["closedBy", 8,"}",15,"]"]
+    ["isolate", -2,8,13,""],
+    ["openedBy", 9,"{",17,"["],
+    ["closedBy", 10,"}",18,"]"]
   ],
   propSources: [jsonHighlighting],
-  skippedNodes: [0],
-  repeatNodeCount: 2,
-  tokenData: "(|~RaXY!WYZ!W]^!Wpq!Wrs!]|}$u}!O$z!Q!R%T!R![&c![!]&t!}#O&y#P#Q'O#Y#Z'T#b#c'r#h#i(Z#o#p(r#q#r(w~!]Oe~~!`Wpq!]qr!]rs!xs#O!]#O#P!}#P;'S!];'S;=`$o<%lO!]~!}Og~~#QXrs!]!P!Q!]#O#P!]#U#V!]#Y#Z!]#b#c!]#f#g!]#h#i!]#i#j#m~#pR!Q![#y!c!i#y#T#Z#y~#|R!Q![$V!c!i$V#T#Z$V~$YR!Q![$c!c!i$c#T#Z$c~$fR!Q![!]!c!i!]#T#Z!]~$rP;=`<%l!]~$zO]~~$}Q!Q!R%T!R![&c~%YRT~!O!P%c!g!h%w#X#Y%w~%fP!Q![%i~%nRT~!Q![%i!g!h%w#X#Y%w~%zR{|&T}!O&T!Q![&Z~&WP!Q![&Z~&`PT~!Q![&Z~&hST~!O!P%c!Q![&c!g!h%w#X#Y%w~&yO[~~'OO_~~'TO^~~'WP#T#U'Z~'^P#`#a'a~'dP#g#h'g~'jP#X#Y'm~'rOR~~'uP#i#j'x~'{P#`#a(O~(RP#`#a(U~(ZOS~~(^P#f#g(a~(dP#i#j(g~(jP#X#Y(m~(rOQ~~(wOW~~(|OV~",
-  tokenizers: [0],
-  topRules: {"JsonText":[0,1]},
+  skippedNodes: [0,1,2,20],
+  repeatNodeCount: 3,
+  tokenData: ")x~RbXY!ZYZ!Z]^!Zpq!Zrs!`|}$x}!O%P!P!Q&y!Q!R%Y!R![&h![!]'p!}#O'u#P#Q'z#Y#Z(P#b#c(n#h#i)V#o#p)n#q#r)s~!`Oi~~!cWpq!`qr!`rs!{s#O!`#O#P#Q#P;'S!`;'S;=`$r<%lO!`~#QOn~~#TXrs!`!P!Q!`#O#P!`#U#V!`#Y#Z!`#b#c!`#f#g!`#h#i!`#i#j#p~#sR!Q![#|!c!i#|#T#Z#|~$PR!Q![$Y!c!i$Y#T#Z$Y~$]R!Q![$f!c!i$f#T#Z$f~$iR!Q![!`!c!i!`#T#Z!`~$uP;=`<%l!`U%PO_S`Q~%SQ!Q!R%Y!R![&h~%_RV~!O!P%h!g!h%|#X#Y%|~%kP!Q![%n~%sRV~!Q![%n!g!h%|#X#Y%|~&PR{|&Y}!O&Y!Q![&`~&]P!Q![&`~&ePV~!Q![&`~&mSV~!O!P%h!Q![&h!g!h%|#X#Y%|~&|Qz{'S!P!Q'X~'XOj~~'^SP~OY'XZ;'S'X;'S;=`'j<%lO'X~'mP;=`<%l'X~'uO^~~'zOb~~(POa~~(SP#T#U(V~(YP#`#a(]~(`P#g#h(c~(fP#X#Y(i~(nOT~~(qP#i#j(t~(wP#`#a(z~(}P#`#a)Q~)VOU~~)YP#f#g)]~)`P#i#j)c~)fP#X#Y)i~)nOS~~)sOY~~)xOX~",
+  tokenizers: [1, 2, new LocalTokenGroup("b~RPz{U~XP!P!Q[~aOl~~", 17, 27)],
+  topRules: {"JsonText":[0,3]},
+  dialects: {jsonc: 155},
   tokenPrec: 0
 });
 
-/**
-Calls
-[`JSON.parse`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse)
-on the document and, if that throws an error, reports it as a
-single diagnostic.
-*/
-const jsonParseLinter = () => (view) => {
-    try {
-        JSON.parse(view.state.doc.toString());
-    }
-    catch (e) {
-        if (!(e instanceof SyntaxError))
-            throw e;
-        const pos = getErrorPosition(e, view.state.doc);
-        return [{
-                from: pos,
-                message: e.message,
-                severity: 'error',
-                to: pos
-            }];
-    }
-    return [];
-};
-function getErrorPosition(error, doc) {
-    let m;
-    if (m = error.message.match(/at position (\d+)/))
-        return Math.min(+m[1], doc.length);
-    if (m = error.message.match(/at line (\d+) column (\d+)/))
-        return Math.min(doc.line(+m[1]).from + (+m[2]) - 1, doc.length);
-    return 0;
-}
-
-/**
-A language provider that provides JSON parsing.
-*/
-const jsonLanguage = /*@__PURE__*/ext_CodeMirror_lib.LRLanguage.define({
-    name: "json",
-    parser: /*@__PURE__*/parser$2.configure({
-        props: [
-            /*@__PURE__*/ext_CodeMirror_lib.indentNodeProp.add({
-                Object: /*@__PURE__*/ext_CodeMirror_lib.continuedIndent({ except: /^\s*\}/ }),
-                Array: /*@__PURE__*/ext_CodeMirror_lib.continuedIndent({ except: /^\s*\]/ })
-            }),
-            /*@__PURE__*/ext_CodeMirror_lib.foldNodeProp.add({
-                "Object Array": ext_CodeMirror_lib.foldInside
-            })
-        ]
+const props = [
+    ext_CodeMirror_lib.indentNodeProp.add({
+        Object: ext_CodeMirror_lib.continuedIndent({ except: /^\s*\}/u }),
+        Array: ext_CodeMirror_lib.continuedIndent({ except: /^\s*\]/u }),
     }),
-    languageData: {
-        closeBrackets: { brackets: ["[", "{", '"'] },
-        indentOnInput: /^\s*[\}\]]$/
-    }
+    ext_CodeMirror_lib.foldNodeProp.add({
+        'Object Array': ext_CodeMirror_lib.foldInside,
+    }),
+], languageData = {
+    closeBrackets: { brackts: ['[', '{', '"'] },
+    indentOnInput: /^\s*[}\]]$/u,
+};
+/** LR language for JSON. */
+const jsonLanguage = ext_CodeMirror_lib.LRLanguage.define({
+    name: 'json',
+    parser: parser$2.configure({ props }),
+    languageData,
+});
+/** LR language for JSONC. */
+const jsoncLanguage = ext_CodeMirror_lib.LRLanguage.define({
+    name: 'jsonc',
+    parser: parser$2.configure({ props, dialect: 'jsonc' }),
+    languageData: Object.assign(Object.assign({}, languageData), { commentTokens: {
+            line: '//',
+            block: { open: '/*', close: '*/' },
+        } }),
 });
 /**
-JSON language support.
-*/
-function json() {
-    return new ext_CodeMirror_lib.LanguageSupport(jsonLanguage);
-}
+ * Get language support for JSON or JSONC.
+ * @param dialect The dialect to use, either omitted or `'jsonc'` for JSON with comments.
+ */
+const json = (dialect) => new ext_CodeMirror_lib.LanguageSupport(dialect === 'jsonc' ? jsoncLanguage : jsonLanguage);
+const getLintSource = (lint) => ({ state: { doc } }) => lint(doc.toString())
+    .map(({ message, from, to = from, severity }) => ({ message, severity, from, to }));
+/** Lint source for JSON */
+const jsonLinter = /* #__PURE__ */ getLintSource(lintJSON);
+/** Lint source for JSONC */
+const jsoncLinter = /* #__PURE__ */ getLintSource(lintJSONC);
 
 // This file was generated by lezer-generator. You probably shouldn't edit it.
 const scriptText = 55,
@@ -6344,7 +7195,7 @@ function readBracket(stream) {
 function normal(stream, state) {
   var ch = stream.next();
   if (ch == "-" && stream.eat("-")) {
-    if (stream.eat("[") && stream.eat("["))
+    if (stream.eat("[") && /[\[=]/.test(stream.peek()))
       return (state.cur = bracketed(readBracket(stream), "comment"))(stream, state);
     stream.skipToEnd();
     return "comment";
@@ -6439,6 +7290,7 @@ exports.Tree = Tree;
 exports.TreeBuffer = TreeBuffer;
 exports.TreeCursor = TreeCursor;
 exports.TreeFragment = TreeFragment;
+exports.colorPicker = colorPicker;
 exports.completionPath = completionPath;
 exports.css = css;
 exports.cssCompletionSource = cssCompletionSource;
@@ -6454,7 +7306,9 @@ exports.javascript = javascript;
 exports.javascriptLanguage = javascriptLanguage;
 exports.json = json;
 exports.jsonLanguage = jsonLanguage;
-exports.jsonParseLinter = jsonParseLinter;
+exports.jsonLinter = jsonLinter;
+exports.jsoncLanguage = jsoncLanguage;
+exports.jsoncLinter = jsoncLinter;
 exports.jsxLanguage = jsxLanguage;
 exports.localCompletionSource = localCompletionSource;
 exports.lua = lua;

@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Test\Integration\Pages;
 
 use MediaWiki\Context\RequestContext;
@@ -97,7 +99,8 @@ class DetailsPageTest extends SpecialPageTestBase {
 			] )
 			->caller( __METHOD__ )->execute();
 		$voterId = $this->getDb()->insertId();
-		$this->getDb()->newInsertQueryBuilder()
+		$dbw = $this->getDb();
+		$dbw->newInsertQueryBuilder()
 			->insertInto( 'securepoll_votes' )
 			->row( [
 				'vote_election' => $this->election->getId(),
@@ -111,7 +114,7 @@ class DetailsPageTest extends SpecialPageTestBase {
 				'vote_ip' => 'AC120001',
 				'vote_xff' => '',
 				'vote_ua' => '',
-				'vote_timestamp' => wfTimestampNow(),
+				'vote_timestamp' => $dbw->timestamp(),
 				'vote_current' => 1,
 				'vote_token_match' => 1,
 				'vote_cookie_dup' => 0,
@@ -240,7 +243,7 @@ class DetailsPageTest extends SpecialPageTestBase {
 		}
 
 		// check for a Special:SecurePollLog entry
-		$this->runJobs( [ 'minJobs' => 0 ] );
+		$this->runJobs( [ 'minJobs' => 0 ], [ 'type' => 'securePollLogAdminAction' ] );
 		$log = $this->getDb()->newSelectQueryBuilder()
 			->select( '*' )
 			->from( 'securepoll_log' )

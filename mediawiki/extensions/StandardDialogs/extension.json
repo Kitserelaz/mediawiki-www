@@ -26,6 +26,14 @@
 			"ProcessOverviewPluginModules": [
 				"ext.standardDialogs.cpd"
 			]
+		},
+		"StandardTags": {
+			"PageListPluginModules": {
+				"pages": [
+					"ext.standardDialogs.page-actions",
+					"ext.standardDialogs"
+				]
+			}
 		}
 	},
 	"MessagesDirs": {
@@ -33,6 +41,9 @@
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\StandardDialogs\\": "src/"
+	},
+	"TestAutoloadNamespaces": {
+		"MediaWiki\\Extension\\StandardDialogs\\Tests\\": "tests/phpunit/"
 	},
 	"ResourceModules": {
 		"ext.standardDialogs": {
@@ -309,17 +320,15 @@
 		},
 		"ext.standardDialogs.page-actions": {
 			"packageFiles": [
-				"ext.standardDialogs.page-actions.js"
-			],
-			"styles": [
-				"stylesheets/page-actions.css"
+				"actions/SubpageItemAction.js"
 			],
 			"messages": [
 				"standarddialogs-create-subpage-btn-label",
 				"standarddialogs-create-subpage-btn-title"
 			],
 			"dependencies": [
-				"oojs-ui"
+				"oojs-ui",
+				"ext.oOJSPlus.data"
 			]
 		}
 	},

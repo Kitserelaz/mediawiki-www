@@ -7,7 +7,7 @@ jest.mock( '../../vue-components/icons.json', () => ( {
 	cdxIconInfo: '',
 	cdxIconInfoFilled: ''
 } ), { virtual: true } );
-const { mount } = require( '@vue/test-utils' );
+const { mount, flushPromises } = require( '@vue/test-utils' );
 const Impact = require( './Impact.vue' );
 const CScoreCard = require( '../../vue-components/CScoreCard.vue' );
 const RecentActivity = require( './RecentActivity.vue' );
@@ -48,19 +48,19 @@ const impactServerData = () => ( {
 	},
 	totalPageviewsCount: 100,
 	recentEditsWithoutPageviews: {
-		article1: {
+		Q42: {
 			firstEditDate: '2022-12-14',
 			newestEdit: '20221214185420'
 		},
-		article2: {
+		Q43: {
 			firstEditDate: '2022-12-14',
 			newestEdit: '20221214171252'
 		},
-		article3: {
+		Q44: {
 			firstEditDate: '2022-12-14',
 			newestEdit: '20221214171038'
 		},
-		article4: {
+		Q45: {
 			firstEditDate: '2022-12-14',
 			newestEdit: '20221214121242'
 		}
@@ -112,6 +112,8 @@ describe( 'ImpactVue', () => {
 			switch ( key ) {
 				case 'wgUserLanguage':
 					return 'en';
+				case 'GEImpactUseWikibaseLabels':
+					return false;
 				case 'wgTranslateNumerals':
 					return false;
 				case 'homepagemobile':
@@ -150,5 +152,56 @@ describe( 'ImpactVue', () => {
 		} );
 		expect( wrapper.findAllComponents( RecentActivity ) ).toHaveLength( 0 );
 		expect( wrapper.text() ).not.toContain( 'growthexperiments-homepage-impact-recent-activity-title' );
+	} );
+	it( 'shows Wikidata Item labels instead of QIDs', async () => {
+		global.mw.Title.prototype.getMainText
+			.mockReturnValueOnce( 'Q42' )
+			.mockReturnValueOnce( 'Q43' )
+			.mockReturnValueOnce( 'Q44' )
+			.mockReturnValueOnce( 'Q45' );
+
+		global.mw.config.get.mockImplementation( ( key ) => {
+			switch ( key ) {
+				case 'wgUserLanguage':
+					return 'en';
+				case 'GEImpactUseWikibaseLabels':
+					return true;
+				case 'wgTranslateNumerals':
+					return false;
+				case 'homepagemobile':
+					return false;
+				default:
+					throw new Error( 'Unknown key: ' + key );
+			}
+		} );
+
+		const get = jest.fn().mockResolvedValue( {
+			entities: {
+				Q42: {
+					id: 'Q42',
+					labels: { en: { language: 'en', value: 'Test Item Label' } }
+				},
+				Q43: {
+					id: 'Q43',
+					missing: ''
+				}
+			}
+		} );
+		global.mw.Api = jest.fn().mockImplementation( () => ( { get } ) );
+
+		const wrapper = renderComponent();
+		await flushPromises();
+
+		expect( get ).toHaveBeenCalledWith( {
+			action: 'wbgetentities',
+			ids: [ 'Q42', 'Q43', 'Q44', 'Q45' ],
+			props: 'labels',
+			languages: 'en',
+			languagefallback: 1
+		} );
+
+		const articlesList = wrapper.findComponent( ArticlesList );
+		expect( articlesList.vm.labels.Q42 ).toBe( 'Test Item Label' );
+		expect( articlesList.vm.labels.Q43 ).toBeUndefined();
 	} );
 } );

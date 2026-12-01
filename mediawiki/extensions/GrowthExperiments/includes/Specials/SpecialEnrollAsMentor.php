@@ -135,9 +135,9 @@ class SpecialEnrollAsMentor extends FormSpecialPage {
 		if ( !in_array( $weight, IMentorWeights::WEIGHTS, true ) ) {
 			$weight = IMentorWeights::WEIGHT_NORMAL;
 		}
-		$mentor = $this->mentorProvider->newMentorFromUserIdentity( $this->getUser() );
-		$mentor->setIntroText( $data['message'] !== '' ? $data['message'] : null );
-		$mentor->setWeight( $weight );
+		$mentor = $this->mentorProvider->newMentorFromUserIdentity( $this->getUser() )
+			->withIntroText( $data['message'] !== '' ? $data['message'] : null )
+			->withWeight( $weight );
 
 		return Status::wrap( $this->mentorWriter->addMentor(
 			$mentor,

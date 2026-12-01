@@ -1,4 +1,5 @@
 <?php
+declare( strict_types = 1 );
 
 namespace GrowthExperiments\NewcomerTasks\TaskSuggester;
 
@@ -12,7 +13,11 @@ use GrowthExperiments\Util;
 use MediaWiki\Http\HttpRequestFactory;
 use MediaWiki\Page\LinkBatchFactory;
 use MediaWiki\Search\FauxSearchResultSet;
+use MediaWiki\Search\ISearchResultSet;
+use MediaWiki\Status\StatusFormatter;
 use MediaWiki\Title\TitleFactory;
+use MediaWiki\Title\TitleParser;
+use StatusValue;
 
 /**
  * Suggest edits based on searching a wiki (potentially a different one) via the API.
@@ -21,20 +26,13 @@ use MediaWiki\Title\TitleFactory;
  */
 class RemoteSearchTaskSuggester extends SearchTaskSuggester {
 
-	/** @var HttpRequestFactory */
-	private $requestFactory;
-
-	/** @var TitleFactory */
-	private $titleFactory;
-
-	/** @var string Remote API URL including api.php */
-	private $apiUrl;
-
 	/**
 	 * @param TaskTypeHandlerRegistry $taskTypeHandlerRegistry
 	 * @param SearchStrategy $searchStrategy
 	 * @param NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup
 	 * @param LinkBatchFactory $linkBatchFactory
+	 * @param StatusFormatter $statusFormatter
+	 * @param TitleParser $titleParser
 	 * @param HttpRequestFactory $requestFactory
 	 * @param TitleFactory $titleFactory
 	 * @param string $apiUrl Remote API URL including api.php
@@ -46,17 +44,16 @@ class RemoteSearchTaskSuggester extends SearchTaskSuggester {
 		SearchStrategy $searchStrategy,
 		NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup,
 		LinkBatchFactory $linkBatchFactory,
-		HttpRequestFactory $requestFactory,
-		TitleFactory $titleFactory,
-		$apiUrl,
+		StatusFormatter $statusFormatter,
+		TitleParser $titleParser,
+		private readonly HttpRequestFactory $requestFactory,
+		private readonly TitleFactory $titleFactory,
+		private readonly string $apiUrl,
 		array $taskTypes,
 		array $topics
 	) {
 		parent::__construct( $taskTypeHandlerRegistry, $searchStrategy, $newcomerTasksUserOptionsLookup,
-			$linkBatchFactory, $taskTypes, $topics );
-		$this->requestFactory = $requestFactory;
-		$this->titleFactory = $titleFactory;
-		$this->apiUrl = $apiUrl;
+			$linkBatchFactory, $statusFormatter, $titleParser, $taskTypes, $topics );
 	}
 
 	/** @inheritDoc */
@@ -65,7 +62,7 @@ class RemoteSearchTaskSuggester extends SearchTaskSuggester {
 		int $limit,
 		int $offset,
 		bool $debug
-	) {
+	): ISearchResultSet|StatusValue {
 		// We randomize the results so offsets are meaningless.
 		// TODO use fixed random seed.
 		$params = [
@@ -80,7 +77,6 @@ class RemoteSearchTaskSuggester extends SearchTaskSuggester {
 			// Convenient for debugging. Production setups should use LocalSearchTaskSuggester anyway.
 			'errorlang' => 'en',
 		];
-		// FIXME quick fix: don't randomize if we use morelike, seems to conflict
 		if ( $query->getSort() ) {
 			$params['srsort'] = $query->getSort();
 		}

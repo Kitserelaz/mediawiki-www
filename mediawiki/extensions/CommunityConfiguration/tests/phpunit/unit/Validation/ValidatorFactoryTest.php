@@ -31,7 +31,7 @@ class ValidatorFactoryTest extends MediaWikiUnitTestCase {
 			],
 			'jsonschema' => [
 				'class' => JsonSchemaValidator::class,
-				'services' => [ 'StatsdDataFactory' ],
+				'services' => [ 'StatsFactory' ],
 			],
 		];
 
@@ -63,7 +63,7 @@ class ValidatorFactoryTest extends MediaWikiUnitTestCase {
 			],
 			'jsonschema' => [
 				'class' => JsonSchemaValidator::class,
-				'services' => [ 'StatsdDataFactory' ],
+				'services' => [ 'StatsFactory' ],
 			],
 			'Foo' => [
 				'class' => 'GrowthExperiments\Config\Validation\CommunityStructuredFooValidator',

@@ -10,7 +10,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"callback": "FlaggedRevsHooks::onRegistration",
 	"ActionFilteredLogs": {
@@ -76,7 +76,11 @@
 		{
 			"path": "/flaggedrevs/internal/review/{target}",
 			"method": "POST",
-			"class": "MediaWiki\\Extension\\FlaggedRevs\\Rest\\ReviewHandler"
+			"class": "MediaWiki\\Extension\\FlaggedRevs\\Rest\\ReviewHandler",
+			"services": [
+				"PermissionManager",
+				"ReadOnlyMode"
+			]
 		}
 	],
 	"AvailableRights": [
@@ -304,28 +308,12 @@
 				"revreview-submit-unreview",
 				"revreview-submit-reviewed",
 				"revreview-submit-unreviewed",
-				"revreview-submitting",
-				"actioncomplete",
-				"actionfailed"
+				"revreview-submitting"
 			],
 			"dependencies": [
 				"mediawiki.util",
 				"mediawiki.user",
 				"mediawiki.jqueryMsg"
-			]
-		},
-		"ext.flaggedRevs.icons": {
-			"selectorWithoutVariant": ".flaggedrevs-icon-{name}",
-			"class": "MediaWiki\\ResourceLoader\\OOUIIconPackModule",
-			"variants": {},
-			"useDataURI": false,
-			"icons": [
-				"expand",
-				"block",
-				"check",
-				"eye",
-				"articleSearch",
-				"articleCheck"
 			]
 		}
 	},
@@ -352,9 +340,9 @@
 			"contributions"
 		],
 		"ContributionsLineEnding": "ui",
-		"DeleteAccount": "FlaggedRevsHooks::onDeleteAccount",
+		"DeleteAccount": "usermerge",
 		"DifferenceEngineViewHeader": "ui",
-		"BeforeCreateEchoEvent": "FlaggedRevsHooks::onBeforeCreateEchoEvent",
+		"BeforeCreateEchoEvent": "echo",
 		"EditPageBeforeEditButtons": "ui",
 		"EditPageGetCheckboxesDefinition": "ui",
 		"EditPageNoSuchSection": "ui",
@@ -366,7 +354,7 @@
 		"GetMagicVariableIDs": "main",
 		"MakeGlobalVariablesScript": "ui",
 		"MediaWikiServices": "services",
-		"MergeAccountFromTo": "FlaggedRevsHooks::onMergeAccountFromTo",
+		"MergeAccountFromTo": "usermerge",
 		"NewDifferenceEngine": "ui",
 		"RevisionFromEditComplete": "main",
 		"PageSaveComplete": "main",
@@ -392,7 +380,7 @@
 		"TitleGetEditNotices": "ui",
 		"UserGetRights": "main",
 		"UserLoadAfterLoadFromSession": "main",
-		"UserMergeAccountFields": "FlaggedRevsHooks::onUserMergeAccountFields",
+		"UserMergeAccountFields": "usermerge",
 		"UserRequirementsCondition": "main",
 		"UserRequirementsConditionDisplay": "main",
 		"WikiExporter::dumpStableQuery": "main"
@@ -407,6 +395,9 @@
 		"contributions": {
 			"class": "MediaWiki\\Extension\\FlaggedRevs\\Backend\\FlaggedRevsContributionsHooks",
 			"services": []
+		},
+		"echo": {
+			"class": "MediaWiki\\Extension\\FlaggedRevs\\Backend\\EchoHooks"
 		},
 		"main": {
 			"class": "FlaggedRevsHooks",
@@ -428,6 +419,9 @@
 		"updater": {
 			"class": "FlaggedRevsUpdaterHooks",
 			"services": []
+		},
+		"usermerge": {
+			"class": "MediaWiki\\Extension\\FlaggedRevs\\Backend\\UserMergeHooks"
 		},
 		"ui": {
 			"class": "FlaggedRevsUIHooks",
@@ -513,12 +507,6 @@
 					"review": 1,
 					"autoreview": 1
 				}
-			}
-		},
-		"FlaggedRevsTagsAuto": {
-			"description": "For each tag, what is the highest level that it can be auto-reviewed to? $wgFlaggedRevsAutoReview must be enabled for this to apply",
-			"value": {
-				"accuracy": 1
 			}
 		},
 		"FlaggedRevsRestrictionLevels": {

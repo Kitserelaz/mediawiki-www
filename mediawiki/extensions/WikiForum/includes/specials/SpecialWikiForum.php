@@ -1,6 +1,7 @@
 <?php
 
-use MediaWiki\MediaWikiServices;
+use MediaWiki\SpecialPage\SpecialPage;
+use Wikimedia\Rdbms\ReadOnlyMode;
 
 /**
  * Special:WikiForum -- an overview of all available boards on the forum
@@ -13,7 +14,9 @@ class SpecialWikiForum extends SpecialPage {
 	/**
 	 * Constructor -- set up the new special page
 	 */
-	public function __construct() {
+	public function __construct(
+		private readonly ReadOnlyMode $readOnlyMode,
+	) {
 		parent::__construct( 'WikiForum' );
 	}
 
@@ -36,7 +39,12 @@ class SpecialWikiForum extends SpecialPage {
 			throw new UserBlockedError( $user->getBlock() );
 		}
 
-		$this->setHeaders();
+		// Can't do this anymore if and when we want to override the robots policy ourselves (as we do, below):
+		// $this->setHeaders();
+		// Instead, we gotta copy most of setHeaders() here *without* the robots policy stuff, like so:
+		$out->setArticleRelated( false );
+		// $out->setRobotPolicy( $this->getRobotPolicy() );
+		$out->setPageTitleMsg( $this->getDescription() );
 
 		// Add CSS
 		$out->addModuleStyles( 'ext.wikiForum' );
@@ -69,6 +77,9 @@ class SpecialWikiForum extends SpecialPage {
 				}
 			}
 		} else {
+			// Don't let search spiders crawl "ugly" URLs.
+			$out->setRobotPolicy( 'noindex,nofollow' );
+
 			$action = $request->getVal( 'wfaction' );
 
 			$threadID = $request->getInt( 'thread' );
@@ -79,7 +90,67 @@ class SpecialWikiForum extends SpecialPage {
 			$text = $request->getText( 'text' );
 			$title = $request->getText( 'name' );
 
-			if ( $categoryID ) { // actions requiring a category
+			// Define actions for each entity type to determine routing priority
+			$forumActions = [ 'editforum', 'saveforum', 'deleteforum', 'forumup', 'forumdown', 'addthread', 'savenewthread' ];
+			$threadActions = [ 'editthread', 'savethread', 'closethread', 'reopenthread' ];
+			$categoryActions = [ 'editcategory', 'savecategory', 'addforum', 'savenewforum' ];
+
+			// Determine if action belongs to a specific entity type
+			$isForumAction = in_array( $action, $forumActions );
+			$isThreadAction = in_array( $action, $threadActions );
+			$isCategoryAction = in_array( $action, $categoryActions );
+
+			// Route based on action priority: thread > forum > category
+			// If action is specific to an entity, prioritize that entity's block
+			// Otherwise, use ID-based routing (existing behavior)
+			if ( $forumID && ( $isForumAction || ( !$isCategoryAction && !$threadID ) ) ) {
+				// Forum actions block - moved here for priority
+				$forum = WFForum::newFromID( $forumID );
+
+				if ( !$forum ) { // show error message, forum not found
+					$output .= WikiForum::showErrorMessage( 'wikiforum-forum-not-found', 'wikiforum-forum-not-found-text' );
+					$output .= WikiForum::showOverview( $user );
+
+				} else {
+					if ( $this->readOnlyMode->isReadOnly() ) {
+						$output .= WikiForum::showErrorMessage( 'wikiforum-error-forum', 'wikiforum-error-readonly' );
+						$output .= $forum->show();
+
+					} else {
+						switch ( $action ) {
+							case 'editforum':
+								$output .= $forum->showEditForm();
+								break;
+							case 'saveforum':
+								$output .= $forum->edit( $title, $text, $request->getVal( 'announcement' ) );
+								break;
+							/* Also disabled due to T312733
+							case 'deleteforum':
+								$output .= $forum->delete();
+								break;
+							case 'forumup':
+								$output .= $forum->sortUp();
+								break;
+							case 'forumdown':
+								$output .= $forum->sortDown();
+								break;
+							*/
+
+							case 'addthread':
+								$output .= $forum->showNewThreadForm( '', '' );
+								break;
+							case 'savenewthread':
+								$output .= $forum->addThread( $title, $text );
+								break;
+
+							default:
+								$out->addHTML( $forum->show() );
+								break;
+						}
+					}
+				}
+
+			} elseif ( $categoryID && ( $isCategoryAction || !$isForumAction ) ) { // actions requiring a category
 				$category = WFCategory::newFromID( $categoryID );
 
 				if ( !$category ) { // show error message, category not found
@@ -87,7 +158,7 @@ class SpecialWikiForum extends SpecialPage {
 					$output .= WikiForum::showOverview( $user );
 
 				} else {
-					if ( MediaWikiServices::getInstance()->getReadOnlyMode()->isReadOnly() ) {
+					if ( $this->readOnlyMode->isReadOnly() ) {
 						$output .= WikiForum::showErrorMessage( 'wikiforum-error-category', 'wikiforum-error-readonly' );
 						$output .= $category->show();
 
@@ -131,51 +202,6 @@ class SpecialWikiForum extends SpecialPage {
 					}
 				}
 
-			} elseif ( $forumID ) { // actions requiring a forum
-				$forum = WFForum::newFromID( $forumID );
-
-				if ( !$forum ) { // show error message, forum not found
-					$output .= WikiForum::showErrorMessage( 'wikiforum-forum-not-found', 'wikiforum-forum-not-found-text' );
-					$output .= WikiForum::showOverview( $user );
-
-				} else {
-					if ( MediaWikiServices::getInstance()->getReadOnlyMode()->isReadOnly() ) {
-						$output .= WikiForum::showErrorMessage( 'wikiforum-error-forum', 'wikiforum-error-readonly' );
-						$output .= $forum->show();
-
-					} else {
-						switch ( $action ) {
-							case 'editforum':
-								$output .= $forum->showEditForm();
-								break;
-							case 'saveforum':
-								$output .= $forum->edit( $title, $text, $request->getVal( 'announcement' ) );
-								break;
-							/* Also disabled due to T312733
-							case 'deleteforum':
-								$output .= $forum->delete();
-								break;
-							case 'forumup':
-								$output .= $forum->sortUp();
-								break;
-							case 'forumdown':
-								$output .= $forum->sortDown();
-								break;
-							*/
-							case 'addthread':
-								$output .= $forum->showNewThreadForm( '', '' );
-								break;
-							case 'savenewthread':
-								$output .= $forum->addThread( $title, $text );
-								break;
-
-							default:
-								$output .= $forum->show();
-								break;
-						}
-					}
-				}
-
 			} elseif ( $threadID ) { // actions requiring a thread
 				$thread = WFThread::newFromID( $threadID );
 
@@ -184,7 +210,7 @@ class SpecialWikiForum extends SpecialPage {
 					$output .= WikiForum::showOverview( $user );
 
 				} else {
-					if ( MediaWikiServices::getInstance()->getReadOnlyMode()->isReadOnly() ) {
+					if ( $this->readOnlyMode->isReadOnly() ) {
 						$output .= WikiForum::showErrorMessage( 'wikiforum-error-thread', 'wikiforum-error-readonly' );
 						$output .= $thread->show();
 
@@ -195,9 +221,6 @@ class SpecialWikiForum extends SpecialPage {
 								break;
 							case 'savethread':
 								$output .= $thread->edit( $title, $text );
-								break;
-							case 'deletethread':
-								$output .= $thread->delete();
 								break;
 							/* See above why these are commented out but tl,dr: T312733
 							case 'removesticky':
@@ -233,14 +256,11 @@ class SpecialWikiForum extends SpecialPage {
 					$output .= WikiForum::showOverview( $user );
 
 				} else {
-					if ( MediaWikiServices::getInstance()->getReadOnlyMode()->isReadOnly() ) {
+					if ( $this->readOnlyMode->isReadOnly() ) {
 						$output .= WikiForum::showErrorMessage( 'wikiforum-error-thread', 'wikiforum-error-readonly' );
 						$output .= $reply->getThread()->show();
 					} else {
 						switch ( $action ) {
-							case 'deletereply':
-								$output .= $reply->delete();
-								break;
 							case 'editreply':
 								$output .= $reply->showEditor();
 								break;
@@ -257,7 +277,7 @@ class SpecialWikiForum extends SpecialPage {
 			} else { // other actions
 				switch ( $action ) {
 					case 'addcategory':
-						$output .= WFCategory::showAddForm( $user );
+						$output .= WFCategory::showAddForm();
 						break;
 					case 'savenewcategory': // title
 						$output .= WFCategory::add( $title, $user );
@@ -272,6 +292,8 @@ class SpecialWikiForum extends SpecialPage {
 			}
 		}
 
+		// All show*() methods return safe HTML (escaped via Html::element, Message::params, etc.)
+		// @phan-suppress-next-line SecurityCheck-XSS All show*() methods return escaped HTML
 		$out->addHTML( $output );
 	}
 }

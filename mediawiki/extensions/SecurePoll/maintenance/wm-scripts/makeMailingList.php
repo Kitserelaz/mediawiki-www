@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll;
 
 use Generator;
@@ -10,7 +12,6 @@ use MediaWiki\Extension\SecurePoll\User\LocalAuth;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\User;
@@ -18,8 +19,8 @@ use MediaWiki\User\UserFactory;
 use MediaWiki\WikiMap\WikiMap;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
+use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\ILBFactory;
-use Wikimedia\Rdbms\ILoadBalancer;
 
 // @codeCoverageIgnoreStart
 if ( getenv( 'MW_INSTALL_PATH' ) ) {
@@ -47,8 +48,7 @@ class MakeMailingList extends Maintenance {
 	/** @var resource */
 	private $outFile;
 
-	/** @var ILoadBalancer */
-	private $localLoadBalancer;
+	private IConnectionProvider $dbProvider;
 
 	/** @var ILBFactory */
 	private $loadBalancerFactory;
@@ -93,13 +93,13 @@ class MakeMailingList extends Maintenance {
 
 	public function execute() {
 		$this->initServices();
-		$this->context = new Context;
+		$this->context = new Context();
 
 		if ( $this->hasOption( 'election-wiki' ) ) {
 			$electionWiki = $this->getOption( 'election-wiki' );
 			$this->context->setStore(
 				new DBStore(
-					$this->loadBalancerFactory->getMainLB( $electionWiki ),
+					$this->loadBalancerFactory,
 					$electionWiki
 				)
 			);
@@ -171,9 +171,9 @@ class MakeMailingList extends Maintenance {
 	}
 
 	private function initServices() {
-		$services = MediaWikiServices::getInstance();
+		$services = $this->getServiceContainer();
 		$this->loadBalancerFactory = $services->getDBLoadBalancerFactory();
-		$this->localLoadBalancer = $this->loadBalancerFactory->getMainLB();
+		$this->dbProvider = $services->getConnectionProvider();
 		$this->userFactory = $services->getUserFactory();
 		$this->userOptionsLookup = $services->getUserOptionsLookup();
 		$this->logger = LoggerFactory::getInstance( 'MakeMailingList' );
@@ -205,7 +205,7 @@ class MakeMailingList extends Maintenance {
 			return;
 		}
 		$dbcr = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
-		$dbr = $this->localLoadBalancer->getConnection( DB_REPLICA );
+		$dbr = $this->dbProvider->getReplicaDatabase();
 
 		$offsetId = 0;
 		do {
@@ -254,7 +254,7 @@ class MakeMailingList extends Maintenance {
 	 * @return Generator
 	 */
 	private function generateAllUsers() {
-		$dbr = $this->localLoadBalancer->getConnection( DB_REPLICA );
+		$dbr = $this->dbProvider->getReplicaDatabase();
 		$offsetId = 0;
 
 		do {
@@ -279,7 +279,7 @@ class MakeMailingList extends Maintenance {
 	 */
 	private function isInNomailList( $user ) {
 		if ( $this->nomailUsers === null ) {
-			$services = MediaWikiServices::getInstance();
+			$services = $this->getServiceContainer();
 			$raw = $services->getHttpRequestFactory()->get(
 				'https://meta.wikimedia.org/wiki/Wikimedia_Foundation_nomail_list?action=raw',
 				[],
@@ -311,18 +311,14 @@ class MakeMailingList extends Maintenance {
 
 	public function alreadyVoted( User $user ): bool {
 		if ( $this->votersByName === null ) {
-			$this->votersByName = [];
-			$db = $this->context->getDB();
-			$res = $db->newSelectQueryBuilder()
-				->select( [ 'voter_name' ] )
+			$db = $this->context->getPrimaryDB();
+			$this->votersByName = array_fill_keys( $db->newSelectQueryBuilder()
+				->select( 'voter_name' )
 				->from( 'securepoll_voters' )
 				->join( 'securepoll_votes', null, 'voter_id=vote_voter' )
 				->where( [ 'vote_election' => $this->election->getId() ] )
 				->caller( __METHOD__ )
-				->fetchResultSet();
-			foreach ( $res as $row ) {
-				$this->votersByName[$row->voter_name] = 1;
-			}
+				->fetchFieldValues(), 1 );
 		}
 		return isset( $this->votersByName[$user->getName()] );
 	}
@@ -333,7 +329,7 @@ class MakeMailingList extends Maintenance {
 	 * @param User $user
 	 */
 	private function writeUser( $user ) {
-		$entry = new MailingListEntry;
+		$entry = new MailingListEntry();
 		$entry->wiki = WikiMap::getCurrentWikiId();
 		$entry->siteName = $this->getConfig()->get( MainConfigNames::Sitename );
 		$entry->userName = $user->getName();

@@ -1,4 +1,5 @@
 const CodeMirrorWorker = require( '../../workers/codemirror.worker.js' );
+const CodeMirrorMediaWikiValidator = require( './codemirror.mediawiki.validator.js' );
 
 const worker = new CodeMirrorWorker( 'mediawiki' );
 
@@ -11,7 +12,8 @@ worker.onload( async () => {
 		variableIDs,
 		functionHooks,
 		redirection,
-		imageKeywords
+		imageKeywords,
+		subst
 	} = mw.config.get( 'extCodeMirrorConfig' );
 	const insensitive = Object.assign( {}, functionSynonyms[ 0 ] ),
 		[ , sensitive ] = functionSynonyms,
@@ -33,7 +35,12 @@ worker.onload( async () => {
 		nsid: mw.config.get( 'wgNamespaceIds' ),
 		functionHook: functionHooks,
 		variable: variableIDs,
-		parserFunction: [ insensitive, sensitive, [], [] ],
+		parserFunction: [
+			insensitive,
+			sensitive,
+			[],
+			Object.keys( subst ).map( ( s ) => s.replace( /:$/, '' ).toLowerCase() )
+		],
 		doubleUnderscore: [
 			[],
 			[],
@@ -81,13 +88,16 @@ worker.onload( async () => {
 		'in-url',
 		'inconsistent-table',
 		'invalid-attribute',
+		'invalid-category',
 		'invalid-content',
 		'invalid-conversion-flag',
 		'invalid-gallery',
+		'invalid-gallery-link',
 		'invalid-image-parameter',
 		'invalid-imagemap-link',
 		'invalid-isbn',
 		'invalid-parameter',
+		'invalid-thumb',
 		'invisible-triple-braces',
 		'italic-apostrophes',
 		'left-bracket',
@@ -104,6 +114,7 @@ worker.onload( async () => {
 		'prefix',
 		'pipe-in-link',
 		'pipe-in-table',
+		'ref-in-link',
 		'remove',
 		'template-in-link',
 		'unbalanced-in-section-header',
@@ -153,74 +164,45 @@ const lintSource = ( view ) => worker.lint( view ).then( ( data ) => data
 
 const getMsgKey = ( type ) => `linter-category-${ type }`;
 
-const api = new mw.Api(),
-	rest = new mw.Rest(),
-	hasExtLinter = mw.loader.getState( 'ext.linter.edit' ) !== null;
-let timeout, waiting;
-
-const execute = async ( wikitext ) => {
-	rest.abort();
-	if ( timeout ) {
-		waiting = wikitext;
-		return timeout;
-	}
-	timeout = new Promise( ( resolve ) => {
-		setTimeout( () => {
-			timeout = undefined;
-			if ( waiting === undefined ) {
-				resolve();
-			} else {
-				const text = waiting;
-				waiting = undefined;
-				resolve( execute( text ) );
-			}
-		}, 3000 );
-	} );
-	// This endpoint is still experimental and may change in the future.
-	return rest.post(
-		`/v1/transform/wikitext/to/lint/${ encodeURIComponent( mw.config.get( 'wgPageName' ) ) }`,
-		{ wikitext }
-	).then(
-		( errors ) => errors,
-		( _, e ) => {
-			if ( e.textStatus !== 'abort' ) {
-				mw.log.warn( `[CodeMirror] Parsoid linting failed: ${ e.textStatus }.` );
-			}
-			return [];
-		}
-	);
-};
-
 const isEqualError = ( a, b ) => a.type === b.type &&
 	a.dsr[ 0 ] === b.dsr[ 0 ] &&
 	a.dsr[ 1 ] === b.dsr[ 1 ];
 
-const lintApi = async ( { state: { doc } } ) => {
-	const errors = await execute( doc.toString() );
-	if ( hasExtLinter && errors.length ) {
-		await api.loadMessagesIfMissing( errors.map( ( { type } ) => getMsgKey( type ) ) );
-	}
-	return errors.reduce( ( acc, cur ) => {
-		if ( !acc.some( ( err ) => isEqualError( err, cur ) ) ) {
-			acc.push( cur );
+const api = new mw.Api(),
+	hasExtLinter = mw.loader.getState( 'ext.linter.edit' ) !== null;
+
+const getLintApi = () => {
+	const validator = new CodeMirrorMediaWikiValidator();
+
+	return async ( { state: { doc } } ) => {
+		const errors = await validator.execute( doc.toString() );
+		if ( hasExtLinter && errors.length ) {
+			await api.loadMessagesIfMissing( errors.map( ( { type } ) => getMsgKey( type ) ) );
 		}
-		return acc;
-	}, [] )
-		.map( ( { type, dsr: [ from, to ] } ) => {
-			const msgKey = getMsgKey( type );
-			return {
-				severity: 'info',
-				source: 'Parsoid',
-				// eslint-disable-next-line mediawiki/msg-doc
-				message: mw.messages.exists( msgKey ) ? mw.msg( msgKey ) : type,
-				from,
-				to
-			};
-		} );
+		return errors
+			.filter( ( { dsr: [ from, to ] } ) => from <= to )
+			.reduce( ( acc, cur ) => {
+				if ( !acc.some( ( err ) => isEqualError( err, cur ) ) ) {
+					acc.push( cur );
+				}
+				return acc;
+			}, [] )
+			.map( ( { type, dsr: [ from, to ] } ) => {
+				const msgKey = getMsgKey( type );
+				return {
+					severity: 'info',
+					source: 'Parsoid',
+
+					message: mw.messages.exists( msgKey ) ? mw.msg( msgKey ) : type,
+					from,
+					to
+				};
+			} );
+	};
 };
 
 module.exports = {
 	lintSource,
-	lintApi,
+	getLintApi,
 	worker
 };

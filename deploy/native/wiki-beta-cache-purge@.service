@@ -1,0 +1,17 @@
+[Unit]
+Description=Cloudflare purge request for CloudWiki Beta
+
+[Service]
+ExecStart=/usr/bin/python3 /var/www-beta/deploy/native/beta-cache-purge.py
+EnvironmentFile=/etc/cloudwiki-beta/cache-purge.env
+LoadCredential=cloudflare-token:/etc/cloudwiki/secrets/cloudflare-saas-token
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=14

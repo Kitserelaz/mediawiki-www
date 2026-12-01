@@ -11,11 +11,11 @@
 			"Otokoume",
 			"Ridmevo",
 			"Shirayuki",
+			"Tensama0415",
 			"Waki285",
 			"Whym",
 			"Yusuke1109",
-			"しぃ",
-			"Tensama0415"
+			"しぃ"
 		]
 	},
 	"captcha-edit": "このページを編集するには、以下の認証問題を解き回答を入力してください ([[Special:Captcha/help|詳細情報]])。",
@@ -29,6 +29,7 @@
 	"captcha-badlogin": "ウィキをアカウントの自動作成から保護するため、以下の認証問題を解き回答を入力してください ([[Special:Captcha/help|詳細情報]]):",
 	"captcha-createaccount": "ウィキをアカウントの自動作成によるスパムから保護するため、以下の認証問題を解き回答を入力してください ([[Special:Captcha/help|詳細情報]]):",
 	"captcha-createaccount-fail": "CAPTCHAの回答が間違っているか、入力されていません。",
+	"captcha-login-required": "追加の確認手続きが必要です。フォームを再度送信してください。",
 	"captcha-create": "ページを作成するには、以下の認証問題を解き回答を入力してください ([[Special:Captcha/help|ヘルプ]]):",
 	"captcha-sendemail": "ウィキを自動投稿によるスパムから保護するため、以下の認証問題を解き回答を入力してください ([[Special:Captcha/help|詳細]]):",
 	"captcha-sendemail-fail": "CAPTCHAの回答が間違っているか、入力されていません。",
@@ -47,5 +48,5 @@
 	"confirmedit-preview-invalid": "無効",
 	"confirmedit-preview-description": "次の表は、このページの行のリストと、それが有効なIPアドレスまたはIPアドレスの範囲であるかどうかを示しています。その行が有効なIPアドレスまたはIPアドレスの範囲であれば、CAPTCHAのチェックから除外されますが、無効な行は無視されます。有効なIPアドレスの範囲の例は以下の通りです。69.208.0.0/16 は、69.208.0.0 から 69.208.255.255 までの範囲です。IPアドレスの範囲の計算については、[https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Range_blocks#Calculating_the_CIDR_suffix 詳細情報]を参照してください。",
 	"abusefilter-edit-action-showcaptcha": "操作の実行にCAPTCHA認証を要求する",
-	"abusefilter-edit-action-showcaptcha-help": "CAPTCHAをスキップできる利用者には無効"
+	"abusefilter-edit-action-showcaptcha-help": "CAPTCHA認証が通常は免除される利用者にも適用されます。"
 }

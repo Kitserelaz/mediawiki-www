@@ -150,7 +150,7 @@ export async function inventory(root: string, phpExe: string, rulesPath: string)
   const config = data<{ extensions: Record<string, { repository?: string; commit?: string; branch?: string }> }>("docs/upgrade-targets.json")!;
   for (const path of ["compose.yaml", "docs/EXTENSION-DEPENDENCIES.md", ".dockerignore", "mediawiki/composer.json",
     "mediawiki/composer.local.json", "mediawiki/SkyWikiFunctions.php"]) read(path, true);
-  const core = read("mediawiki/includes/Defines.php")!.toString().match(/define\(\s*['"]MW_VERSION['"]\s*,\s*['"]([\d.]+)['"]/)?.[1];
+  const core = read("mediawiki/includes/Defines.php")!.toString().match(/define\(\s*['"]MW_VERSION['"]\s*,\s*['"](\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?)['"]/)?.[1];
   const dockerfile = read("docker/mediawiki/Dockerfile")!.toString();
   const image = dockerfile.match(/^ARG PHP_IMAGE=(\S+)/m)?.[1];
   const php = image?.match(/^php:([\d.]+)-/)?.[1];
@@ -160,6 +160,13 @@ export async function inventory(root: string, phpExe: string, rulesPath: string)
   for (const ext of rules.platform.coreModules) platform["ext-" + ext] = php;
   for (const match of dockerfile.matchAll(/docker-php-ext-install(?:\s+-j"\$\(nproc\)")? ([\w ]+)/g)) {
     for (const ext of match[1].trim().split(/\s+/)) platform["ext-" + ext] = php;
+  }
+  const joinedDockerfile = dockerfile.replace(/\\\r?\n/g, " ");
+  for (const match of joinedDockerfile.matchAll(/^RUN install-php-extensions\s+([^&|;\n]+)/gm)) {
+    for (const arg of match[1].trim().split(/\s+/)) {
+      const module = arg.match(/^([\w]+)(?:-([\d.]+))?$/);
+      if (module) platform["ext-" + module[1]] = module[2] ?? php;
+    }
   }
   if (platform["ext-opcache"]) platform["ext-zend-opcache"] = platform["ext-opcache"];
   for (const match of dockerfile.matchAll(/pecl install ([\w.-]+(?: [\w.-]+)*)/g)) {

@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"ArcaneIE",
 			"Borislav",
 			"DCLXVI",
 			"Matma Rex",
@@ -14,8 +15,7 @@
 			"Vlad5250",
 			"Vladimir Penov",
 			"Vodnokon4e",
-			"Лорд Бъмбъри",
-			"ArcaneIE"
+			"Лорд Бъмбъри"
 		]
 	},
 	"abusefilter-edit-builder-vars-global-user-editcount": "Глобален брой редакции на потребителя ($1)",
@@ -76,7 +76,7 @@
 	"centralauth-admin-lookup-rw": "Управление на потребителска сметка",
 	"centralauth-admin-manage": "Управление на потребителските данни",
 	"centralauth-admin-merge": "Сливане на избраните",
-	"centralauth-admin-multi-botcheck": "Отбелязване на записи в [[Special:RecentChanges|{{int:recentchanges}}]] като записи на бот.",
+	"centralauth-admin-multi-botcheck": "Отбелязване на записи в [[Special:RecentChanges|{{int:recentchanges}}]] като записи на бот",
 	"centralauth-admin-multi-intro": "Промяна на повече глобални сметки наведнъж",
 	"centralauth-admin-multi-username": "Въведете едно или повече потребителски имена, всяко на отделен ред",
 	"centralauth-admin-no": "не",
@@ -370,5 +370,7 @@
 	"right-centralauth-rename": "Преименуване на глобални сметки",
 	"right-centralauth-unmerge": "Разделяне на глобалната сметка",
 	"right-globalgroupmembership": "Промяна на членството в глобални групи",
-	"right-globalgrouppermissions": "Управление на глобалните групи"
+	"right-globalgrouppermissions": "Управление на глобалните групи",
+	"notification-header-centralauth-global-user-rights-add-only": "{{GENDER:$4|Вашите}} глобални потребителски права бяха {{GENDER:$1|променени}}. Бяхте добавени към {{PLURAL:$3|следната глобална група|следните глобални групи}}: $2.",
+	"notification-header-centralauth-global-user-rights-add-and-remove": "{{GENDER:$6|Вашите}} глобални потребителски права бяха {{GENDER:$1|променени}}. Бяхте добавени към {{PLURAL:$3|следната глобална група|следните глобални групи}}: $2. Вече не сте член на {{PLURAL:$5|следната глобална група|следните глобални групи}}: $4."
 }

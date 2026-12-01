@@ -13,7 +13,7 @@ use GrowthExperiments\NewcomerTasks\NewcomerTasksUserOptionsLookup;
 use GrowthExperiments\NewcomerTasks\ProtectionFilter;
 use GrowthExperiments\NewcomerTasks\Task\Task;
 use GrowthExperiments\NewcomerTasks\Task\TaskSetFilters;
-use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchStrategy;
+use GrowthExperiments\NewcomerTasks\Task\TaskSetFiltersFactory;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\StaticTaskSuggester;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeManager;
@@ -26,6 +26,7 @@ use MediaWiki\Language\Language;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Page\LinkBatchFactory;
 use MediaWiki\Request\WebRequest;
+use MediaWiki\Status\StatusFormatter;
 use MediaWiki\Title\TitleFactory;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\User\Options\UserOptionsManager;
@@ -66,72 +67,6 @@ class SuggestedEditsTest extends MediaWikiUnitTestCase {
 		$this->assertNotEmpty( $out );
 		$widgetItems = $widget->getItems();
 		$this->assertCount( 1, $widgetItems );
-	}
-
-	public function testAddsReviseToneIfNotInitiated(): void {
-		if ( !interface_exists( PageViewService::class ) ) {
-			$this->markTestSkipped( 'PageViewService not installed' );
-		}
-		$taskTypeManager = $this->createMock( TaskTypeManager::class );
-		$taskTypeManager->method( 'getTaskTypesForUser' )->willReturn( [ 'copyedit' ] );
-		$user = $this->createMock( User::class );
-		$userOptionsManagerMock = $this->createMock( UserOptionsManager::class );
-		$userOptionsManagerMock->method( 'getOption' )->willReturnCallback( static function ( $user, $option ) {
-			return match ( $option ) {
-				'growthexperiments-revise-tone-treatment-initiated' => null,
-				default => null,
-			};
-		}
-		);
-		$userOptionsManagerMock->expects( $this->exactly( 2 ) )->method( 'setOption' )->withConsecutive(
-			[
-				$user,
-				'growthexperiments-revise-tone-treatment-initiated',
-				true,
-			],
-			[
-				$user,
-				'growthexperiments-homepage-se-filters',
-				'["copyedit","revise-tone"]',
-			],
-		);
-
-		$featureManagerMock = $this->createMock( FeatureManager::class );
-		$featureManagerMock->method( 'shouldShowReviseToneTasksForUser' )->willReturn( true );
-		$suggestedEdits = $this->getSuggestedEdits( [
-			'user' => $user,
-			'userOptionsManager' => $userOptionsManagerMock,
-			'featureManager' => $featureManagerMock,
-			'taskTypeManager' => $taskTypeManager,
-		] );
-
-		$suggestedEdits->render( SuggestedEdits::RENDER_DESKTOP );
-	}
-
-	public function testAddsNoReviseToneIfInitiated(): void {
-		$taskTypeManager = $this->createMock( TaskTypeManager::class );
-		$taskTypeManager->method( 'getTaskTypesForUser' )->willReturn( [ 'copyedit' ] );
-		$user = $this->createMock( User::class );
-		$userOptionsManagerMock = $this->createMock( UserOptionsManager::class );
-		$userOptionsManagerMock->method( 'getOption' )->willReturnCallback( static function ( $user, $option ) {
-			return match ( $option ) {
-				'growthexperiments-revise-tone-treatment-initiated' => true,
-				default => null,
-			};
-		}
-		);
-		$userOptionsManagerMock->expects( $this->never() )->method( 'setOption' );
-
-		$featureManagerMock = $this->createMock( FeatureManager::class );
-		$featureManagerMock->method( 'shouldShowReviseToneTasksForUser' )->willReturn( true );
-		$suggestedEdits = $this->getSuggestedEdits( [
-			'user' => $user,
-			'userOptionsManager' => $userOptionsManagerMock,
-			'featureManager' => $featureManagerMock,
-			'taskTypeManager' => $taskTypeManager,
-		] );
-
-		$suggestedEdits->render( SuggestedEdits::RENDER_DESKTOP );
 	}
 
 	private function getSuggestedEdits( array $overrides = [] ): SuggestedEdits {
@@ -175,21 +110,13 @@ class SuggestedEditsTest extends MediaWikiUnitTestCase {
 		$contextMock->method( 'msg' )
 			->willReturn( $this->getMockMessage() );
 
-		if ( isset( $overrides[ 'featureManager' ] ) ) {
-			$featureManagerMock = $overrides[ 'featureManager' ];
-		} else {
-			$featureManagerMock = $this->createMock( FeatureManager::class );
-			$featureManagerMock->method( 'shouldShowReviseToneTasksForUser' )->willReturn( false );
-		}
-
 		$pageViewServiceMock = $this->createMock( PageViewService::class );
 		$taskType = new TaskType( 'foo', TaskType::DIFFICULTY_HARD );
 		$staticConfigLoader = new StaticConfigurationLoader( [ $taskType ] );
 		$newcomerTasksUserOptionsLookupMock = $this->createMock( NewcomerTasksUserOptionsLookup::class );
-		$newcomerTasksUserOptionsLookupMock->method( 'getTopics' )
-			->willReturn( [] );
-		$newcomerTasksUserOptionsLookupMock->method( 'getTopicsMatchMode' )
-			->willReturn( SearchStrategy::TOPIC_MATCH_MODE_OR );
+		$taskSetFiltersFactoryMock = $this->createMock( TaskSetFiltersFactory::class );
+		$taskSetFiltersFactoryMock->method( 'newFromUser' )
+			->willReturn( new TaskSetFilters( [ 'foo' ] ) );
 
 		$taskSuggester = new StaticTaskSuggester(
 			[ new Task( $taskType, new TitleValue( 0, 'foo' ) ) ]
@@ -220,19 +147,21 @@ class SuggestedEditsTest extends MediaWikiUnitTestCase {
 			$contextMock,
 			GlobalVarConfig::newInstance(),
 			$campaignConfig,
-			$featureManagerMock,
 			$pageViewServiceMock,
 			$staticConfigLoader,
 			$newcomerTasksUserOptionsLookupMock,
+			$taskSetFiltersFactoryMock,
 			$taskSuggester,
 			$titleFactoryMock,
 			$protectionFilter,
 			$userOptionsManagerMock,
+			$this->createNoOpMock( StatusFormatter::class ),
 			$linkRecommendationFilter,
 			$imageRecommendationFilter,
 			StatsFactory::newNull(),
 			$this->createMock( ITopicRegistry::class ),
-			$overrides[ 'taskTypeManager' ] ?? $this->createMock( TaskTypeManager::class )
+			$overrides[ 'taskTypeManager' ] ?? $this->createMock( TaskTypeManager::class ),
+			$this->createMock( FeatureManager::class ),
 		) extends SuggestedEdits {
 
 			public function resetTaskCache(

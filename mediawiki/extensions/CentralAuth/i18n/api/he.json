@@ -3,8 +3,8 @@
 		"authors": [
 			"Amire80",
 			"Guycn2",
-			"Yona b",
 			"Neriah",
+			"Yona b",
 			"A100Star"
 		]
 	},
@@ -60,6 +60,7 @@
 	"apihelp-query+globalrenamestatus-example-1": "קבלת מידע על המשתמש הגלובלי הנוכחי",
 	"apihelp-query+globalrenamestatus-param-user": "שם המשתמש המיועד לשינוי. ניתן לציין את שם המשתמש הישן או את שם המשתמש החדש.",
 	"apihelp-query+globalrenamestatus-summary": "הצגת מידע אודות שינויי שמות משתמשים גלובליים שנמצאים בתהליך.",
+	"apihelp-query+globalrenamequeue-summary": "הצגת רשימת הבקשות בתור שינויי השם הגלובלי.",
 	"apihelp-query+globaluserinfo-example-1": "קבלת מידע על המשתמש הגלובלי הנוכחי",
 	"apihelp-query+globaluserinfo-example-2": "קבלת מידע על המשתמש הגלובלי [[User:Example|Example]]",
 	"apihelp-query+globaluserinfo-param-id": "מזהה המשתמש הגלובלי שאודותיו יתקבל המידע. אם <var>$1user</var> ו־<var>$1id</var> לא נכתבו, ברירת המחדל היא המשתמש הנוכחי.",

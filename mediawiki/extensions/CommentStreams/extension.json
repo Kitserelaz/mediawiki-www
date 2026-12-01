@@ -1,6 +1,6 @@
 {
 	"name": "CommentStreams",
-	"version": "9.1.0",
+	"version": "9.0.8",
 	"author": [
 		"[https://www.mediawiki.org/wiki/User:Jji Jason Ji]",
 		"[https://www.mediawiki.org/wiki/User:Cindy.cicalese Cindy Cicalese]",
@@ -44,7 +44,7 @@
 						"WikiPageFactory",
 						"CommentStreamsLogger",
 						"UserFactory",
-						"UserGroupManager",
+						"PermissionManager",
 						"NamespaceInfo",
 						"HookContainer",
 						"UserNameUtils"
@@ -76,13 +76,6 @@
 					},
 					"buckets": [ "content-high-freq" ],
 					"description": "commentstreams-event-new-comment-desc-label"
-				},
-				"cs-new-comment-reply": {
-					"spec": {
-						"class": "MediaWiki\\Extension\\CommentStreams\\Notifier\\Event\\NewReplyEvent"
-					},
-					"buckets": [ "content-high-freq" ],
-					"description": "commentstreams-event-new-comment-reply-desc-label"
 				}
 			}
 		}
@@ -210,7 +203,7 @@
 			"services": [
 				"CommentStreamsStore",
 				"CommentStreamsNotifierInterface",
-				"MainConfig",
+				"CommentStreamsLogFactory",
 				"WikiPageFactory"
 			]
 		},
@@ -219,7 +212,7 @@
 			"services": [
 				"CommentStreamsStore",
 				"CommentStreamsNotifierInterface",
-				"MainConfig",
+				"CommentStreamsLogFactory",
 				"WikiPageFactory"
 			]
 		},
@@ -227,7 +220,6 @@
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSQueryComment",
 			"services": [
 				"CommentStreamsStore",
-				"MainConfig",
 				"CommentStreamsSerializer"
 			]
 		},
@@ -235,7 +227,6 @@
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSQueryReply",
 			"services": [
 				"CommentStreamsStore",
-				"MainConfig",
 				"CommentStreamsSerializer"
 			]
 		},
@@ -243,20 +234,21 @@
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSEditComment",
 			"services": [
 				"CommentStreamsStore",
-				"MainConfig"
+				"CommentStreamsLogFactory"
 			]
 		},
 		"cseditreply": {
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSEditReply",
 			"services": [
 				"CommentStreamsStore",
-				"MainConfig"
+				"CommentStreamsLogFactory"
 			]
 		},
 		"csdeletecomment": {
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSDeleteComment",
 			"services": [
 				"CommentStreamsStore",
+				"CommentStreamsLogFactory",
 				"MainConfig"
 			]
 		},
@@ -264,28 +256,25 @@
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSDeleteReply",
 			"services": [
 				"CommentStreamsStore",
-				"MainConfig"
+				"CommentStreamsLogFactory"
 			]
 		},
 		"csvote": {
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSVote",
 			"services": [
-				"CommentStreamsStore",
-				"MainConfig"
+				"CommentStreamsStore"
 			]
 		},
 		"cswatch": {
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSWatch",
 			"services": [
-				"CommentStreamsStore",
-				"MainConfig"
+				"CommentStreamsStore"
 			]
 		},
 		"csunwatch": {
 			"class": "MediaWiki\\Extension\\CommentStreams\\ApiCSUnwatch",
 			"services": [
-				"CommentStreamsStore",
-				"MainConfig"
+				"CommentStreamsStore"
 			]
 		}
 	},
@@ -321,13 +310,17 @@
 		},
 		"addNamespaceProperties": {
 			"class": "MediaWiki\\Extension\\CommentStreams\\Hook\\NamespaceManagerCollectNamespaceProperties\\AddNamespaceProperties"
+		},
+		"resolveCommentWatcherForNotification": {
+			"class": "MediaWiki\\Extension\\CommentStreams\\Notifier\\NotifyMeWatchlistProviderHooks",
+			"services": [ "CommentStreamsStore" ]
 		}
 	},
 	"Hooks": {
 		"MediaWikiPerformAction": "main",
 		"MovePageIsValidMove": "main",
 		"GetUserPermissionsErrors": "main",
-		"BeforePageDisplay": "main",
+		"OutputPageParserOutput": "main",
 		"ShowSearchHitTitle": "main",
 		"ParserFirstCallInit": "main",
 		"SpecialExportGetExtraPages": "main",
@@ -342,7 +335,9 @@
 		"SMW::Settings::BeforeInitializationComplete": "smw",
 		"MediaWikiServices": "talkPageStore",
 		"BSUsageTrackerRegisterCollectors": "registerUsageTracker",
-		"NamespaceManagerCollectNamespaceProperties": "addNamespaceProperties"
+		"NamespaceManagerCollectNamespaceProperties": "addNamespaceProperties",
+		"NotifyMeWatchlistProviderGetWatchSource": "resolveCommentWatcherForNotification",
+		"NotifyMeWatchlistProviderGetWatchers": "resolveCommentWatcherForNotification"
 	},
 	"callback": "MediaWiki\\Extension\\CommentStreams\\MainHooks::onRegistration",
 	"load_composer_autoloader": true,

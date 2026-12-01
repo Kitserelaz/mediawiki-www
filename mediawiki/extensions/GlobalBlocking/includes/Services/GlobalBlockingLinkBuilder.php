@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Services;
 
@@ -202,7 +203,7 @@ class GlobalBlockingLinkBuilder {
 		) {
 			$links[] = $this->linkRenderer->makeKnownLink(
 				SpecialPage::getTitleFor( 'GlobalBlockStatus' ),
-				new HtmlArmor( $context->msg( 'globalblocking-list-whitelist' )->parse() ),
+				new HtmlArmor( $context->msg( 'globalblocking-list-local-status' )->parse() ),
 				[],
 				[ 'address' => $target ]
 			);

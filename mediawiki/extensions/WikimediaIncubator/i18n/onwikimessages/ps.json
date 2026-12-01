@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"شاه زمان پټان",
-			"باران"
+			"باران",
+			"شاه زمان پټان"
 		]
 	},
 	"wminc-code-macrolanguage": "[[wikipedia:$2 language|ژبه «$3»]] يو[[wikipedia:ISO 639 macrolanguage|لويه ژبه]] ده،  چې لاندې وړې ژبې لري:",
@@ -73,5 +73,6 @@
 	"wminc-infopage-req-rejected": "''(رد شوی)''''",
 	"wminc-infopage-req-error": "د اړتیا تېروتنه:",
 	"wminc-infopage-req-codelookup": "ځاييتابه اړتياوې وگورئ",
-	"wminc-infopage-req-catanalysis": "ويکي چارې وگورئ"
+	"wminc-infopage-req-catanalysis": "ويکي چارې وگورئ",
+	"wminc-infopage-title-n": "$1 ويکيخبرونه"
 }

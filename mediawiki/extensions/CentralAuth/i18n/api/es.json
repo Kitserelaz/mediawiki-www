@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"A.jalate",
 			"Alan",
 			"AlvaroMolina",
 			"Dgstranz",
@@ -9,12 +10,11 @@
 			"Fitoschido",
 			"Jakeukalane",
 			"KATRINE1992",
+			"Luigi Nakano",
 			"Macofe",
 			"MarcoAurelio",
 			"McDutchie",
-			"Ryo567",
-			"A.jalate",
-			"Luigi Nakano"
+			"Ryo567"
 		]
 	},
 	"apierror-centralauth-badsession": "Solo se puede obtener una centralauthtoken cuando se utilizan en sesiones de CentralAuth.",
@@ -53,7 +53,7 @@
 	"apihelp-query+globalallusers-param-group": "Limitar usuarios a los grupos globales.",
 	"apihelp-query+globalallusers-param-limit": "Cuántos nombres de usuarios en total se devolverán.",
 	"apihelp-query+globalallusers-param-prefix": "Buscar todos los usuarios que empiecen con este valor.",
-	"apihelp-query+globalallusers-param-prop": "Qué piezas de información incluir:",
+	"apihelp-query+globalallusers-param-prop": "Qué piezas de información debe incluir:",
 	"apihelp-query+globalallusers-paramvalue-prop-lockinfo": "Si la cuenta de usuario está bloqueada.",
 	"apihelp-query+globalallusers-paramvalue-prop-groups": "Enumera los grupos globales en los que se encuentra el usuario. Esto utiliza más recursos del servidor y puede devolver menos resultados que los fijados en el límite.",
 	"apihelp-query+globalallusers-paramvalue-prop-existslocally": "Agrega la información si el usuario existe localmente.",

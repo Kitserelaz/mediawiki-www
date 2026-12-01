@@ -14,29 +14,15 @@ use MediaWiki\Utils\MWTimestamp;
 use Wikimedia\LightweightObjectStore\ExpirationAwareness;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 class GrowthExperimentsUserImpactUpdater {
-	private UserEditTracker $userEditTracker;
-	private UserRegistrationLookup $userRegistrationLookup;
-	private JobQueueGroup $jobQueueGroup;
-	private UserImpactLookup $userImpactLookup;
-	private UserImpactStore $userImpactStore;
-	private UserImpactFormatter $userImpactFormatter;
 
 	public function __construct(
-		UserEditTracker $userEditTracker,
-		UserRegistrationLookup $userRegistrationLookup,
-		JobQueueGroup $jobQueueGroup,
-		UserImpactLookup $userImpactLookup,
-		UserImpactStore $userImpactStore,
-		UserImpactFormatter $userImpactFormatter
+		private UserEditTracker $userEditTracker,
+		private UserRegistrationLookup $userRegistrationLookup,
+		private JobQueueGroup $jobQueueGroup,
 	) {
-		$this->userEditTracker = $userEditTracker;
-		$this->userRegistrationLookup = $userRegistrationLookup;
-		$this->jobQueueGroup = $jobQueueGroup;
-		$this->userImpactLookup = $userImpactLookup;
-		$this->userImpactStore = $userImpactStore;
-		$this->userImpactFormatter = $userImpactFormatter;
 	}
 
 	/**
@@ -59,7 +45,7 @@ class GrowthExperimentsUserImpactUpdater {
 		}
 
 		$registrationCutoff = new DateTime( 'now - 1year' );
-		$registrationTimestamp = wfTimestamp( TS_UNIX,
+		$registrationTimestamp = wfTimestamp( TimestampFormat::UNIX,
 			$this->userRegistrationLookup->getRegistration( $userIdentity ) );
 
 		$lastEditTimestamp = MWTimestamp::getInstance( $lastEditTimestamp );
@@ -88,7 +74,7 @@ class GrowthExperimentsUserImpactUpdater {
 
 		$this->jobQueueGroup->push( new JobSpecification( RefreshUserImpactJob::JOB_NAME, [
 			'impactDataBatch' => [ $userIdentity->getId() => null ],
-			// We want to regenerate the page view data, so set staleBefore that's
+			// We want to regenerate the page view data, so set staleBefore that’s
 			// guaranteed to result in cache invalidation
 			'staleBefore' => MWTimestamp::time() + ExpirationAwareness::TTL_SECOND,
 		] ) );

@@ -1,7 +1,7 @@
 <template>
 	<cdx-dialog
 		v-model:open="wrappedOpen"
-		:title="title"
+		:title="stepTitleText"
 		:use-close-button="true"
 		:close-button-label="$i18n( 'reportincident-dialog-close-btn' ).text()"
 		class="ext-reportincident-dialog"
@@ -32,21 +32,22 @@
 			</cdx-message>
 			<div class="ext-reportincident-dialog-footer">
 				<cdx-button
-					v-if="showCancelOrBackButton"
+					v-if="secondaryButtonText"
 					class="ext-reportincident-dialog-footer__back-btn"
 					:disabled="formSubmissionInProgress || null"
 					@click="navigatePrevious"
 				>
-					{{ cancelOrBackButtonLabel }}
+					{{ secondaryButtonText }}
 				</cdx-button>
 				<cdx-button
+					v-if="primaryButtonText"
 					class="ext-reportincident-dialog-footer__next-btn"
 					weight="primary"
 					action="progressive"
 					:disabled="formSubmissionInProgress || null"
 					@click="navigateNext"
 				>
-					{{ primaryButtonLabel }}
+					{{ primaryButtonText }}
 				</cdx-button>
 			</div>
 		</template>
@@ -82,65 +83,106 @@ module.exports = exports = {
 	emits: [ 'update:open' ],
 
 	setup( props, { emit } ) {
-		const wrappedOpen = useModelWrapper( toRef( props, 'open' ), emit, 'update:open' );
-		const currentStep = ref( props.initialStep );
-		const footerErrorMessage = ref( '' );
-		const formSubmissionInProgress = ref( false );
-
+		// Initialize global refs
 		const store = useFormStore();
 		const logEvent = useInstrument();
 
-		const isEmergency = computed(
-			() => store.incidentType === Constants.typeOfIncident.immediateThreatPhysicalHarm
-		);
-		const isSuccessStep = computed(
-			() => currentStep.value === Constants.DIALOG_STEP_EMERGENCY_SUBMIT_SUCCESS ||
-				currentStep.value === Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS
-		);
-		const currentSlotName = computed( () => `${ currentStep.value }` );
-		const showCancelOrBackButton = computed(
-			() => !isSuccessStep.value
-		);
+		// Initialize dialog-level state refs
+		const wrappedOpen = useModelWrapper( toRef( props, 'open' ), emit, 'update:open' );
+		const footerErrorMessage = ref( '' );
+		const formSubmissionInProgress = ref( false );
 
-		const title = computed( () => {
-			const titlesByStep = {
-				[ Constants.DIALOG_STEP_1 ]: 'reportincident-dialog-main-title',
-				[ Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES ]: 'reportincident-dialog-describe-the-incident-title',
-				[ Constants.DIALOG_STEP_REPORT_IMMEDIATE_HARM ]: 'reportincident-dialog-report-immediate-harm-title',
-				[ Constants.DIALOG_STEP_EMERGENCY_SUBMIT_SUCCESS ]: 'reportincident-submit-emergency-dialog-title',
-				[ Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS ]: 'reportincident-nonemergency-submitsuccess-title'
-			};
+		// Initialize all the refs needed to manage step state
+		const currentStep = ref( '' );
+		const isSuccessStep = ref( false );
+		const stepTitleText = ref( '' );
+		const primaryButtonText = ref( '' );
+		const secondaryButtonText = ref( '' );
 
-			// Possible message keys used here are listed above.
-			// eslint-disable-next-line mediawiki/msg-doc
-			return mw.msg( titlesByStep[ currentStep.value ] );
-		} );
+		/**
+		 * Change what step is being shown. This should contain all components the
+		 * step affects like the title, button texts, and whether or not the workflow
+		 * has ended (isSuccessStep).
+		 *
+		 * @param {string} stepName
+		 */
+		function setStep( stepName ) {
+			currentStep.value = stepName;
 
-		const primaryButtonLabel = computed( () => {
-			if ( isSuccessStep.value ) {
-				return mw.msg(
-					'reportincident-submit-back-to-page'
-				);
-			}
-
-			switch ( currentStep.value ) {
+			switch ( stepName ) {
 				case Constants.DIALOG_STEP_1:
-					return mw.msg( 'reportincident-dialog-continue' );
+					isSuccessStep.value = false;
+					stepTitleText.value = mw.msg( 'reportincident-dialog-main-title' );
+					primaryButtonText.value = mw.msg( 'reportincident-dialog-continue' );
+					secondaryButtonText.value = mw.msg( 'reportincident-dialog-cancel' );
+					return;
 
+				// Non-emergency workflow
 				case Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES:
-					return mw.msg( 'reportincident-dialog-continue' );
+					isSuccessStep.value = false;
+					stepTitleText.value = mw.msg( 'reportincident-dialog-describe-the-incident-title' );
+					primaryButtonText.value = mw.msg( 'reportincident-dialog-continue' );
+					secondaryButtonText.value = mw.msg( 'reportincident-dialog-back-btn' );
+					return;
 
+				case Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS:
+					if ( store.isDirectReportingCategory ) {
+						// After direct reporting, there'll be a submit success page
+						isSuccessStep.value = false;
+						stepTitleText.value = mw.msg( 'reportincident-nonemergency-directreport-header' );
+						primaryButtonText.value = mw.msg( 'reportincident-dialog-submit-btn' );
+						secondaryButtonText.value = mw.msg( 'reportincident-dialog-back-btn' );
+						return;
+					}
+
+					// If information page, this is the end of the workflow
+					isSuccessStep.value = true;
+					stepTitleText.value = mw.msg( 'reportincident-nonemergency-submitsuccess-title' );
+					primaryButtonText.value = mw.msg( 'reportincident-submit-back-to-page' );
+					secondaryButtonText.value = '';
+					return;
+
+				case Constants.DIALOG_STEP_NONEMERGENCY_POST_SUBMIT_SUCCESS:
+					isSuccessStep.value = true;
+					stepTitleText.value = mw.msg( 'reportincident-nonemergency-directreport-submitsuccess-header' );
+					primaryButtonText.value = mw.msg( 'reportincident-submit-back-to-page' );
+					secondaryButtonText.value = '';
+					return;
+
+				// Emergency workflow
+				case Constants.DIALOG_STEP_REPORT_IMMEDIATE_HARM:
+					isSuccessStep.value = false;
+					stepTitleText.value = mw.msg( 'reportincident-dialog-report-immediate-harm-title' );
+					primaryButtonText.value = mw.msg( 'reportincident-dialog-submit-btn' );
+					secondaryButtonText.value = mw.msg( 'reportincident-dialog-back-btn' );
+					return;
+
+				case Constants.DIALOG_STEP_EMERGENCY_SUBMIT_SUCCESS:
+					isSuccessStep.value = true;
+					stepTitleText.value = mw.msg( 'reportincident-submit-emergency-dialog-title' );
+					primaryButtonText.value = mw.msg( 'reportincident-submit-back-to-page' );
+					secondaryButtonText.value = '';
+					return;
+
+				// This should never be hit so make it clear something has gone wrong
 				default:
-					return mw.msg( 'reportincident-dialog-submit-btn' );
+					isSuccessStep.value = false;
+					stepTitleText.value = '';
+					primaryButtonText.value = '';
+					secondaryButtonText.value = '';
 			}
-		} );
+		}
 
-		const cancelOrBackButtonLabel = computed(
-			() => currentStep.value === Constants.DIALOG_STEP_1 ?
-				mw.msg( 'reportincident-dialog-cancel' ) :
-				mw.msg( 'reportincident-dialog-back-btn' ) );
+		// Initialize on load after all necessary variables and functions have been declared
+		currentStep.value = props.initialStep;
+		setStep( currentStep.value );
+		const currentSlotName = computed( () => `${ currentStep.value }` );
 
+		// Footer text state is calculated separately from the other step-dependent
+		// components because it is actually both incident and step type-dependent and
+		// can change even when the step hasn't.
 		const footerHelpText = computed( () => {
+			// No success step has a footer because all actions have been taken
 			if ( isSuccessStep.value ) {
 				return {
 					icon: null,
@@ -148,6 +190,19 @@ module.exports = exports = {
 				};
 			}
 
+			// The direct report step has a unique footer
+			if (
+				currentStep.value === Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS &&
+				!isSuccessStep.value
+			) {
+				return {
+					icon: icons.cdxIconLock,
+					msg: mw.message( 'reportincident-nonemergency-directreport-footer' )
+				};
+			}
+
+			// Otherwise, show a footer depending on if the user
+			// has opted into the non-emergency or emergency workflow
 			switch ( store.incidentType ) {
 				case Constants.typeOfIncident.unacceptableUserBehavior:
 					return {
@@ -174,11 +229,6 @@ module.exports = exports = {
 		 * ReportIncident reporting REST API succeeds.
 		 */
 		function onReportSubmitSuccess() {
-			if ( isEmergency.value ) {
-				currentStep.value = Constants.DIALOG_STEP_EMERGENCY_SUBMIT_SUCCESS;
-			} else {
-				currentStep.value = Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS;
-			}
 			formSubmissionInProgress.value = false;
 			footerErrorMessage.value = '';
 		}
@@ -187,10 +237,9 @@ module.exports = exports = {
 		 * Function called when the POST request to the
 		 * ReportIncident reporting REST API fails.
 		 *
-		 * @param {string} _err
 		 * @param {Object} errObject
 		 */
-		function onReportSubmitFailure( _err, errObject ) {
+		function onReportSubmitFailure( errObject ) {
 			let errorKey = null;
 			let errorText = null;
 			const errJson = errObject.xhr.responseJSON;
@@ -231,11 +280,16 @@ module.exports = exports = {
 			formSubmissionInProgress.value = false;
 		}
 
-		function submitReport() {
+		/**
+		 * POST request to the ReportIncident reporting REST API.
+		 * Validation should be done before this is called.
+		 *
+		 * @return {Promise}
+		 */
+		async function submitReportPromise() {
 			// The user filing the report is set as an e2e tester in CommunityConfiguration,
 			// don't post the report and instead consider the submission as having succeeded
 			if ( mw.config.get( 'wgReportIncidentE2ETesterUsers' ).includes( mw.user.getName() ) ) {
-				onReportSubmitSuccess();
 				return;
 			}
 
@@ -249,15 +303,39 @@ module.exports = exports = {
 			restPayload.page = mw.config.get( 'wgPageName' );
 
 			formSubmissionInProgress.value = true;
-			new mw.Rest().post(
+			return new mw.Rest().post(
 				'/reportincident/v0/report',
 				restPayload
-			).then( onReportSubmitSuccess, onReportSubmitFailure );
+			).catch(
+				( errorType, errObject ) => {
+					const error = new Error( errorType );
+					error.object = errObject;
+					throw error;
+				}
+			);
+		}
+
+		/**
+		 * Convenience function to close the dialog
+		 */
+		function closeDialog() {
+			wrappedOpen.value = false;
+			store.$reset();
 		}
 
 		function navigateNext() {
-			const { showValidationError } = storeToRefs( store );
+			const {
+				showValidationError,
+				shouldShowDirectReportFormValidationError
+			} = storeToRefs( store );
 			footerErrorMessage.value = '';
+
+			// If on any success/final step, close and reset
+			if ( isSuccessStep.value ) {
+				closeDialog();
+				setStep( Constants.DIALOG_STEP_1 );
+				return;
+			}
 
 			// if on the first page, navigate to the second page, if the user has
 			// made the necessary selections
@@ -270,11 +348,11 @@ module.exports = exports = {
 					showValidationError.value = true;
 					return;
 				}
-				// Validation passed, so we can proceed to step 2.
+				// Validation passed so we can proceed to either workflow.
 				if ( store.incidentType === Constants.typeOfIncident.immediateThreatPhysicalHarm ) {
-					currentStep.value = Constants.DIALOG_STEP_REPORT_IMMEDIATE_HARM;
+					setStep( Constants.DIALOG_STEP_REPORT_IMMEDIATE_HARM );
 				} else {
-					currentStep.value = Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES;
+					setStep( Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES );
 				}
 
 				logEvent( 'click', {
@@ -283,17 +361,100 @@ module.exports = exports = {
 					source: 'form',
 					subType: 'continue'
 				} );
-			} else if ( isSuccessStep.value ) {
-				wrappedOpen.value = false;
-				store.$reset();
-				currentStep.value = Constants.DIALOG_STEP_1;
-			} else if ( ( currentStep.value === Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES ) &&
-					store.isUnacceptableBehavior() ) {
-				unacceptableBehaviorNavigateNextFromStep2();
-			} else {
-				// if on the second page, validate, then POST the data
+
+				return;
+			}
+
+			// Non-emergency workflow
+			// If navigating from DIALOG_STEP_REPORT_BEHAVIOR_TYPES, validate that a behavior
+			// type was selected and if one is, submit the form and navigate to success page.
+			if ( currentStep.value === Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES ) {
+				const {
+					displaySomethingElseDetailsEmptyError,
+					missingBehaviorSelection
+				} = storeToRefs( store );
+
+				if ( store.noBehaviorIsSelected() ) {
+					showValidationError.value = true;
+					missingBehaviorSelection.value = true;
+					return;
+				}
+
+				missingBehaviorSelection.value = false;
+
+				if ( store.isSomethingElse() && !store.areSomethingElseDetailsProvided() ) {
+					showValidationError.value = true;
+					displaySomethingElseDetailsEmptyError.value = true;
+					return;
+				}
+
 				logEvent( 'click', {
-					subType: 'continue',
+					context: store.inputBehavior,
+					source: 'describe_unacceptable_behavior',
+					subType: 'continue'
+				} );
+
+				if ( !store.isFormValidForSubmission() ) {
+					return;
+				}
+
+				// If navigating next here would be end of the nonemergency workflow, submit
+				// the report before doing so. Even though no actual report will be submitted,
+				// call the server anyway for logging and rate-limiting purposes.
+				if ( !store.isDirectReportingCategory ) {
+					submitReportPromise()
+						.then( () => {
+							onReportSubmitSuccess();
+							setStep( Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS );
+						} )
+						.catch( ( err ) => {
+							onReportSubmitFailure( err.object );
+						} );
+
+					return;
+				}
+
+				// Otherwise, navigate to the next step in the nonemergency workflow without
+				// submitting as it will display the direct report form to be filled out instead.
+				setStep( Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS );
+				return;
+			}
+
+			// If DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS is showing a direct report form,
+			// it needs to submit the form on navigateNext and then show a success page.
+			if (
+				currentStep.value === Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS &&
+				!isSuccessStep.value
+			) {
+				if ( !store.isDirectReportFormValid ) {
+					shouldShowDirectReportFormValidationError.value = true;
+					return;
+				}
+				logEvent( 'click', {
+					subType: 'direct_reporting',
+					source: 'submit'
+				} );
+				submitReportPromise()
+					.then( () => {
+						onReportSubmitSuccess();
+						setStep( Constants.DIALOG_STEP_NONEMERGENCY_POST_SUBMIT_SUCCESS );
+					} )
+					.catch( ( err ) => {
+						onReportSubmitFailure( err.object );
+					} );
+
+				return;
+			}
+
+			// Emergency workflow
+			// If navigating from DIALOG_STEP_REPORT_IMMEDIATE_HARM, validate that
+			// the report is filled out, POST it, and navigate to the success page
+			if ( currentStep.value === Constants.DIALOG_STEP_REPORT_IMMEDIATE_HARM ) {
+				if ( !store.isFormValidForSubmission() ) {
+					return;
+				}
+				logEvent( 'click', {
+					subType: 'submit_report',
 					source: 'submit_report',
 					context: JSON.stringify( {
 						// eslint-disable-next-line camelcase
@@ -304,43 +465,14 @@ module.exports = exports = {
 						reported_user: store.inputReportedUser
 					} )
 				} );
-
-				if ( store.isFormValidForSubmission() ) {
-					submitReport();
-				}
-			}
-		}
-
-		function unacceptableBehaviorNavigateNextFromStep2() {
-			const {
-				showValidationError,
-				displaySomethingElseDetailsEmptyError,
-				missingBehaviorSelection
-			} = storeToRefs( store );
-
-			logEvent( 'click', {
-				context: store.inputBehavior,
-				source: 'describe_unacceptable_behavior',
-				subType: 'continue'
-			} );
-
-			if ( store.noBehaviorIsSelected() ) {
-				showValidationError.value = true;
-				missingBehaviorSelection.value = true;
-				return;
-			}
-
-			missingBehaviorSelection.value = false;
-
-			if ( store.isSomethingElse() && !store.areSomethingElseDetailsProvided() ) {
-				showValidationError.value = true;
-				displaySomethingElseDetailsEmptyError.value = true;
-				return;
-			}
-
-			// Call the report API for unacceptable behavior as well for server-side event logging.
-			if ( store.isFormValidForSubmission() ) {
-				submitReport();
+				submitReportPromise()
+					.then( () => {
+						onReportSubmitSuccess();
+						setStep( Constants.DIALOG_STEP_EMERGENCY_SUBMIT_SUCCESS );
+					} )
+					.catch( ( err ) => {
+						onReportSubmitFailure( err.object );
+					} );
 			}
 		}
 
@@ -348,22 +480,37 @@ module.exports = exports = {
 			footerErrorMessage.value = '';
 
 			if ( currentStep.value === Constants.DIALOG_STEP_1 ) {
-				// if on the first page, close the dialog
-				wrappedOpen.value = false;
-
+				// if on the first page, close the dialog and clear
+				// any form data, as the user has had to navigate back
+				// from the second page to the first to cancel which
+				// suggests they don't want to submit this report.
 				logEvent( 'click', {
 					source: 'form',
 					subType: 'cancel'
 				} );
-
-				// Also clear any form data, as the user has had to
-				// navigate back from the second page to the first to
-				// cancel which suggests they don't want to submit this
-				// report.
-				store.$reset();
+				closeDialog();
 			} else {
-				// if on the second page, navigate back to the first page
-				currentStep.value = Constants.DIALOG_STEP_1;
+				// Otherwise, nagivate back as necessary
+				let prevPage = Constants.DIALOG_STEP_1;
+				let source;
+				if ( currentStep.value === Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES ) {
+					source = 'describe_unacceptable_behavior';
+				} else if (
+					currentStep.value === Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS &&
+					!isSuccessStep.value
+				) {
+					source = 'direct_reporting';
+					prevPage = Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES;
+				} else if ( currentStep.value === Constants.DIALOG_STEP_REPORT_IMMEDIATE_HARM ) {
+					source = 'submit_report';
+				} else {
+					source = 'form';
+				}
+				setStep( prevPage );
+				logEvent( 'click', {
+					source: source,
+					subType: 'back'
+				} );
 			}
 		}
 
@@ -376,9 +523,13 @@ module.exports = exports = {
 			if ( !isOpen ) {
 				const sourcesByStep = {
 					[ Constants.DIALOG_STEP_1 ]: 'form',
+					[ Constants.DIALOG_STEP_REPORT_BEHAVIOR_TYPES ]: 'describe_unacceptable_behavior',
 					[ Constants.DIALOG_STEP_REPORT_IMMEDIATE_HARM ]: 'submit_report',
-					[ Constants.DIALOG_STEP_EMERGENCY_SUBMIT_SUCCESS ]: 'success',
-					[ Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS ]: 'success'
+					[ Constants.DIALOG_STEP_EMERGENCY_SUBMIT_SUCCESS ]: 'submitted',
+					[ Constants.DIALOG_STEP_NONEMERGENCY_SUBMIT_SUCCESS ]:
+						store.isDirectReportingCategory ?
+							'direct_reporting' :
+							`get_support_${ store.inputBehavior }`
 				};
 
 				logEvent( 'click', {
@@ -390,24 +541,25 @@ module.exports = exports = {
 
 		return {
 			wrappedOpen,
-			primaryButtonLabel,
-			cancelOrBackButtonLabel,
 			currentSlotName,
 			navigateNext,
 			navigatePrevious,
-			footerHelpText,
 			footerErrorMessage,
-			showCancelOrBackButton,
 			formSubmissionInProgress,
 			onReportSubmitFailure,
-			title,
-			onDialogOpenStateChanged
+			onDialogOpenStateChanged,
+			stepTitleText,
+			primaryButtonText,
+			secondaryButtonText,
+			footerHelpText,
+			isSuccessStep
 		};
 	},
 	expose: [
 		// Expose internal functions called from tests in order
 		// to prevent linter errors about unused properties
-		'onReportSubmitFailure'
+		'onReportSubmitFailure',
+		'isSuccessStep'
 	]
 };
 </script>

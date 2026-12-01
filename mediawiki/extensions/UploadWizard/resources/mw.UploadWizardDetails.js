@@ -24,12 +24,14 @@
 		OO.EventEmitter.call( this );
 	};
 
-	mw.UploadWizardDetails.prototype = {
+	mw.UploadWizardDetails.prototype = /** @lends mw.UploadWizardDetails.prototype */ {
 
 		// Has this details object been attached to the DOM already?
 		isAttached: false,
 
-		// Build the interface and attach all elements - do this on demand
+		/**
+		 * Build the interface and attach all elements - do this on demand.
+		 */
 		buildInterface: function () {
 			const config = mw.UploadWizard.config,
 				captionsAvailable = config.wikibase.enabled && config.wikibase.captions,
@@ -76,6 +78,9 @@
 				} ),
 				required: true,
 				label: mw.message( 'mwe-upwiz-caption-add' ),
+				// Captions can be in any defined language, not only those with a language
+				// template like descriptions (uwLanguages)
+				languages: config.uwCaptionLanguages || config.uwLanguages,
 				errorBlank: mw.message( 'mwe-upwiz-error-caption-blank' ),
 				remove: mw.message( 'mwe-upwiz-remove-caption' ),
 				minLength: config.minCaptionLength,
@@ -115,6 +120,8 @@
 				maxLength: config.maxDescriptionLength
 			} );
 			this.descriptionsDetails.on( 'change', () => this.emit( 'change' ) );
+
+			this.captionsAvailable = captionsAvailable;
 
 			// Checkbox telling whether descriptions must be identical to captions.
 			// If selected, hide descriptions. This is the default behavior.
@@ -234,6 +241,7 @@
 			// Categories
 			//
 			this.categoriesDetails = new uw.CategoriesDetailsWidget( {
+				upload: this.upload,
 				placeholder: mw.message( 'mwe-upwiz-categories-placeholder' )
 			} );
 			this.categoriesDetails.on( 'change', () => this.emit( 'change' ) );
@@ -485,6 +493,19 @@
 			} );
 
 			//
+			// Preview button
+			//
+			// Appended last, so that the copy metadata field the Details
+			// controller may add stays above it.
+			this.$previewField = $( '<div>' ).addClass( 'mwe-upwiz-details-preview' ).append(
+				new OO.ui.ButtonWidget( {
+					label: mw.message( 'mwe-upwiz-preview-button-text' ).text(),
+					flags: [ 'progressive' ]
+				} ).on( 'click', this.showPreview.bind( this ) ).$element
+			);
+			this.$form.append( this.$previewField );
+
+			//
 			// Remove upload button
 			//
 			this.removeCtrl = new OO.ui.ButtonWidget( {
@@ -497,7 +518,7 @@
 			} ).on( 'click', () => {
 				OO.ui.confirm( mw.message( 'mwe-upwiz-license-confirm-remove' ).text(), {
 					title: mw.message( 'mwe-upwiz-license-confirm-remove-title' ).text()
-				} ).done( ( confirmed ) => {
+				} ).then( ( confirmed ) => {
 					if ( confirmed ) {
 						this.upload.emit( 'remove-upload' );
 					}
@@ -613,7 +634,7 @@
 			).then( ( text ) => text.charAt( 0 ).toUpperCase() + text.slice( 1 ) );
 		},
 
-		/*
+		/**
 		 * Append the div for this details object to the DOM.
 		 * We need to ensure that we add divs in the right order
 		 * (the order in which the user selected files).
@@ -675,7 +696,7 @@
 		/**
 		 * Check all the fields for validity.
 		 *
-		 * @param thorough
+		 * @param {boolean} thorough
 		 * @return {jQuery.Promise<mw.uploadWizard.ValidationStatus>}
 		 */
 		validate: function ( thorough ) {
@@ -712,13 +733,15 @@
 		populate: function () {
 			const $thumbnailDiv = this.$thumbnailDiv;
 			// This must match the CSS dimensions of .mwe-upwiz-thumbnail
-			this.upload.getThumbnail( 230 ).done( ( thumb ) => {
+			this.upload.getThumbnail( 230 ).then( ( thumb ) => {
 				mw.UploadWizard.placeThumbnail( $thumbnailDiv, thumb );
+				mw.UploadWizard.linkThumbnailToFullSize( $thumbnailDiv, this.upload );
 			} );
 			this.prefillDate();
 			this.prefillTitle();
 			this.prefillDescription();
 			this.prefillLocation();
+			this.categoriesDetails.loadSuggestions();
 		},
 
 		/**
@@ -939,7 +962,7 @@
 		 *
 		 * Note that this doesn't include custom deed's state.
 		 *
-		 * @return {Object.<string,Object>}
+		 * @return {Object.<string,Object>|undefined} Undefined if the interface hasn't been built yet
 		 */
 		getSerialized: function () {
 			if ( !this.interfaceBuilt ) {
@@ -952,6 +975,7 @@
 				title: this.titleDetails.getSerialized(),
 				caption: this.captionsDetails.getSerialized(),
 				description: this.descriptionSameAsCaptionCheckbox.isSelected() ? undefined : this.descriptionsDetails.getSerialized(),
+				descriptionSameAsCaption: this.descriptionSameAsCaptionCheckbox.isSelected(),
 				date: this.dateDetails.getSerialized(),
 				categories: this.categoriesDetails.getSerialized(),
 				statements: this.serializeStatements(),
@@ -1017,6 +1041,10 @@
 			if ( serialized.description ) {
 				this.descriptionsDetails.setSerialized( serialized.description );
 				this.descriptionSameAsCaptionCheckbox.setSelected( false );
+			}
+			// without captions, there is nothing for descriptions to be the same as
+			if ( serialized.descriptionSameAsCaption !== undefined && this.captionsAvailable ) {
+				this.descriptionSameAsCaptionCheckbox.setSelected( serialized.descriptionSameAsCaption );
 			}
 			if ( serialized.date ) {
 				this.dateDetails.setSerialized( serialized.date );
@@ -1147,9 +1175,48 @@
 		},
 
 		/**
+		 * Show what this upload's wikitext renders to, in a dialog.
+		 */
+		showPreview: function () {
+			uw.PreviewDialog.open( this.renderWikiText() );
+		},
+
+		/**
+		 * Render this upload's wikitext the way MediaWiki's own "Show preview"
+		 * does: parse with the pre-save transform applied, then pull in whatever
+		 * styles the result asks for.
+		 *
+		 * @return {jQuery.Promise} Promise resolving with the rendered content, as jQuery
+		 */
+		renderWikiText: function () {
+			const title = this.getTitle();
+
+			return this.api.post( {
+				action: 'parse',
+				formatversion: 2,
+				title: title ? title.getPrefixedText() : 'File:UploadWizard preview',
+				text: this.getWikiText(),
+				prop: 'text|categorieshtml|modules|jsconfigvars',
+				pst: true,
+				preview: true,
+				disableeditsection: true
+			} ).then( ( result ) => {
+				const parse = result.parse;
+				const $content = $( '<div>' ).addClass( 'mw-body-content' ).append(
+					$( $.parseHTML( parse.text ) ),
+					$( $.parseHTML( parse.categorieshtml ) )
+				);
+
+				mw.loader.load( parse.modulestyles );
+				return $content;
+			} );
+		},
+
+		/**
+		 * @param {Object|null} [captchaData] CAPTCHA submission data to include in the API request
 		 * @return {jQuery.Promise}
 		 */
-		submit: function () {
+		submit: function ( captchaData ) {
 			this.$containerDiv.find( 'form' ).trigger( 'submit' );
 
 			this.upload.title = this.getTitle();
@@ -1158,7 +1225,7 @@
 			this.showIndicator( 'progress' );
 
 			const wikitext = this.getWikiText();
-			let promise = this.submitWikiText( wikitext );
+			let promise = this.submitWikiText( wikitext, captchaData );
 
 			if ( mw.UploadWizard.config.wikibase.enabled ) {
 				promise = promise
@@ -1241,9 +1308,10 @@
 		 * an error, see #processError).
 		 *
 		 * @param {string} wikiText
+		 * @param {Object|null} [captchaData] CAPTCHA submission data to include in the API request
 		 * @return {jQuery.Promise}
 		 */
-		submitWikiText: function ( wikiText ) {
+		submitWikiText: function ( wikiText, captchaData ) {
 			const tags = [ 'uploadwizard' ],
 				deed = this.upload.deedChooser.deed,
 				config = mw.UploadWizard.config;
@@ -1256,8 +1324,14 @@
 			}
 
 			if ( deed.name === 'ownwork' ) {
-				// This message does not have any parameters, so there's nothing to substitute
-				comment = config.uploadComment.ownWork;
+				mw.messages.set(
+					'mwe-upwiz-upload-comment-own-work',
+					config.uploadComment.ownWork
+				);
+				comment = mw.message(
+					'mwe-upwiz-upload-comment-own-work',
+					mw.user
+				).text();
 			} else {
 				mw.messages.set(
 					'mwe-upwiz-upload-comment-third-party',
@@ -1266,23 +1340,28 @@
 				comment = mw.message(
 					'mwe-upwiz-upload-comment-third-party',
 					deed.getAuthorWikiText(),
-					deed.getSourceWikiText()
-				).plain();
+					deed.getSourceWikiText(),
+					mw.user
+				).text();
 			}
 
-			const params = {
+			const params = Object.assign( {}, captchaData || {}, {
 				action: 'upload',
 				filekey: this.upload.fileKey,
 				filename: this.getTitle().getMain(),
 				comment: comment,
 				tags: config.CanAddTags ? tags : [],
+				// Marks the publish as originating from the UploadWizard so the
+				// CAPTCHA is only enforced here. Sent unconditionally because,
+				// unlike the change tag above, it is not gated on applychangetags.
+				uploadwizardpublish: 1,
 				// we can ignore upload warnings here, we've already checked
 				// when stashing the file
 				// not ignoring warnings would prevent us from uploading a file
 				// that is a duplicate of something in a foreign repo
 				ignorewarnings: true,
 				text: wikiText
-			};
+			} );
 
 			// Only enable async publishing if file is larger than 10MiB
 			if ( this.upload.transportWeight > 10 * 1024 * 1024 ) {
@@ -1482,6 +1561,7 @@
 					} else {
 						// Messages that can be returned:
 						// * mwe-upwiz-queued
+						// * mwe-upwiz-fetching
 						// * mwe-upwiz-publish
 						// * mwe-upwiz-assembling
 						this.setStatus( mw.message( 'mwe-upwiz-' + result.upload.stage ).text() );
@@ -1575,10 +1655,32 @@
 		},
 
 		/**
+		 * Handle a captcha challenge returned by the publish API. Stashes the
+		 * captcha descriptor on the upload and flips state to 'recoverable-error'
+		 * so the controller can render the widget and let the user retry.
+		 *
+		 * @param {string} code API error code
+		 * @param {Object} result Full API result object
+		 */
+		handleCaptchaError: function ( code, result ) {
+			// UploadWizard always requests errorformat=html (see mw.UploadWizard.getApi),
+			// so ApiMessage data lives at errors[ 0 ].data.
+			const captchaInfo = OO.getProp( result, 'errors', 0, 'data', 'captcha' );
+			if ( !captchaInfo || !captchaInfo.type ) {
+				this.showError( code, OO.getProp( result, 'errors', 0, 'html' ) || '' );
+				return;
+			}
+			this.upload.captchaError = captchaInfo;
+			// Restore the form without pinning a per-file error: the captcha widget IS the message.
+			this.upload.state = 'recoverable-error';
+			this.$dataDiv.morphCrossfade( '.detailsForm' );
+		},
+
+		/**
 		 * Create a recoverable error -- show the form again, and highlight the problematic field.
 		 *
-		 * @param {string} code
-		 * @param {string} html Error message to show.
+		 * @param {string} code API error code
+		 * @param {string} html Error message HTML to show
 		 */
 		recoverFromError: function ( code, html ) {
 			this.upload.state = 'recoverable-error';
@@ -1624,6 +1726,11 @@
 				'upload-error-duplicate-archive',
 				'unknown-warning'
 			];
+
+			if ( code === 'captcha' ) {
+				this.handleCaptchaError( code, result );
+				return;
+			}
 
 			if ( code === 'badtoken' ) {
 				this.api.badToken( 'csrf' );

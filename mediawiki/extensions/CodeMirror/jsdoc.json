@@ -12,8 +12,9 @@
 	],
 	"source": {
 		"include": [ "resources" ],
-		"exclude": [ "resources/legacy", "resources/lib" ],
-		"includePattern": ".+\\.js$"
+		"exclude": [ "resources/lib" ],
+		"includePattern": ".+\\.js$",
+		"excludePattern": "codemirror\\.theme\\..+\\.js"
 	},
 	"tags": {},
 	"templates": {
@@ -36,7 +37,10 @@
 				"EditorState": "https://codemirror.net/docs/ref/#state.EditorState",
 				"EditorView": "https://codemirror.net/docs/ref/#view.EditorView",
 				"Extension": "https://codemirror.net/docs/ref/#state.Extension",
+				"Facet": "https://codemirror.net/docs/ref/#state.Facet",
+				"HighlightStyle": "https://codemirror.net/docs/ref/#language.HighlightStyle",
 				"Hook": "https://doc.wikimedia.org/mediawiki-core/master/js/Hook.html",
+				"Intl.CollatorOptions": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Collator/Collator#options",
 				"KeyBinding": "https://codemirror.net/docs/ref/#view.KeyBinding",
 				"Language": "https://codemirror.net/docs/ref/#language.Language",
 				"LanguageSupport": "https://codemirror.net/docs/ref/#language.LanguageSupport",
@@ -68,7 +72,9 @@
 				"ve.dm.Transaction": "https://doc.wikimedia.org/visualeditor-standalone/master/ve.dm.Transaction.html",
 				"ve.ui.Action": "https://doc.wikimedia.org/visualeditor-standalone/master/ve.ui.Action.html",
 				"ve.ui.Surface": "https://doc.wikimedia.org/visualeditor-standalone/master/ve.ui.Surface.html",
-				"ve.ui.Tool": "https://doc.wikimedia.org/visualeditor-standalone/master/ve.ui.Tool.html"
+				"ve.dm.SurfaceFragment": "https://doc.wikimedia.org/visualeditor-standalone/master/ve.dm.SurfaceFragment.html",
+				"ve.ui.Tool": "https://doc.wikimedia.org/visualeditor-standalone/master/ve.ui.Tool.html",
+				"ve.ui.WindowTool": "https://doc.wikimedia.org/visualeditor-standalone/master/ve.ui.WindowTool.html"
 			}
 		}
 	}

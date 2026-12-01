@@ -3,8 +3,8 @@
 		"authors": [
 			"Ebrahim",
 			"Ebraminio",
-			"Mjbmr",
 			"Huji",
+			"Mjbmr",
 			"Mohammad ebz"
 		]
 	},
@@ -50,5 +50,6 @@
 	"wminc-infopage-req-meta": "درخواست در فراویکی",
 	"wminc-infopage-req-error": "خطای الزامات:",
 	"wminc-infopage-req-codelookup": "بررسی الزامات بومی‌سازی",
-	"wminc-infopage-req-catanalysis": "بررسی فعالیت ویکی"
+	"wminc-infopage-req-catanalysis": "بررسی فعالیت ویکی",
+	"wminc-infopage-title-n": "ویکی‌خبر $1"
 }

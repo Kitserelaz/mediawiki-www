@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\RequestContext;
@@ -34,7 +35,7 @@ return [
 				$services->getMainConfig()
 			),
 			$globalBlockingServices->getGlobalBlockingConnectionProvider(),
-			$services->getDBLoadBalancerFactory(),
+			$services->getConnectionProvider(),
 			$services->getReadOnlyMode(),
 			$globalBlockingServices->getGlobalBlockLookup()
 		);
@@ -118,7 +119,8 @@ return [
 			$globalBlockingServices->getGlobalBlockLookup(),
 			$globalBlockingServices->getGlobalBlockingBlockPurger(),
 			$globalBlockingServices->getGlobalBlockingConnectionProvider(),
-			$services->getConnectionProvider()
+			$services->getConnectionProvider(),
+			$services->getHookContainer()
 		);
 	},
 	'GlobalBlocking.GlobalBlockLookup' => static function (

@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Repakr",
-			"Movses"
+			"Movses",
+			"Repakr"
 		]
 	},
 	"apihelp-codemirror-validate-summary": "Перевірте помилки валідації у наданому контенті",

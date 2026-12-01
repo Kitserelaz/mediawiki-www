@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Ykhwong",
-			"Tensama0415"
+			"Tensama0415",
+			"Ykhwong"
 		]
 	},
 	"apihelp-query+pageassessments-summary": "주어진 문서와 관련된 프로젝트 및 평가 결과를 반환합니다.",

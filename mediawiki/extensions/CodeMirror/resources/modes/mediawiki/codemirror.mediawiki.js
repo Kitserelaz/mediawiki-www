@@ -16,26 +16,21 @@ const mwModeConfig = require( './codemirror.mediawiki.config.js' );
 const bidiIsolationExtension = require( './codemirror.mediawiki.bidiIsolation.js' );
 const { codeFoldingExtension, foldAllRefs } = require( './codemirror.mediawiki.codeFolding.js' );
 const { autocompleteExtension, completionSource } = require( './codemirror.mediawiki.autocomplete.js' );
-const openLinksExtension = require( './codemirror.mediawiki.openLinks.js' );
+const {
+	openLinksExtension,
+	openLinksSupport
+} = require( './codemirror.mediawiki.openLinks.js' );
 const closeTagsExtension = require( './codemirror.mediawiki.closeTags.js' );
+const { tagMatching, matchTag } = require( './codemirror.mediawiki.matchTag.js' );
 const mwKeymap = require( './codemirror.mediawiki.keymap.js' );
-const { lintSource, lintApi } = require( './codemirror.mediawiki.lint.js' );
+const { lintSource, getLintApi } = require( './codemirror.mediawiki.lint.js' );
 
-const specialParserFunctions = {
-		ifexist: 0,
-		lst: 0,
-		lstx: 0,
-		lsth: 0,
-		filepath: 6,
-		int: 8,
-		invoke: 828
-	},
-	nsIds = mw.config.get( 'wgNamespaceIds' ),
+const nsIds = mw.config.get( 'wgNamespaceIds' ),
 	fileNsRegex = new RegExp( `^(?:${
 		Object.entries( nsIds ).filter( ( [ , id ] ) => id === 6 ).map( ( [ ns ] ) => ns ).join( '|' )
 	})\\s*:`, 'i' );
 
-const startState = ( tokenize ) => ( {
+const startState = ( tokenize, tags ) => ( {
 	tokenize,
 	stack: [],
 	inHtmlTag: [],
@@ -47,10 +42,12 @@ const startState = ( tokenize ) => ( {
 	nExtLink: 0,
 	nExt: 0,
 	nDt: 0,
+	nStrike: 0,
 	bold: false,
 	italic: false,
 	sof: true,
 	data: {
+		tags,
 		firstSingleLetterWord: null,
 		firstMultiLetterWord: null,
 		firstSpace: null,
@@ -102,8 +99,8 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 		this.tokenTable = mwModeConfig.tokenTable;
 		this.registerGroundTokens();
 
-		for ( const k in specialParserFunctions ) {
-			mwModeConfig.addFunction( specialParserFunctions[ k ] );
+		for ( const k in config.parserFunctionNsIds ) {
+			mwModeConfig.addFunction( config.parserFunctionNsIds[ k ] );
 		}
 		// Dynamically register any tags that aren't already in CodeMirrorMediaWikiConfig
 		Object.keys( config.tags ).forEach( ( tag ) => mwModeConfig.addTag( tag ) );
@@ -115,7 +112,7 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 				.map( ( label ) => ( { type: 'constant', label } ) )
 		];
 		this.doubleUnderscore = [
-			...Object.keys( config.doubleUnderscore[ 0 ] ),
+			...Object.keys( config.doubleUnderscore[ 0 ] ).map( ( label ) => label.toUpperCase() ),
 			...Object.keys( config.doubleUnderscore[ 1 ] )
 		].map( ( label ) => ( { type: 'constant', label } ) );
 		const extTags = Object.keys( config.tags );
@@ -144,17 +141,17 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 
 	/** @inheritDoc */
 	get language() {
-		return StreamLanguage.define( this.parser );
+		return StreamLanguage.define( this.getParser() );
 	}
 
 	/** @inheritDoc */
 	get lintSource() {
-		return lintSource;
+		return this.lint === false ? undefined : lintSource;
 	}
 
 	/** @inheritDoc */
 	get lintApi() {
-		return lintApi;
+		return this.lint === false ? undefined : getLintApi();
 	}
 
 	/** @inheritDoc */
@@ -167,13 +164,42 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 	}
 
 	/** @inheritDoc */
+	get bracketMatchingExtension() {
+		return tagMatching;
+	}
+
+	/**
+	 * Link resolution and the platform's modifier, for integrations that receive the mouse
+	 * events themselves instead of leaving them to CodeMirror. A mode that cannot resolve
+	 * links leaves this undefined, and the integration then offers no such feature.
+	 *
+	 * @type {Object}
+	 * @stable to call
+	 */
+	get openLinks() {
+		return openLinksSupport;
+	}
+
+	/**
+	 * The {@link HighlightStyle} mapping the mode's tags to CSS classes, exposed so consumers
+	 * can reuse it with `highlightTree` without instantiating an EditorView.
+	 *
+	 * @type {HighlightStyle}
+	 * @stable to call
+	 */
+	get highlightStyle() {
+		if ( !this.cachedHighlightStyle ) {
+			this.cachedHighlightStyle = HighlightStyle.define(
+				mwModeConfig.getTagStyles( this.getParser() )
+			);
+		}
+		return this.cachedHighlightStyle;
+	}
+
+	/** @inheritDoc */
 	get support() {
 		return [
-			syntaxHighlighting(
-				HighlightStyle.define(
-					mwModeConfig.getTagStyles( this.parser )
-				)
-			),
+			syntaxHighlighting( this.highlightStyle ),
 			// This only makes Wikitext "foldable".
 			// Given no fold service registered, this will actually takes no effect.
 			codeFolding( {
@@ -201,6 +227,11 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 				}
 			} )
 		];
+	}
+
+	/** @inheritdoc */
+	get openLinksExtension() {
+		return this._openLinksExtension; // eslint-disable-line no-underscore-dangle
 	}
 
 	/**
@@ -268,10 +299,15 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 	}
 
 	makeFullStyle( style, state ) {
-		return ( typeof style === 'string' ?
-			style :
-			`${ style[ 0 ] } ${ state.bold || state.nDt > 0 ? mwModeConfig.tags.strong : '' } ${ state.italic ? mwModeConfig.tags.em : '' }`
-		).replace( /\s{2,}/g, ' ' ).trim() || ' ';
+		if ( typeof style === 'string' ) {
+			return style;
+		}
+		const strongStyle = state.bold || state.nDt > 0 ? mwModeConfig.tags.strong : '';
+		const emStyle = state.italic ? mwModeConfig.tags.em : '';
+		const strikeStyle = state.nStrike > 0 ? mwModeConfig.tags.strikethrough : '';
+		return `${ style[ 0 ] } ${ strongStyle } ${ emStyle } ${ strikeStyle }`
+			.replace( /\s{2,}/g, ' ' )
+			.trim() || ' ';
 	}
 
 	makeStyle( style, state, endGround ) {
@@ -419,8 +455,10 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 			const mt = stream.match( /^#?[^:}{~]+/ );
 			if ( mt ) {
 				const name = this.config.functionSynonyms[ 0 ][ mt[ 0 ].trim().toLowerCase() ];
-				if ( name in specialParserFunctions ) {
-					state.tokenize = this.inParserFunctionName( specialParserFunctions[ name ] );
+				if ( name in this.config.parserFunctionNsIds ) {
+					state.tokenize = this.inParserFunctionName(
+						this.config.parserFunctionNsIds[ name ]
+					);
 				}
 				return this.makeLocalStyle( mwModeConfig.tags.parserFunctionName, state );
 			}
@@ -735,6 +773,9 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 			if ( stream.eat( '>' ) ) {
 				if ( !( name in mwModeConfig.implicitlyClosedHtmlTags ) ) {
 					state.inHtmlTag.push( name );
+					if ( name === 's' || name === 'strike' ) {
+						state.nStrike++;
+					}
 				}
 				state.tokenize = state.stack.pop();
 				return this.makeLocalStyle( mwModeConfig.tags.htmlTagBracket, state );
@@ -810,6 +851,7 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 
 			if ( stream.eat( '>' ) ) {
 				state.extName = name;
+				const tags = state.data.tags.filter( ( tag ) => tag !== name );
 
 				// FIXME: remove nowiki and pre from TagModes in extension.json after CM6 upgrade
 				// leverage the tagModes system for <nowiki> and <pre>
@@ -823,11 +865,14 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 					};
 				} else if ( name === 'gallery' ) {
 					state.extMode = {
-						startState: () => startState( this.inGallery.bind( this ) ),
+						startState: () => startState( this.inGallery.bind( this ), tags ),
 						copyState,
 						token: ( stream2, state2 ) => {
 							if ( stream2.sol() ) {
-								Object.assign( state2, startState( this.inGallery.bind( this ) ) );
+								Object.assign(
+									state2,
+									startState( this.inGallery.bind( this ), tags )
+								);
 							}
 							return state2.tokenize( stream2, state2 );
 						}
@@ -836,7 +881,7 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 				} else if ( name in this.config.tagModes ) {
 					const mode = this.config.tagModes[ name ];
 					if ( mode === 'mediawiki' || mode === 'text/mediawiki' ) {
-						state.extMode = this.parser;
+						state.extMode = this.getParser( tags );
 						state.extState = state.extMode.startState();
 					}
 				}
@@ -1350,7 +1395,7 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 					tagname = stream.match( /^[a-z][^>/\s]*/i );
 					if ( tagname ) {
 						tagname = tagname[ 0 ].toLowerCase();
-						if ( tagname in this.config.tags ) {
+						if ( state.data.tags.includes( tagname ) ) {
 							// Parser function
 							if ( isCloseTag === true ) {
 								return mwModeConfig.tags.error;
@@ -1362,10 +1407,19 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 						}
 						if ( tagname in mwModeConfig.permittedHtmlTags ) {
 							// Html tag
-							if ( isCloseTag === true && tagname !== state.inHtmlTag.pop() ) {
-								// Increment position so that the closing '>' gets highlighted red.
-								stream.pos++;
-								return mwModeConfig.tags.error;
+							if ( isCloseTag === true ) {
+								const poppedTag = state.inHtmlTag.pop();
+								if (
+									poppedTag === 's' ||
+									poppedTag === 'strike'
+								) {
+									state.nStrike = Math.max( 0, state.nStrike - 1 );
+								}
+								if ( tagname !== poppedTag ) {
+									// Increment pos so closing '>' gets highlighted red.
+									stream.pos++;
+									return mwModeConfig.tags.error;
+								}
 							}
 							if (
 								isCloseTag === true &&
@@ -1496,10 +1550,12 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 
 	/**
 	 * @see https://codemirror.net/docs/ref/#language.StreamParser
-	 * @type {StreamParser}
+	 *
+	 * @param {Array<string>} [tags] - Extension tags to be highlighted, defaults to all.
+	 * @return {StreamParser}
 	 * @private
 	 */
-	get parser() {
+	getParser( tags = Object.keys( this.config.tags ) ) {
 		return {
 			name: 'mediawiki',
 
@@ -1509,7 +1565,7 @@ class CodeMirrorMediaWiki extends CodeMirrorMode {
 			 * @return {Object}
 			 * @private
 			 */
-			startState: () => startState( this.eatWikiText( '' ) ),
+			startState: () => startState( this.eatWikiText( '' ), tags ),
 
 			/**
 			 * Copies the given state.
@@ -1682,12 +1738,13 @@ let handler;
  * @param {Object} [config] Configuration options for the MediaWiki mode.
  * @param {boolean} [config.bidiIsolation=false] Enable bidi isolation around HTML tags.
  *   This should generally always be enabled on RTL pages, but it comes with a performance cost.
+ * @param {boolean} [config.autocomplete=true] Enable autocompletion.
+ * @param {boolean} [config.closeTags=true] Enable auto-closing of HTML tags.
  * @param {boolean} [config.codeFolding=true] Enable code folding.
  * @param {boolean} [config.foldAllRefs=false] Fold all references on initial load.
- * @param {boolean} [config.autocomplete=true] Enable autocompletion.
- * @param {boolean} [config.openLinks=true] Enable opening of links.
  * @param {boolean} [config.highlightRefs=true] Highlight references.
- * @param {boolean} [config.closeTags=true] Enable auto-closing of HTML tags.
+ * @param {boolean} [config.lint=true] Enable linting.
+ * @param {boolean} [config.openLinks=true] Enable opening of links.
  * @param {string[]} [config.languageVariants] Language variants that should be supported.
  * @return {CodeMirrorMediaWiki|LanguageSupport}
  * @stable to call
@@ -1753,9 +1810,6 @@ const mediawiki = ( config = { bidiIsolation: false } ) => {
 		if ( config.autocomplete !== false ) {
 			cm.preferences.registerExtension( 'autocomplete', autocompleteExtension, cm.view );
 		}
-		if ( config.openLinks !== false ) {
-			cm.preferences.registerExtension( 'openLinks', openLinksExtension, cm.view );
-		}
 		if ( config.closeTags !== false ) {
 			cm.preferences.registerExtension( 'closeTags', closeTagsExtension, cm.view );
 		}
@@ -1765,9 +1819,17 @@ const mediawiki = ( config = { bidiIsolation: false } ) => {
 	};
 	mw.hook( 'ext.CodeMirror.ready' ).add( handler );
 
-	return new CodeMirrorMediaWiki( mwConfig );
+	const langSupport = new CodeMirrorMediaWiki( mwConfig );
+	langSupport.lint = config.lint !== false;
+	if ( config.openLinks !== false ) {
+		// eslint-disable-next-line no-underscore-dangle
+		langSupport._openLinksExtension = openLinksExtension;
+	}
+	return langSupport;
 };
 
 module.exports = mediawiki;
 module.exports.mediawiki = mediawiki;
 module.exports.CodeMirrorMediaWiki = CodeMirrorMediaWiki;
+// Headless tag matcher, for integrations without an EditorView (e.g. the VE custom highlighter).
+module.exports.matchTag = matchTag;

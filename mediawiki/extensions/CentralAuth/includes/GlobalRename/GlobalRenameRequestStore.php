@@ -7,7 +7,8 @@
 
 namespace MediaWiki\Extension\CentralAuth\GlobalRename;
 
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
+use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\User\UserNameUtils;
 use stdClass;
 use Wikimedia\Rdbms\IDBAccessObject;
@@ -19,14 +20,14 @@ use Wikimedia\Rdbms\IDBAccessObject;
  */
 class GlobalRenameRequestStore {
 
-	private CentralAuthDatabaseManager $dbManager;
+	private CentralAuthConnectionProvider $caConnectionProvider;
 	private UserNameUtils $userNameUtils;
 
 	public function __construct(
-		CentralAuthDatabaseManager $dbManager,
+		CentralAuthConnectionProvider $caConnectionProvider,
 		UserNameUtils $userNameUtils
 	) {
-		$this->dbManager = $dbManager;
+		$this->caConnectionProvider = $caConnectionProvider;
 		$this->userNameUtils = $userNameUtils;
 	}
 
@@ -34,7 +35,7 @@ class GlobalRenameRequestStore {
 	 * Persists the given global rename request to the central database.
 	 */
 	public function save( GlobalRenameRequest $request ): bool {
-		$dbw = $this->dbManager->getCentralPrimaryDB();
+		$dbw = $this->caConnectionProvider->getPrimaryDatabase();
 		if ( $request->getId() === null ) {
 			$request->setRequested( wfTimestampNow() );
 
@@ -54,7 +55,7 @@ class GlobalRenameRequestStore {
 				'rq_status'       => $request->getStatus(),
 				'rq_performer'    => $request->getPerformer(),
 				'rq_comments'     => $request->getComments(),
-				'rq_type'         => $request->getType() || GlobalRenameRequest::RENAME,
+				'rq_type'         => $request->getType() ?? GlobalRenameRequest::RENAME,
 			];
 
 			// Ensure there's a completed timestamp if a pre-approved request
@@ -87,7 +88,7 @@ class GlobalRenameRequestStore {
 					'rq_deleted'      => $request->getDeleted(),
 					'rq_performer'    => $request->getPerformer(),
 					'rq_comments'     => $request->getComments(),
-					'rq_type'         => $request->getType() || GlobalRenameRequest::RENAME,
+					'rq_type'         => $request->getType() ?? GlobalRenameRequest::RENAME,
 				] )
 				->where( [
 					'rq_id' => $request->getId()
@@ -110,15 +111,13 @@ class GlobalRenameRequestStore {
 	 * Get the pending rename request for the given user and wiki.
 	 *
 	 * @param string $username
-	 * @param string|null $wiki
 	 * @param int $flags One of the IDBAccessObject::READ_* constants
 	 * @return GlobalRenameRequest
 	 */
-	public function newForUser( string $username, $wiki, int $flags = IDBAccessObject::READ_NORMAL ) {
+	public function newForUser( string $username, int $flags = IDBAccessObject::READ_NORMAL ) {
 		return $this->newFromRow(
 			$this->fetchRowFromDB( [
 				'rq_name'   => $username,
-				'rq_wiki'   => $wiki,
 				'rq_status' => GlobalRenameRequest::PENDING,
 			], $flags )
 		);
@@ -147,7 +146,7 @@ class GlobalRenameRequestStore {
 	 * @return bool
 	 */
 	public function nameHasPendingRequest( string $newname, int $flags = IDBAccessObject::READ_NORMAL ) {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 
 		$res = $dbr->newSelectQueryBuilder()
 			->select( 'rq_id' )
@@ -171,7 +170,7 @@ class GlobalRenameRequestStore {
 	 * @return bool
 	 */
 	public function currentNameHasPendingRequest( string $name, int $flags = IDBAccessObject::READ_NORMAL ) {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 
 		$res = $dbr->newSelectQueryBuilder()
 			->select( 'rq_id' )
@@ -195,7 +194,7 @@ class GlobalRenameRequestStore {
 	 * @return bool
 	 */
 	public function currentNameHasApprovedVanish( string $name, int $flags = IDBAccessObject::READ_NORMAL ) {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 
 		$res = $dbr->newSelectQueryBuilder()
 			->select( 'rq_id' )
@@ -213,6 +212,87 @@ class GlobalRenameRequestStore {
 	}
 
 	/**
+	 * Query the rename request queue. Used by the globalrenamequeue API list module.
+	 *
+	 * @param string|null $name Filter by requesting user's name (rq_name).
+	 * @param string|null $newname Filter by requested new username (rq_newname).
+	 * @param string|null $performer Filter by the name of who processed the request
+	 * @param string|string[]|null $status
+	 * @param int|null $type GlobalRenameRequest::RENAME or VANISH, or null for both
+	 * @param int $limit
+	 * @param int|null $continueId
+	 * @return GlobalRenameRequest[]
+	 */
+	public function queryRequestQueue(
+		?string $name,
+		?string $newname,
+		?string $performer,
+		$status,
+		?int $type,
+		int $limit,
+		?int $continueId
+	): array {
+		$dbr = $this->caConnectionProvider->getReplicaDatabase();
+
+		$qb = $dbr->newSelectQueryBuilder()
+			->select( [
+				'id'        => 'rq_id',
+				'name'      => 'rq_name',
+				'wiki'      => 'rq_wiki',
+				'newname'   => 'rq_newname',
+				'reason'    => 'rq_reason',
+				'requested' => 'rq_requested_ts',
+				'status'    => 'rq_status',
+				'completed' => 'rq_completed_ts',
+				'deleted'   => 'rq_deleted',
+				'performer' => 'rq_performer',
+				'comments'  => 'rq_comments',
+				'type'      => 'rq_type',
+			] )
+			->from( 'renameuser_queue' )
+			->orderBy( 'rq_id', 'ASC' )
+			->limit( $limit )
+			->caller( __METHOD__ );
+
+		if ( $name !== null ) {
+			$qb->where( [ 'rq_name' => $name ] );
+		}
+
+		if ( $newname !== null ) {
+			$qb->where( [ 'rq_newname' => $newname ] );
+		}
+
+		if ( $status !== null ) {
+			$qb->where( [ 'rq_status' => $status ] );
+		}
+
+		if ( $type !== null ) {
+			$qb->where( [ 'rq_type' => $type ] );
+		}
+
+		if ( $performer !== null ) {
+			$caPerformer = CentralAuthUser::getInstanceByName( $performer );
+			if ( $caPerformer->exists() ) {
+				$qb->where( [ 'rq_performer' => $caPerformer->getId() ] );
+			} else {
+				return [];
+			}
+		}
+
+		if ( $continueId !== null ) {
+			$qb->where( $dbr->expr( 'rq_id', '>=', $continueId ) );
+		}
+
+		$rows = $qb->fetchResultSet();
+
+		$requests = [];
+		foreach ( $rows as $row ) {
+			$requests[] = $this->newFromRow( $row );
+		}
+		return $requests;
+	}
+
+	/**
 	 * Fetch a single request from the database.
 	 *
 	 * @param array $where Where clause criteria
@@ -220,7 +300,7 @@ class GlobalRenameRequestStore {
 	 * @return stdClass|false Row as object or false if not found
 	 */
 	protected function fetchRowFromDB( array $where, int $flags = IDBAccessObject::READ_NORMAL ) {
-		$dbr = $this->dbManager->getCentralDBFromRecency( $flags );
+		$dbr = $this->caConnectionProvider->getDBFromRecency( $flags );
 
 		return $dbr->newSelectQueryBuilder()
 			->select( [

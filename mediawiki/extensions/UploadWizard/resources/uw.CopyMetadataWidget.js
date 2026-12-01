@@ -110,7 +110,7 @@
 	 *
 	 * Object with key: metadata name and value: boolean value indicating default checked status
 	 *
-	 * @property {Object}
+	 * @type {Object}
 	 * @static
 	 */
 	uw.CopyMetadataWidget.static.copyMetadataTypes = {
@@ -213,6 +213,10 @@
 				}
 			} else {
 				sourceValue[ type ] = serialized[ type ];
+			}
+			if ( type === 'description' ) {
+				// The description may be left out in favor of the captions
+				sourceValue.descriptionSameAsCaption = serialized.descriptionSameAsCaption;
 			}
 			copyingTitle = copyingTitle || type === 'title';
 			copyingOther = copyingOther || type === 'other';

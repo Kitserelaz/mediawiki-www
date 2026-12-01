@@ -8,8 +8,10 @@ use MediaWiki\Exception\MWExceptionHandler;
 use MediaWiki\Extension\OAuth\AuthorizationProvider\Grant\AuthorizationCodeAccessTokenProvider;
 use MediaWiki\Extension\OAuth\AuthorizationProvider\Grant\ClientCredentialsAccessTokenProvider;
 use MediaWiki\Extension\OAuth\AuthorizationProvider\Grant\RefreshTokenAccessTokenProvider;
+use MediaWiki\Extension\OAuth\Entity\ClientEntity;
 use MediaWiki\Extension\OAuth\Response;
 use Throwable;
+use Wikimedia\Message\MessageValue;
 use Wikimedia\ParamValidator\ParamValidator;
 
 /**
@@ -17,10 +19,6 @@ use Wikimedia\ParamValidator\ParamValidator;
  * the authorization dialog to trade the off the received authorization code for an access token.
  */
 class AccessToken extends AuthenticationHandler {
-
-	private const GRANT_TYPE_CLIENT_CREDENTIALS = 'client_credentials';
-	private const GRANT_TYPE_AUTHORIZATION_CODE = 'authorization_code';
-	private const GRANT_TYPE_REFRESH_TOKEN = 'refresh_token';
 
 	/**
 	 * Support x-www-form-urlencoded (and nothing else), as required by RFC 6749.
@@ -67,46 +65,54 @@ class AccessToken extends AuthenticationHandler {
 			'grant_type' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => [
-					self::GRANT_TYPE_CLIENT_CREDENTIALS,
-					self::GRANT_TYPE_AUTHORIZATION_CODE,
-					self::GRANT_TYPE_REFRESH_TOKEN,
+					ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS,
+					ClientEntity::GRANT_TYPE_AUTHORIZATION_CODE,
+					ClientEntity::GRANT_TYPE_REFRESH_TOKEN,
 				],
 				ParamValidator::PARAM_REQUIRED => true,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-grant_type' ),
 			],
 			'client_id' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-client_id' ),
 			],
 			'client_secret' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-client_secret' ),
 			],
 			'redirect_uri' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-redirect_uri' ),
 			],
 			'scope' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-scope' ),
 			],
 			'code' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-code' ),
 			],
 			'refresh_token' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-refresh_token' ),
 			],
 			'code_verifier' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-code_verifier' ),
 			]
 		];
 	}
@@ -126,9 +132,9 @@ class AccessToken extends AuthenticationHandler {
 	 */
 	protected function getGrantClass( $grantType ) {
 		return match ( $grantType ) {
-			static::GRANT_TYPE_AUTHORIZATION_CODE => AuthorizationCodeAccessTokenProvider::class,
-			static::GRANT_TYPE_CLIENT_CREDENTIALS => ClientCredentialsAccessTokenProvider::class,
-			static::GRANT_TYPE_REFRESH_TOKEN => RefreshTokenAccessTokenProvider::class,
+			ClientEntity::GRANT_TYPE_AUTHORIZATION_CODE => AuthorizationCodeAccessTokenProvider::class,
+			ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS => ClientCredentialsAccessTokenProvider::class,
+			ClientEntity::GRANT_TYPE_REFRESH_TOKEN => RefreshTokenAccessTokenProvider::class,
 			default => false,
 		};
 	}

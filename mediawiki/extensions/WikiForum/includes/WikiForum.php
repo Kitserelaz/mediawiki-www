@@ -6,9 +6,18 @@
  * @ingroup Extensions
  */
 
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Extension\AbuseFilter\AbuseFilterServices;
+use MediaWiki\Extension\ConfirmEdit\Hooks as ConfirmEditHooks;
+use MediaWiki\Extension\SpamBlacklist\BaseBlacklist;
 use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Parser\ParserOptions;
+use MediaWiki\Registration\ExtensionRegistry;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
+use MediaWiki\User\User;
+use MediaWiki\User\UserGroupMembership;
 
 class WikiForum {
 
@@ -24,6 +33,7 @@ class WikiForum {
 		$errorTitle = wfMessage( $errorTitleMsg );
 		$errorMessage = wfMessage( $errorMessageMsg )->parse();
 
+		// For grep: wikiforum-error
 		$icon = self::getIconHTML( 'wikiforum-' . $errorIcon, $errorTitle );
 		$output	= '<br /><div class="mw-wikiforum-frame mw-wikiforum-error-msg">' . $icon . ' ' . $errorTitle->parse() . '<p class="mw-wikiforum-descr">' . $errorMessage . '</p></div>';
 
@@ -94,7 +104,7 @@ class WikiForum {
 		// buildLike() will escape the query properly, add the word LIKE and the "double quotes"
 		$likeString = $dbr->buildLike( $dbr->anyString(), $what, $dbr->anyString() );
 
-		$limit = intval( wfMessage( 'wikiforum-max-threads-per-page' )->inContentLanguage()->plain() );
+		$limit = max( 1, intval( wfMessage( 'wikiforum-max-threads-per-page' )->inContentLanguage()->plain() ) );
 
 		$threadData = $dbr->newSelectQueryBuilder()
 			->select( '*' )
@@ -113,6 +123,7 @@ class WikiForum {
 			->caller( __METHOD__ )->fetchResultSet();
 
 		$i = 0;
+		$outputRows = '';
 
 		foreach ( $threadData as $sql ) {
 			$thread = WFThread::newFromSQL( $sql );
@@ -164,7 +175,8 @@ class WikiForum {
 	 */
 	public static function showUserLink( User $user ) {
 		$username = $user->getName();
-		$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
+		$services = MediaWikiServices::getInstance();
+		$linkRenderer = $services->getLinkRenderer();
 
 		if ( $user->isAnon() ) { // Do no further processing for anons, since anons cannot have groups.
 			return $linkRenderer->makeLink(
@@ -178,27 +190,24 @@ class WikiForum {
 			$username
 		);
 
-		$groups = MediaWikiServices::getInstance()
-			->getUserGroupManager()
-			->getUserEffectiveGroups( $user );
+		$groups = $services->getUserGroupManager()->getUserEffectiveGroups( $user );
 		$groupText = '';
 
 		if ( in_array( 'sysop', $groups ) ) {
-			$groupText .= wfMessage( 'word-separator' )->plain() .
-				wfMessage(
-					'parentheses',
-					UserGroupMembership::getLink( 'sysop', RequestContext::getMain(), 'html', $username )
-				)->text();
-
+			// UserGroupMembership::getLink() returns safe HTML from LinkRenderer (escaped)
+			$sysopLink = UserGroupMembership::getLink( 'sysop', RequestContext::getMain(), 'html', $username );
+			$groupText .= wfMessage( 'word-separator' )->escaped() .
+				// @phan-suppress-next-line SecurityCheck-XSS UserGroupMembership::getLink returns safe HTML
+				wfMessage( 'parentheses' )->rawParams( $sysopLink )->parse();
 		} elseif ( in_array( 'forumadmin', $groups ) ) {
-			$groupText .= wfMessage( 'word-separator' )->plain() .
-				wfMessage(
-					'parentheses',
-					UserGroupMembership::getLink( 'forumadmin', RequestContext::getMain(), 'html', $username )
-				)->text();
+			// UserGroupMembership::getLink() returns safe HTML from LinkRenderer (escaped)
+			$forumAdminLink = UserGroupMembership::getLink( 'forumadmin', RequestContext::getMain(), 'html', $username );
+			$groupText .= wfMessage( 'word-separator' )->escaped() .
+				// @phan-suppress-next-line SecurityCheck-XSS UserGroupMembership::getLink returns safe HTML
+				wfMessage( 'parentheses' )->rawParams( $forumAdminLink )->parse();
 		}
 
-		MediaWikiServices::getInstance()->getHookContainer()->run( 'WikiForumSig', [ &$groupText, $user ] );
+		$services->getHookContainer()->run( 'WikiForumSig', [ &$groupText, $user, $groups ] );
 
 		$retVal .= $groupText;
 
@@ -208,11 +217,17 @@ class WikiForum {
 	/**
 	 * Show the HTML for the avatar for the given user
 	 *
+	 * OPTIONAL DEPENDENCY: This method optionally uses SocialProfile extension
+	 * for avatar display. If SocialProfile is not installed, no avatar is shown.
+	 * This is an optional feature - WikiForum works fine without SocialProfile.
+	 *
 	 * @param User $user
-	 * @return string HTML, the avatar
+	 * @return string HTML, the avatar (empty string if SocialProfile not available)
+	 * @return-taint escaped
 	 */
 	static function showAvatar( User $user ) {
 		$avatar = '';
+		// Optional integration with SocialProfile extension
 		if ( class_exists( 'wAvatar' ) ) {
 			$avatarObj = new wAvatar( $user->getId(), 'l' );
 			$avatar = '<div class="wikiforum-avatar-image">';
@@ -319,6 +334,120 @@ class WikiForum {
 		$output .= $formInformation['html'];
 
 		return $output;
+	}
+
+	/**
+	 * Run comment through SpamRegex, both the $wg* global configuration variable
+	 * and if installed, the anti-spam extension of the same name as well
+	 *
+	 * @param string $value
+	 * @return bool Will return boolean false if valid or true if flagged
+	 */
+	public static function validateSpamRegex( $value ) {
+		// Respect $wgSpamRegex
+		global $wgSpamRegex;
+
+		// Apparently this has to use the name SpamRegex specifies in its extension.json
+		// rather than the shorter directory name...
+		$spamRegexExtIsInstalled = ExtensionRegistry::getInstance()->isLoaded( 'Regular Expression Spam Block' );
+
+		// If and only if the config var is neither an array nor a string nor
+		// do we have the extension installed, bail out then and *only* then.
+		// It's entirely possible to have the extension installed without
+		// the config var being explicitly changed from the default value.
+		if (
+			!(
+				( is_array( $wgSpamRegex ) && count( $wgSpamRegex ) > 0 ) ||
+				( is_string( $wgSpamRegex ) && strlen( $wgSpamRegex ) > 0 )
+			) &&
+			!$spamRegexExtIsInstalled
+		) {
+			return false;
+		}
+
+		// In older versions, $wgSpamRegex may be a single string rather than
+		// an array of regexes, so make it compatible.
+		$regexes = (array)$wgSpamRegex;
+
+		// Support [[mw:Extension:SpamRegex]] if it's installed
+		if ( $spamRegexExtIsInstalled ) {
+			$phrases = SpamRegex::fetchRegexData( SpamRegex::TYPE_TEXTBOX );
+			if ( $phrases && is_array( $phrases ) ) {
+				$regexes = array_merge( $regexes, $phrases );
+			}
+		}
+
+		foreach ( $regexes as $regex ) {
+			if ( preg_match( $regex, $value ) ) {
+				// $value contains spam
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Run comment through SpamBlacklist
+	 *
+	 * @param string $value
+	 * @param User $user
+	 * @return bool Will return boolean false if valid or true if flagged
+	 */
+	public static function validateSpamBlacklist( $value, User $user ) {
+		// Check SpamBlacklist, if installed
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'SpamBlacklist' ) ) {
+			$spam = BaseBlacklist::getSpamBlacklist();
+			$title = Title::newFromText( 'WikiForum_' . rand() . '_' . rand() );
+
+			$options = new ParserOptions( $user );
+			$output = MediaWikiServices::getInstance()->getParser()->parse( $value, $title, $options );
+			$links = array_keys( $output->getExternalLinks() );
+
+			$ret = $spam->filter( $links, $title, $user );
+			if ( $ret !== false ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Run comment through AbuseFilter extension
+	 *
+	 * @param string $value Text to validate
+	 * @param MediaWiki\User\User $user
+	 * @param string $action Action string for the AF 'action' variable, e.g. 'wikiforum-thread-add', 'wikiforum-reply-edit'
+	 * @return array[]|false Will return boolean false if valid or error message array if flagged
+	 */
+	public static function validateAbuseFilter( $value, $user, $action ) {
+		// Check AbuseFilter, if installed
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' ) ) {
+			global $wgWikiForumAbuseFilterGroup;
+
+			// Set up variables
+			$title = SpecialPage::getTitleFor( 'WikiForum' );
+
+			$vars = AbuseFilterServices::getVariableGeneratorFactory()
+				->newGenerator()
+				->addUserVars( $user )
+				->addTitleVars( $title, 'page' )
+				->addGenericVars()
+				->getVariableHolder();
+			$vars->setVar( 'summary', 'WikiForum' );
+			$vars->setVar( 'action', $action );
+			$vars->setVar( 'new_wikitext', $value );
+			$vars->setLazyLoadVar( 'new_size', 'length', [ 'length-var' => 'new_wikitext' ] );
+
+			$runnerFactory = AbuseFilterServices::getFilterRunnerFactory();
+			$runner = $runnerFactory->newRunner( $user, $title, $vars, $wgWikiForumAbuseFilterGroup );
+			$status = $runner->run();
+
+			return $status->isOK() ? false : $status->getErrorsArray();
+		}
+
+		return false;
 	}
 
 	/**

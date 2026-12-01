@@ -12,7 +12,12 @@ class TileTranslator extends SpecialPage {
      * Calls parent constructor and sets special page title
      */
     public function __construct(private ILoadBalancer $dbLoadBalancer) {
-        parent::__construct('TileTranslator', 'translatetiles');
+        parent::__construct('TileTranslator');
+    }
+
+    /** @inheritDoc */
+    public function getRestriction(): string {
+        return 'translatetiles';
     }
 
     /**

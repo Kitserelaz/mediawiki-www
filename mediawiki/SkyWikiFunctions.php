@@ -75,8 +75,8 @@ class MirahezeFunctions {
 
 	public const MEDIAWIKI_VERSIONS = [
 		'alpha' => '1.46',
-		'beta' => '1.46',
-		'stable' => '1.46',
+		'beta' => '1.47',
+		'stable' => '1.47',
 	];
 
 	public const SUFFIXES = [
@@ -361,6 +361,15 @@ class MirahezeFunctions {
 
 		if ( $database ) {
 			return $database;
+		}
+
+		if ( getenv( 'MW_WIKI_HOST_SUFFIX' ) && function_exists( 'farmWikiHostSuffix' ) ) {
+			$hostSuffix = farmWikiHostSuffix();
+			if ( !str_ends_with( $hostname, $hostSuffix ) ) {
+				return '';
+			}
+			$label = substr( $hostname, 0, -strlen( $hostSuffix ) );
+			return preg_match( '/^[a-z0-9][a-z0-9-]*$/D', $label ) ? $label . 'wiki' : '';
 		}
 
 		$explode = explode( '.', $hostname, 2 );

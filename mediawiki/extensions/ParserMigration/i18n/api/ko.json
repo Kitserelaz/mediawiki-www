@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Ykhwong",
-			"Tensama0415"
+			"Tensama0415",
+			"Ykhwong"
 		]
 	},
 	"apihelp-parser-migration-summary": "서로 다른 2개의 파서 구성을 사용하여 문서의 구문을 분석합니다.",

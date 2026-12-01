@@ -7,7 +7,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "De Benotzer huet kee Mentor",
-	"growthexperiments-exception-no-mentored-text": "De Benotzer huet kee Mentor, wat heescht, datt e sengem Mentor keng Fro stelle kann",
+	"growthexperiments-exception-no-mentored-text": "{{GENDER:$1|De Benotzer|D'Benotzerin}} huet kee Mentor, wat heescht, datt {{GENDER:$1|hie|si|e}} {{GENDER:$1|sengem|hirem}} Mentor keng Fro stelle kann",
 	"growthexperiments-mentor-dashboard-title": "Mentoren-Dashboard",
 	"growthexperiments-mentor-dashboard-pt-link": "Mentoren-Dashboard",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Fir de Mentoren-Dashboard z'aktivéiere muss Dir Iech fir d'éischt [[$1|als Mentor aschreiwen]].",
@@ -174,11 +174,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Späicheren",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Ofbriechen",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Är Astellunge vum personaliséierte Luef goufe gespäichert.",
-	"growthexperiments-mentor-list-missing-key": "De Schlëssel <code>$1</code> feelt",
-	"growthexperiments-mentor-list-datatype-mismatch": "Fir <code>$1</code> gouf <code>$2</code> erwaart, et ass awer <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "Fir <code>$1</code> gouf e gültege konvertéierbaren Zäitstempel erwaart, Benotzer-ID: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "An der Mentorendefinitioun kënnt en onerwaarte Schlëssel vir: <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "Fir <code>$1</code> gouf ee vun de Wäerter <code>$2</code> erwaart, et ass awer <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "De Mentor $1 gouf schonn op d'Lëscht vun de Mentore gesat",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "De Mentor $1 ass net an der Lëscht vun de Mentoren",
 	"growthexperiments-mentor-writer-error-anonymous-user": "De Mentor $1 ass kee registréierte Benotzer",
@@ -244,5 +240,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Nëmme Benotzer, déi mindestens $1 {{PLURAL:$1|Ännerung|Ännerunge}} a(n) $2 {{PLURAL:$2|Dag|Deeg}} Presenz hunn, kënne sech als Mentor aschreiwen.",
 	"tag-mentor_list_change": "Ännerung vun der Lëscht vun de Mentoren",
 	"tag-mentor_list_change-description": "Markéierung fir Ännerungen, déi iwwer GrowthExperiments un der strukturéierter Lëscht vun de Mentore gemaach goufen",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "De Mentoreprogramm ass aktuell desaktivéiert. Administrateure kënnen en iwwer [[$1]] aktivéieren."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "De Mentoreprogramm ass aktuell desaktivéiert. Administrateure kënnen en iwwer [[$1]] aktivéieren.",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Mentor $1 als net do markéiert, inaktiv zanter $2 Deeg",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Mentor $1 entfernt, inaktiv zanter $2 Deeg"
 }

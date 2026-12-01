@@ -3,7 +3,7 @@
 namespace MediaWiki\Extension\Phonos;
 
 use JobQueueGroup;
-use Liuggio\StatsdClient\Factory\StatsdDataFactoryInterface;
+use Wikimedia\Stats\StatsFactory;
 use MediaWiki\Extension\Phonos\Engine\EngineInterface;
 use MediaWiki\Extension\Phonos\Engine\LarynxEngine;
 use MediaWiki\Extension\Phonos\Wikibase\WikibaseEntityAndLexemeFetcher;
@@ -65,8 +65,8 @@ class PhonosTest extends MediaWikiIntegrationTestCase {
 		return $this->createMock( WikibaseEntityAndLexemeFetcher::class );
 	}
 
-	protected function getStatsdDataFactoryInterfaceMock(): StatsdDataFactoryInterface {
-		return $this->createMock( StatsdDataFactoryInterface::class );
+	protected function getStatsFactoryMock(): StatsFactory {
+		return $this->createMock( StatsFactory::class );
 	}
 
 	public function testCreateJob(): void {
@@ -84,7 +84,7 @@ class PhonosTest extends MediaWikiIntegrationTestCase {
 			$services->getRepoGroup(),
 			$engineMock,
 			$this->getWBELFMock(),
-			$this->getStatsdDataFactoryInterfaceMock(),
+			$this->getStatsFactoryMock(),
 			$jobQueueGroupMock,
 			$services->getLinkRenderer(),
 			$services->getMainConfig()
@@ -100,7 +100,7 @@ class PhonosTest extends MediaWikiIntegrationTestCase {
 			$services->getRepoGroup(),
 			$this->getEngineMock(),
 			$this->getWBELFMock(),
-			$this->getStatsdDataFactoryInterfaceMock(),
+			$this->getStatsFactoryMock(),
 			$this->getJobQueueGroupMock(),
 			$services->getLinkRenderer(),
 			$services->getMainConfig()

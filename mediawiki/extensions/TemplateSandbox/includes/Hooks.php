@@ -8,7 +8,6 @@ use MediaWiki\Api\ApiParse;
 use MediaWiki\Api\Hook\APIGetAllowedParamsHook;
 use MediaWiki\Api\Hook\ApiMakeParserOptionsHook;
 use MediaWiki\Config\Config;
-use MediaWiki\Content\Content;
 use MediaWiki\Content\ContentSerializationException;
 use MediaWiki\Content\IContentHandlerFactory;
 use MediaWiki\Content\Renderer\ContentRenderer;
@@ -23,6 +22,7 @@ use MediaWiki\HookContainer\HookContainer;
 use MediaWiki\Html\Html;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Output\OutputPage;
+use MediaWiki\Page\Article;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
@@ -82,7 +82,6 @@ class Hooks implements
 				$editpage->templatesandbox_preview = true;
 				$editpage->preview = true;
 				$editpage->save = false;
-				$editpage->live = false;
 			}
 		}
 	}
@@ -109,15 +108,11 @@ class Hooks implements
 	 * Hook for AlternateEditPreview to output an entirely different preview
 	 * when our button was clicked.
 	 *
-	 * @param EditPage $editpage
-	 * @param Content &$content
-	 * @param string &$out
-	 * @param ParserOutput &$parserOutput
-	 * @return bool
+	 * @inheritDoc
 	 */
 	public function onAlternateEditPreview( $editpage, &$content, &$out,
 		&$parserOutput
-	) {
+	): bool {
 		if ( !isset( $editpage->templatesandbox_preview ) ) {
 			return true;
 		}
@@ -217,8 +212,9 @@ class Hooks implements
 					$continueEditingHtml
 			);
 
-			$page = $this->wikiPageFactory->newFromTitle( $title );
-			$popts = $page->makeParserOptions( $context );
+			$article = Article::newFromTitle( $title, $context );
+			$popts = $article->getParserOptions();
+			$popts->setRenderReason( 'page-preview' );
 			$popts->setIsPreview( true );
 			$popts->setIsSectionPreview( false );
 			$logic = new Logic( [], $templatetitle, $content );
@@ -244,7 +240,7 @@ class Hooks implements
 			}
 
 			$dtitle = $parserOutput->getDisplayTitle();
-			$parserOutput->setTitleText( '' );
+			$parserOutput->setDisplayTitleParts( '', '', '' );
 			$skinOptions = $output->getSkin()->getOptions();
 			$out = $parserOutput->runOutputPipeline( $popts, [
 				'injectTOC' => $skinOptions['toc'],

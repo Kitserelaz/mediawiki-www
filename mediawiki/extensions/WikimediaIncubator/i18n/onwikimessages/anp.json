@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Angpradesh",
-			"Proabscorp!",
-			"IND-ANP"
+			"IND-ANP",
+			"Proabscorp!"
 		]
 	},
 	"wminc-code-macrolanguage": "[[wikipedia:$2 language|\"$3\" भाषा]] एगऽ [[wikipedia:ISO 639 macrolanguage|वृहत्भाषा]] छेकै, जे निम्नलिखित भाषा सभ सं॑ युक्त छै:",
@@ -23,5 +23,6 @@
 	"wminc-gadget-iw-dialog-qid-placeholder": "उदहारण $1",
 	"wminc-gadget-iw-dialog-editpage": " ई पन्ना के सम्पादन करौ",
 	"wminc-gadget-iw-dialog-wikidata-search": "विकिपीडिया मँ खोजौ",
-	"wminc-gadget-twpref-setwiki": "$1 क अपनौ परीक्षण प्रोजेक्ट केरौ रूप मँ सेट करौ"
+	"wminc-gadget-twpref-setwiki": "$1 क अपनौ परीक्षण प्रोजेक्ट केरौ रूप मँ सेट करौ",
+	"wminc-infopage-title-n": "$1 विकिन्यूज"
 }

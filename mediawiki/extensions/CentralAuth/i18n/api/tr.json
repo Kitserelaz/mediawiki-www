@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"BaRaN6161 TURK",
+			"HakanIST",
 			"Hedda",
 			"Incelemeelemani",
 			"Joseph",
@@ -9,8 +10,7 @@
 			"SaldırganSincap",
 			"Sezgin İbiş",
 			"TmY e12",
-			"ToprakM",
-			"HakanIST"
+			"ToprakM"
 		]
 	},
 	"apierror-centralauth-badsession": "CentralAuth oturumları kullanılırken yalnızca bir centralauthtoken alınabilir.",
@@ -67,6 +67,20 @@
 	"apihelp-query+globalrenamestatus-example-1": "Mevcut küresel kullanıcı hakkında bilgi alın",
 	"apihelp-query+globalrenamestatus-param-user": "Yeniden adlandırılan kullanıcı. Eski adı veya yeni adı olabilir.",
 	"apihelp-query+globalrenamestatus-summary": "Devam eden global yeniden adlandırmalar hakkında bilgi gösterin.",
+	"apihelp-query+globalusers-example-1": "Döndür bilgi için kullanıcı <kbd>Example</kbd>.",
+	"apihelp-query+globalusers-example-2": "Döndür bilgi için kullanıcı ile central ID <kbd>1</kbd>.",
+	"apihelp-query+globalusers-param-prop": "Dahil edilecek bilgi parçaları:",
+	"apihelp-query+globalusers-paramvalue-prop-locked": "Kullanıcının küresel olarak kilitli olup olmadığına dair bilgi ekler.",
+	"apihelp-query+globalusers-paramvalue-prop-editcount": "Kullanıcının küresel düzenleme sayısını ekler.",
+	"apihelp-query+globalusers-paramvalue-prop-registration": "Kullanıcının küresel hesap kayıt zaman damgasını ekler.",
+	"apihelp-query+globalusers-paramvalue-prop-localinfo": "Kullanıcının yerel hesap bilgilerini ekler.",
+	"apihelp-query+globalusers-paramvalue-prop-groups": "Her kullanıcının ait olduğu tüm küresel grupları listeler.",
+	"apihelp-query+globalusers-paramvalue-prop-groupmemberships": "Her kullanıcının açıkça atandığı küresel grupları, her grup üyeliğinin bitiş tarihi dahil olmak üzere listeler.",
+	"apihelp-query+globalusers-paramvalue-prop-rights": "Her kullanıcının sahip olduğu tüm küresel hakları listeler.",
+	"apihelp-query+globalusers-param-users": "Bilgi alınacak küresel kullanıcıların listesi. <var>$1centralids</var> ile birlikte kullanılamaz.",
+	"apihelp-query+globalusers-param-centralids": "Bilgi alınacak merkezi kullanıcı kimliklerinin listesi. <var>$1users</var> ile birlikte kullanılamaz.",
+	"apihelp-query+globalusers-param-localgroups": "Grupları veya hakları listelerken yalnızca geçerli vikiye uygulananlara dahil et.",
+	"apihelp-query+globalusers-summary": "Küresel kullanıcıların listesi hakkında bilgi al.",
 	"apihelp-query+globaluserinfo-example-1": "Mevcut küresel kullanıcı hakkında bilgi alın",
 	"apihelp-query+globaluserinfo-example-2": "Küresel kullanıcı [[User:Example]] hakkında bilgi alın",
 	"apihelp-query+globaluserinfo-param-id": "Hakkında bilgi almak için küresel kullanıcı kimliği. <var>$1user</var> ve <var>$1id</var> atlanırsa, varsayılan olarak geçerli kullanıcı olur.",

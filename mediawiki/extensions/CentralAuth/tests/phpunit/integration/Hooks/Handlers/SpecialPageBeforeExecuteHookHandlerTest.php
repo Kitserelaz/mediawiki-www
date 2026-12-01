@@ -6,7 +6,6 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\Hooks\Handlers\SpecialPageBeforeExecuteHookHandler;
 use MediaWiki\Extension\CentralAuth\SharedDomainUtils;
-use MediaWiki\HookContainer\HookRunner;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\SpecialPage\SpecialPage;
@@ -53,11 +52,12 @@ class SpecialPageBeforeExecuteHookHandlerTest extends MediaWikiIntegrationTestCa
 		} else {
 			$output->expects( $this->never() )->method( 'redirect' );
 		}
-		$specialPage = $this->createNoOpMock( SpecialPage::class, [ 'getName', 'getOutput', 'getRequest', 'getUser' ] );
+		$specialPage = $this->createNoOpMock( SpecialPage::class, [ 'getName', 'getContext', 'getOutput', 'getRequest', 'getUser' ] );
 		$specialPage->method( 'getName' )->willReturn( $page );
+		$specialPage->method( 'getContext' )->willReturn( $requestContext );
 		$specialPage->method( 'getOutput' )->willReturn( $output );
-		$specialPage->method( 'getRequest' )->willReturn( RequestContext::getMain()->getRequest() );
-		$specialPage->method( 'getUser' )->willReturn( RequestContext::getMain()->getUser() );
+		$specialPage->method( 'getRequest' )->willReturn( $requestContext->getRequest() );
+		$specialPage->method( 'getUser' )->willReturn( $requestContext->getUser() );
 		$handler->onSpecialPageBeforeExecute( $specialPage, '' );
 	}
 
@@ -108,17 +108,14 @@ class SpecialPageBeforeExecuteHookHandlerTest extends MediaWikiIntegrationTestCa
 			->setConstructorArgs( [
 				$services->getMainConfig(),
 				$services->getSpecialPageFactory(),
-				new HookRunner( $services->getHookContainer() ),
 				null,
-				false,
-				$services->getTempUserConfig()
+				false
 			] )
 			->getMock();
 		$sharedDomainUtils->method( 'isSharedDomain' )->willReturn( $config['isSharedDomain'] );
 		$sharedDomainUtils->method( 'isSul3Enabled' )->willReturn( $config['isSul3Enabled'] );
 		return new SpecialPageBeforeExecuteHookHandler(
 			$services->getAuthManager(),
-			$services->getHookContainer(),
 			CentralAuthServices::getTokenManager( $services ),
 			$services->get( 'CentralAuth.CentralDomainUtils' ),
 			$sharedDomainUtils

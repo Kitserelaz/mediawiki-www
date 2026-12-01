@@ -12,11 +12,12 @@ use Wikibase\Lib\Store\LanguageFallbackLabelDescriptionLookup;
 use Wikibase\Repo\Api\CombinedEntitySearchHelper;
 use Wikibase\Repo\Api\EntityIdSearchHelper;
 use Wikibase\Repo\Api\EntitySearchHelper;
+use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\EntitySearchHelperFactory as EntitySearchHelperFactoryInterface;
 
 /**
  * @license GPL-2.0-or-later
  */
-class EntitySearchHelperFactory {
+class EntitySearchHelperFactory implements EntitySearchHelperFactoryInterface {
 
 	public function __construct(
 		private readonly EntityIdParser $entityIdParser,
@@ -28,7 +29,7 @@ class EntitySearchHelperFactory {
 	) {
 	}
 
-	public function newItemPropertySearchHelper( WebRequest $request, Language $resultLanguage ): EntitySearchHelper {
+	public function newEntitySearchHelper( string $entityType, Language $language, WebRequest $request ): EntitySearchHelper {
 		return new CombinedEntitySearchHelper(
 			[
 				new EntityIdSearchHelper(
@@ -36,14 +37,14 @@ class EntitySearchHelperFactory {
 					$this->entityIdParser,
 					new LanguageFallbackLabelDescriptionLookup(
 						$this->termLookup,
-						$this->languageFallbackChainFactory->newFromLanguage( $resultLanguage )
+						$this->languageFallbackChainFactory->newFromLanguage( $language )
 					),
 					$this->enabledEntityTypes
 				),
 				new EntitySearchElastic(
 					$this->languageFallbackChainFactory,
 					$this->entityIdParser,
-					$resultLanguage,
+					$language,
 					$this->contentModelMappings,
 					$request
 				),

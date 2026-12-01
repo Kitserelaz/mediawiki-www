@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Ballots;
 
 use InvalidArgumentException;
@@ -117,7 +119,7 @@ class RadioRangeBallot extends Ballot {
 
 	/**
 	 * @param Question $question
-	 * @return array
+	 * @return int[]
 	 * @throws InvalidDataException
 	 */
 	public function getMinMax( $question ) {
@@ -140,9 +142,7 @@ class RadioRangeBallot extends Ballot {
 	 */
 	public function getColumnDirection( $question ) {
 		$order = $question->getProperty( 'column-order' );
-		if ( !$order ) {
-			return 1;
-		} elseif ( preg_match( '/^asc/i', $order ) ) {
+		if ( !$order || preg_match( '/^asc/i', $order ) ) {
 			return 1;
 		} elseif ( preg_match( '/^desc/i', $order ) ) {
 			return -1;
@@ -153,7 +153,7 @@ class RadioRangeBallot extends Ballot {
 
 	/**
 	 * @param Question $question
-	 * @return array
+	 * @return int[]
 	 */
 	public function getScoresLeftToRight( $question ) {
 		$incr = $this->getColumnDirection( $question );
@@ -171,7 +171,7 @@ class RadioRangeBallot extends Ballot {
 
 	/**
 	 * @param Question $question
-	 * @return array
+	 * @return array<int, string>
 	 */
 	public function getColumnLabels( $question ) {
 		// list( $min, $max ) = $this->getMinMax( $question );
@@ -272,7 +272,7 @@ class RadioRangeBallot extends Ballot {
 					new RadioInputWidget( [
 						'name' => $inputId,
 						'value' => $score,
-						'selected' => !strcmp( $oldValue, $score ),
+						'selected' => !strcmp( $oldValue, (string)$score ),
 						'title' => Sanitizer::stripAllTags( $label ),
 					] )
 				) );
@@ -345,11 +345,7 @@ class RadioRangeBallot extends Ballot {
 				$score
 			);
 		}
-		if ( $ok ) {
-			return $record;
-		} else {
-			return '';
-		}
+		return $ok ? $record : '';
 	}
 
 	/**

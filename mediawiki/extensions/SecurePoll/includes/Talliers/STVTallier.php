@@ -1,11 +1,15 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Talliers;
 
 use MediaWiki\Extension\SecurePoll\Context;
 use MediaWiki\Extension\SecurePoll\Entities\Question;
 use MediaWiki\Extension\SecurePoll\Talliers\STVFormatter\HtmlFormatter;
 use MediaWiki\Extension\SecurePoll\Talliers\STVFormatter\WikitextFormatter;
+use OOUI\HtmlSnippet;
+use OOUI\PanelLayout;
 use OOUI\StackLayout;
 use RuntimeException;
 
@@ -29,14 +33,14 @@ class STVTallier extends Tallier {
 	 * An array of vote combinations keyed by underscore-delimited
 	 * and ranked options. Each vote has a rank array (which allows
 	 * index-1 access to each ranked option) and a count
-	 * @var array
+	 * @var array<string, array{count: int, rank: array<int, int>}>
 	 */
 	public $rankedVotes = [];
 
 	/**
 	 * An array of results, gets populated per round
 	 * holds current round, both elected and eliminated candidate and the total votes per round.
-	 * @var array[]
+	 * @var array{elected: int[], eliminated: int[], rounds: array[]}
 	 */
 	public $resultsLog = [
 		'elected' => [],
@@ -101,7 +105,7 @@ class STVTallier extends Tallier {
 		// This esures that if one is in progress, no other tally can be started for the election.
 		$modifiers = $electionTallier->election->getProperty( 'tally-job-enqueued', null );
 		if ( $modifiers ) {
-			$modifiers = unserialize( $modifiers );
+			$modifiers = unserialize( $modifiers, [ 'allowed_classes' => false ] );
 		}
 
 		$excludedCandidates = [];
@@ -210,8 +214,16 @@ class STVTallier extends Tallier {
 			$htmlItems[] = $htmlBlt;
 		}
 
+		// T426423 Wrap strings to PanelLayout objects
+		$panelItems = array_map( static function ( $html ) {
+			return new PanelLayout( [
+				'expanded' => false,
+				'content' => [ new HtmlSnippet( $html ) ],
+			] );
+		}, $htmlItems );
+
 		return (string)new StackLayout( [
-			'items' => $htmlItems,
+			'items' => $panelItems,
 			'continuous' => true,
 			'expanded' => false,
 			'classes' => [ 'election-tally-results--stv' ]
@@ -355,7 +367,8 @@ class STVTallier extends Tallier {
 		// Recurse?
 		$hopefuls = array_diff(
 			array_keys( $this->candidates ),
-			array_merge( $this->resultsLog['elected'], $this->resultsLog['eliminated'] )
+			$this->resultsLog['elected'],
+			$this->resultsLog['eliminated']
 		);
 		if ( $hopefuls ) {
 			$this->calculateRound( $round );
@@ -370,21 +383,18 @@ class STVTallier extends Tallier {
 	 * add $weight multiplied by the keep factor ($voteValue)  of the candidate ($keepFactors[$candidate])
 	 * to that candidate’s vote $voteTotals[$candidate]['total'], and reduce $weight by $voteValue,
 	 * until no further candidate remains on the ballot.
-	 * @param array $ballots
-	 * @param array $keepFactors
-	 * @param null $prevDistribution
+	 * @param array<string, array{count: int, rank: array<int, int>}> $ballots
+	 * @param array<int, string> $keepFactors
+	 * @param array<int, array{total: string, votes: string}>|null $prevDistribution
 	 * @return array
 	 */
 	private function distributeVotes( $ballots, $keepFactors, $prevDistribution = null ): array {
-		$voteTotals = [];
+		$voteTotals = array_fill_keys( array_keys( $keepFactors ), [
+			'votes' => '0',
+			'earned' => '0',
+			'total' => '0',
+		] );
 		$totalVotes = '0.0';
-		foreach ( $keepFactors as $candidate => $kf ) {
-			$voteTotals[$candidate] = [
-				'votes' => '0',
-				'earned' => '0',
-				'total' => '0',
-			];
-		}
 
 		// Apply previous round's votes to the count to get "earned" votes
 		if ( $prevDistribution ) {
@@ -429,7 +439,7 @@ class STVTallier extends Tallier {
 					// totalVotes = totalVotes + (voteValue + ballotCount)
 					$totalVotes = bcadd(
 						$totalVotes,
-						bcmul( $voteValue, $ballot['count'], self::PRECISION ),
+						bcmul( $voteValue, (string)$ballot['count'], self::PRECISION ),
 						self::PRECISION
 					);
 				} else {
@@ -461,13 +471,13 @@ class STVTallier extends Tallier {
 	/**
 	 * Calculates keep factors of all elected candidate at every round
 	 * calculated as: current keepfactor multiplied by current quota divided by candidates current vote($voteTotals)
-	 * @param array $candidates
+	 * @param array<int, string> $candidates
 	 * @param string $quota
 	 * @param array $currentFactors
-	 * @param array $winners
-	 * @param array $eliminated
-	 * @param array $voteTotals
-	 * @return array
+	 * @param int[] $winners
+	 * @param int[] $eliminated
+	 * @param array<int, array{total: string, votes: string}> $voteTotals
+	 * @return array<int, string>
 	 */
 	private function calculateKeepFactors( $candidates, $quota, $currentFactors, $winners, $eliminated, $voteTotals ) {
 		$keepFactors = [];
@@ -492,8 +502,8 @@ class STVTallier extends Tallier {
 	}
 
 	/**
-	 * @param array $ranking
-	 * @param array $winners
+	 * @param array<int, array{total: string, votes: string}> $ranking
+	 * @param int[] $winners
 	 * @param string $quota
 	 * @return string
 	 */
@@ -509,9 +519,9 @@ class STVTallier extends Tallier {
 	}
 
 	/**
-	 * @param array $ranking
+	 * @param array<int, array{total: string, votes: string}> $ranking
 	 * @param string $quota
-	 * @return array
+	 * @return int[]
 	 */
 	private function declareWinners( $ranking, $quota ) {
 		$winners = [];
@@ -525,12 +535,12 @@ class STVTallier extends Tallier {
 	}
 
 	/**
-	 * @param array $ranking
+	 * @param array<int, array{total: string, votes: string}> $ranking
 	 * @param string $surplus
-	 * @param array $eliminated
-	 * @param array $elected
+	 * @param int[] $eliminated
+	 * @param int[] $elected
 	 * @param string $prevSurplus
-	 * @return array
+	 * @return int[]
 	 */
 	private function declareEliminated( $ranking, $surplus, $eliminated, $elected, $prevSurplus ) {
 		// Make sure it's ordered by vote totals
@@ -539,20 +549,15 @@ class STVTallier extends Tallier {
 			static function ( $aKey, $bKey ) use ( $ranking ) {
 				$a = $ranking[$aKey];
 				$b = $ranking[$bKey];
-				// $a['total'] === $b['total']
-				if ( bccomp( $a['total'], $b['total'], self::PRECISION ) === 0 ) {
-					// ascending sort ($aKey <=> $bKey)
-					return bccomp( $aKey, $bKey, self::PRECISION );
-				}
 				// descending sort ($b['total'] <=> $a['total'])
-				return bccomp( $b['total'], $a['total'], self::PRECISION );
+				return bccomp( $b['total'], $a['total'], self::PRECISION ) ?:
+					// ascending sort ($aKey <=> $bKey)
+					bccomp( (string)$aKey, (string)$bKey, self::PRECISION );
 			}
 		);
 
 		// Remove anyone who was already eliminated or elected
-		$ranking = array_filter( $ranking, static function ( $key ) use ( $eliminated ) {
-			return !in_array( $key, $eliminated );
-		}, ARRAY_FILTER_USE_KEY );
+		$ranking = array_diff_key( $ranking, array_flip( $eliminated ) );
 
 		// Manually implement array_unique with higher precision than the default function
 		$voteTotals = [];
@@ -587,7 +592,7 @@ class STVTallier extends Tallier {
 
 		// Check if we can eliminate the lowest candidate
 		// using Hill's surplus-based short circuit elimination
-		$bcabs = [ $this, 'bcabs' ];
+		$bcabs = $this->bcabs( ... );
 		$lastPlace = array_keys( array_filter( $ranking, static function ( $ranked ) use ( $bcabs, $lowest, $elected ) {
 			// abs(rankedTotal - lowest) <= 0
 			return bccomp( $bcabs( bcsub( $ranked['total'], $lowest, self::PRECISION ) ), '0.0', self::PRECISION ) <= 0
@@ -613,25 +618,29 @@ class STVTallier extends Tallier {
 	 * @param string $title
 	 * @param Question $question
 	 * @param array $votes array of votes where each vote is formatted as [ id, id, id ]
-	 * @param array $excludedCandidates array of candidate ids that have withdrawn
+	 * @param int[] $excludedCandidates array of candidate ids that have withdrawn
 	 *
 	 * @return string
 	 */
 	private function generateBltFromData( $title, $question, $votes, $excludedCandidates = [] ) {
-		// Limit title to 20 characters
-		if ( $title && strlen( $title ) > self::MAX_BLT_NAME_LENGTH ) {
-			$title = substr( $title, 0, self::MAX_BLT_NAME_LENGTH );
+		// Limit title to 20 characters. Use mb_* so a multibyte character is
+		// never split: a byte-truncated name corrupts the BLT into invalid
+		// UTF-8, which then makes json_encode() of the tally result fail (T427104).
+		if ( $title && mb_strlen( $title ) > self::MAX_BLT_NAME_LENGTH ) {
+			$title = mb_substr( $title, 0, self::MAX_BLT_NAME_LENGTH );
 		}
 		$title = $this->ensureDoubleQuoted( $title );
 
 		$candidates = [];
 		foreach ( $question->getOptions() as $option ) {
-			$candidates[$option->getId()] = $this->ensureDoubleQuoted( $option->getMessage( 'text' ) );
+			$name = $this->ensureDoubleQuoted( $option->getMessage( 'text' ) );
 
-			// Limit candidate name to 20 characters
-			if ( strlen( $candidates[$option->getId()] ) > self::MAX_BLT_NAME_LENGTH ) {
-				$candidates[$option->getId()] = substr( $candidates[$option->getId()], 0, self::MAX_BLT_NAME_LENGTH );
+			// Limit candidate name to 20 characters (mb_* so a multibyte
+			// character is never split; see the title note above, T427104).
+			if ( mb_strlen( $name ) > self::MAX_BLT_NAME_LENGTH ) {
+				$name = mb_substr( $name, 0, self::MAX_BLT_NAME_LENGTH );
 			}
+			$candidates[$option->getId()] = $name;
 		}
 
 		// Create candidate number mapping list
@@ -655,27 +664,21 @@ class STVTallier extends Tallier {
 		// eg. 2 1 0 representing "2 voters voted for candidate 1" with a 0 end delineator
 		$voteCounts = [];
 		foreach ( $votes as $vote ) {
+			$voteCount = '';
 			// Votes come in as an ordered array of candidate ids, the blt will map this
 			// so that it's fully self-enclosed. Use $candidateNumberMapping to convert
 			// candidate ids to candidate indexes.
-			$vote = array_map( static function ( $candidateId ) use ( $candidateNumberMapping ) {
+			foreach ( $vote as $candidateId ) {
 				// Sometimes the vote record is already the candidate number instead of the option ID
-				if ( isset( $candidateNumberMapping[$candidateId] ) ) {
-					return $candidateNumberMapping[$candidateId];
-				}
-				return $candidateId;
-			}, $vote );
-			$vote = implode( " ", $vote );
+				$voteCount .= ( $candidateNumberMapping[$candidateId] ?? $candidateId ) . ' ';
+			}
 
 			// Each row must end with a zero
-			$vote .= " 0";
+			$voteCount .= '0';
 
 			// Count the number of times each equal row appears
-			if ( !isset( $voteCounts[$vote] ) ) {
-				$voteCounts[$vote] = 1;
-			} else {
-				$voteCounts[$vote]++;
-			}
+			$voteCounts[$voteCount] ??= 0;
+			$voteCounts[$voteCount]++;
 		}
 
 		// Put the number of appearances at the front of each row

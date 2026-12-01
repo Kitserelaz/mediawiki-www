@@ -1,0 +1,91 @@
+!! options
+version=2
+parsoid-compatible
+!! end
+
+# Force the test runner to ensure the extension is loaded
+!! hooks
+splist
+!! endhooks
+
+!! test
+Basic test
+!! options
+parsoid=wt2html,wt2wt
+!! wikitext
+<splist />
+!! html/php
+<div class="subpagelist subpagelist-empty"><i><a class="mw-selflink selflink">Parser_test</a> has no subpages to list.</i>
+</div>
+!! html/parsoid
+<div class="subpagelist subpagelist-empty" data-mw='{"name":"splist","attrs":{}}' typeof="mw:Extension/splist"><i><a class="mw-selflink selflink" href="./Parser_test" rel="mw:WikiLink">Parser_test</a> has no subpages to list.</i></div>
+!! end
+
+!! test
+With templated parent page
+!! options
+parsoid=wt2html
+subpage
+!! wikitext
+<splist parent={{ROOTPAGENAME}} showparent=yes />
+!! html/php
+<div class="subpagelist subpagelist-empty"><i><a class="mw-selflink selflink">Parser test</a> has no subpages to list.</i>
+</div>
+!! html/parsoid
+<div class="subpagelist subpagelist-empty" data-mw='{"name":"splist","attrs":{"parent":"{{ROOTPAGENAME}}","showparent":"yes"}}' typeof="mw:Extension/splist"><i><a class="mw-selflink selflink" href="./Parser_test" rel="mw:WikiLink">Parser test</a> has no subpages to list.</i></div>
+!! end
+
+!! test
+With parent name and all other options
+!! options
+parsoid=wt2html
+subpage
+!! wikitext
+<splist parent=Main showparent=yes sort=desc sortby=title liststyle=ordered showpath=no kidsonly=no debug=0 />
+!! html/php
+<div class="subpagelist subpagelist-empty"><i><a href="/index.php?title=Main&amp;action=edit&amp;redlink=1" class="new" title="Main (page does not exist)">Main</a> has no subpages to list.</i>
+</div>
+!! html/parsoid
+<div class="subpagelist subpagelist-empty" data-mw='{"name":"splist","attrs":{"parent":"Main","showparent":"yes","sort":"desc","sortby":"title","liststyle":"ordered","showpath":"no","kidsonly":"no","debug":"0"}}' typeof="mw:Extension/splist"><i><a class="new" data-mw-i18n='{"title":{"lang":"x-page","key":"red-link-title","params":["Main"]}}' href="./Main?action=edit&amp;redlink=1" rel="mw:WikiLink" title="Main" typeof="mw:LocalizedAttrs">Main</a> has no subpages to list.</i></div>
+!! end
+
+!! article
+User:Test
+!! text
+test
+!! endarticle
+
+!! article
+User:Test/123
+!! text
+123
+!! endarticle
+
+!! article
+User:Test/123/456
+!! text
+456
+!! endarticle
+
+!! test
+Basic test with subpages
+!! options
+parsoid=wt2html
+subpage
+!! wikitext
+<splist parent="User:Test" />
+!! html/php
+<div class="subpagelist">
+<ul><li><a href="/wiki/User:Test/123" title="User:Test/123">123</a>
+<ul><li><a href="/wiki/User:Test/123/456" title="User:Test/123/456">456</a></li></ul></li></ul></div>
+!! html/parsoid
+<div class="subpagelist" data-mw='{"name":"splist","attrs":{"parent":"User:Test"}}' typeof="mw:Extension/splist">
+<ul>
+<li><a href="./User:Test/123" rel="mw:WikiLink" title="User:Test/123">123</a>
+<ul>
+<li><a href="./User:Test/123/456" rel="mw:WikiLink" title="User:Test/123/456">456</a></li>
+</ul>
+</li>
+</ul>
+</div>
+!! end

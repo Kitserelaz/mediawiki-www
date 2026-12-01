@@ -5,7 +5,7 @@
  * @file
  */
 
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Extension\CentralAuth\GlobalGroup\GlobalGroupManager;
 use MediaWiki\Extension\CentralAuth\WikiSet;
 use Wikimedia\Rdbms\IDBAccessObject;
@@ -282,14 +282,13 @@ class GlobalGroupManagerTest extends MediaWikiIntegrationTestCase {
 		$manager = $this->createManager();
 
 		// Initialize cache
-		$oldWikiSet = $manager->getGroupWikiSet( $groupName );
-		$this->assertNull( $oldWikiSet );
+		$manager->getAllGroupWikiSetRestrictions();
 
 		$status = $manager->setWikiSet( $groupName, $wikiSetId );
 
 		$this->assertStatusGood( $status );
-		$newWikiSet = $manager->getGroupWikiSet( $groupName );
-		$this->assertSame( $expectedWikiSet, $newWikiSet?->getId() ?? 0 );
+		$newRestrictions = $manager->getAllGroupWikiSetRestrictions();
+		$this->assertSame( $expectedWikiSet, $newRestrictions[$groupName] ?? 0 );
 	}
 
 	public static function provideSetWikiSet(): array {
@@ -346,10 +345,12 @@ class GlobalGroupManagerTest extends MediaWikiIntegrationTestCase {
 
 	private function createManager(): GlobalGroupManager {
 		$cache = $this->getServiceContainer()->getMainWANObjectCache();
-		$dbManager = $this->createMock( CentralAuthDatabaseManager::class );
-		$dbManager->method( 'getCentralDBFromRecency' )->willReturn( $this->getDb() );
-		$dbManager->method( 'getCentralPrimaryDB' )->willReturn( $this->getDb() );
-		return new GlobalGroupManager( $cache, $dbManager );
+		$caConnectionProvider = $this->createMock( CentralAuthConnectionProvider::class );
+		$caConnectionProvider->method( 'getDBFromRecency' )->with( $this->anything() )
+			->willReturn( $this->getDb() );
+		$caConnectionProvider->method( 'getPrimaryDatabase' )->willReturn( $this->getDb() );
+		$caConnectionProvider->method( 'getReplicaDatabase' )->willReturn( $this->getDb() );
+		return new GlobalGroupManager( $cache, $caConnectionProvider );
 	}
 
 	private function addGroupMember( string $groupName, int $userId = 1 ): void {

@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Pages;
 
 use MediaWiki\Extension\SecurePoll\Entities\Election;
@@ -61,51 +63,26 @@ class ListPage extends ActionPage {
 			return;
 		}
 
-		$dbr = $this->election->context->getDB( DB_REPLICA );
+		$dbr = $this->election->context->getReplicaDB();
 
 		$res = $dbr->newSelectQueryBuilder()
-			->select( 'vote_voter' )
-			->distinct()
+			->select( [
+				'distinctVoters' => 'COUNT(CASE WHEN vote_struck = 0 AND vote_current = 1 THEN 1 END)',
+				'allVotes' => 'COUNT(*)',
+				'notCurrentVotes' => 'COUNT(CASE WHEN vote_current = 0 THEN 1 END)',
+				'struckVotes' => 'COUNT(CASE WHEN vote_struck = 1 THEN 1 END)'
+			] )
 			->from( 'securepoll_votes' )
 			->where( [
 				'vote_election' => $this->election->getId(),
-				'vote_struck' => 0
 			] )
 			->caller( __METHOD__ )
-			->fetchResultSet();
-		$distinct_voters = $res->numRows();
+			->fetchRow();
 
-		$res = $dbr->newSelectQueryBuilder()
-			->select( 'vote_id' )
-			->from( 'securepoll_votes' )
-			->where( [
-				'vote_election' => $this->election->getId()
-			] )
-			->caller( __METHOD__ )
-			->fetchResultSet();
-		$all_votes = $res->numRows();
-
-		$res = $dbr->newSelectQueryBuilder()
-			->select( 'vote_id' )
-			->from( 'securepoll_votes' )
-			->where( [
-				'vote_election' => $this->election->getId(),
-				'vote_current' => 0
-			] )
-			->caller( __METHOD__ )
-			->fetchResultSet();
-		$not_current_votes = $res->numRows();
-
-		$res = $dbr->newSelectQueryBuilder()
-			->select( 'vote_id' )
-			->from( 'securepoll_votes' )
-			->where( [
-				'vote_election' => $this->election->getId(),
-				'vote_struck' => 1
-			] )
-			->caller( __METHOD__ )
-			->fetchResultSet();
-		$struck_votes = $res->numRows();
+		$distinct_voters = $res->distinctVoters;
+		$all_votes = $res->allVotes;
+		$not_current_votes = $res->notCurrentVotes;
+		$struck_votes = $res->struckVotes;
 
 		$out->addHTML(
 			'<div id="mw-poll-stats">' . $this->msg( 'securepoll-voter-stats' )->numParams(
@@ -154,12 +131,12 @@ class ListPage extends ActionPage {
 	/**
 	 * The strike/unstrike backend.
 	 * @param string $action strike or unstrike
-	 * @param int $voteId The vote ID
-	 * @param string $reason The reason
+	 * @param int $voteId
+	 * @param string $reason
 	 * @return Status
 	 */
 	public function strike( $action, $voteId, $reason ) {
-		$dbw = $this->context->getDB();
+		$dbw = $this->context->getPrimaryDB();
 		// this still gives the securepoll-need-admin error when an admin tries to
 		// delete a nonexistent vote.
 		if ( !$this->election->isAdmin( $this->specialPage->getUser() ) ) {
@@ -175,7 +152,7 @@ class ListPage extends ActionPage {
 			->insertInto( 'securepoll_strike' )
 			->row( [
 				'st_vote' => $voteId,
-				'st_timestamp' => wfTimestampNow(),
+				'st_timestamp' => $dbw->timestamp(),
 				'st_action' => $action,
 				'st_reason' => $reason,
 				'st_user' => $this->specialPage->getUser()->getId()

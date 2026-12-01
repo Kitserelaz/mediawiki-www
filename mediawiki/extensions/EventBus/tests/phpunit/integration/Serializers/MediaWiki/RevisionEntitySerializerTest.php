@@ -2,8 +2,6 @@
 
 use MediaWiki\Extension\EventBus\Serializers\EventSerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\RevisionEntitySerializer;
-use MediaWiki\Extension\EventBus\Serializers\MediaWiki\RevisionSlotEntitySerializer;
-use MediaWiki\Extension\EventBus\Serializers\MediaWiki\UserEntitySerializer;
 use MediaWiki\Tests\MockWikiMapTrait;
 use MediaWiki\Title\Title;
 
@@ -17,17 +15,6 @@ class RevisionEntitySerializerTest extends MediaWikiIntegrationTestCase {
 
 	private const MOCK_PAGE_TITLE = 'MyPage';
 
-	/**
-	 * @var UserEntitySerializer
-	 */
-	private UserEntitySerializer $userEntitySerializer;
-	/**
-	 * @var RevisionSlotEntitySerializer
-	 */
-	private RevisionSlotEntitySerializer $contentEntitySerializer;
-	/**
-	 * @var RevisionEntitySerializer
-	 */
 	private RevisionEntitySerializer $revisionEntitySerializer;
 
 	/**
@@ -43,29 +30,9 @@ class RevisionEntitySerializerTest extends MediaWikiIntegrationTestCase {
 		}
 		$this->mockWikiMap();
 
-		$this->userEntitySerializer = new UserEntitySerializer(
-			$this->getServiceContainer()->getUserFactory(),
-			$this->getServiceContainer()->getUserGroupManager(),
-			$this->getServiceContainer()->getCentralIdLookup(),
-		);
-
-		$this->contentEntitySerializer = new RevisionSlotEntitySerializer(
-			$this->getServiceContainer()->getContentHandlerFactory()
-		);
-
-		$this->revisionEntitySerializer = new RevisionEntitySerializer(
-			$this->contentEntitySerializer,
-			$this->userEntitySerializer
-		);
+		$this->revisionEntitySerializer = new RevisionEntitySerializer();
 
 		$this->setUpHasRun = true;
-	}
-
-	/**
-	 * @covers ::__construct
-	 */
-	public function testConstruct() {
-		$this->assertInstanceOf( RevisionEntitySerializer::class, $this->revisionEntitySerializer );
 	}
 
 	/**
@@ -73,28 +40,22 @@ class RevisionEntitySerializerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testToArray() {
 		$wikiPage = $this->getExistingTestPage(
-			Title::newFromText( self::MOCK_PAGE_TITLE, $this->getDefaultWikitextNS() )
+			Title::makeTitle( $this->getDefaultWikitextNS(), self::MOCK_PAGE_TITLE )
 		);
 
 		$revisionRecord = $wikiPage->getRevisionRecord();
 
-		$contentSlots = [];
-		foreach ( $revisionRecord->getSlots()->getSlots() as $slotRole => $slotRecord ) {
-			$contentSlots[$slotRole] = $this->contentEntitySerializer->toArray( $slotRecord );
-		}
-
 		$expected = [
 			'rev_id' => $revisionRecord->getId(),
+			'rev_parent_id' => $revisionRecord->getParentId(),
 			'rev_dt' => EventSerializer::timestampToDt( $revisionRecord->getTimestamp() ),
 			'is_minor_edit' => $revisionRecord->isMinor(),
 			'rev_sha1' => $revisionRecord->getSha1(),
 			'rev_size' => $revisionRecord->getSize(),
 			'comment' => $revisionRecord->getComment()->text,
-			'editor' => $this->userEntitySerializer->toArray( $revisionRecord->getUser() ),
 			'is_content_visible' => true,
 			'is_editor_visible' => true,
 			'is_comment_visible' => true,
-			'content_slots' => $contentSlots,
 		];
 
 		$actual = $this->revisionEntitySerializer->toArray( $revisionRecord );

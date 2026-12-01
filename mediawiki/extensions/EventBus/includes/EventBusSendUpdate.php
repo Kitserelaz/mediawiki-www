@@ -16,11 +16,9 @@ use Wikimedia\Assert\Assert;
  */
 class EventBusSendUpdate implements DeferrableUpdate, MergeableUpdate {
 
-	private EventBusFactory $eventBusFactory;
-
 	/**
 	 * Associative array of event lists keyed by event service name.
-	 * @var array[]
+	 * @var array<string,array>
 	 */
 	private array $eventsByService = [];
 
@@ -29,10 +27,10 @@ class EventBusSendUpdate implements DeferrableUpdate, MergeableUpdate {
 	 *
 	 * @param EventBusFactory $eventBusFactory
 	 * @param string $eventServiceName The event service to send the events to
-	 * @param array $events List of events to send
+	 * @param array[] $events List of events to send
 	 */
 	public function __construct(
-		EventBusFactory $eventBusFactory,
+		private readonly EventBusFactory $eventBusFactory,
 		string $eventServiceName,
 		array $events
 	) {
@@ -43,7 +41,6 @@ class EventBusSendUpdate implements DeferrableUpdate, MergeableUpdate {
 		);
 
 		$this->eventsByService[$eventServiceName] = $events;
-		$this->eventBusFactory = $eventBusFactory;
 	}
 
 	/**
@@ -52,7 +49,7 @@ class EventBusSendUpdate implements DeferrableUpdate, MergeableUpdate {
 	 *
 	 * @param EventBusFactory $eventBusFactory
 	 * @param string $streamName The event stream to send the events to
-	 * @param array $events List of events to send
+	 * @param array[] $events List of events to send
 	 * @return self
 	 */
 	public static function newForStream(

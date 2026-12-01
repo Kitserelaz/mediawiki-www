@@ -1,7 +1,9 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Test\Integration\Services;
 
+use MediaWiki\Extension\GlobalBlocking\GlobalBlock;
 use MediaWiki\Extension\GlobalBlocking\GlobalBlockingServices;
 use MediaWiki\Extension\GlobalBlocking\Services\GlobalBlockLookup;
 use MediaWiki\Linker\LinkTarget;
@@ -52,7 +54,7 @@ class GlobalBlockLocalStatusManagerTest extends MediaWikiIntegrationTestCase {
 			->fetchRow();
 		$this->assertNotFalse( $row, 'The global_block_whitelist table should have one row.' );
 		// Verify that the row has the expected data
-		$this->assertArraySubmapSame(
+		$this->assertArrayContains(
 			[
 				'gbw_by' => (string)$performer->getId(),
 				'gbw_by_text' => $performer->getName(),
@@ -93,7 +95,7 @@ class GlobalBlockLocalStatusManagerTest extends MediaWikiIntegrationTestCase {
 		$status = GlobalBlockingServices::wrap( $this->getServiceContainer() )->getGlobalBlockLocalStatusManager()
 			->locallyDisableBlock( '127.0.0.1', 'test', $testSysop );
 		$this->assertStatusError(
-			'globalblocking-whitelist-nochange', $status,
+			'globalblocking-local-status-nochange', $status,
 			'The returned status did not indicate that the block was already locally disabled.'
 		);
 	}
@@ -102,11 +104,11 @@ class GlobalBlockLocalStatusManagerTest extends MediaWikiIntegrationTestCase {
 		$globalBlockingServices = GlobalBlockingServices::wrap( $this->getServiceContainer() );
 		$target = $this->getTestUser()->getUser();
 		$globalBlockStatus = $globalBlockingServices->getGlobalBlockManager()
-			->block( $target, 'test', 'infinite', $this->getTestSysop()->getUser() );
+			->block( $target->getName(), 'test', 'infinite', $this->getTestSysop()->getUser() );
 		$this->assertStatusGood( $globalBlockStatus );
 		$globalBlockId = $globalBlockStatus->getValue()['id'];
 		$status = $globalBlockingServices->getGlobalBlockLocalStatusManager()
-			->locallyDisableBlock( $target, 'test', $this->getTestSysop()->getUser() );
+			->locallyDisableBlock( $target->getName(), 'test', $this->getTestSysop()->getUser() );
 		$this->assertStatusGood( $status, 'The returned status should be good.' );
 		$this->assertNotFalse(
 			$this->getDb()->newSelectQueryBuilder()
@@ -169,9 +171,48 @@ class GlobalBlockLocalStatusManagerTest extends MediaWikiIntegrationTestCase {
 		$status = GlobalBlockingServices::wrap( $this->getServiceContainer() )->getGlobalBlockLocalStatusManager()
 			->locallyEnableBlock( '127.0.0.1', 'test', $testSysop );
 		$this->assertStatusError(
-			'globalblocking-whitelist-nochange', $status,
+			'globalblocking-local-status-nochange', $status,
 			'The returned status did not indicate that the block was already locally enabled.'
 		);
+	}
+
+	public function testLocalStatusChangesRunHook() {
+		$hookCalls = [];
+		$this->setTemporaryHook(
+			'GlobalBlockingGlobalBlockLocalStatusChangeAudit',
+			static function ( GlobalBlock $globalBlock, bool $isLocallyDisabled, $wikiId ) use ( &$hookCalls ) {
+				$hookCalls[] = [ $globalBlock->getId(), $isLocallyDisabled, $wikiId ];
+			}
+		);
+
+		$localStatusManager = GlobalBlockingServices::wrap( $this->getServiceContainer() )
+			->getGlobalBlockLocalStatusManager();
+		$testSysop = $this->getTestSysop()->getUser();
+		$this->assertStatusGood( $localStatusManager->locallyDisableBlock( '127.0.0.1', 'test', $testSysop ) );
+		$this->assertStatusGood( $localStatusManager->locallyEnableBlock( '127.0.0.1', 'test', $testSysop ) );
+
+		$this->assertSame(
+			[
+				[ self::$globalBlockId, true, false ],
+				[ self::$globalBlockId, false, false ],
+			],
+			$hookCalls
+		);
+	}
+
+	public function testFailedLocalStatusChangesDoNotRunHook() {
+		$this->setTemporaryHook(
+			'GlobalBlockingGlobalBlockLocalStatusChangeAudit',
+			function () {
+				$this->fail( 'The hook should not run when the local status does not change.' );
+			}
+		);
+
+		$localStatusManager = GlobalBlockingServices::wrap( $this->getServiceContainer() )
+			->getGlobalBlockLocalStatusManager();
+		$testSysop = $this->getTestSysop()->getUser();
+		$this->assertStatusNotGood( $localStatusManager->locallyEnableBlock( '127.0.0.1', 'test', $testSysop ) );
+		$this->assertStatusNotGood( $localStatusManager->locallyDisableBlock( '1.2.3.4', 'test', $testSysop ) );
 	}
 
 	private function getTargetForLogEntry( string $target ): LinkTarget {

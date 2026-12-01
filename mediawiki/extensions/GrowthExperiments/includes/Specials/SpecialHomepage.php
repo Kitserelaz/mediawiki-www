@@ -2,35 +2,42 @@
 
 namespace GrowthExperiments\Specials;
 
+use GrowthExperiments\AccountSetup\AccountSetupHooks;
 use GrowthExperiments\DashboardModule\IDashboardModule;
-use GrowthExperiments\EventLogging\ReviseToneExperimentInteractionLogger;
 use GrowthExperiments\EventLogging\SpecialHomepageLogger;
+use GrowthExperiments\FeatureManager;
 use GrowthExperiments\Homepage\HomepageModuleRegistry;
 use GrowthExperiments\HomepageHooks;
 use GrowthExperiments\HomepageModules\BaseModule;
+use GrowthExperiments\HomepageModules\ReadingRecommendations;
 use GrowthExperiments\HomepageModules\SuggestedEdits;
+use GrowthExperiments\IExperimentManager;
 use GrowthExperiments\Mentorship\IMentorManager;
-use GrowthExperiments\NewcomerTasks\TaskType\ReviseToneTaskTypeHandler;
 use GrowthExperiments\TourHooks;
 use GrowthExperiments\Util;
 use InvalidArgumentException;
+use JsonException;
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ConfigException;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Exception\ErrorPageError;
 use MediaWiki\Exception\UserNotLoggedIn;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentManager;
 use MediaWiki\Html\Html;
+use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\Message\Message;
 use MediaWiki\Registration\ExtensionRegistry;
-use MediaWiki\SpecialPage\UnlistedSpecialPage;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\TitleFactory;
 use MediaWiki\User\Options\UserOptionsManager;
+use MediaWiki\User\Options\UserOptionsUpdateJob;
 use MediaWiki\Utils\MWCryptRand;
 use MediaWiki\WikiMap\WikiMap;
 use Throwable;
 use Wikimedia\Stats\StatsFactory;
 
-class SpecialHomepage extends UnlistedSpecialPage {
+class SpecialHomepage extends SpecialPage {
 
 	/**
 	 * @var string Unique identifier for this specific rendering of Special:Homepage.
@@ -46,7 +53,9 @@ class SpecialHomepage extends UnlistedSpecialPage {
 		private readonly Config $wikiConfig,
 		private readonly UserOptionsManager $userOptionsManager,
 		private readonly TitleFactory $titleFactory,
-		private readonly ReviseToneExperimentInteractionLogger $experimentInteractionLogger,
+		private readonly FeatureManager $featureManager,
+		private readonly JobQueueGroup $jobQueueGroup,
+		private readonly ?ExperimentManager $experimentManager,
 	) {
 		parent::__construct( 'Homepage' );
 		$this->pageviewToken = $this->generatePageviewToken();
@@ -58,25 +67,110 @@ class SpecialHomepage extends UnlistedSpecialPage {
 	}
 
 	/**
+	 * Record visits to the Homepage for the "Special:Homepage impressions" guardrail metric
+	 *
+	 * Should only be called for real visits to the Homepage, not when we're merely showing the AccountSetup dialog
+	 * over it.
+	 *
+	 * GrowthBook metrics read a single source table, so the account setup motivation has to travel on the
+	 * `page_visit` event itself.
+	 *
+	 * @param string|null $motivation The visiting user's ACCOUNT_SETUP_MOTIVATION_PROP, if they have one.
+	 */
+	private function sendExperimentPageVisitEvent( ?string $motivation = null ): void {
+		if ( !$this->experimentManager ) {
+			return;
+		}
+		$experiment = $this->experimentManager->getExperiment(
+			IExperimentManager::DE_1_3_1_SPECIALHOMEPAGE_ONBOARDING_AB_TEST
+		);
+		$interactionData = [];
+		if ( in_array( $motivation, AccountSetupHooks::ACCOUNT_SETUP_MOTIVATIONS, true ) ) {
+			$interactionData['action_context'] = json_encode( [ 'user_motivation' => $motivation ] );
+		}
+		$experiment->send( 'page_visit', $interactionData, [ 'page_namespace_id', 'page_title' ] );
+	}
+
+	/**
 	 * @inheritDoc
-	 * @param string $par
+	 * @param string|null $subPage
 	 * @throws ConfigException
 	 * @throws ErrorPageError
 	 * @throws UserNotLoggedIn
 	 */
-	public function execute( $par = '' ) {
+	public function execute( $subPage = '' ) {
+		$subPage ??= '';
 		$startTime = microtime( true );
 		$this->requireNamedUser();
-		parent::execute( $par );
+		parent::execute( $subPage );
 		$this->handleDisabledPreference();
-		// Redirect the user to the newcomer task if the page ID in $par can be used
+		// Redirect the user to the newcomer task if the page ID in $subPage can be used
 		// to construct a Title object.
-		if ( $this->handleNewcomerTask( $par ) ) {
+		if ( $this->handleNewcomerTask( $subPage ) ) {
 			return;
 		}
 
+		$this->maybeSendExperimentEmailEvent();
+
 		$out = $this->getContext()->getOutput();
+		$out->setPageTitleMsg( $this->getPageTitleMsg() );
 		$this->isMobile = Util::isMobile( $out->getSkin() );
+
+		$user = $this->getUser();
+		if (
+			$this->featureManager->isEarlyOnboardingExperimentTreatment( $user )
+		) {
+			$out->addJsConfigVars(
+				'wgGENewcomerTasksMaxInterestsForQueries',
+				$this->getConfig()->get( 'GENewcomerTasksMaxInterestsForQueries' )
+			);
+			$accountSetupMotivation = $this->userOptionsManager->getOption(
+				$user,
+				AccountSetupHooks::ACCOUNT_SETUP_MOTIVATION_PROP,
+			);
+
+			if ( !$accountSetupMotivation ) {
+				$out->addModuleStyles( 'ext.growthExperiments.AccountSetup.styles' );
+				$out->addModules( 'ext.growthExperiments.AccountSetup' );
+				$out->addHTML( Html::element( 'div', [ 'id' => 'growthexperiments-account_setup' ] ) );
+			} else {
+				$this->sendExperimentPageVisitEvent( $accountSetupMotivation );
+				if ( $this->userOptionsManager->getOption( $user, TourHooks::TOUR_COMPLETED_HOMEPAGE_WELCOME ) === 0 ) {
+					$this->jobQueueGroup->lazyPush( new UserOptionsUpdateJob( [
+						'userId' => $user->getId(),
+						'options' => [ TourHooks::TOUR_COMPLETED_HOMEPAGE_WELCOME => '0.5' ],
+					] ) );
+				}
+			}
+
+			$interestArticlesEncoded = $this->userOptionsManager->getOption(
+				$user,
+				AccountSetupHooks::INTEREST_ARTICLES_PROP,
+			);
+			if ( $interestArticlesEncoded ) {
+				try {
+					$interestArticles = json_decode( $interestArticlesEncoded, flags: JSON_THROW_ON_ERROR );
+					if ( !is_array( $interestArticles ) || !array_reduce(
+							$interestArticles,
+							static fn ( $carry, $item ) => $carry && is_string( $item ),
+							true
+						) ) {
+						// If this is not an array of strings, then the user has probably messed with it => ignore.
+						$interestArticles = [];
+					}
+				} catch ( JsonException ) {
+					$interestArticles = [];
+				}
+			} else {
+				$interestArticles = [];
+			}
+			$out->addJsConfigVars( [
+				'wgGEInterestArticles' => $interestArticles,
+			] );
+		} else {
+			$this->sendExperimentPageVisitEvent();
+		}
+
 		$out->addJsConfigVars( [
 			'wgGEHomepagePageviewToken' => $this->pageviewToken,
 		] );
@@ -87,27 +181,29 @@ class SpecialHomepage extends UnlistedSpecialPage {
 		$out->addHTML( Html::openElement( 'div', [
 			'class' => 'growthexperiments-homepage-container',
 		] ) );
-		$modules = $this->getModules( $this->isMobile, $par );
+		$modules = $this->getModules( $this->isMobile, $subPage );
 
 		if ( $this->isMobile ) {
 			if (
-				array_key_exists( $par, $modules ) &&
-				$modules[$par]->supports( IDashboardModule::RENDER_MOBILE_DETAILS )
+				array_key_exists( $subPage, $modules ) &&
+				$modules[$subPage]->supports( IDashboardModule::RENDER_MOBILE_DETAILS )
 			) {
 				$mode = IDashboardModule::RENDER_MOBILE_DETAILS;
-				$this->renderMobileDetails( $modules[$par] );
+				$this->renderMobileDetails( $modules[$subPage] );
 			} else {
 				$mode = IDashboardModule::RENDER_MOBILE_SUMMARY;
 				$this->renderMobileSummary();
 			}
 		} else {
 			$mode = IDashboardModule::RENDER_DESKTOP;
-			Util::maybeAddGuidedTour(
-				$out,
-				TourHooks::TOUR_COMPLETED_HOMEPAGE_WELCOME,
-				'ext.guidedTour.tour.homepage_welcome',
-				$this->userOptionsManager
-			);
+			if ( !$this->featureManager->isEarlyOnboardingExperimentTreatment( $user ) ) {
+				Util::maybeAddGuidedTour(
+					$out,
+					TourHooks::TOUR_COMPLETED_HOMEPAGE_WELCOME,
+					'ext.guidedTour.tour.homepage_welcome',
+					$this->userOptionsManager
+				);
+			}
 			$this->renderDesktop();
 		}
 
@@ -121,7 +217,7 @@ class SpecialHomepage extends UnlistedSpecialPage {
 			->observeSeconds( $overallSsrTimeInSeconds );
 
 		if ( ExtensionRegistry::getInstance()->isLoaded( 'EventLogging' ) &&
-			 count( $modules ) ) {
+			count( $modules ) ) {
 			$logger = new SpecialHomepageLogger(
 				$this->pageviewToken,
 				$this->getContext()->getUser(),
@@ -129,17 +225,20 @@ class SpecialHomepage extends UnlistedSpecialPage {
 				$this->isMobile,
 				$modules
 			);
-			DeferredUpdates::addCallableUpdate( function () use ( $logger ) {
+			DeferredUpdates::addCallableUpdate( static function () use ( $logger ) {
 				$logger->log();
-				// Log page visits with the SE module enabled for the refined experiment exposure metric, remove after
-				// T407802 is concluded
-				if ( SuggestedEdits::isEnabledForAnyone( $this->wikiConfig ) ) {
-					$this->experimentInteractionLogger->log( 'experiment_exposure', [
-						'instrument_name' => 'Newcomer\'s homepage visited with SE module enabled',
-					] );
-				}
 			} );
 
+		}
+	}
+
+	private function maybeSendExperimentEmailEvent(): void {
+		$user = $this->getUser();
+		$email = $user->getEmail();
+		if ( $email !== '' ) {
+			$this->experimentManager
+				?->getExperiment( IExperimentManager::DE_1_3_1_SPECIALHOMEPAGE_ONBOARDING_AB_TEST )
+				->send( 'user_has_email' );
 		}
 	}
 
@@ -157,11 +256,22 @@ class SpecialHomepage extends UnlistedSpecialPage {
 	}
 
 	/**
-	 * Overridden in order to inject the current user's name as message parameter
-	 *
 	 * @inheritDoc
+	 * @see self::getPageTitleMsg(), for a h1-suitable header
 	 */
 	public function getDescription() {
+		return $this->msg( 'growthexperiments-homepage-specialpage-list' );
+	}
+
+	/**
+	 * Headline of the page suitable for the h1 tag
+	 *
+	 * This is intentionally different from getDescription(), which is used
+	 * for description of this page from other places.
+	 *
+	 * @see self::getDescription()
+	 */
+	private function getPageTitleMsg(): Message {
 		return $this->msg( 'growthexperiments-homepage-specialpage-title' )
 			->params( $this->getUser()->getName() );
 	}
@@ -173,12 +283,14 @@ class SpecialHomepage extends UnlistedSpecialPage {
 	 */
 	private function getModules( bool $isMobile, $par = '' ) {
 		$mentorshipState = $this->mentorManager->getMentorshipStateForUser( $this->getUser() );
+		$showReadingRecs = $this->featureManager->isEarlyOnboardingExperimentTreatment( $this->getUser() );
+
 		$moduleConfig = array_filter( [
 			'banner' => true,
 			'welcomesurveyreminder' => true,
 			'startemail' => !$this->getUser()->isEmailConfirmed(),
 			// Only load start-startediting code (the uninitiated view of suggested edits) for desktop users who
-			// haven't activated SE yet.
+			// haven’t activated SE yet.
 			'start-startediting' => SuggestedEdits::isEnabledForAnyone(
 				$this->getContext()->getConfig()
 			) && ( !$par && !$isMobile &&
@@ -191,6 +303,7 @@ class SpecialHomepage extends UnlistedSpecialPage {
 				$mentorshipState === IMentorManager::MENTORSHIP_ENABLED,
 			'mentorship-optin' => $this->wikiConfig->get( 'GEMentorshipEnabled' ) &&
 				$mentorshipState === IMentorManager::MENTORSHIP_OPTED_OUT,
+			ReadingRecommendations::MODULE_ID => $showReadingRecs,
 			'help' => true,
 		] );
 		$modules = [];
@@ -201,18 +314,39 @@ class SpecialHomepage extends UnlistedSpecialPage {
 	}
 
 	/**
+	 * @param string[][][] $moduleGroups
+	 * @phan-param array{main:array<array>,sidebar:array<array>} $moduleGroups
+	 * @return string[][][]
+	 */
+	private function determineDesktopModuleOrderBasedOnExperiment( array $moduleGroups ): array {
+		$readingMotivated = $this->userOptionsManager->getOption( $this->getUser(),
+			AccountSetupHooks::ACCOUNT_SETUP_MOTIVATION_PROP ) == "reading";
+		if ( $this->featureManager->isEarlyOnboardingExperimentTreatment( $this->getUser() ) && $readingMotivated ) {
+			$mainSecondaryGroup = array_diff( $moduleGroups['main']['secondary'],
+				[ ReadingRecommendations::MODULE_ID ] );
+			array_unshift( $mainSecondaryGroup, ReadingRecommendations::MODULE_ID );
+			$moduleGroups['main']['secondary'] = $mainSecondaryGroup;
+		}
+		return $moduleGroups;
+	}
+
+	/**
 	 * @return string[][][]
 	 */
 	private function getModuleGroups(): array {
 		$isSuggestedEditsEnabled = SuggestedEdits::isEnabledForAnyone(
 			$this->getContext()->getConfig()
 		);
-		return [
+		$moduleGroups = [
 			'main' => [
 				'primary' => [ 'banner', 'welcomesurveyreminder', 'startemail' ],
 				'secondary' => $isSuggestedEditsEnabled ?
-					[ 'start-startediting', 'suggested-edits' ] :
-					[ 'impact' ],
+					[
+						'start-startediting',
+						'suggested-edits',
+						ReadingRecommendations::MODULE_ID,
+					] :
+					[ 'impact', ReadingRecommendations::MODULE_ID ],
 			],
 			'sidebar' => [
 				'primary' => array_merge(
@@ -222,6 +356,7 @@ class SpecialHomepage extends UnlistedSpecialPage {
 				'secondary' => [ 'mentorship', 'mentorship-optin', 'help' ],
 			],
 		];
+		return $this->determineDesktopModuleOrderBasedOnExperiment( $moduleGroups );
 	}
 
 	/**
@@ -288,19 +423,38 @@ class SpecialHomepage extends UnlistedSpecialPage {
 		$this->getOutput()->addHTML( $html );
 	}
 
+	/**
+	 * @return string[]
+	 */
+	private function determineMobileModuleOrderBasedOnExperiment(): array {
+		$moduleGroups = $this->getModuleGroups();
+		$moduleNames = [];
+
+		array_push( $moduleNames, ...$moduleGroups['main']['primary'] );
+		array_push( $moduleNames, ...$moduleGroups['main']['secondary'] );
+		array_push( $moduleNames, ...$moduleGroups['sidebar']['primary'] );
+		array_push( $moduleNames, ...$moduleGroups['sidebar']['secondary'] );
+
+		return $moduleNames;
+	}
+
 	private function renderMobileSummary() {
 		$out = $this->getContext()->getOutput();
 		$modules = $this->getModules( true );
+		$moduleNamesInOrder = $this->determineMobileModuleOrderBasedOnExperiment();
 		$isOpeningOverlay = $this->getContext()->getRequest()->getFuzzyBool( 'overlay' );
 		$out->addBodyClasses( [
 			'growthexperiments-homepage-mobile-summary',
 			$isOpeningOverlay ? 'growthexperiments-homepage-mobile-summary--opening-overlay' : '',
 		] );
-		foreach ( $modules as $moduleName => $module ) {
+		foreach ( $moduleNamesInOrder as $moduleName ) {
+			if ( !isset( $modules[ $moduleName ] ) ) {
+				continue;
+			}
 			$startTime = microtime( true );
 
-			$module->setPageURL( $this->getPageTitle()->getLinkURL() );
-			$html = $this->getModuleRenderHtmlSafe( $module, IDashboardModule::RENDER_MOBILE_SUMMARY );
+			$modules[$moduleName]->setPageURL( $this->getPageTitle()->getLinkURL() );
+			$html = $this->getModuleRenderHtmlSafe( $modules[$moduleName], IDashboardModule::RENDER_MOBILE_SUMMARY );
 			$this->getOutput()->addHTML( $html );
 
 			$this->recordModuleRenderingTime(
@@ -386,7 +540,7 @@ class SpecialHomepage extends UnlistedSpecialPage {
 		}
 		$title = $this->titleFactory->newFromID( $titleId );
 		if ( !$title ) {
-			// Will bring the user back to Special:Homepage, since we couldn't load a title.
+			// Will bring the user back to Special:Homepage, since we couldn’t load a title.
 			return false;
 		}
 
@@ -446,19 +600,6 @@ class SpecialHomepage extends UnlistedSpecialPage {
 				->setLabel( 'action', $statsAction )
 				->increment();
 
-		if ( $taskTypeId === ReviseToneTaskTypeHandler::TASK_TYPE_ID ) {
-			$this->experimentInteractionLogger->log( 'click', [
-				'instrument_name' => 'Revise tone homepage card click',
-				'action_source' => 'Suggested-Edits-1',
-				'action_subtype' => 'revise-tone-card',
-			] );
-		} elseif ( $taskTypeId === 'copyedit' ) {
-			$this->experimentInteractionLogger->log( 'click', [
-				'instrument_name' => 'Copyedit homepage card click',
-				'action_source' => 'Suggested-Edits-1',
-				'action_subtype' => 'copyedit-card',
-			] );
-		}
 		$this->getOutput()->redirect(
 			$title->getFullUrlForRedirect( $redirectParams )
 		);

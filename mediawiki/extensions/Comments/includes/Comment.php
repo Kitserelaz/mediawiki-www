@@ -491,7 +491,7 @@ class Comment extends ContextSource {
 			return;
 		}
 
-		$stats = MediaWikiServices::getInstance()->getStatsdDataFactory();
+		$stats = MediaWikiServices::getInstance()->getStatsFactory()->withComponent( 'Comments' );
 
 		if ( $overallMentionsCount > $wgEchoMaxMentionsCount ) {
 			if ( $wgEchoMentionStatusNotifications ) {
@@ -506,7 +506,7 @@ class Comment extends ContextSource {
 					],
 					'agent' => $agent,
 				] );
-				$stats->increment( 'echo.event.mention.notification.failure-too-many' );
+				$stats->getCounter( 'mention_notification_total' )->setLabel( 'status', 'failure-too-many' )->increment();
 			}
 			return;
 		}
@@ -542,7 +542,7 @@ class Comment extends ContextSource {
 					],
 					'agent' => $agent,
 				] );
-				$stats->increment( 'echo.event.mention.notification.success' );
+				$stats->getCounter( 'mention_notification_total' )->setLabel( 'status', 'success' )->increment();
 			}
 
 			// TODO batch?
@@ -560,7 +560,7 @@ class Comment extends ContextSource {
 					],
 					'agent' => $agent,
 				] );
-				$stats->increment( 'echo.event.mention.notification.failure-user-anonymous' );
+				$stats->getCounter( 'mention_notification_total' )->setLabel( 'status', 'failure-user-anonymous' )->increment();
 			}
 
 			// TODO batch?
@@ -578,7 +578,7 @@ class Comment extends ContextSource {
 					],
 					'agent' => $agent,
 				] );
-				$stats->increment( 'echo.event.mention.notification.failure-user-unknown' );
+				$stats->getCounter( 'mention_notification_total' )->setLabel( 'status', 'failure-user-unknown' )->increment();
 			}
 		}
 	}
@@ -1030,19 +1030,9 @@ class Comment extends ContextSource {
 	 * @return \Wikimedia\Rdbms\IDatabase|\Wikimedia\Rdbms\IReadableDatabase
 	 */
 	public static function getDBHandle( $type = 'read' ) {
-		$services = MediaWikiServices::getInstance();
-		if ( $type === 'read' ) {
-			if ( method_exists( $services, 'getConnectionProvider' ) ) {
-				return $services->getConnectionProvider()->getReplicaDatabase();
-			} else {
-				return $services->getDBLoadBalancer()->getConnection( DB_REPLICA );
-			}
-		} elseif ( $type === 'write' ) {
-			if ( method_exists( $services, 'getConnectionProvider' ) ) {
-				return $services->getConnectionProvider()->getPrimaryDatabase();
-			} else {
-				return $services->getDBLoadBalancer()->getConnection( DB_PRIMARY );
-			}
-		}
+		$connectionProvider = MediaWikiServices::getInstance()->getConnectionProvider();
+		return $type === 'read' ?
+			$connectionProvider->getReplicaDatabase() :
+			$connectionProvider->getPrimaryDatabase();
 	}
 }

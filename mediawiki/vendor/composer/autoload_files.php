@@ -13,6 +13,7 @@ return array(
     '2b9d0f43f9552984cfa82fee95491826' => $vendorDir . '/sabre/event/lib/coroutine.php',
     'd81bab31d3feb45bfe2f283ea3c8fdf7' => $vendorDir . '/sabre/event/lib/Loop/functions.php',
     'a1cce3d26cc15c00fcd0b3354bd72c88' => $vendorDir . '/sabre/event/lib/Promise/functions.php',
+    'f598d06aa772fa33d905e87be6398fb1' => $vendorDir . '/symfony/polyfill-intl-idn/bootstrap.php',
     '14256cea64544233ca49f37177c0ad3b' => $vendorDir . '/phan/phan/src/Phan/bootstrap/polyfills.php',
     'c3f7f0e81464740a933532e81fa26cc7' => $vendorDir . '/wikimedia/base-convert/src/Functions.php',
     '6124b4c8570aa390c21fafd04a26c69f' => $vendorDir . '/myclabs/deep-copy/src/DeepCopy/deep_copy.php',
@@ -28,6 +29,7 @@ return array(
     '1e1cb42dd2499e18ea5eab984a9f5c8b' => $baseDir . '/extensions/SemanticMediaWiki/src/Defines.php',
     'f00fcfe521bbee4acc1af52627a2bc7a' => $baseDir . '/extensions/SemanticMediaWiki/src/enableSemantics.php',
     '801c31d8ed748cfa537fa45402288c95' => $vendorDir . '/psy/psysh/src/functions.php',
+    '2c2415ec15363ede1bff13a287462ba1' => $vendorDir . '/symfony/polyfill-php86/bootstrap.php',
     '6e34e14285f2ef7d187014f2888f15e2' => $vendorDir . '/hamcrest/hamcrest-php/hamcrest/Hamcrest.php',
     '228bb15c3eaa7fe8028741119398e3a1' => $vendorDir . '/wmde/hamcrest-html-matchers/src/functions.php',
 );

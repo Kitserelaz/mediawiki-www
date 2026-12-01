@@ -101,7 +101,7 @@
 				'border': 'none',
 				'overflow': 'hidden'
 			} )
-			.on( 'load', loadFrameHandler )
+			.load( loadFrameHandler )
 			.appendTo( $previewpane );
 
 		}
@@ -118,12 +118,7 @@
 	/**
 	 * Called when the preview button was clicked
 	 */
-	const previewButtonClickedHandler = function handlePreviewButtonClicked( event ) {
-
-		if ( event ) {
-			// Avoid a browser reload - possibly only needed for MW 1.43
-			event.preventDefault();
-		}
+	const previewButtonClickedHandler = function handlePreviewButtonClicked() {
 
 		if ( !validateAll() ) {
 			return;

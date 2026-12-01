@@ -16,7 +16,7 @@ return [
 		return new SettingsManager(
 			LoggerFactory::getInstance( 'GlobalWatchlist' ),
 			$services->getUserOptionsManager(),
-			$services->getStatsdDataFactory()
+			$services->getStatsFactory()
 		);
 	},
 ];

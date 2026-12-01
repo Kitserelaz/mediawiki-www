@@ -18,18 +18,7 @@ abstract class AccessTokenProvider extends AuthorizationProvider implements IAcc
 	public function getAccessTokens(
 		ServerRequestInterface $request, ResponseInterface $response
 	): ResponseInterface {
-		$this->logAccessTokenRequest( $request );
 		return $this->server->respondToAccessTokenRequest( $request, $response );
 	}
 
-	/**
-	 * @param ServerRequestInterface $request
-	 */
-	protected function logAccessTokenRequest( ServerRequestInterface $request ) {
-		$this->logger->info(
-			"OAuth2: Access token request - Grant type {grant}, client id: {client}", [
-				'grant' => $this->getGrantSingleton()->getIdentifier(),
-				'client' => $this->getClientIdFromRequest( $request )
-			] );
-	}
 }

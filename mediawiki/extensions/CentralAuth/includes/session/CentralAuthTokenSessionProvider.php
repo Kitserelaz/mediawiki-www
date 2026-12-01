@@ -1,5 +1,6 @@
 <?php
 
+use MediaWiki\Api\ApiMessage;
 use MediaWiki\Extension\CentralAuth\CentralAuthApiTokenManager;
 use MediaWiki\Extension\CentralAuth\CentralAuthSessionManager;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
@@ -11,6 +12,7 @@ use MediaWiki\Session\UserInfo;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\User\UserNameUtils;
+use Wikimedia\Message\MessageSpecifier;
 use Wikimedia\ObjectCache\BagOStuff;
 
 /**
@@ -33,30 +35,14 @@ abstract class CentralAuthTokenSessionProvider extends SessionProvider {
 	}
 
 	/**
-	 * Returns a bogus session, which can be used to prevent other SessionProviders
-	 * from attemption to establish a session.
-	 *
-	 * May be overridden by subclasses to somehow cause error handling ot be triggered later.
-	 *
-	 * Per default, it just returns null.
+	 * Wrapper for SessionProvider::makeException() to avoid repetition
 	 *
 	 * @param string $code Error code
-	 * @param string|array $error Error message key, or key+parameters
-	 * @return SessionInfo|null
+	 * @param string|array|MessageSpecifier $error Error message key, or key+parameters
+	 * @return SessionInfo
 	 */
 	protected function makeBogusSessionInfo( $code, $error ) {
-		// Then return an appropriate SessionInfo
-		$id = $this->hashToSessionId( 'bogus' );
-		return new SessionInfo( SessionInfo::MAX_PRIORITY, [
-			'provider' => $this,
-			'id' => $id,
-			'userInfo' => UserInfo::newAnonymous(),
-			'persisted' => false,
-			'metadata' => [
-				'error-code' => $code,
-				'error' => $error,
-			],
-		] );
+		return $this->makeException( ApiMessage::create( $error, $code ) );
 	}
 
 	/**
@@ -80,7 +66,8 @@ abstract class CentralAuthTokenSessionProvider extends SessionProvider {
 			!isset( $data['origin'] ) ||
 			!isset( $data['originSessionId'] )
 		) {
-			$this->logger->info( __METHOD__ . ': centralauthtoken is invalid' );
+			$this->logger->info( __METHOD__ . ': centralauthtoken is invalid',
+				$request->getSecurityLogContext() );
 			return $this->makeBogusSessionInfo( 'badtoken', 'apierror-centralauth-badtoken' );
 		}
 
@@ -154,6 +141,13 @@ abstract class CentralAuthTokenSessionProvider extends SessionProvider {
 
 	/** @inheritDoc */
 	public function canChangeUser() {
+		return false;
+	}
+
+	/** @inheritDoc */
+	public function allowSecuritySensitiveOperationIfCannotReauthenticate(
+		SessionBackend $session, WebRequest $request
+	) {
 		return false;
 	}
 

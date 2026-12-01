@@ -9,7 +9,6 @@ namespace MediaWiki\PoolCounter;
 use Exception;
 use MediaWiki\Status\Status;
 use RedisException;
-use Wikimedia\ArrayUtils\ArrayUtils;
 use Wikimedia\HashRing\HashRing;
 use Wikimedia\ObjectCache\RedisConnectionPool;
 use Wikimedia\ObjectCache\RedisConnRef;
@@ -85,6 +84,7 @@ class PoolCounterRedis extends PoolCounter {
 		$this->pool = RedisConnectionPool::singleton( $conf['redisConfig'] );
 
 		$this->keySha1 = sha1( $this->key );
+		$this->session = bin2hex( random_bytes( 16 ) );
 		$met = ini_get( 'max_execution_time' ); // usually 0 in CLI mode
 		$this->lockTTL = $met ? 2 * (int)$met : 3600;
 
@@ -101,7 +101,6 @@ class PoolCounterRedis extends PoolCounter {
 		if ( !$this->conn ) {
 			$conn = false;
 			$servers = $this->ring->getLocations( $this->key, 3 );
-			ArrayUtils::consistentHashSort( $servers, $this->key );
 			foreach ( $servers as $server ) {
 				$conn = $this->pool->getConnection( $this->serversByLabel[$server], $this->logger );
 				if ( $conn ) {

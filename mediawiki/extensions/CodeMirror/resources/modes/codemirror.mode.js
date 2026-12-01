@@ -88,6 +88,15 @@ class CodeMirrorMode {
 	}
 
 	/**
+	 * The extension for opening links with CTRL+click or CMD+click.
+	 *
+	 * @type {Extension|undefined}
+	 */
+	get openLinksExtension() {
+		return undefined;
+	}
+
+	/**
 	 * Whether the mode should load a web worker.
 	 *
 	 * @return {boolean}
@@ -106,6 +115,15 @@ class CodeMirrorMode {
 	}
 
 	/**
+	 * The extra extension for bracket matching.
+	 *
+	 * @type {Extension}
+	 */
+	get bracketMatchingExtension() {
+		return [];
+	}
+
+	/**
 	 * Supporting extensions.
 	 *
 	 * @type {Extension}
@@ -115,13 +133,13 @@ class CodeMirrorMode {
 	}
 
 	/**
-	 * This extension adds extra highlighting styles for JavaScript/Lua.
+	 * This extension adds extra highlighting styles for doc tags in JavaScript/Lua.
 	 *
 	 * @type {Extension}
 	 * @protected
 	 * @internal
 	 */
-	get theme() {
+	get docTagExtension() {
 		const getColor = ( style, target ) => style.specs.find(
 			( { tag } ) => tag === target || Array.isArray( tag ) && tag.includes( target )
 		).color;

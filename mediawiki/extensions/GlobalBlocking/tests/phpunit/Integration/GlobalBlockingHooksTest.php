@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Test\Integration;
 
@@ -103,9 +104,7 @@ class GlobalBlockingHooksTest extends MediaWikiIntegrationTestCase {
 		$specialPage = $this->getContributionsSpecialPage( $shouldShowBlockLogExtract );
 		$specialPage->setContext( RequestContext::getMain() );
 		$user = $this->getServiceContainer()->getUserFactory()->newFromName( $username, UserFactory::RIGOR_NONE );
-		// Call the method under test
 		$this->getGlobalBlockingHooks()->onSpecialContributionsBeforeMainOutput( $user->getId(), $user, $specialPage );
-		// Assert that the HTML output in the OutputPage instance is as expected
 		$html = $specialPage->getOutput()->getHTML();
 		if ( $shouldDisplayBlockBanner ) {
 			$this->assertStringContainsString(
@@ -200,7 +199,7 @@ class GlobalBlockingHooksTest extends MediaWikiIntegrationTestCase {
 
 	public function testOnSpecialContributionsBeforeMainOutputForNotBlockedUser() {
 		$this->testOnSpecialContributionsBeforeMainOutput(
-			self::$unblockedUser, true, false, null
+			self::$unblockedUser->getName(), true, false, null
 		);
 	}
 
@@ -290,7 +289,7 @@ class GlobalBlockingHooksTest extends MediaWikiIntegrationTestCase {
 		$userObject = $this->getServiceContainer()->getUserFactory()->newFromName( $target, UserFactory::RIGOR_NONE );
 		$targetId = $userObject !== null ? $userObject->getId() : 0;
 		$this->getGlobalBlockingHooks()->onContributionsToolLinks(
-			$targetId, Title::newFromText( $target, NS_USER ), $tools, $specialPage
+			$targetId, Title::makeTitle( NS_USER, $target ), $tools, $specialPage
 		);
 		if ( count( $expectedLinkTexts ) ) {
 			// Verify that the expected links are present in the $tools array

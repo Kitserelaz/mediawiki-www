@@ -6,9 +6,13 @@ use CentralAuthTestUser;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\Extension\OAuth\Backend\Consumer;
+use MediaWiki\Extension\OAuth\Backend\ConsumerAcceptance;
 use MediaWiki\Extension\OAuth\Backend\OAuth1Consumer;
 use MediaWiki\Extension\OAuth\Control\ConsumerSubmitControl;
 use MediaWiki\Extension\OAuth\Entity\ClientEntity;
+use MediaWiki\Extension\OAuth\Entity\UserEntity;
+use MediaWiki\Extension\OAuth\OAuthServices;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Status\Status;
 use MediaWiki\User\User;
@@ -29,6 +33,7 @@ class ConsumerSubmitControlTest extends MediaWikiIntegrationTestCase {
 	public function setUp(): void {
 		parent::setUp();
 		$this->overrideConfigValue( 'MWOAuthSharedUserSource', 'local' );
+		$this->overrideConfigValue( 'OAuth2ClientCredentialsOwnerAuthCutover', '20000101000000' );
 	}
 
 	private function createCentralUserAccount( User $user ): void {
@@ -165,7 +170,7 @@ class ConsumerSubmitControlTest extends MediaWikiIntegrationTestCase {
 			[
 				'version' => 'foo',
 			] + $this->getNonOwnerOnlyOAuth1ConsumerFormData(),
-			StatusValue::newFatal( 'mwoauth-invalid-field', 'version' ),
+			StatusValue::newFatal( 'mwoauth-invalid-field-with-details', 'version', 'Invalid version string "foo"' ),
 			$user
 		);
 	}
@@ -181,7 +186,7 @@ class ConsumerSubmitControlTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	public function testSubmitOAuth1IgnoreWarwnings() {
+	public function testSubmitOAuth1IgnoreWarnings() {
 		$user = $this->getMutableTestUser()->getUser();
 		$this->doSubmit(
 			[
@@ -191,6 +196,24 @@ class ConsumerSubmitControlTest extends MediaWikiIntegrationTestCase {
 			StatusValue::newGood(),
 			$user
 		);
+	}
+
+	/** @dataProvider provideClientCredentialsCutover */
+	public function testClientCredentialsAutoApproved( string $cutover, bool $legacy ) {
+		$this->overrideConfigValue( 'OAuth2ClientCredentialsOwnerAuthCutover', $cutover );
+		$consumer = $this->doSubmit(
+			[ 'oauth2GrantTypes' => [ 'client_credentials' ] ] + $this->getNonOwnerOnlyOAuth2ConsumerFormData(),
+			StatusValue::newGood(),
+			$this->getMutableTestUser()->getUser()
+		);
+		$this->assertInstanceOf( ClientEntity::class, $consumer );
+		$this->assertSame( Consumer::STAGE_APPROVED, $consumer->getStage() );
+		$this->assertSame( $legacy, $consumer->usesLegacyClientCredentialsBehavior() );
+	}
+
+	public static function provideClientCredentialsCutover(): iterable {
+		yield 'legacy' => [ '20990101000000', true ];
+		yield 'owner authentication' => [ '20000101000000', false ];
 	}
 
 	private function getNonOwnerOnlyOAuth2ConsumerFormData() {
@@ -249,12 +272,25 @@ class ConsumerSubmitControlTest extends MediaWikiIntegrationTestCase {
 			'striker.local.wmftest.net',
 			'dev-portal.local.wmftest.org',
 		] as $host ) {
-			yield "http protocol ($host), allowed" => [
+			yield "http scheme ($host), allowed" => [
 				[
 					'callbackUrl' => "http://$host:8080/oauth",
 				]
 			];
 		}
+
+		yield "https" => [
+			[
+				'callbackUrl' => 'https://example.com/oauth',
+			]
+		];
+
+		yield "custom app scheme" => [
+			[
+				'callbackUrl' => 'com.example.myapp://oauth/callback',
+				'oauth2IsConfidential' => false,
+			]
+		];
 	}
 
 	/**
@@ -273,15 +309,114 @@ class ConsumerSubmitControlTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [ 'basic', 'editpage' ], $consumer->getGrants() );
 	}
 
+	public function testSubmitOAuth2ClientCredentialsOwnerAuthAutoApprovedAndAccepted() {
+		$user = $this->getMutableTestUser()->getUser();
+		$consumer = $this->doSubmit(
+			[
+				'callbackUrl' => '',
+				'oauth2IsConfidential' => false,
+				'oauth2GrantTypes' => [ 'client_credentials' ],
+			] + $this->getNonOwnerOnlyOAuth2ConsumerFormData(),
+			StatusValue::newGood(),
+			$user
+		);
+		$this->assertInstanceOf( ClientEntity::class, $consumer );
+		$this->assertFalse( $consumer->getOwnerOnly() );
+		$this->assertSame( [ 'client_credentials' ], $consumer->getAllowedGrants() );
+		$this->assertTrue( $consumer->clientCredentialsAuthenticateAsOwner() );
+		$this->assertTrue( $consumer->isConfidential() );
+		$this->assertSame( Consumer::STAGE_APPROVED, $consumer->getStage() );
+
+		$consumerAcceptanceRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )
+			->getConsumerAcceptanceRepository();
+		$acceptance = $consumerAcceptanceRepository->getByUserConsumerWiki(
+			UserEntity::newFromMWUser( $consumer->getUser() ),
+			$consumer,
+			$consumer->getWiki(),
+			0,
+		);
+		$this->assertInstanceOf( ConsumerAcceptance::class, $acceptance );
+		$this->assertSame( $consumer->getGrants(), $acceptance->getGrants() );
+	}
+
 	public function testSubmitOAuth2NonLocalhostHttpNotAlllowed() {
 		$user = $this->getMutableTestUser()->getUser();
 		$this->doSubmit(
 			[
-				'callbackUrl' => 'http://example.com',
+				'callbackUrl' => 'http://example.com/oauth',
 			] + $this->getNonOwnerOnlyOAuth2ConsumerFormData(),
 			StatusValue::newFatal( 'mwoauth-error-callback-url-must-be-https' ),
 			$user
 		);
+	}
+
+	public function testSubmitOAuth2InvalidScheme() {
+		$user = $this->getMutableTestUser()->getUser();
+		$this->doSubmit(
+			[
+				'callbackUrl' => 'invalid_scheme://oauth',
+			] + $this->getNonOwnerOnlyOAuth2ConsumerFormData(),
+			StatusValue::newFatal( 'mwoauth-invalid-field', 'callbackUrl' ),
+			$user
+		);
+	}
+
+	public function testSubmitOAuth2ForgotScheme() {
+		$user = $this->getMutableTestUser()->getUser();
+		$this->doSubmit(
+			[
+				'callbackUrl' => 'example.com/oauth',
+			] + $this->getNonOwnerOnlyOAuth2ConsumerFormData(),
+			StatusValue::newFatal( 'mwoauth-invalid-field', 'callbackUrl' ),
+			$user
+		);
+	}
+
+	/** @dataProvider provideCustomUriSchemeTestData */
+	public function testSubmitOAuth2CustomUriScheme(
+		array $data,
+		?string $expectsWarning
+	) {
+		$user = $this->getMutableTestUser()->getUser();
+		// For warning cases, we need to add ignorewarnings=true to the form data
+		// so that the form proceeds past the warning
+		if ( $expectsWarning ) {
+			// Check that we get a warning if we submit without the checkbox,
+			// then check the checkbox and try again, which should succeed
+			$consumer = $this->doSubmit(
+				$data + $this->getNonOwnerOnlyOAuth2ConsumerFormData(),
+				StatusValue::newFatal( $expectsWarning ),
+				$user
+			);
+			$this->assertNull( $consumer );
+			$data['ignorewarnings'] = true;
+		}
+		$consumer = $this->doSubmit(
+			$data + $this->getNonOwnerOnlyOAuth2ConsumerFormData(),
+			StatusValue::newGood(),
+			$user
+		);
+		$this->assertInstanceOf( ClientEntity::class, $consumer );
+	}
+
+	public static function provideCustomUriSchemeTestData() {
+		// Schemes WITH a period should pass without warning
+		yield 'custom scheme with period (with slashes)' => [
+			[
+				'callbackUrl' => 'com.example.myapp://oauth',
+				'oauth2IsConfidential' => false,
+			],
+			null
+		];
+
+		// Schemes WITHOUT a period should pass (with warning, which can be ignored)
+		yield 'custom scheme without period (with slashes)' => [
+			[
+				'callbackUrl' => 'myapp://oauth',
+				'oauth2IsConfidential' => false,
+			],
+			'mwoauth-error-callback-url-custom-scheme-no-period'
+		];
 	}
 
 	/** @dataProvider provideOAuthOwnerOnlyFormData */

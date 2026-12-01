@@ -1,6 +1,7 @@
 <?php
 
 use MediaWiki\Output\OutputPage;
+use MediaWiki\Skin\Skin;
 use MediaWiki\Title\Title;
 
 class LastModifiedHooks implements
@@ -18,6 +19,11 @@ class LastModifiedHooks implements
 		// Don't try to proceed if we don't care about the target page
 		if ( !( $title instanceof Title && $title->inNamespaces( $out->getConfig()->get( 'LastModifiedNamespaces' ) ) &&
 			$title->exists() ) ) {
+			return;
+		}
+
+		// T268798: Only show the message if the user is viewing the page
+		if ( $out->getActionName() !== 'view' ) {
 			return;
 		}
 

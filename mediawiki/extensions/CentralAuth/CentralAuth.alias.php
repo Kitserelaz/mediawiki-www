@@ -383,6 +383,7 @@ $specialPageAliases['he'] = [
 	'GlobalRenameUser' => [ 'שינוי_שם_משתמש_גלובלי' ],
 	'GlobalRenameProgress' => [ 'התקדמות_שינוי_שם_משתמש_גלובלי' ],
 	'GlobalRenameRequest' => [ 'בקשת_שינוי_שם_גלובלית' ],
+	'GlobalVanishRequest' => [ 'בקשת_העלמת_חשבון_גלובלית' ],
 	'GlobalRenameQueue' => [ 'תור_שינויי_שם_גלובלי' ],
 ];
 
@@ -909,11 +910,16 @@ $specialPageAliases['tt-cyrl'] = [
 
 /** Ukrainian (українська) */
 $specialPageAliases['uk'] = [
+	'CentralAuth' => [ 'Інформація_про_глобальний_обліковий_запис' ],
+	'CreateLocalAccount' => [ 'Створити_локальний_обліковий_запис' ],
 	'MergeAccount' => [ 'Об\'єднання_облікових_записів', 'Объединение_учётных_записей' ],
 	'GlobalGroupMembership' => [ 'Глобальні_права', 'Глобальные_права_участника', 'Глобальное_членство' ],
 	'GlobalGroupPermissions' => [ 'Права_глобальних_груп', 'Права_глобальных_групп' ],
 	'WikiSets' => [ 'Набори_вікі', 'Наборы_вики' ],
 	'GlobalUsers' => [ 'Глобальні_користувачі', 'Глобальные_участники' ],
+	'GlobalRenameProgress' => [ 'Прогрес_глобального_перейменування' ],
+	'GlobalRenameRequest' => [ 'Глобальний_запит_на_перейменування' ],
+	'GlobalVanishRequest' => [ 'Глобальний_запит_на_затирання' ],
 ];
 
 /** Urdu (اردو) */

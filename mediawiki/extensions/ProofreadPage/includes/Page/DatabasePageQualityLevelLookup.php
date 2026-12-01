@@ -3,6 +3,7 @@
 namespace ProofreadPage\Page;
 
 use InvalidArgumentException;
+use MediaWiki\Linker\LinkTarget;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\PageIdentity;
 use MediaWiki\Title\Title;
@@ -17,23 +18,16 @@ use MediaWiki\Title\Title;
 class DatabasePageQualityLevelLookup implements PageQualityLevelLookup {
 
 	/**
-	 * @var int
-	 */
-	private $pageNamespaceId;
-
-	/**
-	 * @var PageIdentity[]
+	 * @var array<int,LinkTarget>
 	 */
 	private $categoryForQualityLevel;
 
 	/** @var array<string,int|null> */
 	private array $cache = [];
 
-	/**
-	 * @param int $pageNamespaceId
-	 */
-	public function __construct( $pageNamespaceId ) {
-		$this->pageNamespaceId = $pageNamespaceId;
+	public function __construct(
+		private readonly int $pageNamespaceId,
+	) {
 	}
 
 	/**
@@ -54,7 +48,7 @@ class DatabasePageQualityLevelLookup implements PageQualityLevelLookup {
 	 * @inheritDoc
 	 */
 	public function getQualityLevelForPageTitle( PageIdentity $pageTitle ) {
-		if ( !$pageTitle->getNamespace() === $this->pageNamespaceId ) {
+		if ( $pageTitle->getNamespace() !== $this->pageNamespaceId ) {
 			throw new InvalidArgumentException( $pageTitle . ' is not in Page: namespace' );
 		}
 		$cacheKey = $pageTitle->getDBkey();
@@ -100,7 +94,7 @@ class DatabasePageQualityLevelLookup implements PageQualityLevelLookup {
 			return;
 		}
 
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancerFactory()->getReplicaDatabase();
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$results = $dbr->newSelectQueryBuilder()
 			->select( [ 'page_title', 'pp_value' ] )
 			->from( 'page' )
@@ -132,7 +126,7 @@ class DatabasePageQualityLevelLookup implements PageQualityLevelLookup {
 		}, $pageTitles );
 
 		$services = MediaWikiServices::getInstance();
-		$dbr = $services->getDBLoadBalancerFactory()->getReplicaDatabase();
+		$dbr = $services->getConnectionProvider()->getReplicaDatabase();
 		$categorylinksQueryInfo = $services->getLinksMigration()->getQueryInfo( 'categorylinks' );
 		foreach ( $this->getCategoryForQualityLevels() as $qualityLevel => $qualityCategory ) {
 			$categorylinksConditions = $services->getLinksMigration()->getLinksConditions(
@@ -159,8 +153,8 @@ class DatabasePageQualityLevelLookup implements PageQualityLevelLookup {
 	}
 
 	/**
-	 * @param array $pageTitles
-	 * @return array
+	 * @param PageIdentity[] $pageTitles
+	 * @return PageIdentity[]
 	 */
 	private function filterPagesWithoutKnownQuality( array $pageTitles ) {
 		return array_filter( $pageTitles, function ( PageIdentity $pageTitle ) {
@@ -169,15 +163,16 @@ class DatabasePageQualityLevelLookup implements PageQualityLevelLookup {
 	}
 
 	/**
-	 * @return array categoryForQualityLevel
+	 * @return array<int,LinkTarget>
 	 */
 	private function getCategoryForQualityLevels() {
-		if ( $this->categoryForQualityLevel === null ) {
-			$this->categoryForQualityLevel = $this->computeCategoryForQualityLevels();
-		}
+		$this->categoryForQualityLevel ??= $this->computeCategoryForQualityLevels();
 		return $this->categoryForQualityLevel;
 	}
 
+	/**
+	 * @return array<int,LinkTarget>
+	 */
 	private function computeCategoryForQualityLevels(): array {
 		$qualityCategories = [];
 		for ( $qualityLevel = PageLevel::WITHOUT_TEXT; $qualityLevel <= PageLevel::VALIDATED; $qualityLevel++ ) {

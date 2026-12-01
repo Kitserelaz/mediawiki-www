@@ -10,7 +10,8 @@
 			"Marphy 123",
 			"Moyogo",
 			"SaldırganSincap",
-			"TMg"
+			"TMg",
+			"Sanderpel713"
 		]
 	},
 	"pagecategories": "{{PLURAL:$1|Katégoli|Katégoli}}",
@@ -139,7 +140,7 @@
 	"perfcached": "Bipeseli byangó bizalí o mobómbisi-lombángu mpé bikokí kozala ya lɛlɔ́ tɛ̂. A maximum of {{PLURAL:$1|one result is|$1 results are}} available in the cache.",
 	"perfcachedts": "Bipeseli byangó bizalí o mobómbisi-lombángu mpé bikokí kozala ya lɛlɔ́ tɛ̂. Bizalí bya $1. A maximum of {{PLURAL:$4|one result is|$4 results are}} available in the cache.",
 	"viewsource": "Komɔ́nisa mosólo",
-	"skin-action-viewsource": "Tala source",
+	"skin-action-viewsource": "Komɔ́nisa mosólo",
 	"viewsource-title": "Tala source pona $1",
 	"viewsourcetext": "Okoki kotala mpe kosala kopi ya source ya page oyo.",
 	"welcomeuser": "Mbɔ́tɛ na Wikipedia, $1",
@@ -164,14 +165,9 @@
 	"createaccount": "Míkomísá yɔ̌-mɛ́i",
 	"userlogin-resetpassword-link": "Obosani mot de passe na yo?",
 	"userlogin-helplink2": "Lisalisa na kokota na site",
-	"createacct-emailoptional": "Addresse ya email (ekoki kozala ya bolingi)",
 	"createacct-email-ph": "Tyá adresi na yo ya email",
 	"createaccountmail": "na mokánda",
 	"createacct-submit": "Salá kɔnti na yo",
-	"createacct-benefit-heading": "{{SITENAME}} esalemi na bato lokola yo.",
-	"createacct-benefit-text1": "$2 {{PLURAL:$1| bobongisi|bobongoli}}",
-	"createacct-benefit-text2": "$2 {{PLURAL:$1| lokasa|nkasa}}",
-	"createacct-benefit-text3": "$2 ya sika {{PLURAL:$1| mopesi maboko|basali}}",
 	"mailmypassword": "Kotíndisa liloba-nzelá lya sika na mɛ́lɛ",
 	"loginlanguagelabel": "Lokótá: $1",
 	"pt-login": "Komíkitola",

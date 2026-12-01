@@ -6,6 +6,7 @@ use FlaggablePageView;
 use FlaggableWikiPage;
 use FlaggedRevs;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Page\WikiPage;
 use MediaWiki\Parser\ParserCache;
 use MediaWiki\Parser\ParserCacheFactory;
@@ -24,15 +25,13 @@ class FlaggedRevsCacheTest extends ParserCacheTestBase {
 
 	public function setUp(): void {
 		parent::setUp();
+		// The expected cache names need Parsoid and a separate Parsoid parser cache
+		$this->overrideConfigValues( [
+			MainConfigNames::UseParsoidParser => true,
+			MainConfigNames::SplitParsoidParserCache => true,
+		] );
 		$parserCacheFactory = $this->createMock( ParserCacheFactory::class );
 		$this->overrideMwServices( null, [ 'ParserCacheFactory' => static fn () => $parserCacheFactory ] );
-
-		$this->setTemporaryHook(
-			'ParserOptionsRegister',
-			static function ( &$defaults, &$inCacheKey, &$lazyLoad ) {
-				$defaults['useParsoid'] = true;
-			}
-		);
 		$this->trackerWrapper = new TrackerWrapper();
 		$caches = [];
 
@@ -54,6 +53,8 @@ class FlaggedRevsCacheTest extends ParserCacheTestBase {
 		);
 		// clear local cache to update stable version in there
 		FlaggableWikiPage::getTitleInstance( $this->testPage->getTitle() )->clear();
+		// Other extensions can read the parser cache during the edit. Ignore those reads.
+		$this->trackerWrapper->reset();
 	}
 
 	protected function createParserCache( ...$args ): ParserCache {
@@ -61,14 +62,6 @@ class FlaggedRevsCacheTest extends ParserCacheTestBase {
 	}
 
 	public function testCache() {
-		$this->overrideConfigValue( 'UsePostprocCacheParsoid', true );
-		$this->setTemporaryHook(
-			'ParserOptionsRegister',
-			static function ( &$defaults, &$inCacheKey, &$lazyLoad ) {
-				$defaults['useParsoid'] = true;
-			}
-		);
-
 		RequestContext::getMain()->setTitle( $this->testPage->getTitle() );
 		$flaggablePageView = FlaggablePageView::newFromTitle( $this->testPage );
 		$flaggablePageView->getRequest()->appendQueryValue( 'stable', 1 );
@@ -90,29 +83,5 @@ class FlaggedRevsCacheTest extends ParserCacheTestBase {
 		$useCache = true;
 		$flaggablePageView->setPageContent( $parserOutput, $useCache );
 		$this->assertArrayEquals( [ [ 'stable-parsoid-pcache-postproc', true ] ], $this->trackerWrapper->calls );
-	}
-
-	public function testCacheDisabled() {
-		$this->overrideConfigValue( 'UsePostprocCacheParsoid', false );
-
-		RequestContext::getMain()->setTitle( $this->testPage->getTitle() );
-		$flaggablePageView = FlaggablePageView::newFromTitle( $this->testPage );
-		$flaggablePageView->getRequest()->appendQueryValue( 'stable', 1 );
-
-		// first call: nothing in cache
-		$parserOutput = null;
-		$useCache = true;
-		$flaggablePageView->setPageContent( $parserOutput, $useCache );
-		$this->assertArrayEquals( [
-			[ 'stable-parsoid-pcache', false ]
-		],
-			$this->trackerWrapper->calls );
-
-		// second call: find it in the cache
-		$this->trackerWrapper->calls = [];
-		$parserOutput = null;
-		$useCache = true;
-		$flaggablePageView->setPageContent( $parserOutput, $useCache );
-		$this->assertArrayEquals( [ [ 'stable-parsoid-pcache', true ] ], $this->trackerWrapper->calls );
 	}
 }

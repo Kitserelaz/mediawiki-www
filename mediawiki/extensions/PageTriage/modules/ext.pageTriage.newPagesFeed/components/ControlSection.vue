@@ -32,6 +32,7 @@ module.exports = {
 			required: true,
 			validator( value ) {
 				return [
+					'pagetriage-filter-exclude-heading',
 					'pagetriage-filter-date-range-heading',
 					'pagetriage-filter-namespace-heading',
 					'pagetriage-filter-show-heading',
@@ -48,7 +49,7 @@ module.exports = {
 	computed: {
 		labelText() {
 			// See labelMsg validator for possible keys
-			// eslint-disable-next-line mediawiki/msg-doc
+
 			return this.$i18n( this.labelMsg ).text();
 		}
 	}

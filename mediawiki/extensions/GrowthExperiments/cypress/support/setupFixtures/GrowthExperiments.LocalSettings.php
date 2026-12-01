@@ -1,9 +1,7 @@
 <?php
 
-use GrowthExperiments\FeatureManager;
 use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\HomepageModules\SuggestedEdits;
-use GrowthExperiments\IExperimentManager;
 use GrowthExperiments\NewcomerTasks\AddImage\SubpageImageRecommendationProvider;
 use GrowthExperiments\NewcomerTasks\ReviseTone\SubpageReviseToneRecommendationProvider;
 use GrowthExperiments\NewcomerTasks\Task\Task;
@@ -15,10 +13,14 @@ use GrowthExperiments\NewcomerTasks\TaskType\ImageRecommendationTaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\LinkRecommendationTaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\ReviseToneTaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\TemplateBasedTaskType;
-use GrowthExperiments\StaticExperimentManager;
-use MediaWiki\Config\ServiceOptions;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\TitleValue;
+
+// Use the same article path in the CLI and under php-fpm. Parsoid output that
+// the CLI puts in the parser cache contains the article path in its
+// <base href> and link hrefs. The path-info form is also the form that
+// production uses. (T440804)
+$wgUsePathInfo = true;
 
 $wgGENewcomerTasksLinkRecommendationsEnabled = true;
 $wgGELinkRecommendationsFrontendEnabled = true;
@@ -35,6 +37,11 @@ $wgMaxArticleSize = 100;
 $wgParsoidSettings['wt2htmlLimits']['wikitextSize'] = 100 * 1024;
 $wgParsoidSettings['html2wtLimits']['htmlSize'] = 500 * 1024;
 $wgGEDeveloperSetup = true;
+
+// region AccountSetup
+$wgGEAccountSetupExperimentStartRegistrationDate = '1970-01-01T00:00:00';
+$wgTestKitchenEnableExperiments = true;
+// endregion
 
 $wgHooks['MediaWikiServices'][] = static function ( MediaWikiServices $services ) {
 	$copyEditTaskType = new TemplateBasedTaskType(
@@ -65,6 +72,7 @@ $wgHooks['MediaWikiServices'][] = static function ( MediaWikiServices $services 
 			$reviseToneTaskType,
 			$services
 		): TaskSuggesterFactory {
+			$growthServices = GrowthExperimentsServices::wrap( $services );
 			$staticSuggesterFactory = new StaticTaskSuggesterFactory( [
 				new Task( $linkRecommendationTaskType, new TitleValue( NS_MAIN, 'Douglas Adams' ) ),
 				new Task(
@@ -78,9 +86,21 @@ $wgHooks['MediaWikiServices'][] = static function ( MediaWikiServices $services 
 				new Task( $reviseToneTaskType, new TitleValue( NS_MAIN, "Kristallsee" ) ),
 				new Task( $reviseToneTaskType, new TitleValue( NS_MAIN, "Eldfjall" ) ),
 				new Task( $imageRecommendationTaskType, new TitleValue( NS_MAIN, "Ma'amoul" ) ),
-			], $services->getTitleFactory() );
+				/*
+				 * Appended, so the tasks above keep the positions the browser tests
+				 * assert. A patchdemo wiki reaches only revise-tone tasks: link
+				 * recommendations need database rows nothing on the wiki can write,
+				 * and copyedit is rewritten to revise-tone before the request leaves
+				 * the client.
+				 * Three is also the dashboard feed's summary size, so a fourth is
+				 * what makes it offer the full list at all.
+				 */
+				new Task( $reviseToneTaskType, new TitleValue( NS_MAIN, '4-8-2' ) ),
+				new Task( $reviseToneTaskType, new TitleValue( NS_MAIN, 'Classical kemençe' ) ),
+				new Task( $reviseToneTaskType, new TitleValue( NS_MAIN, 'Cretan lyra' ) ),
+			], $services->getFormatterFactory()->getStatusFormatter( RequestContext::getMain() ),
+				$growthServices->getLogger() );
 
-			$growthServices = GrowthExperimentsServices::wrap( $services );
 			$taskSuggesterFactory = new DecoratingTaskSuggesterFactory(
 				$staticSuggesterFactory,
 				$services->getObjectFactory(),
@@ -95,49 +115,13 @@ $wgHooks['MediaWikiServices'][] = static function ( MediaWikiServices $services 
 							$growthServices->getGrowthExperimentsCampaignConfig()
 						]
 					],
-				]
+				],
+				$growthServices->getLogger()
 			);
 
 			return $taskSuggesterFactory;
 		}
 	);
-
-
-	# Mock the task suggester to specify what article(s) will be suggested.
-	$services->redefineService(
-		'GrowthExperimentsFeatureManager',
-		static function () use (
-			$services
-		): FeatureManager {
-			$config = $services->getMainConfig();
-			$manager = new FeatureManager(
-				$services->getExtensionRegistry(),
-				$config,
-			);
-			$defaultVariantSpec = $config->get( 'GEHomepageDefaultVariant' );
-			$ctx = RequestContext::getMain();
-			$variantOverride = $ctx->getRequest()->getVal( 'mpo' );
-			if ( $variantOverride ) {
-				[ $experimentName, $variant ] = explode(':', $variantOverride );
-			}
-
-			if ( is_string( $defaultVariantSpec ) ) {
-				$defaultVariantSpec = array_reduce(
-					IExperimentManager::EXPERIMENTS,
-					fn ( $carry, $expName ) => $carry + [ $expName => $defaultVariantSpec ],
-					[]
-				);
-			}
-
-			$variant = $variantOverride ? array_merge( $defaultVariantSpec, [
-				$experimentName => $variant,
-			] ) : $defaultVariantSpec;
-
-			$manager->setExperimentManager( new StaticExperimentManager( new ServiceOptions( [ 'GEHomepageDefaultVariant' ], [
-				'GEHomepageDefaultVariant' => $variant
-			] ) ) );
-			return $manager;
-		} );
 };
 
 $wgGEImageRecommendationApiHandler = 'mvp';
@@ -149,6 +133,14 @@ $wgHooks['ContentHandlerDefaultModelFor'][] =
 	[ SubpageReviseToneRecommendationProvider::class, 'onContentHandlerDefaultModelFor' ];
 // Use Commons as a foreign file repository.
 $wgUseInstantCommons = true;
+
+/*
+ * Let the task cards show a description without a Wikibase repo behind them. The local
+ * source of prop=description reads the SHORTDESC parser function, which Wikibase only
+ * hooks up when this is on, so leaving it off keeps the description slot empty on a
+ * client-only wiki. Harmless where Wikibase is absent: nothing reads the setting.
+ */
+$wgWBClientSettings['allowLocalShortDesc'] = true;
 
 /*
  * Set up service URL for links.

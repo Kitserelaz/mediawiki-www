@@ -3,6 +3,7 @@
 namespace GrowthExperiments\MentorDashboard\MentorTools;
 
 use GrowthExperiments\Config\Validation\StatusAwayValidator;
+use MediaWiki\Block\BlockManager;
 use MediaWiki\User\Options\UserOptionsManager;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
@@ -14,6 +15,7 @@ use Wikimedia\Rdbms\DBAccessObjectUtils;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 class MentorStatusManager {
 	/** @var string Mentor status */
@@ -34,29 +36,15 @@ class MentorStatusManager {
 	/** @var string Preference key to store mentor's away timestamp */
 	public const MENTOR_AWAY_TIMESTAMP_PREF = 'growthexperiments-mentor-away-timestamp';
 
-	/** @var UserOptionsManager */
-	private $userOptionsManager;
-
-	/** @var UserIdentityLookup */
-	private $userIdentityLookup;
-
-	/** @var UserFactory */
-	private $userFactory;
-
-	private IConnectionProvider $connectionProvider;
-
 	private HashBagOStuff $inprocessCache;
 
 	public function __construct(
-		UserOptionsManager $userOptionsManager,
-		UserIdentityLookup $userIdentityLookup,
-		UserFactory $userFactory,
-		IConnectionProvider $connectionProvider
+		private readonly UserOptionsManager $userOptionsManager,
+		private readonly UserIdentityLookup $userIdentityLookup,
+		private readonly UserFactory $userFactory,
+		private readonly BlockManager $blockManager,
+		private readonly IConnectionProvider $connectionProvider
 	) {
-		$this->userOptionsManager = $userOptionsManager;
-		$this->userIdentityLookup = $userIdentityLookup;
-		$this->userFactory = $userFactory;
-		$this->connectionProvider = $connectionProvider;
 		$this->inprocessCache = new HashBagOStuff();
 	}
 
@@ -128,8 +116,11 @@ class MentorStatusManager {
 	private function getAwayReasonUncached( UserIdentity $mentor, int $flags = 0 ): ?string {
 		// NOTE: (b)lock checking must be first. This is to make canChangeStatus() work for mentors
 		// who are blocked _and_ (manually) away.
-		$block = $this->userFactory->newFromUserIdentity( $mentor )
-			->getBlock( $flags );
+		// Use BlockManager directly (rather than User::getBlock()) and pass a null request, so that
+		// IP/cookie blocks tied to the current request are ignored. Those blocks only affect the
+		// mentor's own requests, not their mentees, so they must not mark the mentor as away (T426465).
+		$fromReplica = !DBAccessObjectUtils::hasFlags( $flags, IDBAccessObject::READ_LATEST );
+		$block = $this->blockManager->getBlock( $mentor, null, $fromReplica );
 		if ( $block !== null && $block->isSitewide() ) {
 			return self::AWAY_BECAUSE_BLOCK;
 		}
@@ -199,7 +190,9 @@ class MentorStatusManager {
 	private function parseBackTimestamp( ?string $rawTs ): ?string {
 		if (
 			$rawTs === null ||
-			(int)ConvertibleTimestamp::convert( TS_UNIX, $rawTs ) < (int)wfTimestamp( TS_UNIX )
+			(int)ConvertibleTimestamp::convert(
+				TimestampFormat::UNIX, $rawTs
+			) < (int)wfTimestamp( TimestampFormat::UNIX )
 		) {
 			return null;
 		}
@@ -254,8 +247,8 @@ class MentorStatusManager {
 		return $this->markMentorAsAwayTimestamp(
 			$mentor,
 			ConvertibleTimestamp::convert(
-				TS_MW,
-				(int)wfTimestamp( TS_UNIX ) + StatusAwayValidator::$secondsDay * $backInDays
+				TimestampFormat::MW,
+				(int)wfTimestamp( TimestampFormat::UNIX ) + StatusAwayValidator::$secondsDay * $backInDays
 			)
 		);
 	}
@@ -285,7 +278,7 @@ class MentorStatusManager {
 			$mentor,
 			self::MENTOR_AWAY_TIMESTAMP_PREF,
 			ConvertibleTimestamp::convert(
-				TS_MW,
+				TimestampFormat::MW,
 				$timestamp
 			)
 		);

@@ -7,6 +7,7 @@ use Flow\Model\UUID;
 use GrowthExperiments\HelpPanel\QuestionRecord;
 use GrowthExperiments\HelpPanel\QuestionStoreFactory;
 use GrowthExperiments\Hooks\HookRunner;
+use LogicException;
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\Content;
 use MediaWiki\Content\WikitextContent;
@@ -14,6 +15,7 @@ use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Exception\UserNotLoggedIn;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\RedirectLookup;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\RecentChanges\RecentChange;
@@ -32,11 +34,7 @@ use Wikimedia\Stats\StatsFactory;
  */
 abstract class QuestionPoster {
 
-	private WikiPageFactory $wikiPageFactory;
-	private TitleFactory $titleFactory;
-	private PermissionManager $permissionManager;
 	private bool $postOnTop = false;
-	private IContextSource $context;
 	private bool $isFirstEdit;
 	private ?Title $targetTitle = null;
 	private string $resultUrl;
@@ -44,8 +42,6 @@ abstract class QuestionPoster {
 
 	/** Either a revision id or the UUID of a Flow topic */
 	private int|string $revisionId;
-
-	private string $relevantTitleRaw;
 	private ?Title $relevantTitle = null;
 
 	private string $postedOnTimestamp;
@@ -55,35 +51,24 @@ abstract class QuestionPoster {
 
 	private string $body;
 	private string $sectionHeader;
-	private StatsFactory $statsFactory;
-
-	private bool $confirmEditInstalled = false;
-	private bool $flowInstalled = false;
 
 	public function __construct(
-		WikiPageFactory $wikiPageFactory,
-		TitleFactory $titleFactory,
-		PermissionManager $permissionManager,
-		StatsFactory $statsFactory,
-		bool $confirmEditInstalled,
-		bool $flowInstalled,
-		IContextSource $context,
+		private WikiPageFactory $wikiPageFactory,
+		private TitleFactory $titleFactory,
+		private RedirectLookup $redirectLookup,
+		private PermissionManager $permissionManager,
+		private StatsFactory $statsFactory,
+		private bool $confirmEditInstalled,
+		private bool $flowInstalled,
+		private IContextSource $context,
 		string $body,
-		string $relevantTitleRaw = ''
+		private string $relevantTitleRaw = ''
 	) {
-		$this->wikiPageFactory = $wikiPageFactory;
-		$this->titleFactory = $titleFactory;
-		$this->permissionManager = $permissionManager;
-		$this->context = $context;
-		$this->relevantTitleRaw = $relevantTitleRaw;
 		if ( !$this->getContext()->getUser()->isNamed() ) {
 			throw new UserNotLoggedIn();
 		}
 		$this->isFirstEdit = ( $this->getContext()->getUser()->getEditCount() === 0 );
 		$this->body = trim( $body );
-		$this->statsFactory = $statsFactory;
-		$this->confirmEditInstalled = $confirmEditInstalled;
-		$this->flowInstalled = $flowInstalled;
 	}
 
 	/**
@@ -221,7 +206,7 @@ abstract class QuestionPoster {
 		$target = Title::makeTitle(
 			$this->getTargetTitle()->getNamespace(),
 			$this->getTargetTitle()->getDBkey(),
-			$fragment
+			ltrim( $fragment, '#' )
 		);
 		$this->setResultUrl( $target->getLinkURL() );
 		$tagId = str_replace( ' ', '_', $tag );
@@ -435,13 +420,21 @@ abstract class QuestionPoster {
 
 	/**
 	 * @return Title The page where the question should be posted.
+	 * @throws LogicException when RedirectLookup::getRedirectTarget() returns null, but
+	 * $title->isRedirect() is true.
 	 */
 	protected function getTargetTitle(): Title {
 		if ( $this->targetTitle === null ) {
 			$title = $this->getDirectTargetTitle();
 			if ( $title->isRedirect() ) {
-				$page = $this->wikiPageFactory->newFromTitle( $title );
-				$this->targetTitle = $page->getRedirectTarget();
+				$target = $this->redirectLookup->getRedirectTarget( $title );
+				if ( !$target ) {
+					throw new LogicException(
+						'getRedirectTarget returns null when $title is not redirect,'
+						. ' but $title->isRedirect() is true.'
+					);
+				}
+				$this->targetTitle = $this->titleFactory->newFromLinkTarget( $target );
 				return $this->targetTitle;
 			}
 			$this->targetTitle = $title;

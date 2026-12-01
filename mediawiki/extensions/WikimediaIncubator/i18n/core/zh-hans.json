@@ -17,6 +17,7 @@
 			"LittlePaw365",
 			"Liuxinyu970226",
 			"Mywood",
+			"Peterxy",
 			"Peterxy12",
 			"PhiLiP",
 			"Shinjiman",
@@ -28,8 +29,7 @@
 			"予弦",
 			"星海",
 			"沈澄心",
-			"神樂坂秀吉",
-			"Peterxy"
+			"神樂坂秀吉"
 		]
 	},
 	"wminc-desc": "维基孵育场测试维基系统",
@@ -99,7 +99,6 @@
 	"wminc-infopage-title-b": "$1维基教科书",
 	"wminc-infopage-title-t": "$1维基词典",
 	"wminc-infopage-title-q": "$1维基语录",
-	"wminc-infopage-title-n": "$1维基新闻",
 	"wminc-infopage-title-s": "$1维基文库",
 	"wminc-infopage-title-v": "$1维基学院",
 	"wminc-infopage-title-y": "$1维基导游",

@@ -4,7 +4,7 @@
 	"description": "Exposes event stream config in an API endpoint. Can also be used to expose configs via ResourceLoader",
 	"license": "GPL-2.0-or-later",
 	"require-dev": {
-		"mediawiki/mediawiki-codesniffer": "51.0.1",
+		"mediawiki/mediawiki-codesniffer": "52.0.0",
 		"mediawiki/mediawiki-phan-config": "0.20.0",
 		"mediawiki/minus-x": "2.0.1",
 		"php-parallel-lint/php-console-highlighter": "1.0.0",

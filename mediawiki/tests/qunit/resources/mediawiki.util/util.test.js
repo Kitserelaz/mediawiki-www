@@ -156,6 +156,28 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 		href = util.getUrl( 'Sandbox', {} );
 		assert.strictEqual( href, '/wiki/Sandbox', 'title with empty query string' );
 
+		// T424249
+		mw.config.set( {
+			wgVariantArticlePath: '/$2/$1',
+			wgUserVariant: 'zh-my'
+		} );
+		href = util.getUrl( 'Sandbox' );
+		assert.strictEqual( href, '/zh-my/Sandbox', 'title with variant' );
+
+		href = util.getUrl( 'Sandbox', { variant: 'zh-cn' } );
+		assert.strictEqual( href, '/zh-cn/Sandbox', 'title with explicitly specified variant' );
+
+		href = util.getUrl( 'Sandbox', { action: 'edit' } );
+		assert.strictEqual( href, '/w/index.php?title=Sandbox&action=edit', 'title with action and variant fallback' );
+
+		href = util.getUrl( 'Sandbox', { action: 'edit', variant: 'zh-cn' } );
+		assert.strictEqual( href, '/w/index.php?title=Sandbox&action=edit&variant=zh-cn', 'title with action and explicitly specified variant fallback' );
+
+		mw.config.set( {
+			wgVariantArticlePath: false,
+			wgUserVariant: false
+		} );
+
 		href = util.getUrl( '#Fragment' );
 		assert.strictEqual( href, '#Fragment', 'empty title with fragment' );
 
@@ -270,16 +292,18 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 
 	QUnit.test( 'messageBox', ( assert ) => {
 		const message = util.messageBox( 'test' );
-		const errSpan = document.createElement( 'span' );
-		errSpan.textContent = 'error';
-		const errorMessage = util.messageBox( errSpan, 'error' );
 		assert.strictEqual( message.querySelector( '.cdx-message__content' ).textContent, 'test' );
 		assert.strictEqual( message.getAttribute( 'aria-live' ), 'polite' );
 		assert.false( message.hasAttribute( 'role' ) );
+
+		const errSpan = document.createElement( 'span' );
+		errSpan.textContent = 'error';
+		const errorMessage = util.messageBox( errSpan, 'error' );
 		assert.strictEqual( errorMessage.querySelector( '.cdx-message__content span' ).textContent, 'error' );
 		assert.strictEqual( errorMessage.getAttribute( 'role' ), 'alert' );
 		assert.false( errorMessage.hasAttribute( 'aria-live' ) );
 		assert.true( errorMessage.classList.contains( 'cdx-message--error' ) );
+
 		const fragment = document.createDocumentFragment();
 		fragment.appendChild( document.createTextNode( 'hello ' ) );
 		fragment.appendChild( document.createTextNode( 'world!' ) );
@@ -428,8 +452,62 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 		);
 	} );
 
+	QUnit.test( 'addPortletLink (config object)', ( assert ) => {
+		$( '#qunit-fixture' ).html( '<ul id="p-toolbox"></ul>' );
+
+		const link = util.addPortletLink( 'p-toolbox', {
+			href: '#',
+			text: 'Label',
+			id: 't-foo',
+			tooltip: 'Tooltip [shift-x]',
+			accesskey: 'z'
+		} );
+
+		assert.strictEqual(
+			link.querySelector( 'a' ).title,
+			'Tooltip [test-z]',
+			'Change a pre-existing accesskey in a tooltip using config object'
+		);
+		assert.domEqual(
+			link,
+			{
+				tagName: 'LI',
+				attributes: { id: 't-foo', class: 'mw-list-item mw-list-item-js' },
+				contents: [
+					{
+						tagName: 'A',
+						attributes: { href: '#', title: 'Tooltip [test-z]', accesskey: 'z' },
+						contents: [ 'Label' ]
+					}
+				]
+			},
+			'Link element created using config object'
+		);
+	} );
+
+	QUnit.test( 'addPortletLink (hook options)', ( assert ) => {
+		const done = assert.async();
+		$( '#qunit-fixture' ).html( '<ul id="p-toolbox"></ul>' );
+
+		const testOptions = {
+			href: '#',
+			text: 'Label',
+			id: 't-unique-hook-test',
+			customProperty: 'customValue'
+		};
+
+		mw.hook( 'util.addPortletLink' ).add( ( link, options ) => {
+			if ( options.id === 't-unique-hook-test' ) {
+				assert.strictEqual( options.customProperty, 'customValue', 'Custom options are passed in the hook' );
+				done();
+			}
+		} );
+
+		util.addPortletLink( 'p-toolbox', testOptions );
+	} );
+
 	QUnit.test( 'addPortletLink (nested list)', ( assert ) => {
-		// Regresion test for T37082
+		// Regression test for T37082
 		$( '#qunit-fixture' ).html(
 			'<ul id="p-toolbox">' +
 				'<li id="x-foo"><a href="#">Foo</a></li>' +
@@ -486,7 +564,7 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 		false,
 		true,
 		':fc:100::', // starting with lone ":"
-		'fc:100:::', // ending with a tripple ":::"
+		'fc:100:::', // ending with a triple ":::"
 		'fc:300', // 2 words
 		'fc:100:300', // 3 words
 		'fc:100:a:d:1:e:ac:0::', // 8 words ending with "::"
@@ -497,7 +575,7 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 		'::fc:100:a:d:1:e:ac:0:1', // 9 words
 		':fc::100', // starting with lone ":"
 		'fc::100:', // ending with lone ":"
-		'fc:::100', // tripple ":::" in the middle
+		'fc:::100', // triple ":::" in the middle
 		'fc::100:a:d:1:e:ac:0', // 8 words containing double "::"
 		'fc::100:a:d:1:e:ac:0:1' // 9 words
 	], ( assert, ip ) => {
@@ -572,15 +650,32 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 			width: 100,
 			resizedUrl: '/wiki/images/thumb/1/10/Little_Bobby%22%3B_Tables-100px-file.jpg/qlow-1000px-Little_Bobby%22%3B_Tables-100px-file.jpg'
 		},
-
-		'Commons thumbnail': {
+		'Commons SVG thumbnail': {
 			url: '//upload.wikimedia.org/wikipedia/commons/thumb/8/80/Wikipedia-logo-v2.svg/150px-Wikipedia-logo-v2.svg.png',
 			name: 'Wikipedia-logo-v2.svg',
 			width: 150,
 			resizedUrl: '//upload.wikimedia.org/wikipedia/commons/thumb/8/80/Wikipedia-logo-v2.svg/1000px-Wikipedia-logo-v2.svg.png'
 		},
-		'Full image': {
-			url: '/wiki/images/9/91/Anticlockwise_heliotrope%27s.jpg',
+		'Commons SVG thumbnail with shortened path': {
+			url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Example.svg/500px-thumbnail.svg.png',
+			name: 'Example.svg',
+			width: 500,
+			resizedUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Example.svg/1000px-thumbnail.svg.png'
+		},
+		'Commons video thumbnail': {
+			url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Big_Buck_Bunny_4K.webm/500px--Big_Buck_Bunny_4K.webm.jpg',
+			name: 'Big Buck Bunny 4K.webm',
+			width: 500,
+			resizedUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Big_Buck_Bunny_4K.webm/1000px--Big_Buck_Bunny_4K.webm.jpg'
+		},
+		'Commons video thumbnail with shortened path': {
+			url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/2021-06-14_20_35_53_Slow-motion_video_of_cloud-to-cloud_lightning_within_cumulonimbus_clouds_viewed_from_Tranquility_Court_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.webm/500px--thumbnail.webm.jpg',
+			name: '2021-06-14 20 35 53 Slow-motion video of cloud-to-cloud lightning within cumulonimbus clouds viewed from Tranquility Court in the Franklin Farm section of Oak Hill, Fairfax County, Virginia.webm',
+			width: 500,
+			resizedUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/2021-06-14_20_35_53_Slow-motion_video_of_cloud-to-cloud_lightning_within_cumulonimbus_clouds_viewed_from_Tranquility_Court_in_the_Franklin_Farm_section_of_Oak_Hill%2C_Fairfax_County%2C_Virginia.webm/1000px--thumbnail.webm.jpg'
+		},
+		'Original file': {
+			url: '/w/images/9/91/Anticlockwise_heliotrope%27s.jpg',
 			name: 'Anticlockwise heliotrope\'s.jpg',
 			width: null
 		},
@@ -602,20 +697,20 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 			width: 180,
 			resizedUrl: 'http://localhost/thumb.php?f=Stuffless_Figaro%27s.jpg&width=1000'
 		},
-		'Commons unhashed thumbnail': {
+		'Unhashed thumbnail': {
 			url: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/150px-Wikipedia-logo-v2.svg.png',
 			name: 'Wikipedia-logo-v2.svg',
 			width: 150,
 			resizedUrl: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/1000px-Wikipedia-logo-v2.svg.png'
 		},
-		'Commons unhashed thumbnail with complex thumbnail parameters': {
+		'Unhashed thumbnail with complex thumbnail parameters': {
 			url: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/langde-150px-Wikipedia-logo-v2.svg.png',
 			name: 'Wikipedia-logo-v2.svg',
 			width: 150,
 			resizedUrl: '/wikipedia/commons/thumb/Wikipedia-logo-v2.svg/langde-1000px-Wikipedia-logo-v2.svg.png'
 		},
 		'Unhashed local file': {
-			url: '/wiki/images/Anticlockwise_heliotrope%27s.jpg',
+			url: '/w/images/Anticlockwise_heliotrope%27s.jpg',
 			name: 'Anticlockwise heliotrope\'s.jpg',
 			width: null
 		},
@@ -699,8 +794,7 @@ QUnit.module( 'mediawiki.util', QUnit.newMwEnvironment( {
 	}, ( assert, data ) => {
 		// See also server-side logic test for File::adjustThumbWidthForSteps in FileTest.php
 		mw.util.setOptionsForTest( {
-			ThumbnailSteps: [ 100, 200 ],
-			ThumbnailStepsRatio: data.enabled ? 1 : 0
+			ThumbnailSteps: data.enabled ? [ 100, 200 ] : []
 		} );
 
 		const actual = mw.util.adjustThumbWidthForSteps( data.thumbWidth, data.originalWidth );

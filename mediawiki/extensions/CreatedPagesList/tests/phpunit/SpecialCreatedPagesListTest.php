@@ -20,7 +20,6 @@
  * Checks [[Special:CreatedPagesList]] special page.
  */
 
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Title\Title;
 
@@ -30,7 +29,9 @@ use MediaWiki\Title\Title;
  */
 class SpecialCreatedPagesListTest extends SpecialPageTestBase {
 	protected function newSpecialPage() {
-		return new SpecialCreatedPagesList();
+		return new SpecialCreatedPagesList(
+			$this->getServiceContainer()->getUserFactory()
+		);
 	}
 
 	protected function setUp(): void {
@@ -102,12 +103,7 @@ class SpecialCreatedPagesListTest extends SpecialPageTestBase {
 		$this->truncateTable( 'createdpageslist' );
 
 		// Populate the table with test data.
-		if ( method_exists( MediaWikiServices::class, 'getConnectionProvider' ) ) {
-			// MW 1.42+
-			$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
-		} else {
-			$dbw = wfGetDB( DB_PRIMARY );
-		}
+		$dbw = $this->getServiceContainer()->getConnectionProvider()->getPrimaryDatabase();
 		foreach ( $pageNames as $pageName ) {
 			$title = Title::newFromText( $pageName );
 
@@ -140,7 +136,7 @@ class SpecialCreatedPagesListTest extends SpecialPageTestBase {
 			$foundTitles[$link->textContent] = $link->ownerDocument->saveXML( $link );
 		}
 
-		$linkRenderer = MediaWikiServices::getInstance()->getLinkRenderer();
+		$linkRenderer = $this->getServiceContainer()->getLinkRenderer();
 
 		foreach ( $pageNames as $expectedTitle ) {
 			$this->assertArrayHasKey( $expectedTitle, $foundTitles,

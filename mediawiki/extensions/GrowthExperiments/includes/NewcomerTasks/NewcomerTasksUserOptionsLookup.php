@@ -1,8 +1,9 @@
 <?php
+declare( strict_types = 1 );
 
 namespace GrowthExperiments\NewcomerTasks;
 
-use GrowthExperiments\FeatureManager;
+use GrowthExperiments\AccountSetup\AccountSetupHooks;
 use GrowthExperiments\HomepageModules\SuggestedEdits;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationLoader;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchStrategy;
@@ -19,7 +20,6 @@ use MediaWiki\User\UserIdentity;
  */
 class NewcomerTasksUserOptionsLookup {
 	public function __construct(
-		private readonly FeatureManager $featureManager,
 		private readonly UserOptionsLookup $userOptionsLookup,
 		private readonly Config $config,
 		private readonly ConfigurationLoader $configurationLoader
@@ -39,7 +39,7 @@ class NewcomerTasksUserOptionsLookup {
 		if ( !$taskTypes ) {
 			$taskTypes = $this->getDefaultTaskTypes( $user );
 		}
-		return $this->filterNonExistentTaskTypes( $this->convertTaskTypes( $taskTypes, $user ) );
+		return $this->convertTaskTypes( $taskTypes, $user );
 	}
 
 	/**
@@ -82,6 +82,17 @@ class NewcomerTasksUserOptionsLookup {
 	}
 
 	/**
+	 * Get the given user's stored interests.
+	 * @param UserIdentity $user
+	 * @return string[] A list of prefixed article titles, or an empty array when the
+	 *   preference is missing or invalid.
+	 * @see \GrowthExperiments\NewcomerTasks\Topic\InterestBasedTopic
+	 */
+	public function getInterests( UserIdentity $user ): array {
+		return $this->getJsonListOption( $user, AccountSetupHooks::INTEREST_ARTICLES_PROP ) ?? [];
+	}
+
+	/**
 	 * Check if link recommendations are enabled. When true, the link-recommendation task type
 	 * should be made available to the user and the links task type hidden.
 	 * @note This has to be equivalent to areLinkRecommendationsEnabled in TaskTypesAbFilter.js
@@ -120,17 +131,17 @@ class NewcomerTasksUserOptionsLookup {
 	}
 
 	/**
-	 * Check if section-level image recommendations are enabled. When true, the
-	 * section-image-recommendation task type should be made available to the user.
-	 * @note This has to be equivalent to areSectionImageRecommendationsEnabled in TaskTypesAbFilter.js
-	 * @param UserIdentity $user
+	 * Check if revise-tone recommendations are enabled. When true, the
+	 * revise-tone task type should be made available to the user.
+	 * @note This has to be equivalent to areReviseToneRecommendationsEnabled in TaskTypesAbFilter.js
 	 * @return bool
 	 */
-	public function areReviseToneRecommendationsEnabled( UserIdentity $user ): bool {
-		$areReviseToneRecommendationsEnabled = array_key_exists( ReviseToneTaskTypeHandler::TASK_TYPE_ID,
-				$this->configurationLoader->getTaskTypes() );
-		// TODO: remove after experiment is concluded, T407802
-		return $areReviseToneRecommendationsEnabled && $this->featureManager->shouldShowReviseToneTasksForUser( $user );
+	public function areReviseToneRecommendationsEnabled(): bool {
+		return $this->config->get( 'GEReviseToneSuggestedEditEnabled' ) &&
+			array_key_exists(
+				ReviseToneTaskTypeHandler::TASK_TYPE_ID,
+				$this->configurationLoader->getTaskTypes()
+			);
 	}
 
 	/**
@@ -157,7 +168,15 @@ class NewcomerTasksUserOptionsLookup {
 	private function getDefaultTaskTypes( UserIdentity $user ): array {
 		// This doesn't do anything useful right now, but we want to preserve the ability
 		// to determine the default task types dynamically for A/B testing.
-		return SuggestedEdits::getDefaultTaskTypes( $this->config );
+		return SuggestedEdits::getDefaultTaskTypes();
+	}
+
+	/**
+	 * Returns the given task type if it's available, or false if it is not.
+	 */
+	private function taskTypeOrFalse( string $taskTypeId ): string|false {
+		return array_key_exists( $taskTypeId, $this->configurationLoader->getTaskTypes() ) ?
+			$taskTypeId : false;
 	}
 
 	/**
@@ -173,12 +192,12 @@ class NewcomerTasksUserOptionsLookup {
 		if ( $this->areLinkRecommendationsEnabled( $user ) ) {
 			$map += [ 'links' => LinkRecommendationTaskTypeHandler::TASK_TYPE_ID ];
 		} else {
-			$map += [ LinkRecommendationTaskTypeHandler::TASK_TYPE_ID => 'links' ];
+			$map += [ LinkRecommendationTaskTypeHandler::TASK_TYPE_ID => $this->taskTypeOrFalse( 'links' ) ];
 		}
-		if ( $this->areReviseToneRecommendationsEnabled( $user ) ) {
+		if ( $this->areReviseToneRecommendationsEnabled() ) {
 			$map += [ 'copyedit' => ReviseToneTaskTypeHandler::TASK_TYPE_ID ];
 		} else {
-			$map += [ ReviseToneTaskTypeHandler::TASK_TYPE_ID => 'copyedit' ];
+			$map += [ ReviseToneTaskTypeHandler::TASK_TYPE_ID => $this->taskTypeOrFalse( 'copyedit' ) ];
 		}
 		if ( !$this->areImageRecommendationsEnabled() ) {
 			$map += [ ImageRecommendationTaskTypeHandler::TASK_TYPE_ID => false ];
@@ -192,6 +211,11 @@ class NewcomerTasksUserOptionsLookup {
 	/**
 	 * Convert task types which the user is not supposed to see, given the link recommendation
 	 * configuration, to the closest task type available to them.
+	 *
+	 * A conversion-map fallback target is not guaranteed to be configured on the current wiki
+	 * (e.g. "revise-tone" maps to "copyedit" when Revise Tone is disabled, but "copyedit" may
+	 * not be a configured task type). Such non-existent task types are filtered out so callers
+	 * always receive IDs that resolve via ConfigurationLoader::getTaskTypes().
 	 * @param string[] $taskTypes Task types IDs.
 	 * @param UserIdentity $user
 	 * @return string[] Converted task types IDs. Array keys are not preserved.
@@ -201,7 +225,7 @@ class NewcomerTasksUserOptionsLookup {
 		$taskTypes = array_map( static function ( string $taskType ) use ( $map ) {
 			return $map[$taskType] ?? $taskType;
 		}, $taskTypes );
-		return array_unique( array_filter( $taskTypes ) );
+		return $this->filterNonExistentTaskTypes( array_unique( array_filter( $taskTypes ) ) );
 	}
 
 	/**
@@ -209,7 +233,7 @@ class NewcomerTasksUserOptionsLookup {
 	 * @param string[] $taskTypesToFilter Task types IDs.
 	 * @return string[] Filtered task types IDs.
 	 */
-	private function filterNonExistentTaskTypes( array $taskTypesToFilter ) {
+	private function filterNonExistentTaskTypes( array $taskTypesToFilter ): array {
 		$allTaskTypes = $this->configurationLoader->getTaskTypes();
 		return array_values( array_filter( $taskTypesToFilter,
 			static function ( $taskTypeId ) use ( $allTaskTypes ) {
@@ -225,10 +249,10 @@ class NewcomerTasksUserOptionsLookup {
 	 * @return array|null User preferences as a list of strings, or null of the preference was
 	 *   missing or invalid.
 	 */
-	private function getJsonListOption( UserIdentity $user, string $pref ) {
+	private function getJsonListOption( UserIdentity $user, string $pref ): ?array {
 		$stored = $this->userOptionsLookup->getOption( $user, $pref );
 		if ( $stored ) {
-			$stored = json_decode( $stored, true );
+			$stored = json_decode( (string)$stored, true );
 		}
 		// sanity check
 		if ( !is_array( $stored ) || array_filter( $stored, 'is_string' ) !== $stored ) {
@@ -243,7 +267,7 @@ class NewcomerTasksUserOptionsLookup {
 	 * @param string $pref
 	 * @return string|null User preference as a string, or null if the preference is invalid
 	 */
-	private function getStringOption( UserIdentity $user, string $pref ) {
+	private function getStringOption( UserIdentity $user, string $pref ): ?string {
 		$stored = $this->userOptionsLookup->getOption( $user, $pref );
 
 		if ( !is_string( $stored ) ) {

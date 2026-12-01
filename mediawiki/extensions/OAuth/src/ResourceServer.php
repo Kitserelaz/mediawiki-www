@@ -5,18 +5,18 @@ namespace MediaWiki\Extension\OAuth;
 use League\OAuth2\Server\Entities\ScopeEntityInterface;
 use League\OAuth2\Server\Middleware\ResourceServerMiddleware;
 use League\OAuth2\Server\ResourceServer as LeagueResourceServer;
-use MediaWiki\Extension\OAuth\Backend\Consumer;
 use MediaWiki\Extension\OAuth\Backend\MWOAuthException;
 use MediaWiki\Extension\OAuth\Backend\Utils;
 use MediaWiki\Extension\OAuth\Entity\ClientEntity;
-use MediaWiki\Extension\OAuth\Repository\AccessTokenRepository;
 use MediaWiki\Extension\OAuth\Repository\ScopeRepository;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Request\WebRequest;
 use MediaWiki\Rest\HttpException;
+use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\User;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Wikimedia\Message\MessageValue;
 
 class ResourceServer {
 	/** @var ResourceServerMiddleware */
@@ -25,24 +25,26 @@ class ResourceServer {
 	protected $user;
 	/** @var ClientEntity */
 	protected $client;
-	/** @var ScopeEntityInterface[] */
+	/** @var array<string,ScopeEntityInterface> */
 	protected $scopes;
 	/** @var string */
 	protected $accessTokenId;
+	/** @var string */
+	private $grantType;
 	/** @var bool */
 	protected $verified = false;
 
 	public static function factory(): self {
 		$config = MediaWikiServices::getInstance()->getConfigFactory()->makeConfig( 'mwoauth' );
-		return new static( $config->get( 'OAuth2PublicKey' ), $config->get( 'CanonicalServer' ) );
+		return new static( $config->get( 'OAuth2PublicKey' ) );
 	}
 
 	/**
 	 * @param string $publicKey
-	 * @param string $canonicalServer
 	 */
-	protected function __construct( string $publicKey, string $canonicalServer ) {
-		$accessTokenRepository = new AccessTokenRepository( $canonicalServer );
+	protected function __construct( string $publicKey ) {
+		$accessTokenRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )
+			->getAccessTokenRepository();
 
 		$server = new LeagueResourceServer(
 			$accessTokenRepository,
@@ -105,7 +107,7 @@ class ResourceServer {
 	}
 
 	/**
-	 * @return ScopeEntityInterface[]
+	 * @return array<string,ScopeEntityInterface>
 	 * @throws MWOAuthException
 	 */
 	public function getScopes(): array {
@@ -121,6 +123,16 @@ class ResourceServer {
 	public function getAccessTokenId(): string {
 		$this->assertVerified();
 		return $this->accessTokenId;
+	}
+
+	/**
+	 * Get the grant used for creating this access token (authorization code etc.)
+	 *
+	 * @throws MWOAuthException
+	 */
+	public function getGrantType(): ?string {
+		$this->assertVerified();
+		return $this->grantType;
 	}
 
 	/**
@@ -150,6 +162,7 @@ class ResourceServer {
 		$this->setClient( $request );
 		$this->setScopes( $request );
 		$this->setAccessTokenId( $request );
+		$this->setGrantType( $request );
 
 		$this->verified = true;
 	}
@@ -167,7 +180,18 @@ class ResourceServer {
 			return;
 		}
 
-		$this->user = Utils::getLocalUserFromCentralId( $userId );
+		$lookup = Utils::getCentralIdLookup();
+		$userName = $lookup->nameFromCentralId( $userId, CentralIdLookup::AUDIENCE_RAW );
+		if ( !$userName ) {
+			// This should be unreachable
+			throw new HttpException( 'User represented by given access token is invalid', 403 );
+		}
+		// Local user account may be unregistered if account autocreation failed
+		$this->user = User::newFromName( $userName );
+		if ( !$lookup->isOwned( $this->user ) ) {
+			// This should be unreachable
+			throw new HttpException( 'User represented by given access token is invalid', 403 );
+		}
 	}
 
 	/**
@@ -176,13 +200,12 @@ class ResourceServer {
 	 * @throws HttpException
 	 */
 	private function setClient( ServerRequestInterface $request ) {
-		$this->client = ClientEntity::newFromKey(
-			Utils::getOAuthDB( DB_REPLICA ),
-			$request->getAttribute( 'oauth_client_id' )
-		);
-		if ( !$this->client || $this->client->getOAuthVersion() !== Consumer::OAUTH_VERSION_2 ) {
+		$consumerRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )->getConsumerRepository();
+		$client = $consumerRepository->getByKey( $request->getAttribute( 'oauth_client_id' ) );
+		if ( !$client || !( $client instanceof ClientEntity ) ) {
 			throw new HttpException( 'Client represented by given access token is invalid', 403 );
 		}
+		$this->client = $client;
 	}
 
 	/**
@@ -208,15 +231,19 @@ class ResourceServer {
 		$this->accessTokenId = $request->getAttribute( 'oauth_access_token_id' );
 	}
 
+	private function setGrantType( ServerRequestInterface $request ) {
+		$this->grantType = $request->getAttribute( 'oauth_grant_type' );
+	}
+
 	/**
 	 * @throws MWOAuthException
 	 */
 	private function assertVerified() {
 		if ( !$this->verified ) {
-			throw new MWOAuthException( 'mwoauth-oauth2-error-request-not-verified', [
-				'consumer' => $this->getClient()->getConsumerKey(),
-				'consumer_name' => $this->getClient()->getName(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauth-oauth2-error-request-not-verified' ),
+				$this->getClient()->getLogContext()
+			);
 		}
 	}
 }

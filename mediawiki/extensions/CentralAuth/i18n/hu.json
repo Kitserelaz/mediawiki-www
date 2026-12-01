@@ -317,6 +317,8 @@
 	"centralauth-rename-abortlogin": "A fiókod éppen átnevezés vagy összevonás alatt áll. [[Special:GlobalRenameProgress/$1|Megtekintheted az átnevezés/összevonás állapotát.]]",
 	"centralauth-rename-alreadyexists": "A kívánt felhasználónév már létezik.",
 	"centralauth-rename-alreadyinprogress": "Már [[Special:GlobalRenameProgress/$1|folyamatban van egy átnevezés]] ehhez a felhasználóhoz.",
+	"centralauth-rename-antispoofconflicts2": "A választott felhasználónév túlságosan hasonlít {{PLURAL:$2|egy meglévő felhasználónévhez|meglévő felhasználónevekhez}}: $1.",
+	"centralauth-rename-previously-renamed-account": "Ezt a felhasználónevet korábban egy azóta átnevezett fiók használta.",
 	"centralauth-rename-badusername": "A kért felhasználónév érvénytelen.",
 	"centralauth-rename-cannotself": "Nem nevezheted át magadat.",
 	"centralauth-rename-confirm": "Biztos globálisan át akarod nevezni ezt a felhasználót?",

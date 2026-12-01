@@ -10,5 +10,9 @@
 	"globalblocking-block-expiry": "Čas trvanja:",
 	"globalblocking-block-expiry-selector-other": "Drugy čas:",
 	"globalblocking-list": "Spisok globalno zablokovanyh IP-adresov i koristničskyh kont",
-	"globalblockstatus": "Lokalny status globalnyh blokad"
+	"globalblocking-local-status": "Lokalny status globalnyh blokad",
+	"globalblocking-local-status-notapplied": "V tutoj viki ne priměnjajut se globalne blokady,\nzato izměnjenje lokalnogo statusa globalnyh blokad jest nemožno.",
+	"globalblockstatus": "Lokalny status globalnyh blokad",
+	"right-globalblock-whitelist": "Izměnjenje lokalnogo statusa globalnyh blokad",
+	"action-globalblock-whitelist": "Izměnjenje lokalnogo statusa globalnyh blokad"
 }

@@ -1,4 +1,5 @@
 <?php
+declare( strict_types = 1 );
 
 namespace GrowthExperiments\NewcomerTasks\TaskSuggester;
 
@@ -9,18 +10,16 @@ use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeHandlerRegistry;
 use GrowthExperiments\NewcomerTasks\Topic\ITopicRegistry;
 use MediaWiki\Http\HttpRequestFactory;
 use MediaWiki\Page\LinkBatchFactory;
+use MediaWiki\Status\StatusFormatter;
 use MediaWiki\Title\TitleFactory;
+use MediaWiki\Title\TitleParser;
+use Psr\Log\LoggerInterface;
 use StatusValue;
 
 /**
  * Factory for RemoteSearchTaskSuggester.
  */
 class RemoteSearchTaskSuggesterFactory extends SearchTaskSuggesterFactory {
-
-	private HttpRequestFactory $requestFactory;
-	private TitleFactory $titleFactory;
-	private string $apiUrl;
-	private ITopicRegistry $topicRegistry;
 
 	/**
 	 * @param TaskTypeHandlerRegistry $taskTypeHandlerRegistry
@@ -30,38 +29,42 @@ class RemoteSearchTaskSuggesterFactory extends SearchTaskSuggesterFactory {
 	 * @param HttpRequestFactory $requestFactory
 	 * @param TitleFactory $titleFactory
 	 * @param LinkBatchFactory $linkBatchFactory
+	 * @param StatusFormatter $statusFormatter
+	 * @param TitleParser $titleParser
 	 * @param string $apiUrl Base URL of the remote API (ending with 'api.php').
 	 * @param ITopicRegistry $topicRegistry
+	 * @param LoggerInterface $logger
 	 */
 	public function __construct(
 		TaskTypeHandlerRegistry $taskTypeHandlerRegistry,
 		ConfigurationLoader $configurationLoader,
 		SearchStrategy $searchStrategy,
 		NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup,
-		HttpRequestFactory $requestFactory,
-		TitleFactory $titleFactory,
+		private readonly HttpRequestFactory $requestFactory,
+		private readonly TitleFactory $titleFactory,
 		LinkBatchFactory $linkBatchFactory,
-		string $apiUrl,
-		ITopicRegistry $topicRegistry
+		StatusFormatter $statusFormatter,
+		TitleParser $titleParser,
+		private readonly string $apiUrl,
+		private readonly ITopicRegistry $topicRegistry,
+		LoggerInterface $logger
 	) {
 		parent::__construct(
 			$taskTypeHandlerRegistry,
 			$configurationLoader,
 			$searchStrategy,
 			$newcomerTasksUserOptionsLookup,
-			$linkBatchFactory
+			$linkBatchFactory,
+			$statusFormatter,
+			$titleParser,
+			$logger
 		);
-		$this->requestFactory = $requestFactory;
-		$this->titleFactory = $titleFactory;
-		$this->apiUrl = $apiUrl;
-		$this->topicRegistry = $topicRegistry;
 	}
 
-	/**
-	 * @param ConfigurationLoader|null $customConfigurationLoader
-	 * @return RemoteSearchTaskSuggester|ErrorForwardingTaskSuggester
-	 */
-	public function create( ?ConfigurationLoader $customConfigurationLoader = null ) {
+	/** @inheritDoc */
+	public function create(
+		?ConfigurationLoader $customConfigurationLoader = null
+	): RemoteSearchTaskSuggester|ErrorForwardingTaskSuggester {
 		$configurationLoader = $customConfigurationLoader ?? $this->configurationLoader;
 		$taskTypes = $configurationLoader->loadTaskTypes();
 		if ( $taskTypes instanceof StatusValue ) {
@@ -73,6 +76,8 @@ class RemoteSearchTaskSuggesterFactory extends SearchTaskSuggesterFactory {
 			$this->searchStrategy,
 			$this->newcomerTasksUserOptionsLookup,
 			$this->linkBatchFactory,
+			$this->statusFormatter,
+			$this->titleParser,
 			$this->requestFactory,
 			$this->titleFactory,
 			$this->apiUrl,

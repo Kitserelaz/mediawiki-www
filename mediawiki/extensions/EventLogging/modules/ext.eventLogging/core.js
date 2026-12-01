@@ -43,9 +43,6 @@ function makeLegacyStreamName( schemaName ) {
  * @class mw.eventLog
  * @singleton
  * @hideconstructor
- * @borrows MetricsClient#submit as submit
- * @borrows MetricsClient#submitInteraction as submitInteraction
- * @borrows MetricsClient#newInstrument as newInstrument
  */
 const core = {
 
@@ -246,7 +243,7 @@ const core = {
 		// Record this failure as a simple counter. By default "counter.*" goes nowhere.
 		// The WikimediaEvents extension sends it to statsd.
 		mw.track( 'counter.eventlogging.client_errors.' + schemaName + '.' + errorCode );
-		mw.track( 'stats.mediawiki_eventlogging_client_errors_total', { schemaName, errorCode } );
+		mw.track( 'stats.mediawiki_eventlogging_client_errors_total', 1, { schemaName, errorCode } );
 	},
 
 	/**
@@ -290,21 +287,6 @@ const core = {
 
 	/**
 	 * Determine whether the current event is sampled given a sampling ratio
-	 * per pageview
-	 *
-	 * @deprecated Use #pageviewInSample
-	 * @param {number} populationSize One in how many should be included.
-	 *  0 means nobody, 1 is 100%, 2 is 50%, etc.
-	 * @return {boolean}
-	 */
-	eventInSample: function ( populationSize ) {
-		// Use the same unique random identifier within the same page load
-		// to allow correlation between multiple events.
-		return this.randomTokenMatch( populationSize, mw.user.getPageviewToken() );
-	},
-
-	/**
-	 * Determine whether the current event is sampled given a sampling ratio
 	 * per pageview.
 	 *
 	 * @param {number} populationSize One in how many should be included.
@@ -319,11 +301,6 @@ const core = {
 	}
 };
 
-// Deprecate the old core.inSample function and introduce a
-// replacement, core.pageviewInSample, to transition to the
-// new function for handling pageview sampling.
-// Apply mw.log.deprecate to the old inSample function.
-mw.log.deprecate( core, 'inSample', core.pageviewInSample, 'Use "mw.eventLog.pageviewInSample" instead.', 'mw.eventLog.inSample' );
 // ////////////////////////////////////////////////////////////////////
 // MEP Upgrade Zone
 //
@@ -333,6 +310,17 @@ mw.log.deprecate( core, 'inSample', core.pageviewInSample, 'Use "mw.eventLog.pag
 
 const EventSubmitter = require( './EventSubmitter.js' );
 const metricsPlatform = require( 'ext.eventLogging.metricsPlatform' );
+
+/**
+ * Submit an event to a stream.
+ *
+ * The event (E) is submitted to the stream (S) if E has the `$schema` property and S is in sample.
+ * If E does not have the `$schema` property, then a warning is logged.
+ *
+ * @method submit
+ * @memberof mw.eventLog
+ * @stable
+ */
 
 function initMetricsClient() {
 	const eventSubmitter = new EventSubmitter(
@@ -348,80 +336,8 @@ function initMetricsClient() {
 	// TODO (phuedx, 2024/09/09): DRY this up
 	core.submit = metricsClient.submit.bind( metricsClient );
 	core.submitInteraction = metricsClient.submitInteraction.bind( metricsClient );
-	core.newInstrument = metricsClient.newInstrument.bind( metricsClient );
 }
 initMetricsClient();
-
-core.storage = {
-	get: function ( name ) {
-		return mw.cookie.get( 'el-' + name );
-	},
-	set: function ( name, value ) {
-		mw.cookie.set( 'el-' + name, value );
-	},
-	unset: function ( name ) {
-		mw.cookie.set( 'el-' + name, null );
-	}
-};
-
-core.id = ( function () {
-	const UINT32_MAX = 4294967295; // (2^32) - 1
-	let
-		pageviewId = null,
-		sessionId = null;
-
-	// Provided by the sessionTick instrument in WikimediaEvents.
-	mw.trackSubscribe( 'sessionReset', () => {
-		core.id.resetSessionId();
-	} );
-
-	return {
-		resetPageviewId: function () {
-			pageviewId = null;
-		},
-
-		resetSessionId: function () {
-			sessionId = null;
-			core.storage.unset( 'sessionId' );
-		},
-
-		generateId: function () {
-			return mw.user.generateRandomSessionId();
-		},
-
-		normalizeId: function ( id ) {
-			return parseInt( id.slice( 0, 8 ), 16 ) / UINT32_MAX;
-		},
-
-		getPageviewId: function () {
-			if ( !pageviewId ) {
-				pageviewId = core.id.generateId();
-			}
-			return pageviewId;
-		},
-
-		getSessionId: function () {
-			if ( !sessionId ) {
-				//
-				// If there is no runtime value for SESSION_ID,
-				// try to load a value from persistent store.
-				//
-				sessionId = core.storage.get( 'sessionId' );
-
-				if ( !sessionId ) {
-					//
-					// If there is no value in the persistent store,
-					// generate a new value for SESSION_ID, and write
-					// the update to the persistent store.
-					//
-					sessionId = core.id.generateId();
-					core.storage.set( 'sessionId', sessionId );
-				}
-			}
-			return sessionId;
-		}
-	};
-}() );
 
 /**
  * Provide the user's edit count as a low-granularity bucket name.

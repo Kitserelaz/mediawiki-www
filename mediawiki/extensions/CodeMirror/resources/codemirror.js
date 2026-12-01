@@ -9,6 +9,7 @@ const {
 	LanguageSupport,
 	LintSource,
 	Prec,
+	StateCommand,
 	StateEffect,
 	ViewUpdate,
 	autocompletion,
@@ -26,14 +27,13 @@ const {
 	highlightTrailingWhitespace,
 	highlightWhitespace,
 	history,
+	indentLess,
 	indentOnInput,
 	indentUnit,
 	insertTab,
-	insertNewlineKeepIndent,
 	keymap,
 	lineNumbers,
 	linter,
-	oneDark,
 	rectangularSelection,
 	searchPanelOpen,
 	syntaxHighlighting
@@ -42,11 +42,29 @@ const CodeMirrorLint = require( './codemirror.lint.js' );
 const CodeMirrorTextSelection = require( './codemirror.textSelection.js' );
 const CodeMirrorSearch = require( './codemirror.search.js' );
 const CodeMirrorGotoLine = require( './codemirror.gotoLine.js' );
+const CodeMirrorSortLines = require( './codemirror.sortLines.js' );
 const CodeMirrorPreferences = require( './codemirror.preferences.js' );
 const CodeMirrorKeymap = require( './codemirror.keymap.js' );
+const CodeMirrorThemes = require( './themes/codemirror.themes.js' );
 const CodeMirrorExtensionRegistry = require( './codemirror.extensionRegistry.js' );
 const bracketMatching = require( './codemirror.matchbrackets.js' );
+const indentGuides = require( './codemirror.indentGuides.js' );
+const { loadLanguageSupport, modeModules } = require( './codemirror.modeLoader.js' );
 require( './ext.CodeMirror.data.js' );
+
+/**
+ * @typedef {EditorView|CodeMirror|Object} CodeMirror~Editor
+ * @description Anything that can hold an editor configuration: an {@link EditorView}, a
+ *   {@link CodeMirror} instance, or a plain object with the two members below. That pair is
+ *   all {@link CodeMirrorExtensionRegistry} and {@link CodeMirrorPreferences} need, so
+ *   integrations without an EditorView can qualify by overriding
+ *   {@link CodeMirror#state state} and {@link CodeMirror#dispatch dispatch()}.
+ * @property {EditorState} state The current state of the editor.
+ * @property {Function} dispatch Applies a
+ *   {@link https://codemirror.net/docs/ref/#state.TransactionSpec transaction} to the
+ *   editor. An EditorState is immutable, so implementations must store the state the
+ *   transaction produces.
+ */
 
 /**
  * Interface for the CodeMirror editor.
@@ -74,35 +92,33 @@ require( './ext.CodeMirror.data.js' );
  * mw.hook( 'ext.CodeMirror.ready', ( cm ) => {
  *   cm.applyExtension( myExtension );
  * } );
+ *
+ * @implements {Editor}
  */
 class CodeMirror {
 	/**
 	 * Instantiate a new CodeMirror instance.
 	 *
-	 * @param {HTMLTextAreaElement|jQuery|string} textarea Textarea to add syntax highlighting to.
-	 * @param {LanguageSupport} [langSupport] Language support and its extension(s).
+	 * @param {HTMLTextAreaElement|jQuery|string|ve.ui.Surface} textarea
+	 *   Textarea or VisualEditor surface to add syntax highlighting to.
+	 * @param {CodeMirrorMode|LanguageSupport} [langSupport] Language support and its extension(s).
 	 * @constructor
 	 * @stable to call and extend
 	 */
 	constructor( textarea, langSupport = [] ) {
 		/**
-		 * The textarea that CodeMirror is bound to.
+		 * The textarea or VE surface that CodeMirror is bound to.
 		 *
-		 * @type {HTMLTextAreaElement}
+		 * @type {HTMLTextAreaElement|ve.ui.Surface}
+		 * @stable to call
 		 */
 		this.textarea = $( textarea )[ 0 ];
 		/**
-		 * jQuery instance of the textarea for use with WikiEditor and jQuery plugins.
+		 * jQuery instance of the textarea or VE surface for use with jQuery plugins.
 		 *
-		 * @type {jQuery}
+		 * @type {jQuery<HTMLTextAreaElement|ve.ui.Surface>}
 		 */
 		this.$textarea = $( this.textarea );
-		/**
-		 * The VisualEditor surface CodeMirror is bound to.
-		 *
-		 * @type {ve.ui.Surface|null}
-		 */
-		this.surface = null;
 		/**
 		 * The function to lint the code in the editor using a web worker.
 		 * It can be disabled by setting `this.lintSource.disabled = true`.
@@ -141,6 +157,14 @@ class CodeMirror {
 		// eslint-disable-next-line no-underscore-dangle
 		this._bracketMatchingConfig = langSupport.bracketMatchingConfig;
 		/**
+		 * The extension for opening links with Ctrl+Click or Cmd+Click.
+		 *
+		 * @type {Extension|undefined}
+		 * @private
+		 */
+		// eslint-disable-next-line no-underscore-dangle
+		this._openLinksExtension = langSupport.openLinksExtension;
+		/**
 		 * Language support and its extension(s).
 		 *
 		 * @type {LanguageSupport}
@@ -166,12 +190,6 @@ class CodeMirror {
 		 */
 		this.container = null;
 		/**
-		 * Whether the textarea is read-only.
-		 *
-		 * @type {boolean}
-		 */
-		this.readOnly = this.textarea.readOnly;
-		/**
 		 * The CodeMirror "mode" (language).
 		 *
 		 * @type {string}
@@ -180,41 +198,32 @@ class CodeMirror {
 			langSupport.language.name :
 			'mediawiki';
 		/**
-		 * The form `submit` event handler.
-		 *
-		 * @type {Function|null}
-		 * @private
-		 */
-		this.formSubmitEventHandler = null;
-		/**
 		 * jQuery.textSelection overrides for CodeMirror.
 		 *
 		 * @type {CodeMirrorTextSelection}
 		 */
 		this.textSelection = null;
 		/**
+		 * CodeMirror line sorting functionality.
+		 *
+		 * @type {CodeMirrorSortLines}
+		 */
+		this.sortLines = new CodeMirrorSortLines();
+		/**
 		 * CodeMirror key mappings and help dialog.
 		 *
 		 * @type {CodeMirrorKeymap}
 		 */
-		this.keymap = new CodeMirrorKeymap();
+		this.keymap = new CodeMirrorKeymap( this.sortLines );
 		/**
 		 * Registry of CodeMirror {@link Extension Extensions}.
 		 *
 		 * @type {CodeMirrorExtensionRegistry}
 		 */
-		this.extensionRegistry = new CodeMirrorExtensionRegistry( {
-			// Empty extension; We just want the toggleable preference.
-			autofocus: [],
-			bracketMatching: this.bracketMatchingExtension,
-			closeBrackets: this.closeBracketsExtension,
-			lineNumbering: this.lineNumberingExtension,
-			lineWrapping: this.lineWrappingExtension,
-			activeLine: this.activeLineExtension,
-			specialChars: this.specialCharsExtension,
-			whitespace: this.whitespaceExtension,
-			trailingWhitespace: this.trailingWhitespaceExtension
-		}, this.constructor.name === 'CodeMirrorVisualEditor' );
+		this.extensionRegistry = new CodeMirrorExtensionRegistry(
+			this.extensionRegistryDefaults,
+			this.supportedExtensions
+		);
 		/**
 		 * Compartment to control the direction of the editor.
 		 *
@@ -222,7 +231,14 @@ class CodeMirror {
 		 */
 		this.dirCompartment = new Compartment();
 		/**
-		 * The CodeMirror preferences panel.
+		 * Compartment to control the read-only state of the editor.
+		 *
+		 * @type {Compartment}
+		 * @private
+		 */
+		this.readOnlyCompartment = new Compartment();
+		/**
+		 * The CodeMirror preferences dialog.
 		 *
 		 * @type {CodeMirrorPreferences}
 		 */
@@ -230,7 +246,7 @@ class CodeMirror {
 			this.extensionRegistry,
 			this.mode,
 			this.keymap,
-			this.constructor.name === 'CodeMirrorVisualEditor'
+			this.persistPreferences
 		);
 		/**
 		 * The CodeMirror search panel.
@@ -238,6 +254,12 @@ class CodeMirror {
 		 * @type {CodeMirrorSearch}
 		 */
 		this.search = new CodeMirrorSearch( this.keymap );
+		/**
+		 * The CodeMirror themes manager.
+		 *
+		 * @type {CodeMirrorThemes}
+		 */
+		this.themes = new CodeMirrorThemes( this.preferences );
 		/**
 		 * The go-to line panel.
 		 *
@@ -271,6 +293,145 @@ class CodeMirror {
 			selectionStart: null,
 			selectionEnd: null,
 			scrollTop: null
+		};
+	}
+
+	/**
+	 * The read-only state to use before there is a {@link CodeMirror#view view}, which is
+	 * what {@link CodeMirror#readOnlyExtension readOnlyExtension} seeds the state with.
+	 * Integrations bound to something other than a textarea should override this.
+	 *
+	 * @type {boolean}
+	 * @protected
+	 * @stable to override
+	 */
+	get initialReadOnly() {
+		return this.textarea.readOnly;
+	}
+
+	/**
+	 * Whether the editor is read-only. Assigning to this reconfigures the editor in place,
+	 * so it can be changed at any time after {@link CodeMirror#initialize initialization}.
+	 * Before then it comes from {@link CodeMirror#initialReadOnly initialReadOnly}.
+	 *
+	 * A read-only editor is still focusable and its contents still selectable. Use
+	 * `EditorView.editable` to make it non-editable.
+	 *
+	 * @type {boolean}
+	 * @stable to call
+	 */
+	get readOnly() {
+		return this.view ? this.view.state.readOnly : this.initialReadOnly;
+	}
+
+	set readOnly( readOnly ) {
+		if ( !this.view ) {
+			mw.log.warn( '[CodeMirror] Cannot set readOnly before initialization.' );
+			return;
+		}
+		if ( this.readOnly === !!readOnly ) {
+			return;
+		}
+		this.dispatch( {
+			effects: this.readOnlyCompartment.reconfigure(
+				EditorState.readOnly.of( !!readOnly )
+			)
+		} );
+	}
+
+	/**
+	 * The read-only state of the editor, in a {@link Compartment} so that
+	 * {@link CodeMirror#readOnly readOnly} can reconfigure it after initialization.
+	 *
+	 * @type {Extension}
+	 * @protected
+	 * @stable to call
+	 */
+	get readOnlyExtension() {
+		return this.readOnlyCompartment.of( EditorState.readOnly.of( this.readOnly ) );
+	}
+
+	/**
+	 * The {@link Extension Extensions} to register with the
+	 * {@link CodeMirrorExtensionRegistry} at construction, keyed by preference name.
+	 * Subclasses may override this to restrict or extend which preference-backed
+	 * extensions are available in their integration.
+	 *
+	 * NOTE: This is called by the {@link CodeMirror} constructor, so overrides must not
+	 * reference instance properties that are only set after `super()` has been called.
+	 *
+	 * @type {Object<Extension>}
+	 * @protected
+	 * @stable to override
+	 */
+	get extensionRegistryDefaults() {
+		return {
+			activeLine: this.activeLineExtension,
+			// Empty extension; We just want the toggleable preference.
+			autofocus: [],
+			bracketMatching: this.bracketMatchingExtension,
+			closeBrackets: this.closeBracketsExtension,
+			compactPanels: this.compactPanelsExtension,
+			lineNumbering: this.lineNumberingExtension,
+			lineWrapping: this.lineWrappingExtension,
+			specialChars: this.specialCharsExtension,
+			trailingWhitespace: this.trailingWhitespaceExtension,
+			whitespace: this.whitespaceExtension
+		};
+	}
+
+	/**
+	 * Names that {@link CodeMirrorExtensionRegistry#register} will accept, or `null` to accept
+	 * any name. Subclasses that can only support some extensions should override this, so that
+	 * extensions registered later — by a gadget, or by
+	 * {@link CodeMirror#applyLinter applyLinter()} — are refused as well.
+	 *
+	 * NOTE: This is called by the {@link CodeMirror} constructor, so overrides must not
+	 * reference instance properties that are only set after `super()` has been called.
+	 *
+	 * @type {string[]|null}
+	 * @protected
+	 * @stable to override
+	 */
+	get supportedExtensions() {
+		return null;
+	}
+
+	/**
+	 * Whether to save preference changes to the user's options. Subclasses that are not the
+	 * user's main editor should override this and return `false`, so that the editor does not
+	 * change preferences the user set elsewhere. Preferences are still read, and still apply
+	 * for the life of the editor.
+	 *
+	 * Note this is distinct from {@link CodeMirrorPreferences#lockPreference locked preferences},
+	 * which _force_ a specific {@link PrefValue} for the life of the editor.
+	 *
+	 * @type {boolean}
+	 * @protected
+	 * @stable to override
+	 */
+	get persistPreferences() {
+		return true;
+	}
+
+	/**
+	 * Corrected version of `insertNewlineKeepIndent` from the CodeMirror library.
+	 *
+	 * @type {StateCommand}
+	 * @private
+	 * @internal
+	 */
+	get insertNewlineKeepIndent() {
+		return ( { state, dispatch } ) => {
+			dispatch( state.update( state.changeByRange( ( range ) => {
+				const line = state.doc.lineAt( range.from ),
+					indent = /^\s*/.exec( line.text.slice( 0, range.from - line.from ) )[ 0 ];
+				return {
+					changes: { from: range.from, to: range.to, insert: state.lineBreak + indent },
+					range: EditorSelection.cursor( range.from + indent.length + 1 )
+				};
+			} ), { scrollIntoView: true, userEvent: 'input' } ) );
+			return true;
 		};
 	}
 
@@ -314,7 +475,7 @@ class CodeMirror {
 	 * to be reconfigured (such as toggling on and off).
 	 *
 	 * @see https://codemirror.net/docs/ref/#state.Extension
-	 * @type {Extension|Extension[]}
+	 * @type {Extension}
 	 * @stable to call and override
 	 */
 	get defaultExtensions() {
@@ -327,39 +488,27 @@ class CodeMirror {
 			this.dirExtension,
 			this.searchExtension,
 			this.domEventHandlersExtension,
+			this.columnGuideExtension,
+			this.indentGuidesExtension,
 			this.preferences.extension,
 			this.keymap.extension,
-			EditorState.readOnly.of( this.readOnly ),
+			this.readOnlyExtension,
 			EditorState.allowMultipleSelections.of( true ),
 			drawSelection(),
 			rectangularSelection(),
 			crosshairCursor(),
 			dropCursor(),
-			this.langExtension
+			this.langExtension,
+			// Both do nothing while read-only, but they must always be here so that they
+			// work if the editor is later made editable through CodeMirror#readOnly.
+			history(),
+			this.editRecoveryExtension
 		];
-
-		// Add extensions relevant to editing (not read-only).
-		if ( !this.readOnly ) {
-			extensions.push( EditorView.updateListener.of( ( update ) => {
-				if ( update.docChanged && typeof this.editRecoveryHandler === 'function' ) {
-					this.editRecoveryHandler();
-				}
-			} ) );
-			extensions.push( history() );
-		} else {
-			// Prevent transactions that make changes to the document.
-			extensions.push( EditorState.transactionFilter.of( ( tr ) => {
-				if ( tr.docChanged ) {
-					return [];
-				}
-				return tr;
-			} ) );
-		}
 
 		if ( this.mode === 'mediawiki' ) {
 			extensions.push(
 				Prec.high( keymap.of( [
-					{ key: 'Enter', run: insertNewlineKeepIndent, shift: insertNewlineKeepIndent },
+					{ key: 'Enter', run: this.insertNewlineKeepIndent, shift: this.insertNewlineKeepIndent },
 					{ key: 'Backspace', run: deleteCharBackwardStrict, preventDefault: true }
 				] ) )
 			);
@@ -371,7 +520,7 @@ class CodeMirror {
 				indentOnInput(),
 				// Make the [Tab] key inserts a tab character when no text is selected,
 				// or indent the selected lines for languages other than MediaWiki.
-				keymap.of( [ { key: 'Tab', run: insertTab } ] ),
+				keymap.of( [ { key: 'Tab', run: insertTab, shift: indentLess } ] ),
 				keymap.of( foldKeymap )
 			);
 		}
@@ -390,6 +539,7 @@ class CodeMirror {
 	 *
 	 * @type {Extension}
 	 * @protected
+	 * @stable to call and override
 	 */
 	get domEventHandlersExtension() {
 		return EditorView.domEventHandlers( {
@@ -441,10 +591,25 @@ class CodeMirror {
 	 * @type {Extension}
 	 */
 	get lineNumberingExtension() {
+		return this.getLineNumberingExtension();
+	}
+
+	/**
+	 * Line numbering, starting at the given number.
+	 *
+	 * Use this instead of {@link CodeMirror#lineNumberingExtension} when the code in the editor
+	 * is part of a larger file, and the first line is not line 1.
+	 *
+	 * @param {number} [firstLineNumber=1] Number to show for the first line.
+	 * @return {Extension}
+	 * @stable to call
+	 */
+	getLineNumberingExtension( firstLineNumber = 1 ) {
+		const offset = firstLineNumber - 1;
 		return [
 			lineNumbers( {
 				formatNumber: ( num ) => {
-					const numberString = String( num );
+					const numberString = String( num + offset );
 					const transformTable = mw.language.getDigitTransformTable();
 					if ( mw.config.get( 'wgTranslateNumerals' ) && transformTable ) {
 						let convertedNumber = '';
@@ -482,12 +647,24 @@ class CodeMirror {
 	}
 
 	/**
+	 * This extension adds indent guides to the CodeMirror editor.
+	 *
+	 * @type {Extension}
+	 */
+	get indentGuidesExtension() {
+		return this.mode === 'mediawiki' ? [] : indentGuides( this.fontClass );
+	}
+
+	/**
 	 * This extension adds bracket matching to the CodeMirror editor.
 	 *
 	 * @type {Extension}
 	 */
 	get bracketMatchingExtension() {
-		return bracketMatching( this.bracketMatchingConfig );
+		return [
+			bracketMatching( this.bracketMatchingConfig ),
+			this.langExtension.bracketMatchingExtension || []
+		];
 	}
 
 	/**
@@ -497,6 +674,16 @@ class CodeMirror {
 	 */
 	get closeBracketsExtension() {
 		return closeBrackets();
+	}
+
+	/**
+	 * Extension for the compact panel design. The class it adds makes the search and
+	 * go-to line panels float over the editor instead of pushing the contents down.
+	 *
+	 * @type {Extension}
+	 */
+	get compactPanelsExtension() {
+		return EditorView.editorAttributes.of( { class: 'cm-mw-compact-panels' } );
 	}
 
 	/**
@@ -541,6 +728,22 @@ class CodeMirror {
 	}
 
 	/**
+	 * Text editor font preferences for the MediaWiki mode, or monospace font for other modes.
+	 *
+	 * @type {string|undefined}
+	 * @private
+	 * @ignore
+	 */
+	get fontClass() {
+		const fontClass = Array.from( this.textarea.classList )
+			.find( ( style ) => style.startsWith( 'mw-editfont-' ) );
+		if ( fontClass ) {
+			return this.mode === 'mediawiki' ? fontClass : 'mw-editfont-monospace';
+		}
+		return undefined;
+	}
+
+	/**
 	 * This specifies which attributes get added to the CodeMirror contenteditable `.cm-content`.
 	 * Subclasses are safe to override this method, but attributes here are considered vital.
 	 *
@@ -553,19 +756,9 @@ class CodeMirror {
 		const classList = [];
 
 		// T245568: Sync text editor font preferences with CodeMirror.
-		const fontClass = Array.from( this.textarea.classList )
-			.find( ( style ) => style.startsWith( 'mw-editfont-' ) );
+		const { fontClass } = this;
 		if ( fontClass ) {
-			classList.push( this.mode === 'mediawiki' ? fontClass : 'mw-editfont-monospace' );
-		}
-
-		// Add colorblind mode if preference is set.
-		// This currently is only to be used for the MediaWiki markup language.
-		if (
-			mw.user.options.get( 'usecodemirror-colorblind' ) &&
-			this.mode === 'mediawiki'
-		) {
-			classList.push( 'cm-mw-colorblind-colors' );
+			classList.push( fontClass );
 		}
 
 		return EditorView.contentAttributes.of( {
@@ -737,7 +930,176 @@ class CodeMirror {
 		];
 	}
 
-	/* eslint-disable max-len */
+	/**
+	 * This extension adds a vertical column guide to the editor at column 80.
+	 *
+	 * @type {Extension}
+	 * @protected
+	 * @stable to call
+	 */
+	get columnGuideExtension() {
+		if ( this.mode === 'mediawiki' ) {
+			return [];
+		}
+		const color = 'var(--border-color-subtle, #c8ccd1)';
+		return EditorView.theme( {
+			'.cm-content': {
+				backgroundImage: `linear-gradient(${ color },${ color })`,
+				// 6px is the line padding.
+				backgroundPosition: 'calc(80ch + 6px) 0',
+				backgroundRepeat: 'no-repeat',
+				backgroundSize: '1px 100%'
+			}
+		} );
+	}
+
+	/**
+	 * The current {@link EditorState} of the CodeMirror editor.
+	 * This is given by the {@link EditorView} instance, which is only available
+	 * after initialization.
+	 *
+	 * @type {EditorState|undefined}
+	 * @stable to call and override
+	 */
+	get state() {
+		return this.view ? this.view.state : undefined;
+	}
+
+	/**
+	 * Apply a {@link https://codemirror.net/docs/ref/#state.TransactionSpec transaction}
+	 * to the editor. Together with {@link CodeMirror#state state}, this is what makes a
+	 * CodeMirror instance an {@link Editor}.
+	 *
+	 * @param {Object} spec
+	 * @stable to call and override
+	 */
+	dispatch( spec ) {
+		this.view.dispatch( spec );
+	}
+
+	/**
+	 * Get the contents of the element that CodeMirror is bound to. This is used to
+	 * populate the initial document, and to re-sync the contents when re-activating.
+	 *
+	 * @return {string}
+	 * @protected
+	 * @stable to call and override
+	 */
+	getSourceContents() {
+		return this.textarea.value;
+	}
+
+	/**
+	 * Create a new {@link EditorState} with the given extensions and the contents
+	 * of the element that CodeMirror is bound to.
+	 *
+	 * @param {Extension} extensions
+	 * @return {EditorState}
+	 * @protected
+	 * @stable to call and override
+	 */
+	getNewEditorState( extensions ) {
+		return EditorState.create( { doc: this.getSourceContents(), extensions } );
+	}
+
+	/**
+	 * The element that {@link CodeMirror#container container} is wrapped around, and which
+	 * the container hides. Integrations bound to something other than a textarea should
+	 * override this, so that the view is added beside the right element.
+	 *
+	 * @type {HTMLElement}
+	 * @protected
+	 * @stable to call and override
+	 */
+	get wrappedElement() {
+		return this.textarea;
+	}
+
+	/**
+	 * Add the CodeMirror {@link EditorView} to the DOM, wrapping
+	 * {@link CodeMirror#wrappedElement wrappedElement} in the
+	 * {@link CodeMirror#container container} element.
+	 *
+	 * @param {Extension} extensions
+	 * @protected
+	 * @stable to call and override
+	 */
+	addToDOM( extensions ) {
+		const wrapped = this.wrappedElement;
+		this.container = document.createElement( 'div' );
+		// Wrap the element with .ext-codemirror-wrapper, hiding the original.
+		this.container.className = 'ext-codemirror-wrapper';
+		wrapped.before( this.container );
+		this.container.appendChild( wrapped );
+
+		// Create the EditorState of CodeMirror with the source contents.
+		const state = this.getNewEditorState( extensions );
+
+		// Instantiate the view, adding it to the DOM beside the wrapped element.
+		this.view = new EditorView( { state, parent: this.container } );
+	}
+
+	/**
+	 * Reveal the editor and route {@link jQuery.textSelection} through it, as
+	 * {@link CodeMirror#activate activate()} does on the way in. Integrations that render no
+	 * editor of their own should override this.
+	 *
+	 * @protected
+	 * @stable to override
+	 */
+	showEditor() {
+		// Re-show the view, should it be hidden.
+		this.container.classList.remove( 'ext-codemirror-wrapper--hidden' );
+		// Register $.textSelection() on the .cm-editor element.
+		$( this.view.dom ).textSelection( 'register', this.cmTextSelection );
+		// Override textSelection() functions for the "real" hidden textarea to route to
+		// CodeMirror. We unregister this in this.deactivate().
+		this.$textarea.textSelection( 'register', this.cmTextSelection );
+	}
+
+	/**
+	 * Hide the editor and give {@link jQuery.textSelection} back to the textarea, as
+	 * {@link CodeMirror#deactivate deactivate()} does on the way out. Integrations that render
+	 * no editor of their own should override this.
+	 *
+	 * @protected
+	 * @stable to override
+	 */
+	hideEditor() {
+		if ( !this.view ) {
+			throw new Error( 'CodeMirror view is not initialized.' );
+		}
+		// Unregister textSelection() on the CodeMirror view.
+		$( this.view.dom ).textSelection( 'unregister' );
+		// Unregister textSelection() on the hidden textarea.
+		this.$textarea.textSelection( 'unregister' );
+		// Re-enable IME on the hidden textarea.
+		this.$textarea.removeClass( 'noime' );
+		// Hide the view. We use a CSS class on the wrapper since CodeMirror
+		// adds high-specificity styles to .cm-editor that we can't easily override.
+		this.container.classList.add( 'ext-codemirror-wrapper--hidden' );
+	}
+
+	/**
+	 * Remove the CodeMirror {@link EditorView} from the DOM, unwrapping the element it was
+	 * attached to, as the inverse of {@link CodeMirror#addToDOM addToDOM()}. Integrations that
+	 * attach CodeMirror to something other than a textarea should override this.
+	 *
+	 * @protected
+	 * @stable to override
+	 */
+	removeFromDOM() {
+		// Unlike hideEditor(), which only the active instance reaches, destroy() brings this
+		// one. An integration can decline to initialize, which leaves no view to remove.
+		if ( !this.view ) {
+			return;
+		}
+		this.view.destroy();
+		this.view = null;
+		$( this.wrappedElement ).unwrap( '.ext-codemirror-wrapper' );
+		this.container = null;
+	}
+
 	/**
 	 * Setup CodeMirror and add it to the DOM. This will hide the original textarea.
 	 *
@@ -746,15 +1108,15 @@ class CodeMirror {
 	 * to enable or disable the same CodeMirror instance programmatically, and restore or hide
 	 * the original textarea.
 	 *
-	 * @param {Extension|Extension[]} [extensions={@link CodeMirror#defaultExtensions this.defaultExtensions}]
+	 * @param {Extension} [extensions={@link CodeMirror#defaultExtensions this.defaultExtensions}]
 	 *   Extensions to use.
 	 * @fires CodeMirror~'ext.CodeMirror.initialize'
 	 * @fires CodeMirror~'ext.CodeMirror.ready'
 	 * @stable to call and override
 	 */
 	initialize( extensions = this.defaultExtensions ) {
-		/* eslint-enable max-len */
-		if ( this.view ) {
+		// Not the view: an integration that renders none of its own still has a state.
+		if ( this.state ) {
 			mw.log.warn( '[CodeMirror] CodeMirror instance already initialized.' );
 			return;
 		}
@@ -769,60 +1131,54 @@ class CodeMirror {
 		 *   VisualEditor surface that CodeMirror is bound to.
 		 * @stable to use
 		 */
-		mw.hook( 'ext.CodeMirror.initialize' ).fire( this.surface || this.textarea );
+		mw.hook( 'ext.CodeMirror.initialize' ).fire( this.textarea );
 
 		// Make note of the focus state, scroll and selection before we hide the textarea.
-		const hasFocus = document.activeElement === this.textarea,
+		// Selection and scroll positions are undefined for VE integrations and silently ignored.
+		// The focus check goes by wrappedElement, since that is the element addToDOM() moves,
+		// and moving a focused element blurs it.
+		const hadFocus = document.activeElement === this.wrappedElement,
 			{ selectionStart, selectionEnd, scrollTop } = this.textarea;
 		this.preInitSelection = { selectionStart, selectionEnd, scrollTop };
-		// Remove required attribute, which can otherwise cause the valueMissing constraint
-		// to fail ("invalid form control … is not focusable") on submission.
-		// For now, CodeMirror clients are expected to handle validation by other means.
-		// TODO: Listen to validate event and use a panel to display errors.
-		this.textarea.removeAttribute( 'required' );
 
-		// Wrap the textarea with .ext-codemirror-wrapper, hiding the original textarea.
-		this.container = document.createElement( 'div' );
-		this.container.className = 'ext-codemirror-wrapper';
-		this.textarea.before( this.container );
-		this.container.appendChild( this.textarea );
-
-		// Create the EditorState of CodeMirror with contents of the original textarea.
-		const state = EditorState.create( {
-			doc: this.surface ? this.surface.getDom() : this.textarea.value,
-			extensions
-		} );
-
-		// Instantiate the view, adding it to the DOM
-		this.view = new EditorView( { state, parent: this.container } );
+		this.addToDOM( extensions );
 
 		// Restore focus state.
-		if ( hasFocus ) {
+		if ( hadFocus ) {
 			this.focus( true );
 		}
 
 		// Use toggle() instead of activate() directly so that the toggle hook is fired.
 		this.toggle();
 
-		this.addEditRecoveredHandler();
+		this.addEditRecoveryHandler();
 		this.addTextAreaJQueryHook();
 		this.addFormSubmitHandler();
+		this.addHashChangeHandler();
 
 		if ( this.mode !== 'mediawiki' ) {
 			// Register applicable extensions through CodeMirrorPreferences.
-			this.preferences.registerExtension( 'codeFolding', foldGutter(), this.view );
-			this.preferences.registerExtension( 'autocomplete', autocompletion(), this.view );
+			this.preferences.registerExtension( 'codeFolding', foldGutter(), this );
+			this.preferences.registerExtension( 'autocomplete', autocompletion(), this );
 			// Document accessibility key bindings in help dialog since
 			// the Tab key does not move focus by default in non-wikitext.
 			this.keymap.registerKeyBindingHelp( 'accessibility', 'tabEscape', { key: 'Escape' } );
 			this.keymap.registerKeyBindingHelp( 'accessibility', 'tabMode', { key: 'Ctrl-m', mac: 'Shift-Alt-m' } );
-
-			this.addDarkModeMutationObserver();
 		}
 
-		if ( this.lintSource || this.lintApi ) {
-			this.preferences.registerExtension( 'lint', this.lintExtension, this.view );
+		// Diagnostics are rendered by the EditorView, so skip linting without one.
+		if ( this.view && ( this.lintSource || this.lintApi ) ) {
+			this.preferences.registerExtension( 'lint', this.lintExtension, this );
 		}
+
+		if ( this._openLinksExtension ) { // eslint-disable-line no-underscore-dangle
+			// eslint-disable-next-line no-underscore-dangle
+			this.preferences.registerExtension( 'openLinks', this._openLinksExtension, this );
+		}
+
+		// Enable the preferred theme, giving CodeMirrorThemes a reference to the
+		// editor so it can keep things in sync such as dark mode changes.
+		this.themes.registerFromValueMap( this );
 
 		/**
 		 * Called just after CodeMirror is initialized.
@@ -832,36 +1188,6 @@ class CodeMirror {
 		 * @stable to use
 		 */
 		mw.hook( 'ext.CodeMirror.ready' ).fire( this );
-	}
-
-	/**
-	 * Use a MutationObserver to watch for CSS class changes to the <html> element,
-	 * and update the CodeMirror editor's theme accordingly. This is ony necessary
-	 * for non-wikitext, where we don't use our own CSS classes during tokenization.
-	 */
-	addDarkModeMutationObserver() {
-		const doc = document.documentElement;
-		const matchMediaQuery = window.matchMedia( '(prefers-color-scheme: dark)' );
-		const setDarkTheme = () => {
-			const isDark = doc.classList.contains( 'skin-theme-clientpref-night' ) || (
-				doc.classList.contains( 'skin-theme-clientpref-os' ) && matchMediaQuery.matches
-			);
-			this.extensionRegistry.register( 'darkMode', oneDark, this.view, isDark );
-		};
-		const observer = new MutationObserver( ( mutations ) => {
-			for ( const mutation of mutations ) {
-				if ( mutation.type === 'attributes' && mutation.attributeName === 'class' ) {
-					setDarkTheme();
-				}
-			}
-		} );
-		observer.observe( doc, {
-			attributes: true,
-			childList: false,
-			subtree: false
-		} );
-		matchMediaQuery.addEventListener( 'change', setDarkTheme );
-		setDarkTheme();
 	}
 
 	/**
@@ -885,12 +1211,46 @@ class CodeMirror {
 	}
 
 	/**
+	 * Remove handlers registered with {@link #addMwHook} for the given {@link Hook},
+	 * or remove all handlers if no hook is specified.
+	 *
+	 * @param {string} [hook]
+	 * @param {Function} [fn] If specified, only this handler will be removed for the given hook.
+	 * @protected
+	 */
+	removeMwHooks( hook, fn ) {
+		let hooksToRemove = this.hooks;
+		if ( hook ) {
+			if ( !this.hooks[ hook ] ) {
+				// Ignore, probably was already removed.
+				return;
+			}
+			hooksToRemove = { [ hook ]: fn ? [ fn ] : this.hooks[ hook ] };
+		}
+		for ( const hookName in hooksToRemove ) {
+			for ( const f of hooksToRemove[ hookName ] ) {
+				this.hooks[ hookName ].delete( f );
+				mw.hook( hookName ).remove( f );
+			}
+			if ( !this.hooks[ hookName ].size ) {
+				delete this.hooks[ hookName ];
+			}
+		}
+	}
+
+	/**
 	 * Set a new edit recovery handler.
 	 *
 	 * @protected
 	 */
-	addEditRecoveredHandler() {
-		mw.hook( 'editRecovery.loadEnd' ).add( ( data ) => {
+	addEditRecoveryHandler() {
+		/**
+		 * The 'editRecovery.loadEnd' handler, kept so it can be removed on destroy.
+		 *
+		 * @type {Function|null}
+		 * @private
+		 */
+		this.editRecoveryLoadEndHandler = ( data ) => {
 			/**
 			 * The edit recovery handler.
 			 *
@@ -899,6 +1259,20 @@ class CodeMirror {
 			 * @private
 			 */
 			this.editRecoveryHandler = data.fieldChangeHandler;
+		};
+		mw.hook( 'editRecovery.loadEnd' ).add( this.editRecoveryLoadEndHandler );
+	}
+
+	/**
+	 * {@link https://www.mediawiki.org/wiki/Manual:Edit_Recovery Edit Recovery} support.
+	 *
+	 * @return {Extension}
+	 */
+	get editRecoveryExtension() {
+		return EditorView.updateListener.of( ( update ) => {
+			if ( update.docChanged && typeof this.editRecoveryHandler === 'function' ) {
+				this.editRecoveryHandler();
+			}
 		} );
 	}
 
@@ -940,17 +1314,62 @@ class CodeMirror {
 			return;
 		}
 
+		// Remove required attribute, which can otherwise cause the valueMissing constraint
+		// to fail ("invalid form control … is not focusable") on submission.
+		// For now, CodeMirror clients are expected to handle validation by other means.
+		// TODO: Listen to validate event and use a panel to display errors.
+		this.textarea.removeAttribute( 'required' );
+
+		/**
+		 * The form `submit` event handler.
+		 *
+		 * @type {Function|null}
+		 * @private
+		 */
 		this.formSubmitEventHandler = () => {
 			if ( !this.isActive ) {
 				return;
 			}
-			this.textarea.value = this.view.state.doc.toString();
+			this.textarea.value = this.state.doc.toString();
 			const scrollTop = document.getElementById( 'wpScrolltop' );
 			if ( scrollTop ) {
 				scrollTop.value = this.view.scrollDOM.scrollTop;
 			}
 		};
 		this.textarea.form.addEventListener( 'submit', this.formSubmitEventHandler );
+	}
+
+	/**
+	 * Scroll the CodeMirror editor on hashchange.
+	 *
+	 * @protected
+	 */
+	addHashChangeHandler() {
+		/**
+		 * The `hashchange` event handler.
+		 *
+		 * @type {Function|null}
+		 * @private
+		 */
+		this.hashChangeEventHandler = () => {
+			if ( !this.isActive ) {
+				return;
+			}
+			const mt = /#mw-cm-l(\d+)/.exec( location.hash );
+			if ( mt ) {
+				const { doc } = this.state,
+					line = parseInt( mt[ 1 ], 10 );
+				if ( line > 0 && line <= doc.lines ) {
+					this.view.dispatch( {
+						effects: EditorView.scrollIntoView( doc.line( line ).from, { y: 'center' } )
+					} );
+				}
+			}
+		};
+		this.requestAnimationFrame( () => {
+			this.hashChangeEventHandler();
+			window.addEventListener( 'hashchange', this.hashChangeEventHandler );
+		} );
 	}
 
 	/**
@@ -977,7 +1396,7 @@ class CodeMirror {
 	 * @stable to call
 	 */
 	applyExtension( extension ) {
-		this.view.dispatch( {
+		this.dispatch( {
 			effects: StateEffect.appendConfig.of( extension )
 		} );
 	}
@@ -1072,6 +1491,16 @@ class CodeMirror {
 	}
 
 	/**
+	 * Whether the editor has focus.
+	 *
+	 * @type {boolean}
+	 * @stable to call and override
+	 */
+	get hasFocus() {
+		return this.view.hasFocus;
+	}
+
+	/**
 	 * Toggle CodeMirror on or off from the textarea.
 	 * This will call {@link CodeMirror#initialize initialize} if CodeMirror
 	 * is being enabled for the first time.
@@ -1086,7 +1515,7 @@ class CodeMirror {
 		const toEnable = force === undefined ? !this.isActive : force;
 		const wasActive = this.isActive;
 		if ( toEnable ) {
-			if ( !this.view ) {
+			if ( !this.state ) {
 				this.initialize();
 			} else {
 				this.activate();
@@ -1102,7 +1531,7 @@ class CodeMirror {
 			 * @event CodeMirror~'ext.CodeMirror.toggle'
 			 * @param {boolean} enabled `true` if CodeMirror is now enabled, `false` if disabled.
 			 * @param {CodeMirror} cm The CodeMirror instance.
-			 * @param {HTMLTextAreaElement} textarea The original textarea.
+			 * @param {HTMLTextAreaElement|ve.ui.Surface} textarea The original textarea.
 			 * @stable to use
 			 */
 			mw.hook( 'ext.CodeMirror.toggle' ).fire( this.isActive, this, this.textarea );
@@ -1128,54 +1557,99 @@ class CodeMirror {
 
 		// Backup scroll position, selections, and focus state before we hide the textarea.
 		const { selectionStart, selectionEnd, scrollTop } = this.preInitSelection || this.textarea;
+		const isInitialActivation = Boolean( this.preInitSelection );
 		// Clear the pre-init selection since it's no longer valid after the first activation.
 		this.preInitSelection = null;
-		const hasFocus = document.activeElement === this.textarea || (
-			this.constructor.name !== 'CodeMirrorChild' &&
-			this.preferences.getPreference( 'autofocus' )
-		);
 
-		if ( this.view ) {
-			// We're re-enabling, so we want to sync contents from the textarea.
-			this.cmTextSelection.setContents(
-				this.surface ? this.surface.getDom() : this.textarea.value
-			);
+		// Autofocus the editor when applicable.
+		const autofocusEnabled = this.constructor.name !== 'CodeMirrorChild' &&
+			this.preferences.getPreference( 'autofocus' );
+		const hadFocus = document.activeElement === this.textarea || autofocusEnabled;
+		if ( autofocusEnabled ) {
+			const focusFn = this.focusAfterPreview.bind( this );
+			// Autofocus after live preview.
+			this.addMwHook( 'wikipage.editform', focusFn );
+			// Remove the wikipage.editform hook if autocomplete is disabled.
+			this.addMwHook( 'ext.CodeMirror.preferences.apply', ( prefName, prefValue ) => {
+				if ( prefName === 'autofocus' && !prefValue ) {
+					this.removeMwHooks( 'wikipage.editform', focusFn );
+				}
+			} );
 		}
 
-		// Re-show the view, should it be hidden.
-		this.container.classList.remove( 'ext-codemirror-wrapper--hidden' );
+		if ( this.view && !isInitialActivation ) {
+			// We're re-enabling, so we want to sync contents from the textarea.
+			this.cmTextSelection.setContents( this.getSourceContents() );
+		}
+
+		this.showEditor();
 
 		this.isActive = true;
 		this.logEditFeature( 'activated' );
 
-		// Register $.textSelection() on the .cm-editor element.
-		$( this.view.dom ).textSelection( 'register', this.cmTextSelection );
+		this.restoreSelectionAndScrollPosition(
+			selectionStart, selectionEnd, scrollTop, hadFocus
+		);
+	}
 
-		if ( !this.surface ) {
-			// Override textSelection() functions for the "real" hidden textarea to route to
-			// CodeMirror. We unregister this in this.deactivate().
-			this.$textarea.textSelection( 'register', this.cmTextSelection );
-			// Disable IME on the hidden textarea to avoid conflicts.
-			this.$textarea.addClass( 'noime' ).off( '.ime' ).removeData( [ 'ime', 'imeselector' ] );
+	/**
+	 * Hand the hidden textarea's state over to the editor: disable IME on the textarea so
+	 * it can't conflict with CodeMirror, then restore the selection, scroll position and
+	 * focus state that were captured before the textarea was hidden.
+	 *
+	 * This is the {@link CodeMirror#activate activate} counterpart to
+	 * {@link CodeMirror#syncSelectionAndScrollPosition syncSelectionAndScrollPosition()}.
+	 * Integrations that aren't bound to a textarea should override it as a no-op.
+	 *
+	 * @param {number} selectionStart
+	 * @param {number} selectionEnd
+	 * @param {number} scrollTop
+	 * @param {boolean} hadFocus
+	 * @protected
+	 * @stable to override
+	 */
+	restoreSelectionAndScrollPosition( selectionStart, selectionEnd, scrollTop, hadFocus ) {
+		// Disable IME on the hidden textarea to avoid conflicts.
+		this.$textarea.addClass( 'noime' ).off( '.ime' ).removeData( [ 'ime', 'imeselector' ] );
 
-			// Sync scroll position, selections, and focus state.
-			this.requestAnimationFrame( () => {
-				this.view.scrollDOM.scrollTop = scrollTop;
-				if ( selectionStart !== 0 || selectionEnd !== 0 ) {
-					const range = EditorSelection.range( selectionStart, selectionEnd ),
-						scrollEffect = EditorView.scrollIntoView( range );
-					// Restore scroll position when previewing (T254962).
-					scrollEffect.value.isSnapshot = true;
-					this.view.dispatch( {
-						selection: EditorSelection.create( [ range ] ),
-						effects: scrollEffect
-					} );
-				}
-				if ( hasFocus ) {
-					this.view.focus();
-				}
-			} );
-		}
+		// Sync scroll position, selections, and focus state.
+		this.requestAnimationFrame( () => {
+			// The editor may have been destroyed before the frame ran.
+			if ( !this.view ) {
+				return;
+			}
+			this.view.scrollDOM.scrollTop = scrollTop;
+			if ( selectionStart !== 0 || selectionEnd !== 0 ) {
+				// The contents may have changed since the frame was requested,
+				// and a selection past the end of the document would throw.
+				const docLength = this.state.doc.length,
+					range = EditorSelection.range(
+						Math.min( selectionStart, docLength ),
+						Math.min( selectionEnd, docLength )
+					),
+					scrollEffect = EditorView.scrollIntoView( range );
+				// Restore scroll position when previewing (T254962).
+				scrollEffect.value.isSnapshot = true;
+				this.dispatch( {
+					selection: EditorSelection.create( [ range ] ),
+					effects: scrollEffect
+				} );
+			}
+			if ( hadFocus ) {
+				this.focus();
+			}
+		} );
+	}
+
+	/**
+	 * Focus the CodeMirror editor after previewing.
+	 *
+	 * @protected
+	 * @internal
+	 * @ignore
+	 */
+	focusAfterPreview() {
+		this.focus();
 	}
 
 	/**
@@ -1188,6 +1662,31 @@ class CodeMirror {
 	 */
 	requestAnimationFrame( callback ) {
 		return window.requestAnimationFrame( callback );
+	}
+
+	/**
+	 * Sync the CodeMirror editor contents to the original textarea.
+	 *
+	 * @protected
+	 * @stable to override
+	 */
+	syncEditorContentsToSource() {
+		this.textarea.value = this.state.doc.toString();
+	}
+
+	/**
+	 * Sync the selection and scroll position to the original textarea.
+	 *
+	 * @param {number} from
+	 * @param {number} to
+	 * @param {number} scrollTop
+	 * @protected
+	 * @stable to override
+	 */
+	syncSelectionAndScrollPosition( from, to, scrollTop ) {
+		this.textarea.selectionStart = Math.min( from, to );
+		this.textarea.selectionEnd = Math.max( from, to );
+		this.textarea.scrollTop = scrollTop;
 	}
 
 	/**
@@ -1205,44 +1704,23 @@ class CodeMirror {
 		}
 
 		// Store what we need before we destroy the state or make DOM changes.
-		const scrollTop = this.view.scrollDOM.scrollTop;
-		const hasFocus = this.surface ? this.surface.getView().isFocused() : this.view.hasFocus;
-		const { from, to } = this.view.state.selection.ranges[ 0 ];
+		const scrollTop = this.view ? this.view.scrollDOM.scrollTop : 0;
+		const hadFocus = this.hasFocus;
+		const { from, to } = this.state.selection.ranges[ 0 ];
 
-		// Unregister textSelection() on the CodeMirror view.
-		$( this.view.dom ).textSelection( 'unregister' );
-
-		if ( !this.surface ) {
-			// Sync contents to the original textarea.
-			this.textarea.value = this.view.state.doc.toString();
-			// Unregister textSelection() on the hidden textarea.
-			this.$textarea.textSelection( 'unregister' );
-			// Re-enable IME on the hidden textarea.
-			this.$textarea.removeClass( 'noime' );
-		}
-
-		// Remove hook handlers.
-		Object.keys( this.hooks ).forEach( ( hook ) => {
-			this.hooks[ hook ].forEach( ( fn ) => mw.hook( hook ).remove( fn ) );
-			delete this.hooks[ hook ];
-		} );
-
-		// Hide the view. We use a CSS class on the wrapper since CodeMirror
-		// adds high-specificity styles to .cm-editor that we can't easily override.
-		this.container.classList.add( 'ext-codemirror-wrapper--hidden' );
+		this.syncEditorContentsToSource();
+		this.removeMwHooks();
+		this.hideEditor();
 
 		this.isActive = false;
 		this.logEditFeature( 'deactivated' );
 
 		// Sync focus state, selections and scroll position.
-		if ( hasFocus ) {
+		if ( hadFocus ) {
 			this.focus();
 		}
-		if ( !this.surface ) {
-			this.textarea.selectionStart = Math.min( from, to );
-			this.textarea.selectionEnd = Math.max( from, to );
-			this.textarea.scrollTop = scrollTop;
-		}
+
+		this.syncSelectionAndScrollPosition( from, to, scrollTop );
 	}
 
 	/**
@@ -1254,22 +1732,29 @@ class CodeMirror {
 	 */
 	destroy() {
 		this.deactivate();
-		this.view.destroy();
-		this.view = null;
-		this.$textarea.unwrap( '.ext-codemirror-wrapper' );
-		this.container = null;
+		this.removeFromDOM();
 		this.textSelection = null;
 		// Remove form submission listener.
 		if ( this.formSubmitEventHandler && this.textarea.form ) {
 			this.textarea.form.removeEventListener( 'submit', this.formSubmitEventHandler );
 			this.formSubmitEventHandler = null;
 		}
+		if ( this.hashChangeEventHandler ) {
+			window.removeEventListener( 'hashchange', this.hashChangeEventHandler );
+			this.hashChangeEventHandler = null;
+		}
+		if ( this.editRecoveryLoadEndHandler ) {
+			mw.hook( 'editRecovery.loadEnd' ).remove( this.editRecoveryLoadEndHandler );
+			this.editRecoveryLoadEndHandler = null;
+		}
+		this.themes.destroy();
+		this.keymap.destroy();
 
 		/**
 		 * Called just after CodeMirror is destroyed and the original textarea is restored.
 		 *
 		 * @event CodeMirror~'ext.CodeMirror.destroy'
-		 * @param {HTMLTextAreaElement} textarea The original textarea.
+		 * @param {HTMLTextAreaElement|ve.ui.Surface} textarea The original textarea.
 		 * @stable to use
 		 */
 		mw.hook( 'ext.CodeMirror.destroy' ).fire( this.textarea );
@@ -1299,13 +1784,14 @@ class CodeMirror {
 				this.logEditFeature( `prefs-${ prefName }` );
 			}
 		} );
-		this.addMwHook( 'ext.CodeMirror.preferences.display', () => {
-			if ( this.view.state.field( this.preferences.panelStateField ) ) {
+		this.addMwHook( 'ext.CodeMirror.preferences.display', ( dialog ) => {
+			// The hook is global, so ignore dialogs belonging to other instances.
+			if ( dialog === this.preferences.dialog ) {
 				this.logEditFeature( 'prefs-display' );
 			}
 		} );
 		this.addMwHook( 'ext.CodeMirror.search', () => {
-			if ( searchPanelOpen( this.view.state ) ) {
+			if ( searchPanelOpen( this.state ) ) {
 				this.logEditFeature( 'search' );
 			}
 		} );
@@ -1381,3 +1867,11 @@ class CodeMirror {
  * @see CodeMirror
  */
 module.exports = CodeMirror;
+// For consumers that resolve preferences without building an editor, e.g. the VisualEditor
+// custom-highlight controller.
+module.exports.CodeMirrorPreferences = CodeMirrorPreferences;
+module.exports.CodeMirrorExtensionRegistry = CodeMirrorExtensionRegistry;
+module.exports.CodeMirrorThemes = CodeMirrorThemes;
+// Mode loading, for consumers that resolve a mode by name.
+module.exports.loadLanguageSupport = loadLanguageSupport;
+module.exports.modeModules = modeModules;

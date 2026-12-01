@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 /**
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,6 +21,7 @@
 namespace MediaWiki\Extension\ReportIncident\Hooks\Handlers;
 
 use MediaWiki\Extension\ReportIncident\Services\ReportIncidentController;
+use MediaWiki\Extension\TestKitchen\Sdk\InstrumentManagerInterface;
 use MediaWiki\Output\Hook\BeforePageDisplayHook;
 use MediaWiki\Skin\Hook\SidebarBeforeOutputHook;
 use MediaWiki\Skin\Hook\SkinTemplateNavigation__UniversalHook;
@@ -32,6 +34,7 @@ class MainHooksHandler implements
 
 	public function __construct(
 		private readonly ReportIncidentController $controller,
+		private readonly ?InstrumentManagerInterface $instrumentManager,
 	) {
 	}
 
@@ -88,6 +91,23 @@ class MainHooksHandler implements
 				'href' => '#',
 				'icon' => 'flag',
 			];
+
+			// Instrument an "exposure" here. This is the quasi-equivalent of the sendExposure event
+			// implemented in ReportIncidentController. Exposures are an experiment-only concept and
+			// support de-duping events within the request memory. As the controller is called in two
+			// different instances, the closest equivalent is to only instrument the more common event,
+			// the loading of the link in the sidebar.
+
+			// Don't instrument if it's an e2e tester user
+			if ( $this->controller->isE2ETesterUser( $sktemplate->getContext()->getUser()->getName() ) ) {
+				return;
+			}
+
+			if ( $this->instrumentManager ) {
+				$instrument = $this->instrumentManager
+					->getInstrument( 'incident-reporting-system-interaction-instrument' );
+				$instrument->send( 'exposure' );
+			}
 		}
 	}
 }

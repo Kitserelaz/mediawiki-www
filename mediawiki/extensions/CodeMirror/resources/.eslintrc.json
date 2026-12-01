@@ -17,6 +17,7 @@
 			"preferredTypes": {
 				"CodeMirror": "CodeMirror",
 				"CodeMirror.applyExtension": "CodeMirror.applyExtension",
+				"CodeMirror.container": "CodeMirror.container",
 				"CodeMirror.ext.CodeMirror.destroy": "CodeMirror.ext.CodeMirror.destroy",
 				"CodeMirror.ext.CodeMirror.initialize": "CodeMirror.ext.CodeMirror.initialize",
 				"CodeMirror.ext.CodeMirror.input": "CodeMirror.ext.CodeMirror.input",
@@ -29,14 +30,23 @@
 				"CodeMirror.textarea": "CodeMirror.textarea",
 				"CodeMirror.view": "CodeMirror.view",
 				"CodeMirrorChild": "CodeMirrorChild",
+				"CodeMirrorExtensionRegistry": "CodeMirrorExtensionRegistry",
 				"CodeMirrorKeyBinding": "CodeMirrorKeyBinding",
 				"CodeMirrorKeymap": "CodeMirrorKeymap",
 				"CodeMirrorMediaWiki": "CodeMirrorMediaWiki",
+				"CodeMirrorMode": "CodeMirrorMode",
 				"CodeMirrorPreferences": "CodeMirrorPreferences",
 				"CodeMirrorPreferences.extension": "CodeMirrorPreferences.extension",
+				"CodeMirrorSortLines": "CodeMirrorSortLines",
 				"CodeMirrorTextSelection": "CodeMirrorTextSelection",
+				"CodeMirrorThemes": "CodeMirrorThemes",
+				"CodeMirrorVisualEditor": "CodeMirrorVisualEditor",
+				"Editor": "Editor",
+				"FormSpecifier": "FormSpecifier",
+				"HighlightStyle": "HighlightStyle",
 				"Hook": "Hook",
-				"LanguageSupport": "LanguageSupport"
+				"LanguageSupport": "LanguageSupport",
+				"PrefValue": "PrefValue"
 			}
 		}
 	},

@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Pages;
 
 use MediaWiki\SpecialPage\SpecialPage;
@@ -31,6 +33,12 @@ class LoginPage extends ActionPage {
 		$status = $auth->newRequestedSession( $this->election );
 		if ( !$status->isOK() ) {
 			$out->addWikiTextAsInterface( $status->getWikiText() );
+
+			$customError = $this->election->getCustomUnqualifiedError();
+			if ( $customError !== null ) {
+				$out->addWikiTextAsInterface( $customError );
+			}
+
 			return;
 		}
 		$votePage = SpecialPage::getTitleFor( 'SecurePoll', 'vote/' . $this->election->getId() );

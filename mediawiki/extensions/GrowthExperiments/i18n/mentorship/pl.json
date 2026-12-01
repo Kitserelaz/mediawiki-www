@@ -1,15 +1,15 @@
 {
 	"@metadata": {
 		"authors": [
+			"G3raltJJ",
 			"Msz2001",
 			"Nux",
 			"PanWor",
-			"Woytecr",
-			"G3raltJJ"
+			"Woytecr"
 		]
 	},
 	"growthexperiments-exception-not-mentored": "Użytkownik nie jest objęty opieką przewodnika",
-	"growthexperiments-exception-no-mentored-text": "Użytkownik nie ma przewodnika, co oznacza, że nie jest możliwe zadanie pytania do przewodnika",
+	"growthexperiments-exception-no-mentored-text": "Użytkownik nie ma przewodnika, co oznacza że {{GENDER:$1|on|ona|ono}} nie może zadać pytania {{GENDER:$1|jego|jej|ich}} przewodnikowi",
 	"growthexperiments-mentor-dashboard-title": "Panel przewodników",
 	"growthexperiments-mentor-dashboard-pt-link": "Panel przewodników",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Aby aktywować panel przewodników, {{GENDER:|musisz}} najpierw [[$1|nim zostać]].",
@@ -175,11 +175,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Zapisz",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Anuluj",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Twoje spersonalizowane ustawienia pochwał zostały zapisane.",
-	"growthexperiments-mentor-list-missing-key": "Brakuje klucza <code>$1</code>",
-	"growthexperiments-mentor-list-datatype-mismatch": "oczekiwany typ danych dla <code>$1</code> to <code>$2</code>, ale podano <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "Oczekuje się, że <code>$1</code> będzie prawidłowym, możliwym do konwersji znacznikiem czasu, identyfikator użytkownika: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "Definicja przewodnika zawiera nieoczekiwany klucz <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "Oczekuje się, że wartością dla <code>$1</code> będzie: <code>$2</code>, ale podano <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "Przewodnik $1 został już dodany do listy przewodników",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "Przewodnika $1 nie ma na liście przewodników",
 	"growthexperiments-mentor-writer-error-anonymous-user": "Przewodnik $1 nie jest zarejestrowanym użytkownikiem",
@@ -245,5 +241,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Wyłącznie użytkownicy, którzy wykonali co najmniej $1 {{PLURAL:$1|edycję|edycje|edycji}} i mają konto od $2 {{PLURAL:$2|dnia|dni}} mogą zostać przewodnikami.",
 	"tag-mentor_list_change": "Zmiana na liście przewodników",
 	"tag-mentor_list_change-description": "Znacznik dodawany do zmian na liście przewodników, wykonywanych poprzez rozszerzenie Growth",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Moduł przewodników jest aktualnie wyłączony. Administratorzy mogą go włączyć za pośrednictwem [[$1]]."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Moduł przewodników jest aktualnie wyłączony. Administratorzy mogą go włączyć za pośrednictwem [[$1]].",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Oznaczono przewodnika $1 jako czasowo niedostępnego z powodu braku aktywności przez $2 dni.",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Wypisanie przewodnika $1 z powodu braku aktywności przez $2 dni."
 }

@@ -16,7 +16,6 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\WikiPage;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Title\Title;
-use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 use ORES\Hooks\Helpers;
 use StatusValue;
@@ -28,6 +27,12 @@ use Wikimedia\Rdbms\IReadableDatabase;
  * Utility class for PageTriage
  */
 class PageTriageUtil {
+
+	/**
+	 * Maximum number of usernames the "username" filter accepts at once. This keeps the
+	 * IN () list in the page tag query small enough to stay cheap.
+	 */
+	public const MAX_USERNAME_FILTER = 10;
 
 	/**
 	 * Get whether a page needs triaging
@@ -186,14 +191,15 @@ class PageTriageUtil {
 	 * @param array $filters Associative array of filter names/values.
 	 *                       See ApiPageTriageStats->getAllowedParams() for possible values,
 	 *                       which are the same that the ApiPageTriageList endpoint accepts.
+	 * @param UserIdentity|null $user Requesting user, used to apply hideownpages
 	 * @return int Number of pages based on the selected filters
 	 */
-	public static function getArticleFilterStat( $filters ) {
+	public static function getArticleFilterStat( $filters, ?UserIdentity $user = null ) {
 		if ( !isset( $filters['showreviewed'] ) && !isset( $filters['showunreviewed'] ) ) {
 			$filters['showunreviewed'] = 'showunreviewed';
 		}
 
-		return ApiPageTriageList::getPageIds( $filters, true );
+		return ApiPageTriageList::getPageIds( $filters, true, $user );
 	}
 
 	/**
@@ -499,7 +505,7 @@ class PageTriageUtil {
 	 * 4. 'Add deletion tag' curation flyout
 	 *
 	 * @param Title $title
-	 * @param User $user
+	 * @param UserIdentity $user
 	 * @param string $type notification type
 	 * @param array|null $extra
 	 * @return StatusValue
@@ -663,6 +669,12 @@ class PageTriageUtil {
 			],
 			'username' => [
 				ParamValidator::PARAM_TYPE => 'user',
+				ParamValidator::PARAM_ISMULTI => true,
+				ParamValidator::PARAM_ISMULTI_LIMIT1 => self::MAX_USERNAME_FILTER,
+				ParamValidator::PARAM_ISMULTI_LIMIT2 => self::MAX_USERNAME_FILTER,
+			],
+			'hideownpages' => [
+				ParamValidator::PARAM_TYPE => 'boolean',
 			],
 			'keyword' => [
 				ParamValidator::PARAM_TYPE => 'string',

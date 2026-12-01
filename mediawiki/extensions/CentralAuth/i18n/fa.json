@@ -17,6 +17,7 @@
 			"FarsiNevis",
 			"Huji",
 			"Jeeputer",
+			"LProfo",
 			"Ladsgroup",
 			"Leyth",
 			"LordProfo",
@@ -36,8 +37,7 @@
 			"Yoosef Pooranvary",
 			"ZxxZxxZ",
 			"درفش کاویانی",
-			"پسر یاس",
-			"LProfo"
+			"پسر یاس"
 		]
 	},
 	"abusefilter-edit-builder-vars-global-user-editcount": "شمار ویرایش‌های سراسری کاربر ($1)",
@@ -457,7 +457,6 @@
 	"globalrenamequeue-request-unknown-body": "درخواست تغییر نام پیدا نشد.",
 	"globalrenamequeue-request-unknown-title": "درخواست پیدا نشد",
 	"globalrenamequeue-request-userinfo-global": "* نام کاربری کنونی: [[Special:CentralAuth/$1|$1]]\n* ویکی خانه: $2\n* نام کاربری جدید: [[Special:CentralAuth/$3|$3]]\n* شمار ویرایش سراسری: $4",
-	"globalrenamequeue-request-userinfo-local": "* کاربر: [[Special:CentralAuth/$1|$1]]\n* ویکی خانه: $2\n* نام جدید: [[Special:CentralAuth/$3|$3]]",
 	"globalrenamequeue-request-vanish-approve-text": "تأیید ناپدیدسازی",
 	"globalrenamequeue-request-vanish-deny-text": "رد کردن ناپدیدسازی",
 	"globalrenamequeue-request-vanish-header": "<strong>[$1 $2]</strong> درخواست ناپدییدسازی <strong>$3</strong> را دارد.",
@@ -478,7 +477,6 @@
 	"globalrenamerequest-email-why-explain": "ما در طی این فرایند به یک نشانی ایمیل نیاز داریم تا اطمینان حاصل شود که شما دسترسی به این حساب را از دست نمی‌دهید.<br />پس از اتمام روند تغییر نام  می‌توانید آدرس ایمیل را حذف کنید.",
 	"globalrenamerequest-email2-help": "همان آدرس ایمیل مشابه که بالا وارد کرده‌اید برای تأیید وارد کنید.",
 	"globalrenamerequest-email2-label": "تأیید نشانی ایمیل:",
-	"globalrenamerequest-forced": "نام‌های کاربری در این گروه از ویکی‌ها در همهٔ پروژه‌ها یکی شده است. این نام کاربری به عنوان استفاده‌شده در ویکی‌های دیگر شناسایی شد و به منظور یکی کردن حساب‌ها باید تغییر کند. در نتیجه، شما باید یک نام کاربری جدید برای ادامه انتخاب کنید.",
 	"globalrenamerequest-legend": "درخواست تغییر نام یکپارچه",
 	"globalrenamerequest-newname-err-invalid": "شما یک نام کاربری معتبر مشخص نکرده‌اید.",
 	"globalrenamerequest-newname-err-taken": "نام کاربری در حال حاضر در استفاده استفاده است. لطفاً نام دیگری برگزینید.",
@@ -514,9 +512,6 @@
 	"globalvanishrequest-save-error": "ناتوان در ذخیره‌سازی درخواست. لطفاً دوباره تلاش کنید.",
 	"globalvanishrequest-autoapprove-note": "درخواست شما برای ناپدیدسازی نام کاربری با موفقیت بررسی شد.",
 	"globalvanishrequest-autoapprove-public-note": "درخواست این کاربر برای ناپدیدسازی به‌صورت خودکار تأیید شد.",
-	"globalvanishrequest-rejected-subject-notification": "درخواست ناپدیدسازی حساب رد شد ($1)",
-	"globalvanishrequest-rejected-body-notification": "یک درخواست برای ناپدیدسازی حساب رد شده است، جزئیات در پایین:\n\nنام کاربری: $1\nویکی خانه: $2\nشمار ویرایش‌های سراسری: $3\nبسته‌شده؟: $4\nدلیل درخواست ناپدیدسازی: $5\nردشده توسط: $6\nیادداشت رد کردن: $7\nدرخواست‌شده در: $8\nکامل‌شده در: $9",
-	"globalvanishrequest-rejected-notification-error": "ناتوان در آگاه‌سازی خودکار تیم حقوقی. لطفاً به‌صورت دستی ایمیلی پیرامون رد شدن درخواست ناپدیدسازی حساب برای آنان ارسال کنید. فرایند رد کردن درخواست کامل شد.",
 	"globalusers": "فهرست حساب‌های سراسری",
 	"grant-createlocalaccount": "ایجاد اجباری یک حساب محلی برای یک حساب سراسری",
 	"grant-setglobalaccountstatus": "تنظیم وضعیت حساب سراسری",
@@ -565,5 +560,8 @@
 	"right-globalgrouppermissions": "مدیریت گروه‌های سراسری",
 	"sessionprovider-centralauthsessionprovider": "نشست‌های مرکزی مبتنی بر کوکی",
 	"sessionprovider-centralauthtokensessionprovider": "نشست‌های توکن ورود سراسری",
-	"centralauth-badaccess-blacklisted": "از آنجا که نام شما در فهرست سیاه قرار داد، قادر به درخواست تغییر نام سراسری نیستید."
+	"centralauth-badaccess-blacklisted": "از آنجا که نام شما در فهرست سیاه قرار داد، قادر به درخواست تغییر نام سراسری نیستید.",
+	"notification-header-centralauth-global-user-rights-add-only": "اختیارات کاربری سراسری {{GENDER:$4|شما}} {{GENDER:$1|تغییر یافته است}}. شما به این {{PLURAL:$3|گروه سراسری|گروه‌های سراسری}} اضافه شده‌اید: $2.",
+	"notification-header-centralauth-global-user-rights-remove-only": "اختیارات کاربری سراسری {{GENDER:$4|شما}} {{GENDER:$1|تغییر یافته است}}. شما دیگر عضو این {{PLURAL:$3|گروه سراسری|گروه‌های سراسری}} نیستید: $2.",
+	"notification-header-centralauth-global-user-rights-add-and-remove": "اختیارات کاربری سراسری {{GENDER:$6|شما}} {{GENDER:$1|تغییر یافته است}}. شما به این {{PLURAL:$3|گروه سراسری|گروه‌های سراسری}} اضافه شده‌اید: $2. شما دیگر عضو این {{PLURAL:$5|گروه سراسری|گروه‌های سراسری}} نیستید: $4."
 }

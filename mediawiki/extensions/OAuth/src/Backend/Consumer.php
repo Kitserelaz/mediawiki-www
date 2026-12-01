@@ -11,14 +11,15 @@ namespace MediaWiki\Extension\OAuth\Backend;
 use LogicException;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Extension\OAuth\Entity\ClientEntity as OAuth2Client;
+use MediaWiki\Extension\OAuth\Entity\UserEntity;
+use MediaWiki\Extension\OAuth\OAuthServices;
 use MediaWiki\Json\FormatJson;
-use MediaWiki\Linker\Linker;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
 use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\User\User;
 use MediaWiki\Utils\MWRestrictions;
 use MediaWiki\WikiMap\WikiMap;
+use Wikimedia\Message\MessageValue;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\Rdbms\IReadableDatabase;
 
@@ -28,6 +29,51 @@ use Wikimedia\Rdbms\IReadableDatabase;
 abstract class Consumer extends MWOAuthDAO {
 	public const OAUTH_VERSION_1 = 1;
 	public const OAUTH_VERSION_2 = 2;
+
+	// Field names, for use with newFromArray
+	// Note: depending on how your site is loaded, you might want to avoid using these
+	// constants in configuration ($wgOAuthStaticApps) as this class might not be loaded yet.
+	public const FIELD_ID = 'id';
+	public const FIELD_CONSUMER_KEY = 'consumerKey';
+	public const FIELD_NAME = 'name';
+	public const FIELD_USER_ID = 'userId';
+	public const FIELD_VERSION = 'version';
+	public const FIELD_CALLBACK_URL = 'callbackUrl';
+	public const FIELD_CALLBACK_IS_PREFIX = 'callbackIsPrefix';
+	public const FIELD_DESCRIPTION = 'description';
+	public const FIELD_EMAIL = 'email';
+	public const FIELD_EMAIL_AUTHENTICATED = 'emailAuthenticated';
+	public const FIELD_OAUTH_VERSION = 'oauthVersion';
+	public const FIELD_DEVELOPER_AGREEMENT = 'developerAgreement';
+	public const FIELD_OWNER_ONLY = 'ownerOnly';
+	public const FIELD_WIKI = 'wiki';
+	public const FIELD_GRANTS = 'grants';
+	public const FIELD_REGISTRATION = 'registration';
+	public const FIELD_SECRET_KEY = 'secretKey';
+	public const FIELD_RSA_KEY = 'rsaKey';
+	public const FIELD_RESTRICTIONS = 'restrictions';
+	public const FIELD_STAGE = 'stage';
+	public const FIELD_STAGE_TIMESTAMP = 'stageTimestamp';
+	public const FIELD_DELETED = 'deleted';
+	public const FIELD_OAUTH2_IS_CONFIDENTIAL = 'oauth2IsConfidential';
+	public const FIELD_OAUTH2_GRANT_TYPES = 'oauth2GrantTypes';
+	// Names of non-DB-based fields
+	public const FIELD_SKIP_AUTHORIZATION = 'skipAuthorization';
+
+	/* Stages that registered consumer takes (stored in DB) */
+	public const STAGE_PROPOSED = 0;
+	public const STAGE_APPROVED = 1;
+	public const STAGE_REJECTED = 2;
+	public const STAGE_EXPIRED  = 3;
+	public const STAGE_DISABLED = 4;
+	public const STAGE_CONFIGURATION_BASED = 5;
+
+	/**
+	 * Special grants used by the OAuth extension in addition to what's available via GrantsInfo.
+	 * These control access to the identify / userinfo endpoints, which are only accessible using
+	 * the OAuth protocol, so these grants would not make sense for other session types.
+	 */
+	public const AUTH_ONLY_GRANTS = [ 'mwoauth-authonlyprivate', 'mwoauth-authonly' ];
 
 	/** @var array Backwards-compatibility grant mappings */
 	public static $mapBackCompatGrants = [
@@ -89,27 +135,29 @@ abstract class Consumer extends MWOAuthDAO {
 	protected $oauth2IsConfidential;
 	/** @var array OAuth2 grant types available to the client */
 	protected $oauth2GrantTypes;
-
-	/* Stages that registered consumer takes (stored in DB) */
-	public const STAGE_PROPOSED = 0;
-	public const STAGE_APPROVED = 1;
-	public const STAGE_REJECTED = 2;
-	public const STAGE_EXPIRED  = 3;
-	public const STAGE_DISABLED = 4;
-
-	/** @var int|false|null Cache for local ID looked up from $userId */
-	protected $localUserId;
+	/** @see canSkipAuthorization() */
+	protected bool $skipAuthorization = false;
 
 	/**
-	 * Maps stage ids to human-readable names which describe them as a state
+	 * Maps stage ids to human-readable names which describe them as a state.
+	 * Used in the following messages:
+	 * - mwoauth-consumer-stage-*
+	 * - mwoauthlistconsumers-status-*
+	 * - mwoauthmanageconsumers-none-*
+	 * - mwoauthmanageconsumers-show*
+	 * - mwoauthmanageconsumers-success-*
+	 * - mwoauthmanageconsumers-link*
+	 * - mwoauthmanageconsumers-q-* / mwoauthmanageconsumers-l-*
+	 * and in some HTML class names.
 	 * @var array<int,string>
 	 */
 	public static $stageNames = [
 		self::STAGE_PROPOSED => 'proposed',
-		self::STAGE_REJECTED => 'rejected',
-		self::STAGE_EXPIRED  => 'expired',
 		self::STAGE_APPROVED => 'approved',
+		self::STAGE_REJECTED => 'rejected',
 		self::STAGE_DISABLED => 'disabled',
+		self::STAGE_EXPIRED  => 'expired',
+		self::STAGE_CONFIGURATION_BASED => 'configuration-based',
 	];
 
 	/**
@@ -119,10 +167,13 @@ abstract class Consumer extends MWOAuthDAO {
 	 */
 	public static $stageActionNames = [
 		self::STAGE_PROPOSED => 'propose',
-		self::STAGE_REJECTED => 'reject',
-		self::STAGE_EXPIRED  => 'propose',
 		self::STAGE_APPROVED => 'approve',
+		self::STAGE_REJECTED => 'reject',
 		self::STAGE_DISABLED => 'disable',
+		self::STAGE_EXPIRED  => 'propose',
+		// No logged action is associated with consumers that are managed via configuration.
+		// We don't show log snippets for them so this value won't be used.
+		self::STAGE_CONFIGURATION_BASED => '-',
 	];
 
 	/**
@@ -160,6 +211,9 @@ abstract class Consumer extends MWOAuthDAO {
 				'oauth2IsConfidential'  => 'oarc_oauth2_is_confidential',
 				'oauth2GrantTypes'      => 'oarc_oauth2_allowed_grants',
 			],
+			'extraFields'    => [
+				self::FIELD_SKIP_AUTHORIZATION,
+			],
 			'idField'        => 'id',
 			'autoIncrField'  => 'id',
 		];
@@ -180,7 +234,7 @@ abstract class Consumer extends MWOAuthDAO {
 		];
 	}
 
-	protected static function getConsumerClass( array $data ): string {
+	protected static function getDaoClass( array $data ): string {
 		return static::isOAuth2( $data ) ?
 			OAuth2Client::class :
 			OAuth1Consumer::class;
@@ -195,9 +249,9 @@ abstract class Consumer extends MWOAuthDAO {
 	 * @param IReadableDatabase $db
 	 * @param string|null $key
 	 * @param int $flags IDBAccessObject::READ_* bitfield
-	 * @return static|false
+	 * @return \stdClass|false
 	 */
-	public static function newFromKey( IReadableDatabase $db, $key, $flags = 0 ) {
+	public static function fetchRowFromKey( IReadableDatabase $db, $key, $flags = 0 ): \stdClass|false {
 		$queryBuilder = $db->newSelectQueryBuilder()
 			->select( array_values( static::getFieldColumnMap() ) )
 			->from( static::getTable() )
@@ -206,8 +260,17 @@ abstract class Consumer extends MWOAuthDAO {
 		if ( $flags & IDBAccessObject::READ_LOCKING ) {
 			$queryBuilder->forUpdate();
 		}
-		$row = $queryBuilder->fetchRow();
+		return $queryBuilder->fetchRow();
+	}
 
+	/**
+	 * @param IReadableDatabase $db
+	 * @param string|null $key
+	 * @param int $flags IDBAccessObject::READ_* bitfield
+	 * @return static|false
+	 */
+	public static function newFromKey( IReadableDatabase $db, $key, $flags = 0 ) {
+		$row = self::fetchRowFromKey( $db, $key, $flags );
 		if ( $row ) {
 			return static::newFromRow( $db, $row );
 		} else {
@@ -219,12 +282,12 @@ abstract class Consumer extends MWOAuthDAO {
 	 * @param IReadableDatabase $db
 	 * @param string $name
 	 * @param string $version
-	 * @param int $userId Central user ID
+	 * @param UserEntity $user Owning user
 	 * @param int $flags IDBAccessObject::READ_* bitfield
 	 * @return static|false
 	 */
 	public static function newFromNameVersionUser(
-		IReadableDatabase $db, $name, $version, $userId, $flags = 0
+		IReadableDatabase $db, $name, $version, UserEntity $user, $flags = 0
 	) {
 		$queryBuilder = $db->newSelectQueryBuilder()
 			->select( array_values( static::getFieldColumnMap() ) )
@@ -232,7 +295,7 @@ abstract class Consumer extends MWOAuthDAO {
 			->where( [
 				'oarc_name' => (string)$name,
 				'oarc_version' => (string)$version,
-				'oarc_user_id' => (int)$userId
+				'oarc_user_id' => $user->getCentralId(),
 			] )
 			->caller( __METHOD__ );
 		if ( $flags & IDBAccessObject::READ_LOCKING ) {
@@ -272,6 +335,18 @@ abstract class Consumer extends MWOAuthDAO {
 	 */
 	public function getId(): int {
 		return $this->get( 'id' );
+	}
+
+	/**
+	 * Set internal ID (DB primary key).
+	 * @internal Should only be used by ConsumerRepository classes.
+	 */
+	public function setId( int $id ): void {
+		// can't use getId() if the consumer does not have an ID yet
+		if ( $this->get( 'id' ) ) {
+			throw new LogicException( 'Cannot set ID for a consumer that already has one' );
+		}
+		$this->id = $id;
 	}
 
 	/**
@@ -441,19 +516,19 @@ abstract class Consumer extends MWOAuthDAO {
 	}
 
 	/**
-	 * Local ID of the owner (or false if there is no local account).
-	 * @return int|false
+	 * When true, users aren't shown an authorization dialog and authorization will be assumed.
+	 * Only supported for OAuth 2. Should only be used when:
+	 * - the client is a first-party client (ie. owned by the site operator)
+	 * - the consumer is stored as configuration (this is enforced)
+	 * - the callback URL / redirect URI uses a domain that is owned by the first party
+	 * - the client can prove ownership of the callback URL / redirect URI within their plaform
+	 *   environment, e.g. via App Links in Android or Universal Links in iOS.
+	 *   (this is enforced to the extent that the URI scheme must be HTTPS)
 	 */
-	public function getLocalUserId() {
-		if ( $this->localUserId === null ) {
-			$user = Utils::getLocalUserFromCentralId( $this->getUserId() );
-			if ( $user ) {
-				$this->localUserId = $user->getId();
-			} else {
-				$this->localUserId = false;
-			}
-		}
-		return $this->localUserId;
+	public function canSkipAuthorization(): bool {
+		return $this->skipAuthorization
+			&& $this->getOAuthVersion() === self::OAUTH_VERSION_2
+			&& parse_url( $this->getCallbackUrl(), PHP_URL_SCHEME ) === 'https';
 	}
 
 	/**
@@ -463,7 +538,7 @@ abstract class Consumer extends MWOAuthDAO {
 	 * @return string the url for redirection
 	 */
 	public function generateCallbackUrl( $dataStore, $verifyCode, $requestKey ) {
-		$callback = $dataStore->getCallbackUrl( $this->key, $requestKey );
+		$callback = $dataStore->getCallbackUrl( $this, $requestKey );
 
 		if ( $callback === 'oob' ) {
 			$callback = $this->getCallbackUrl();
@@ -487,178 +562,141 @@ abstract class Consumer extends MWOAuthDAO {
 	 * Users might want more grants on some wikis than on "*". Note that the reverse would not
 	 * make sense, since the consumer could just use the "*" acceptance if it has more grants.
 	 *
-	 * @param User $mwUser (local wiki user) User who may or may not have authorizations
+	 * @param ?UserEntity $user User who may or may not have authorizations
 	 * @param string $wikiId
 	 * @throws MWOAuthException
 	 * @return ConsumerAcceptance|bool
 	 */
-	public function getCurrentAuthorization( User $mwUser, $wikiId ) {
-		$dbr = Utils::getOAuthDB( DB_REPLICA );
-
-		$centralUserId = Utils::getCentralIdFromLocalUser( $mwUser );
-		if ( !$centralUserId ) {
+	public function getCurrentAuthorization( ?UserEntity $user, $wikiId ) {
+		if ( !$user ) {
 			throw new MWOAuthException(
-				'mwoauthserver-invalid-user',
-				[
-					'consumer_name' => $this->getName(),
-					Message::rawParam( Linker::makeExternalLink(
-						'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E008',
-						'E008',
-						true
-					) ),
-					'consumer' => $this->getConsumerKey(),
-				]
+				MessageValue::new( 'mwoauthserver-invalid-user' )
+					->params( $this->getName() )
+					->rawParams( Utils::getErrorLink( 'E008' ) ),
+				$this->getLogContext()
 			);
 		}
 
+		$consumerAcceptanceRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )
+			->getConsumerAcceptanceRepository();
 		$checkWiki = $this->getWiki() !== '*' ? $this->getWiki() : $wikiId;
 
-		$cmra = ConsumerAcceptance::newFromUserConsumerWiki(
-			$dbr,
-			$centralUserId,
+		$cmra = $consumerAcceptanceRepository->getByUserConsumerWiki(
+			$user,
 			$this,
-			$checkWiki,
-			0,
-			$this->getOAuthVersion()
+			$checkWiki
 		);
 		if ( !$cmra ) {
-			$cmra = ConsumerAcceptance::newFromUserConsumerWiki(
-				$dbr,
-				$centralUserId,
+			$cmra = $consumerAcceptanceRepository->getByUserConsumerWiki(
+				$user,
 				$this,
-				'*',
-				0,
-				$this->getOAuthVersion()
+				'*'
 			);
 		}
 		return $cmra;
 	}
 
 	/**
-	 * @param User $mwUser
+	 * @param UserEntity $user
 	 * @param bool $update
 	 * @param array $grants
 	 * @param string|null $requestTokenKey
 	 * @return mixed
 	 */
-	abstract public function authorize( User $mwUser, $update, $grants, $requestTokenKey = null );
+	abstract public function authorize( UserEntity $user, $update, $grants, $requestTokenKey = null );
 
 	/**
 	 * Verify that this user can authorize this consumer
 	 *
-	 * @param User $mwUser
+	 * @param UserEntity $user
 	 * @throws MWOAuthException
 	 */
-	protected function conductAuthorizationChecks( User $mwUser ) {
+	protected function conductAuthorizationChecks( UserEntity $user ) {
 		global $wgBlockDisablesLogin;
+		$mwUser = $user->getMWUser();
 
 		// Check that user and consumer are in good standing
 		if ( $mwUser->isLocked() || ( $wgBlockDisablesLogin && $mwUser->getBlock() ) ) {
-			throw new MWOAuthException( 'mwoauthserver-insufficient-rights', [
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E007',
-					'E007',
-					true
-				) ),
-				'consumer' => $this->getConsumerKey(),
-				'consumer_name' => $this->getName(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthserver-insufficient-rights' )
+					->rawParams( Utils::getErrorLink( 'E007' ) ),
+				$this->getLogContext()
+			);
 		}
 
 		if ( $this->getDeleted() ) {
-			throw new MWOAuthException( 'mwoauthserver-bad-consumer-key', [
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E006',
-					'E006',
-					true
-				) ),
-				'consumer' => $this->getConsumerKey(),
-				'consumer_name' => $this->getName(),
-			] );
-		} elseif ( !$this->isUsableBy( $mwUser ) ) {
-			$owner = Utils::getCentralUserNameFromId(
-				$this->getUserId(),
-				$mwUser
-			);
 			throw new MWOAuthException(
-				'mwoauthserver-bad-consumer',
-				[
-					'consumer_name' => $this->getName(),
-					'talkpage' => Utils::getCentralUserTalk( $owner ),
-					Message::rawParam( Linker::makeExternalLink(
-						'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E005',
-						'E005',
-						true
-					) ),
-					'consumer' => $this->getConsumerKey(),
-				]
+				MessageValue::new( 'mwoauthserver-bad-consumer-key' )
+					->rawParams( Utils::getErrorLink( 'E006' ) ),
+				$this->getLogContext()
+			);
+		} elseif ( !$this->isUsableBy( $user ) ) {
+			$owner = $mwUser->getName();
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthserver-bad-consumer' )
+					->params( $this->getName(), Utils::getCentralUserTalk( $owner ) )
+					// FIXME: This parameter is unused
+					->rawParams( Utils::getErrorLink( 'E005' ) ),
+				$this->getLogContext()
 			);
 		} elseif ( $this->getOwnerOnly() ) {
-			throw new MWOAuthException( 'mwoauthserver-consumer-owner-only', [
-				'consumer_name' => $this->getName(),
-				SpecialPage::getTitleFor(
-					'OAuthConsumerRegistration', 'update/' . $this->getConsumerKey()
-				),
-				Message::rawParam( Linker::makeExternalLink(
-					'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E010',
-					'E010',
-					true
-				) ),
-				'consumer' => $this->getConsumerKey(),
-			] );
+			throw new MWOAuthException(
+				MessageValue::new( 'mwoauthserver-consumer-owner-only' )
+					->params( $this->getName(), SpecialPage::getTitleFor(
+						'OAuthConsumerRegistration', 'update/' . $this->getConsumerKey()
+					)->getPrefixedText() )
+					->rawParams( Utils::getErrorLink( 'E010' ) ),
+				$this->getLogContext()
+			);
 		}
 	}
 
 	/**
-	 * @param User $mwUser
+	 * @param ?UserEntity $user
 	 * @param bool $update
 	 * @param string[] $grants
 	 * @return ConsumerAcceptance
 	 * @throws MWOAuthException
 	 */
-	protected function saveAuthorization( User $mwUser, $update, $grants ) {
+	protected function saveAuthorization( ?UserEntity $user, $update, $grants ) {
 		// CentralAuth may abort here if there is no global account for this user
-		$centralUserId = Utils::getCentralIdFromLocalUser( $mwUser );
-		if ( !$centralUserId ) {
+		if ( !$user ) {
 			throw new MWOAuthException(
-				'mwoauthserver-invalid-user',
-				[
-					'consumer_name' => $this->getName(),
-					Message::rawParam( Linker::makeExternalLink(
-						'https://www.mediawiki.org/wiki/Help:OAuth/Errors#E008',
-						'E008',
-						true
-					) ),
-					'consumer' => $this->getConsumerKey(),
-				]
+				MessageValue::new( 'mwoauthserver-invalid-user' )
+					->params( $this->getName() )
+					->rawParams( Utils::getErrorLink( 'E008' ) ),
+				$this->getLogContext()
 			);
 		}
 
-		$dbw = Utils::getOAuthDB( DB_PRIMARY );
 		// Check if this authorization exists
-		$cmra = $this->getCurrentAuthorization( $mwUser, WikiMap::getCurrentWikiId() );
+		$cmra = $this->getCurrentAuthorization( $user, WikiMap::getCurrentWikiId() );
+
+		$consumerAcceptanceRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )
+			->getConsumerAcceptanceRepository();
 
 		if ( $update ) {
 			// This should be an update to an existing authorization
 			if ( !$cmra ) {
 				// update requested, but no existing key
-				throw new MWOAuthException( 'mwoauthserver-invalid-request', [
-					'consumer' => $this->getConsumerKey(),
-					'consumer_name' => $this->getName(),
-				] );
+				throw new MWOAuthException(
+					// FIXME: This message does not exist
+					MessageValue::new( 'mwoauthserver-invalid-request' ),
+					$this->getLogContext()
+				);
 			}
 			$cmra->setFields( [
 				'wiki'   => $this->getWiki(),
 				'grants' => $grants
 			] );
-			$cmra->save( $dbw );
+			$consumerAcceptanceRepository->save( $cmra );
 		} elseif ( !$cmra ) {
 			// Add the Authorization to the database
 			$accessToken = MWOAuthDataStore::newToken();
 			$cmra = ConsumerAcceptance::newFromArray( [
 				'id'           => null,
 				'wiki'         => $this->getWiki(),
-				'userId'       => $centralUserId,
+				'userId'       => $user->getCentralId(),
 				'consumerId'   => $this->getId(),
 				'accessToken'  => $accessToken->key,
 				'accessSecret' => $accessToken->secret,
@@ -666,7 +704,7 @@ abstract class Consumer extends MWOAuthDAO {
 				'accepted'     => wfTimestampNow(),
 				'oauth_version' => $this->getOAuthVersion()
 			] );
-			$cmra->save( $dbw );
+			$consumerAcceptanceRepository->save( $cmra );
 		}
 
 		return $cmra;
@@ -680,17 +718,25 @@ abstract class Consumer extends MWOAuthDAO {
 	 * - Approved for owner-only use and is owned by $user
 	 * - Still pending approval and is owned by $user
 	 */
-	public function isUsableBy( User $user ): bool {
+	public function isUsableBy( ?UserEntity $user ): bool {
 		if ( $this->stage === self::STAGE_APPROVED && !$this->getOwnerOnly() ) {
 			return true;
 		}
 
 		if ( $this->stage === self::STAGE_PROPOSED || $this->stage === self::STAGE_APPROVED ) {
-			$centralId = Utils::getCentralIdFromLocalUser( $user );
-			return ( $centralId && $this->userId === $centralId );
+			return $this->isOwnedBy( $user );
 		}
 
 		return false;
+	}
+
+	/**
+	 * Check if the consumer is owned by $user.
+	 *
+	 * Always false when $user is null (as a convenience for using methods which return a UserEntity or null).
+	 */
+	public function isOwnedBy( ?UserEntity $user ): bool {
+		return $user && $this->userId === $user->getCentralId();
 	}
 
 	protected function normalizeValues() {
@@ -832,7 +878,7 @@ abstract class Consumer extends MWOAuthDAO {
 		$permissionManager = MediaWikiServices::getInstance()->getPermissionManager();
 		$user = $context->getUser();
 
-		if ( $user->getId() === $this->getLocalUserId() ) {
+		if ( $this->isOwnedBy( UserEntity::newFromMWUser( $user ) ) ) {
 			// owners can always see the details of their apps, unless the app got deleted-suppressed
 			return $this->userCanSee( $name, $context );
 		} elseif ( $this->getOwnerOnly() ) {
@@ -855,5 +901,18 @@ abstract class Consumer extends MWOAuthDAO {
 	 */
 	protected function userCanSeeSecret( $name, IContextSource $context ) {
 		return $context->msg( 'mwoauth-field-private' );
+	}
+
+	/**
+	 * Get data for a PSR-3 log context.
+	 * @return array{consumer_id:string,consumer_key:string,consumer_name:string,consumer_version:string}
+	 */
+	public function getLogContext(): array {
+		return [
+			'consumer_id' => (string)$this->getId(),
+			'consumer_key' => $this->getConsumerKey(),
+			'consumer_name' => $this->getName(),
+			'consumer_version' => $this->getVersion(),
+		];
 	}
 }

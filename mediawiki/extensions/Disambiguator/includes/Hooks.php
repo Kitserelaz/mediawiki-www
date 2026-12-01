@@ -18,18 +18,18 @@ use MediaWiki\Extension\Disambiguator\Specials\SpecialDisambiguationPageLinks;
 use MediaWiki\Extension\Disambiguator\Specials\SpecialDisambiguationPages;
 use MediaWiki\Hook\EditPage__showEditForm_initialHook;
 use MediaWiki\Hook\GetDoubleUnderscoreIDsHook;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Output\Hook\OutputPageParserOutputHook;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Page\PageStore;
 use MediaWiki\Parser\Hook\GetLinkColoursHook;
 use MediaWiki\RecentChanges\Hook\RecentChange_saveHook;
-use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\Hook\WgQueryPagesHook;
 use MediaWiki\Specials\Hook\AncientPagesQueryHook;
 use MediaWiki\Specials\Hook\LonelyPagesQueryHook;
 use MediaWiki\Specials\Hook\RandomPageQueryHook;
 use MediaWiki\Specials\Hook\ShortPagesQueryHook;
 use MediaWiki\Title\Title;
+use MobileContext;
 
 class Hooks implements
 	ListDefinedTagsHook,
@@ -37,6 +37,7 @@ class Hooks implements
 	RecentChange_saveHook,
 	EditPage__showEditForm_initialHook,
 	GetDoubleUnderscoreIDsHook,
+	OutputPageParserOutputHook,
 	WgQueryPagesHook,
 	AncientPagesQueryHook,
 	LonelyPagesQueryHook,
@@ -59,15 +60,24 @@ class Hooks implements
 		private readonly Lookup $lookup,
 		Config $options,
 		private readonly PageStore $pageStore,
+		private readonly ?MobileContext $mobileContext,
 	) {
 		$this->showNotifications = $options->get( 'DisambiguatorNotifications' );
 	}
 
-	/**
-	 * @param array &$doubleUnderscoreIDs
-	 */
+	/** @inheritDoc */
 	public function onGetDoubleUnderscoreIDs( &$doubleUnderscoreIDs ) {
-		$doubleUnderscoreIDs[] = 'disambiguation';
+		// See Disambiguator.i18n.magic.php for how the __DISAMBIG__ magic word (and aliases) are
+		// linked to the page property.
+		$doubleUnderscoreIDs[] = Lookup::DISAMBIGUATION_PROP;
+	}
+
+	/** @inheritDoc */
+	public function onOutputPageParserOutput( $outputPage, $parserOutput ): void {
+		$isDisambiguation = $parserOutput->getPageProperty( Lookup::DISAMBIGUATION_PROP );
+		if ( $isDisambiguation !== null ) {
+			$outputPage->setProperty( Lookup::DISAMBIGUATION_PROP, $isDisambiguation );
+		}
 	}
 
 	/**
@@ -92,7 +102,7 @@ class Hooks implements
 		$joinConds['disambig_props'] = [
 			'LEFT JOIN', [
 				'page_id = disambig_props.pp_page',
-				'disambig_props.pp_propname' => 'disambiguation'
+				'disambig_props.pp_propname' => Lookup::DISAMBIGUATION_PROP,
 			]
 		];
 	}
@@ -203,7 +213,7 @@ class Hooks implements
 			return;
 		}
 
-		$disambigs = $this->lookup->filterDisambiguationPageIds( $pageIds, true );
+		$disambigs = $this->lookup->filterDisambiguationPageIds( $pageIds );
 		$rev = $linksUpdate->getRevisionRecord();
 
 		if ( $disambigs && $rev ) {
@@ -223,10 +233,7 @@ class Hooks implements
 		}
 
 		// Add modules.
-		$services = MediaWikiServices::getInstance();
-		$isMobileView = ExtensionRegistry::getInstance()->isLoaded( 'MobileFrontend' ) &&
-			$services->getService( 'MobileFrontend.Context' )->shouldDisplayMobileView();
-		if ( !$isMobileView ) {
+		if ( !$this->mobileContext?->shouldDisplayMobileView() ) {
 			$out->addModules( 'ext.disambiguator' );
 		}
 	}

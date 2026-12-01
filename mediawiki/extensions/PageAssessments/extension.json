@@ -12,7 +12,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "parserhook",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"APIListModules": {
 		"projectpages": {
@@ -41,9 +41,11 @@
 	],
 	"Hooks": {
 		"ParserFirstCallInit": "parser",
+		"ParserAfterParse": "parser",
 		"LoadExtensionSchemaUpdates": "schema",
 		"RevisionDataUpdates": "parser",
-		"CirrusSearchAddQueryFeatures": "cirrussearch"
+		"CirrusSearchAddQueryFeatures": "cirrussearch",
+		"OutputPageParserOutput": "outputpage"
 	},
 	"HookHandlers": {
 		"parser": {
@@ -51,6 +53,8 @@
 			"services": [
 				"PageAssessments.Store",
 				"NamespaceInfo",
+				"WikiPageFactory",
+				"PageAssessments.AssessmentsProcessor",
 				"MainConfig"
 			]
 		},
@@ -59,6 +63,14 @@
 		},
 		"cirrussearch": {
 			"class": "MediaWiki\\Extension\\PageAssessments\\HookHandler\\CirrusSearchHooks"
+		},
+		"outputpage": {
+			"class": "MediaWiki\\Extension\\PageAssessments\\HookHandler\\OutputPageHooks",
+			"services": [
+				"NamespaceInfo",
+				"PageAssessments.AssessmentsProcessor",
+				"MainConfig"
+			]
 		}
 	},
 	"DomainEventIngresses": [
@@ -78,6 +90,19 @@
 			"i18n/api"
 		]
 	},
+	"ParsoidModules": [
+		{
+			"name": "PageAssessments",
+			"domProcessors": [
+				{
+					"class": "MediaWiki\\Extension\\PageAssessments\\HookHandler\\ParsoidAssessmentsProcessor",
+					"services": [
+						"PageAssessments.AssessmentsProcessor"
+					]
+				}
+			]
+		}
+	],
 	"ResourceFileModulePaths": {
 		"localBasePath": "",
 		"remoteExtPath": "examples/PageAssessments"
@@ -92,7 +117,13 @@
 		}
 	},
 	"SpecialPages": {
-		"PageAssessments": "MediaWiki\\Extension\\PageAssessments\\SpecialPage"
+		"PageAssessments": {
+			"class": "MediaWiki\\Extension\\PageAssessments\\SpecialPage",
+			"services": [
+				"PageAssessments.AssessmentsProcessor",
+				"NamespaceInfo"
+			]
+		}
 	},
 	"config": {
 		"PageAssessmentsOnTalkPages": {
@@ -100,6 +131,9 @@
 		},
 		"PageAssessmentsSubprojects": {
 			"value": false
+		},
+		"PageAssessmentsNamespace": {
+			"value": -1
 		}
 	},
 	"attributes": {

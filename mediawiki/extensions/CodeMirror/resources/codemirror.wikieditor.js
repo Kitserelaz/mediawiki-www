@@ -65,8 +65,22 @@ class CodeMirrorWikiEditor extends CodeMirror {
 				if ( update.docChanged && typeof this.realtimePreviewHandler === 'function' ) {
 					this.realtimePreviewHandler();
 				}
+				if ( update.startState.readOnly !== update.state.readOnly ) {
+					this.toggleReadOnlyStyling( update.state.readOnly );
+				}
 			} )
 		];
+	}
+
+	/**
+	 * Hide the toolbar buttons that do not apply, until WikiEditor supports a
+	 * read-only mode (T188817).
+	 *
+	 * @param {boolean} readOnly
+	 * @private
+	 */
+	toggleReadOnlyStyling( readOnly ) {
+		this.context.$ui.toggleClass( 'ext-codemirror-readonly', readOnly );
 	}
 
 	/**
@@ -104,12 +118,17 @@ class CodeMirrorWikiEditor extends CodeMirror {
 								const button = new OO.ui.ToggleButtonWidget( {
 									label: mw.msg( 'codemirror-toggle-label-short' ),
 									title: mw.msg( 'codemirror-toggle-label' ),
-									icon: 'syntax-highlight',
+									icon: 'highlight',
 									value: !this.isActive,
 									framed: false,
-									classes: [ 'tool', 'cm-mw-toggle-wikieditor' ]
+									classes: [ 'tool', 'cm-mw-toggle-wikieditor' ],
+									flags: { progressive: !this.isActive }
 								} );
-								button.on( 'change', () => this.toggle() );
+								button.on( 'change', () => {
+									this.toggle();
+									this.setCodeMirrorPreference( this.isActive );
+									button.setFlags( { progressive: this.isActive } );
+								} );
 								return button.$element;
 							}
 						}
@@ -122,10 +141,7 @@ class CodeMirrorWikiEditor extends CodeMirror {
 		const codeMirrorButton = toolbar.$toolbar[ 0 ].querySelector( '.tool[rel=CodeMirror]' );
 		codeMirrorButton.id = 'mw-editbutton-codemirror';
 
-		// Hide non-applicable buttons until WikiEditor better supports a read-only mode (T188817).
-		if ( this.readOnly ) {
-			this.context.$ui.addClass( 'ext-codemirror-readonly' );
-		}
+		this.toggleReadOnlyStyling( this.readOnly );
 
 		// Similarly, add a unique CSS for the CodeMirror language mode.
 		// CSS classes used here may include but are not limited to:
@@ -182,7 +198,6 @@ class CodeMirrorWikiEditor extends CodeMirror {
 	activate() {
 		super.activate();
 
-		this.setCodeMirrorPreference( true );
 		this.addRealtimePreviewHandler();
 
 		// Hijack the search button to open the CodeMirror search panel
@@ -192,22 +207,35 @@ class CodeMirrorWikiEditor extends CodeMirror {
 		this.$searchBtn = this.searchTool.element();
 		$queryBtn.replaceWith( this.$searchBtn );
 		if ( this.mode === 'mediawiki' ) {
-			// Add a 'Settings' button to the search group, in the 'Advanced' section.
+			// Add line-sorting tools to the existing "Format" group in Advanced.
 			this.$textarea.wikiEditor( 'addToToolbar', {
 				section: 'advanced',
-				groups: {
-					codemirror: {
-						tools: {
-							CodeMirrorPreferences: this.preferencesTool
-						}
-					}
-				}
+				groups: { 'codemirror-sort': this.sortGroup }
 			} );
 		} else {
 			this.addCodeFormattingButtonsToToolbar();
 			// Remove CSS class used by style module.
 			// This should be kept in sync with Hooks::addStyleModule() in PHP.
 			document.body.classList.remove( 'cm-mw-wikieditor-loading' );
+		}
+
+		// Add the Settings button beside the Syntax toggle (T425739).
+		this.$textarea.wikiEditor( 'addToToolbar', {
+			section: 'main',
+			group: 'codemirror',
+			tools: {
+				CodeMirrorPreferences: this.preferencesTool
+			}
+		} );
+	}
+
+	/** @inheritDoc */
+	focusAfterPreview() {
+		// Realtime Preview fires the wikipage.editform hook, but in this case we don't
+		// want to autofocus back on the editor, say if the user has already moved on
+		// to typing the edit summary and the setTimeout for RTP hasn't fired yet.
+		if ( this.realtimePreviewHandler === null ) {
+			super.focusAfterPreview();
 		}
 	}
 
@@ -217,25 +245,25 @@ class CodeMirrorWikiEditor extends CodeMirror {
 	deactivate() {
 		super.deactivate();
 
-		this.setCodeMirrorPreference( false );
+		// Remove only the Settings button, leaving the Syntax toggle in its group.
+		this.$textarea.wikiEditor( 'removeFromToolbar', {
+			section: 'main',
+			group: 'codemirror',
+			tool: 'CodeMirrorPreferences'
+		} );
 
 		if ( this.mode === 'mediawiki' ) {
 			// Restore original search button.
 			this.$searchBtn.replaceWith( this.$oldSearchBtn );
 
-			// Remove the CodeMirror preferences button from the advanced section.
+			// Remove line-sorting tools.
 			this.$textarea.wikiEditor( 'removeFromToolbar', {
 				section: 'advanced',
-				group: 'codemirror'
+				group: 'codemirror-sort'
 			} );
 		} else {
-			// Remove the CodeMirror preferences button from the secondary section.
-			this.$textarea.wikiEditor( 'removeFromToolbar', {
-				section: 'secondary',
-				group: 'codemirror'
-			} );
 			// Remove the main toolbar buttons that we added.
-			for ( const group of [ 'format', 'preferences', 'search' ] ) {
+			for ( const group of [ 'format', 'sort', 'preferences', 'search' ] ) {
 				this.$textarea.wikiEditor( 'removeFromToolbar', {
 					section: 'main',
 					group: `codemirror-${ group }`
@@ -255,9 +283,7 @@ class CodeMirrorWikiEditor extends CodeMirror {
 			group: 'codemirror'
 		} );
 
-		if ( this.readOnly ) {
-			this.context.$ui.removeClass( 'ext-codemirror-readonly' );
-		}
+		this.toggleReadOnlyStyling( false );
 
 		this.switchHook = null;
 	}
@@ -312,6 +338,7 @@ class CodeMirrorWikiEditor extends CodeMirror {
 	addCodeFormattingButtonsToToolbar() {
 		this.$textarea.wikiEditor( 'addToToolbar', { section: 'main', groups: {
 			'codemirror-format': {
+				label: mw.msg( 'wikieditor-toolbar-group-format' ),
 				tools: {
 					indentMore: this.getTool(
 						'indent',
@@ -325,6 +352,7 @@ class CodeMirrorWikiEditor extends CodeMirror {
 					)
 				}
 			},
+			'codemirror-sort': this.sortGroup,
 			'codemirror-preferences': {
 				tools: {
 					whitespace: this.getToggleToolPref( 'whitespace', 'pilcrow' ),
@@ -354,16 +382,6 @@ class CodeMirrorWikiEditor extends CodeMirror {
 				}
 			}
 		} } );
-		this.$textarea.wikiEditor( 'addToToolbar', {
-			section: 'secondary',
-			groups: {
-				codemirror: {
-					tools: {
-						CodeMirrorPreferences: this.preferencesTool
-					}
-				}
-			}
-		} );
 	}
 
 	/**
@@ -392,10 +410,11 @@ class CodeMirrorWikiEditor extends CodeMirror {
 	 * @param {string} name
 	 * @param {Function|Command} command
 	 * @param {CodeMirrorKeyBinding} [keyBinding]
+	 * @param {string} [icon] Defaults to `name`.
 	 * @return {Object}
 	 * @private
 	 */
-	getTool( name, command, keyBinding ) {
+	getTool( name, command, keyBinding, icon ) {
 		return {
 			label: this.keymap.getTitleWithShortcut(
 				keyBinding,
@@ -405,7 +424,7 @@ class CodeMirrorWikiEditor extends CodeMirror {
 				mw.msg( `codemirror-keymap-${ name.toLowerCase() }` )
 			),
 			type: 'button',
-			oouiIcon: name,
+			oouiIcon: icon || name,
 			action: {
 				type: 'callback',
 				execute: command
@@ -435,12 +454,13 @@ class CodeMirrorWikiEditor extends CodeMirror {
 					icon: icon || name,
 					value: false,
 					framed: false,
-					classes: [ 'tool' ],
+					classes: [ 'tool', `tool-cm-${ name }` ],
 					title: this.keymap.getTitleWithShortcut( keyBinding, label ),
 					label,
 					invisibleLabel: true
 				} );
 				button.on( 'click', command.bind( this ) );
+				button.on( 'change', ( progressive ) => button.setFlags( { progressive } ) );
 				if ( callback ) {
 					callback( button );
 				}
@@ -497,7 +517,7 @@ class CodeMirrorWikiEditor extends CodeMirror {
 				closeSearchPanel( this.view ) :
 				openSearchPanel( this.view ),
 			mw.msg( 'codemirror-keymap-find' ),
-			'cm-search',
+			'articleSearch',
 			( button ) => {
 				mw.hook( 'ext.CodeMirror.search' ).add( () => {
 					button.setValue( searchPanelOpen( this.view.state ) );
@@ -514,18 +534,54 @@ class CodeMirrorWikiEditor extends CodeMirror {
 	 * @private
 	 */
 	get preferencesTool() {
-		return this.getToggleTool(
-			'CodeMirrorPreferences',
-			() => this.preferences.toggle( this.view ),
-			mw.msg( 'codemirror-keymap-preferences' ),
-			'preferences',
-			( button ) => {
-				mw.hook( 'ext.CodeMirror.preferences.display' ).add( () => {
-					button.setValue( this.view.state.field( this.preferences.panelStateField ) );
+		const label = mw.msg( 'codemirror-keymap-preferences' );
+		return {
+			label,
+			type: 'element',
+			element: () => {
+				// OOUI has already been loaded by WikiEditor.
+				const button = new OO.ui.ButtonWidget( {
+					icon: 'settings',
+					framed: false,
+					// The button is in the toolbar only while highlighting is on,
+					// so it always matches the enabled Syntax button.
+					flags: { progressive: true },
+					classes: [ 'tool', 'cm-mw-preferences-wikieditor' ],
+					title: this.keymap.getTitleWithShortcut(
+						this.keymap.keymapHelpRegistry.other.preferences,
+						label
+					),
+					label,
+					invisibleLabel: true
 				} );
-			},
-			this.keymap.keymapHelpRegistry.other.preferences
-		);
+				button.on( 'click', () => this.preferences.showPreferencesDialog( this.view ) );
+				return button.$element;
+			}
+		};
+	}
+
+	/**
+	 * @type {Object}
+	 * @private
+	 */
+	get sortGroup() {
+		return {
+			label: mw.msg( 'codemirror-we-group-sort' ),
+			tools: {
+				sortLines: this.getTool(
+					'sortLines',
+					() => this.sortLines.sortAscending( this.view ),
+					this.keymap.keymapHelpRegistry.other.sortLines,
+					'sortAscending'
+				),
+				sortLinesDescending: this.getTool(
+					'sortLinesDescending',
+					() => this.sortLines.sortDescending( this.view ),
+					this.keymap.keymapHelpRegistry.other.sortLinesDescending,
+					'sortDescending'
+				)
+			}
+		};
 	}
 }
 

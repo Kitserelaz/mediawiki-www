@@ -13,7 +13,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.46",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"MassMessage": "*",
 			"Translate": "*"
@@ -41,12 +41,20 @@
 		}
 	},
 	"JobClasses": {
-		"TranslationNotificationsEmailJob": "MediaWiki\\Extension\\TranslationNotifications\\Jobs\\TranslationNotificationsEmailJob",
+		"TranslationNotificationsEmailJob": {
+			"class": "MediaWiki\\Extension\\TranslationNotifications\\Jobs\\TranslationNotificationsEmailJob",
+			"services": [
+				"FormatterFactory"
+			]
+		},
 		"TranslationNotificationsSubmitJob": {
 			"class": "MediaWiki\\Extension\\TranslationNotifications\\Jobs\\TranslationNotificationsSubmitJob",
 			"services": [
+				"UserOptionsLookup",
 				"UserOptionsManager",
+				"JobFactory",
 				"JobQueueGroupFactory",
+				"ContentLanguage",
 				"LanguageNameUtils",
 				"LanguageFactory",
 				"UserFactory",

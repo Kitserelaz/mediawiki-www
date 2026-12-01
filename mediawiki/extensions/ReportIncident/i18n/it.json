@@ -9,7 +9,7 @@
 	"reportincident-dialog-close-btn": "Chiudi",
 	"reportincident-dialog-additional-details-input-label": "Ulteriori informazioni",
 	"reportincident-dialog-optional-label": "(facoltativo)",
-	"reportincident-dialog-harassment-type-hate-speech-or-discrimination": "Contenuti odiosi e discriminatori",
+	"reportincident-dialog-harassment-type-hate-speech-or-discrimination": "Comportamento odioso o discriminatorio",
 	"reportincident-dialog-harassment-type-intimidation": "Bullismo, intimidazione, minacce o insulti",
 	"reportincident-dialog-harassment-type-spam": "Spam o contenuti promozionali",
 	"reportincident-emaildialog-close-button": "Annulla",
@@ -29,7 +29,9 @@
 	"reportincident-nonemergency-other-header": "Non riesci a trovare ciò che cerchi?",
 	"reportincident-nonemergency-sexualharassment-header": "Molestie sessuali",
 	"communityconfiguration-reportincident-reportincident_nonemergency_sexualharassment-label": "Molestie sessuali",
-	"reportincident-nonemergency-hatespeech-header": "Contenuti odiosi o discriminatori",
-	"communityconfiguration-reportincident-reportincident_nonemergency_hatespeech-label": "Contenuti odiosi o discriminatori",
-	"communityconfiguration-reportincident-reportincident_nonemergency_other-label": "Altro"
+	"reportincident-nonemergency-hatespeech-header": "Comportamento odioso o discriminatorio",
+	"communityconfiguration-reportincident-reportincident_nonemergency_hatespeech-label": "Comportamento odioso o discriminatorio",
+	"communityconfiguration-reportincident-reportincident_nonemergency_other-label": "Altro",
+	"reportincident-nonemergency-directreport-footer": "Il tuo nome utente e il tuo indirizzo di posta elettronica verranno inviati ai responsabili della comunità.",
+	"reportincident-nonemergency-directreport-reportlabel": "Segnala ai responsabili della comunità"
 }

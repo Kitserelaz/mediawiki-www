@@ -33,6 +33,7 @@ class CampaignContent extends JsonContent {
 	/**
 	 * Checks user input JSON to make sure that it produces a valid campaign object
 	 *
+	 * @internal For use in CampaignHooks only.
 	 * @return StatusValue Fatal for each violation of the campaign schema
 	 */
 	public function validate(): StatusValue {

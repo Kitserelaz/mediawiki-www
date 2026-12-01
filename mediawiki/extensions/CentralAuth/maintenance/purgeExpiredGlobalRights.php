@@ -30,8 +30,8 @@ class PurgeExpiredGlobalRights extends Maintenance {
 	}
 
 	public function execute() {
-		$databaseManager = CentralAuthServices::getDatabaseManager();
-		$dbw = $databaseManager->getCentralPrimaryDB();
+		$caConnectionProvider = CentralAuthServices::getConnectionProvider();
+		$dbw = $caConnectionProvider->getPrimaryDatabase();
 
 		$counter = 0;
 
@@ -62,6 +62,8 @@ class PurgeExpiredGlobalRights extends Maintenance {
 				->execute();
 
 			$counter += $dbw->affectedRows();
+
+			// TODO: Send notifications for automatically expired global group memberships
 
 			$this->output( "Purged $counter expired group memberships so far... waiting for replication to catch up." );
 			$this->waitForReplication();

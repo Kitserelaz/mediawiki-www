@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Piramidion",
-			"Movses"
+			"Movses",
+			"Piramidion"
 		]
 	},
 	"userpageeditprotection-desc": "Дає змогу обмежити коло осіб, що можуть редагувати сторінки профілю користувача, лише до користувачів та уповноважених редакторів."

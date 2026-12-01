@@ -5,14 +5,12 @@ namespace MediaWiki\Extension\CommentStreams\Notifier;
 use Exception;
 use MediaWiki\Extension\CommentStreams\Comment;
 use MediaWiki\Extension\CommentStreams\Notifier\Event\NewCommentEvent;
-use MediaWiki\Extension\CommentStreams\Notifier\Event\NewReplyEvent;
 use MediaWiki\Extension\CommentStreams\NotifierInterface;
 use MediaWiki\Extension\CommentStreams\Reply;
+use MediaWiki\Page\WikiPage;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\User\User;
-use MWException;
 use MWStake\MediaWiki\Component\Events\Notifier;
-use WikiPage;
 
 class NotifyMeNotifier implements NotifierInterface {
 
@@ -36,13 +34,10 @@ class NotifyMeNotifier implements NotifierInterface {
 	}
 
 	/**
-	 * Send Echo notifications if Echo is installed.
-	 *
 	 * @param Comment $comment the comment to send notifications for
 	 * @param WikiPage $associatedPage the associated page for the comment
 	 * @param User $user
 	 * @param string $commentTitle
-	 * @throws MWException
 	 * @throws Exception
 	 */
 	public function sendCommentNotifications(
@@ -54,13 +49,10 @@ class NotifyMeNotifier implements NotifierInterface {
 	}
 
 	/**
-	 * Send Echo notifications if Echo is installed.
-	 *
 	 * @param Reply $reply the comment to send notifications for
 	 * @param WikiPage $associatedPage the associated page for the comment
 	 * @param User $user
 	 * @param Comment $parentComment
-	 * @throws MWException
 	 * @throws Exception
 	 */
 	public function sendReplyNotifications(
@@ -70,7 +62,7 @@ class NotifyMeNotifier implements NotifierInterface {
 		Comment $parentComment
 	) {
 		$this->notifier->emit(
-			new NewReplyEvent( $parentComment, $user, $associatedPage->getTitle() )
+			new NewCommentEvent( $reply, $user, $associatedPage->getTitle() )
 		);
 	}
 

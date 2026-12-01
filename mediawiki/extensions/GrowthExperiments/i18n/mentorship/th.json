@@ -8,6 +8,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "ผู้ใช้ที่ไม่มีพี่เลี้ยง",
+	"growthexperiments-exception-no-mentored-text": "ผู้ใช้ไม่มีพี่เลี้ยง ซึ่งหมายถึง{{GENDER:$1|เขา}}ไม่สามารถจะถามคำถามจากพี่เลี้ยง{{GENDER:$1|ของเขา}}ได้",
 	"growthexperiments-mentor-dashboard-title": "แดชบอร์ดพี่เลี้ยง",
 	"growthexperiments-mentor-dashboard-pt-link": "แดชบอร์ดพี่เลี้ยง",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "หากต้องการเปิดใช้งานแดชบอร์ดพี่เลี้ยง {{GENDER:|คุณ}}จะต้อง[[$1|ลงชื่อเป็นพี่เลี้ยง]]ก่อน",
@@ -173,11 +174,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "บันทึก",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "ยกเลิก",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "มีการบันทึกคำชมเชยส่วนบุคคลของคุณแล้ว",
-	"growthexperiments-mentor-list-missing-key": "คีย์ <code>$1</code> หายไป",
-	"growthexperiments-mentor-list-datatype-mismatch": "โดยปกติแล้ว <code>$1</code> ควรจะเป็น <code>$2</code> แต่จริง ๆ แล้วเป็น <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "โดยปกติแล้ว <code>$1</code> ควรจะเป็นตราเวลาที่แปลงได้และถูกต้อง รหัสของผู้ใช้คือ <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "การกำหนดค่าของพี่เลี้ยงมีคีย์ที่ไม่ถูกต้อง <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "<code>$1</code> ควรจะเป็นค่าใดค่าหนึ่งดังต่อไปนี้ <code>$2</code> แต่กลับเป็น <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "มี $1 อยู่ในรายชื่อพี่เลี้ยงอยู่แล้ว",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "ยังไม่มี $1 อยู่ในรายชื่อพี่เลี้ยง",
 	"growthexperiments-mentor-writer-error-anonymous-user": "$1 ไม่ได้เป็นผู้ใช้ลงทะเบียน",
@@ -243,5 +240,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "เฉพาะผู้ใช้ที่มีการแก้ไขอย่างน้อย $1 {{PLURAL:$1|ครั้ง}} และอยู่ $2 {{PLURAL:$2|วัน}}ที่สามารถลงทะเบียนเป็นพี่เลี้ยงได้",
 	"tag-mentor_list_change": "เปลี่ยนแปลงรายชื่อพี่เลี้ยง",
 	"tag-mentor_list_change-description": "แท็กที่ใช้ระบุการแก้ไขรายชื่อพี่เลี้ยงเชิงโครงสร้างผ่าน GrowthExperiments",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "ขณะนี้มีการปิดระบบโครงการพี่เลี้ยง ผู้ดูแลระบบสามารถเปิดระบบดังกล่าวได้บน [[$1]]"
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "ขณะนี้มีการปิดระบบโครงการพี่เลี้ยง ผู้ดูแลระบบสามารถเปิดระบบดังกล่าวได้บน [[$1]]",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "ระบุว่าพี่เลี้ยง $1 ไม่อยู่ เนื่องจากไม่มีส่วนร่วม $2 วัน",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "ลบพี่เลี้ยง $1 เนื่องจากไม่มีส่วนร่วม $2 วัน"
 }

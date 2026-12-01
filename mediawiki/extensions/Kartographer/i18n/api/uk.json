@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Movses",
 			"Piramidion",
-			"Ата",
-			"Movses"
+			"Ата"
 		]
 	},
 	"apihelp-sanitize-mapdata-summary": "Виконує перевірку даних для розширення Kartographer",

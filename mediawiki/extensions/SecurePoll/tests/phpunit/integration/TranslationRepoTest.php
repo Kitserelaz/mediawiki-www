@@ -1,14 +1,15 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Test\Integration;
 
 use MediaWiki\Extension\SecurePoll\Entities\Election;
 use MediaWiki\Extension\SecurePoll\TranslationRepo;
 use MediaWiki\User\User;
 use MediaWikiIntegrationTestCase;
+use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDatabase;
-use Wikimedia\Rdbms\LBFactory;
-use Wikimedia\Rdbms\LoadBalancer;
 use Wikimedia\Rdbms\ReplaceQueryBuilder;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 
@@ -32,9 +33,13 @@ class TranslationRepoTest extends MediaWikiIntegrationTestCase {
 
 		$services = $this->getServiceContainer();
 		$rqb = $this->createMock( ReplaceQueryBuilder::class );
-		$rqb->method( $this->logicalOr( 'replaceInto', 'uniqueIndexFields', 'rows', 'caller' ) )->willReturnSelf();
+		foreach ( [ 'replaceInto', 'uniqueIndexFields', 'rows', 'caller' ] as $method ) {
+			$rqb->method( $method )->willReturnSelf();
+		}
 		$sqb = $this->createMock( SelectQueryBuilder::class );
-		$sqb->method( $this->logicalOr( 'select', 'from', 'where', 'caller' ) )->willReturnSelf();
+		foreach ( [ 'select', 'from', 'where', 'caller' ] as $method ) {
+			$sqb->method( $method )->willReturnSelf();
+		}
 		$sqb->method( 'fetchField' )->willReturn( 7894 );
 		$mockDB = $this->createMock( IDatabase::class );
 		$mockDB->method( 'newSelectQueryBuilder' )->willReturn( $sqb );
@@ -43,29 +48,17 @@ class TranslationRepoTest extends MediaWikiIntegrationTestCase {
 			->willReturn( $rqb );
 
 		$translationRepo = new TranslationRepo(
-			$this->getMockLBFactory( $mockDB ),
-			$services->getWikiPageFactory(),
-			$services->getMainConfig()
+			$this->getMockConnectionProvider( $mockDB ),
+			$services->getWikiPageFactory()
 		);
 
 		$mockUser = $this->createMock( User::class );
 
 		$election = $this->createMock( Election::class );
-		$election->method( 'getDescendants' )->willReturnCallback( static function () {
-			return [];
-		} );
-
+		$election->method( 'getDescendants' )->willReturn( [] );
 		$election->method( 'getProperty' )->willReturn( $wikis );
-
-		$election->method( 'getMessageNames' )->willReturnCallback( static function () {
-			return [
-				'intro',
-				'title'
-			];
-		} );
-		$election->method( 'getId' )->willReturnCallback( static function () {
-			return 7894;
-		} );
+		$election->method( 'getMessageNames' )->willReturn( [ 'intro', 'title' ] );
+		$election->method( 'getId' )->willReturn( 7894 );
 
 		$translationRepo->setTranslation( $election, $data, $language, $mockUser, $comment );
 	}
@@ -102,14 +95,9 @@ class TranslationRepoTest extends MediaWikiIntegrationTestCase {
 			];
 	}
 
-	private function getMockLBFactory( IDatabase $mockDB ): LBFactory {
-		$loadBalancer = $this->createMock( LoadBalancer::class );
-		$loadBalancer->method( 'getConnection' )
-			->willReturn( $mockDB );
-
-		$mock = $this->createMock( LBFactory::class );
-		$mock->method( 'getMainLB' )
-			->willReturn( $loadBalancer );
-		return $mock;
+	private function getMockConnectionProvider( IDatabase $mockDB ): IConnectionProvider {
+		$connectionProvider = $this->createMock( IConnectionProvider::class );
+		$connectionProvider->method( 'getPrimaryDatabase' )->willReturn( $mockDB );
+		return $connectionProvider;
 	}
 }

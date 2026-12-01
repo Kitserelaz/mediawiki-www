@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Henryk Siuda",
 			"Meliganai",
 			"Mormegil",
-			"Henryk Siuda",
 			"Draceane"
 		]
 	},
@@ -17,7 +17,7 @@
 	"codemirror-prefs-enable-code-help": "Používá se při editování kódu jako např. JavaScriptu, CSS nebo modulů v Lua.",
 	"codemirror-prefs-title": "Nastavení zvýrazňování syntaxe",
 	"codemirror-prefs-help": "nápověda",
-	"codemirror-prefs-panel-full": "všechna nastavení",
+	"codemirror-prefs-section-appearance": "Vzhled",
 	"codemirror-prefs-section-lines": "Řádky",
 	"codemirror-prefs-section-characters": "Znaky",
 	"codemirror-prefs-section-code-assistance": "Pomoc ohledně kódu",
@@ -36,8 +36,12 @@
 	"codemirror-prefs-whitespace": "Zvýraznit bílé znaky",
 	"codemirror-prefs-trailingwhitespace": "Zvýraznit koncové bílé znaky",
 	"codemirror-prefs-reset": "Obnovit výchozí",
-	"codemirror-prefs-colorblind": "Zapnout schéma pro barvoslepé u zvýrazňování syntaxe při editaci wikitextu",
-	"codemirror-prefs-colorblind-help": "Pokud používáte pro zvýrazňování syntaxe udělátko, nebude toto nastavení fungovat.",
+	"codemirror-prefs-theme": "Barevné schéma editoru",
+	"codemirror-theme-default": "Výchozí",
+	"codemirror-theme-no-highlight": "Bez zvýrazňování",
+	"codemirror-theme-colorblind": "Vhodné pro barvoslepé",
+	"codemirror-theme-basic": "Základní",
+	"codemirror-theme-high-contrast": "Vysoký kontrast",
 	"codemirror-close": "Zavřít",
 	"codemirror-find": "Najít",
 	"codemirror-next": "Najít další",
@@ -59,7 +63,6 @@
 	"codemirror-unfold": "rozbalit",
 	"codemirror-folded-code": "sbalený kód",
 	"codemirror-keymap-help-title": "Klávesové zkratky",
-	"codemirror-keymap-help-close": "Zavřít",
 	"codemirror-keymap-accessibility": "Přístupnost",
 	"prefs-accessibility": "Přístupnost",
 	"prefs-syntax-highlighting": "Zvýrazňování syntaxe"

@@ -1,10 +1,10 @@
 {
 	"@metadata": {
 		"authors": [
+			"Tensama0415",
 			"YeBoy371",
 			"Ykhwong",
-			"아라",
-			"Tensama0415"
+			"아라"
 		]
 	},
 	"wminc-code-macrolanguage": "[[wikipedia:$2 language|\"$3\" 언어]]는 다음과 같은 회원 언어로 구성된 [[wikipedia:ISO 639 macrolanguage|매크로 언어]]입니다:",
@@ -77,7 +77,7 @@
 	"wminc-infopage-language-header": "언어",
 	"wminc-infopage-language-nocode": "없음",
 	"wminc-infopage-language-wikipedia-article": "영어 위키백과 문서: [[$1|$2]] ([[$3|$4]])",
-	"wminc-infopage-language-translatewiki": "Translatewiki.net 포털",
+	"wminc-infopage-language-translatewiki": "translatewiki.net 포털",
 	"wminc-infopage-language-directionality": "방향: $1",
 	"wminc-infopage-language-directionality-ltr": "왼쪽에서 오른쪽으로",
 	"wminc-infopage-language-directionality-rtl": "오른쪽에서 왼쪽으로",
@@ -106,5 +106,6 @@
 	"wminc-infopage-req-error-wikisource": "이 프로젝트는 '''위키문헌'''입니다. 위키문헌 판은 [[$1|다국어 위키문헌]]에서 작성되어야 합니다.",
 	"wminc-infopage-req-error-wikiversity": "이 프로젝트는 '''위키배움터'''입니다. 위키버시티 판은 [[$1|베타 위키배움터]]에서 만들어야 합니다.",
 	"wminc-infopage-req-codelookup": "지역화 요구사항을 확인",
-	"wminc-infopage-req-catanalysis": "위키 활동을 확인"
+	"wminc-infopage-req-catanalysis": "위키 활동을 확인",
+	"wminc-infopage-title-n": "$1 위키뉴스"
 }

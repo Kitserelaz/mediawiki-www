@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Jobs;
 
 use MediaWiki\Extension\SecurePoll\Context;
@@ -56,7 +58,7 @@ class TallyElectionJob extends Job {
 			return false;
 		}
 
-		$this->dbw = $this->context->getDB( DB_PRIMARY );
+		$this->dbw = $this->context->getPrimaryDB();
 
 		try {
 			$this->preRun();
@@ -74,9 +76,6 @@ class TallyElectionJob extends Job {
 		}
 	}
 
-	/**
-	 * @return bool
-	 */
 	private function doRun(): bool {
 		$status = $this->election->tally();
 
@@ -140,10 +139,6 @@ class TallyElectionJob extends Job {
 		}
 	}
 
-	/**
-	 * @param string $message
-	 * @param string $fname
-	 */
 	private function markAsFailed( string $message, string $fname ) {
 		$this->setLastError( $message );
 

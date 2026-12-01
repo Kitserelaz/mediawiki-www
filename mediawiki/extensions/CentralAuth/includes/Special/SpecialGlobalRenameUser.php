@@ -2,9 +2,12 @@
 
 namespace MediaWiki\Extension\CentralAuth\Special;
 
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Extension\CentralAuth\CentralAuthUIService;
+use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameDenylist;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameFactory;
+use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameUserLogger;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameUserValidator;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthAntiSpoofManager;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
@@ -19,7 +22,10 @@ use MediaWiki\Title\Title;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserNameUtils;
 use MediaWiki\User\UserRigorOptions;
+use MediaWiki\WikiMap\WikiMap;
 use StatusValue;
+use Wikimedia\Rdbms\DBAccessObjectUtils;
+use Wikimedia\Rdbms\IDBAccessObject;
 
 class SpecialGlobalRenameUser extends FormSpecialPage {
 
@@ -36,6 +42,11 @@ class SpecialGlobalRenameUser extends FormSpecialPage {
 	/**
 	 * @var bool
 	 */
+	private $allowPreviouslyRenamedAccount = false;
+
+	/**
+	 * @var bool
+	 */
 	private $overrideAntiSpoof = false;
 
 	/**
@@ -48,36 +59,22 @@ class SpecialGlobalRenameUser extends FormSpecialPage {
 	 */
 	private $overrideTitleBlacklist = false;
 
-	private UserFactory $userFactory;
-	private UserNameUtils $userNameUtils;
-	private CentralAuthAntiSpoofManager $caAntiSpoofManager;
-	private CentralAuthUIService $uiService;
-	private GlobalRenameDenylist $globalRenameDenylist;
-	private GlobalRenameFactory $globalRenameFactory;
-	private GlobalRenameUserValidator $globalRenameUserValidator;
-
 	/**
 	 * Require confirmation if olduser has more than this many global edits
 	 */
 	private const EDITCOUNT_THRESHOLD = 50_000;
 
 	public function __construct(
-		UserFactory $userFactory,
-		UserNameUtils $userNameUtils,
-		CentralAuthAntiSpoofManager $caAntiSpoofManager,
-		CentralAuthUIService $uiService,
-		GlobalRenameDenylist $globalRenameDenylist,
-		GlobalRenameFactory $globalRenameFactory,
-		GlobalRenameUserValidator $globalRenameUserValidator
+		private UserFactory $userFactory,
+		private UserNameUtils $userNameUtils,
+		private CentralAuthAntiSpoofManager $caAntiSpoofManager,
+		private CentralAuthConnectionProvider $caConnectionProvider,
+		private CentralAuthUIService $uiService,
+		private GlobalRenameDenylist $globalRenameDenylist,
+		private GlobalRenameFactory $globalRenameFactory,
+		private GlobalRenameUserValidator $globalRenameUserValidator
 	) {
 		parent::__construct( 'GlobalRenameUser' );
-		$this->userFactory = $userFactory;
-		$this->userNameUtils = $userNameUtils;
-		$this->caAntiSpoofManager = $caAntiSpoofManager;
-		$this->uiService = $uiService;
-		$this->globalRenameDenylist = $globalRenameDenylist;
-		$this->globalRenameFactory = $globalRenameFactory;
-		$this->globalRenameUserValidator = $globalRenameUserValidator;
 	}
 
 	/** @inheritDoc */
@@ -137,6 +134,12 @@ class SpecialGlobalRenameUser extends FormSpecialPage {
 				'name' => 'suppressredirects',
 				'label-message' => 'centralauth-rename-form-suppressredirects',
 				'type' => 'check',
+			],
+			'allowpreviouslyrenamedaccount' => [
+				'id' => 'mw-globalrenameuser-allowpreviouslyrenamedaccount',
+				'name' => 'allowpreviouslyrenamedaccount',
+				'label-message' => 'centralauth-rename-form-allowpreviouslyrenamedaccount',
+				'type' => 'check'
 			],
 			'overrideantispoof' => [
 				'id' => 'mw-globalrenameuser-overrideantispoof',
@@ -220,6 +223,22 @@ class SpecialGlobalRenameUser extends FormSpecialPage {
 			return StatusValue::newFatal( 'centralauth-rename-badusername' );
 		}
 
+		if (
+			!$this->allowPreviouslyRenamedAccount &&
+			GlobalRenameUserLogger::isPreviouslyRenamedAccount(
+				$newUser->getName(),
+				DBAccessObjectUtils::getDBFromRecency(
+					$this->caConnectionProvider->getRemoteWikiConnectionProvider(
+						$this->getConfig()->get( CAMainConfigNames::CentralAuthOldNameAntiSpoofWiki ) ?:
+							WikiMap::getCurrentWikiId()
+					),
+					IDBAccessObject::READ_LATEST
+				)
+			)
+		) {
+			return StatusValue::newFatal( 'centralauth-rename-previously-renamed-account' );
+		}
+
 		if ( !$this->overrideAntiSpoof ) {
 			$spoofUser = $this->caAntiSpoofManager->getSpoofUser( $newUser->getName() );
 			$conflicts = $this->uiService->processAntiSpoofConflicts(
@@ -227,12 +246,6 @@ class SpecialGlobalRenameUser extends FormSpecialPage {
 				$oldUser->getName(),
 				$spoofUser->getConflicts()
 			);
-
-			$renamedUser = $this->caAntiSpoofManager->getOldRenamedUserName( $newUser->getName() );
-			if ( $renamedUser !== null ) {
-				$conflicts[] = $renamedUser;
-			}
-
 			if ( $conflicts ) {
 				return StatusValue::newFatal(
 					$this->msg( 'centralauth-rename-antispoofconflicts2' )
@@ -283,6 +296,10 @@ class SpecialGlobalRenameUser extends FormSpecialPage {
 	 * @return Status
 	 */
 	public function onSubmit( array $data ) {
+		if ( $data['allowpreviouslyrenamedaccount'] ) {
+			$this->allowPreviouslyRenamedAccount = true;
+		}
+
 		if ( $data['overrideantispoof'] ) {
 			$this->overrideAntiSpoof = true;
 		}

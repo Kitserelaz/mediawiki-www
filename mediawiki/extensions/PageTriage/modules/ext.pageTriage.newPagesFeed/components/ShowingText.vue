@@ -38,6 +38,7 @@ const defaultMsg = {
 	'predicted-class': [],
 	'predicted-issues': [],
 	top: [],
+	exclude: [],
 	// eslint-disable-next-line camelcase
 	date_range: []
 };
@@ -71,9 +72,18 @@ module.exports = {
 						this.addTop( settings.applied.nppFilter,
 							settings.applied.nppFilterUser, settings.applied.nppFilterKeyword );
 					}
-					if ( settings.applied.nppFilterUser ) {
+					if ( settings.applied.nppFilterUser.length ) {
 						this.addTop( settings.applied.nppFilter, settings.applied.nppFilterUser );
 					}
+				}
+				// T422315: Show NPP chips.
+				if (
+					settings.applied.nppFilter &&
+					settings.applied.nppFilter !== 'all' &&
+					!settings.applied.nppFilterKeyword &&
+					!settings.applied.nppFilterUser.length
+				) {
+					this.addTop( settings.applied.nppFilter );
 				}
 				this.addIf( settings.applied.nppIncludeReviewed, 'reviewed', this.msgObj.state );
 				this.addIf( settings.applied.nppIncludeUnreviewed, 'unreviewed', this.msgObj.state );
@@ -82,6 +92,7 @@ module.exports = {
 				this.addIf( settings.applied.nppIncludeOthers, 'others', this.msgObj.type );
 				this.addPredictedClass( settings.applied.nppPredictedRating );
 				this.addPredictedIssues( settings.applied.nppPossibleIssues );
+				this.addExclude( settings.applied.excludeFilter );
 				this.addDate( settings.applied.nppDate.from, settings.applied.nppDate.to );
 			} else {
 				if ( featureFlags.PageTriageEnableKeywordSearch ) {
@@ -91,12 +102,22 @@ module.exports = {
 							settings.applied.afcFilterUser, settings.applied.afcFilterKeyword );
 					}
 
-					if ( settings.applied.afcFilterUser ) {
+					if ( settings.applied.afcFilterUser.length ) {
 						this.addTop( settings.applied.afcFilter, settings.applied.afcFilterUser );
 					}
 				}
+				// T422315: Show AfC chips.
+				if (
+					settings.applied.afcFilter &&
+					settings.applied.afcFilter !== 'all' &&
+					!settings.applied.afcFilterKeyword &&
+					!settings.applied.afcFilterUser.length
+				) {
+					this.addTop( settings.applied.afcFilter );
+				}
 				this.addPredictedClass( settings.applied.afcPredictedRating );
 				this.addPredictedIssues( settings.applied.afcPossibleIssues );
+				this.addExclude( settings.applied.excludeFilter );
 				this.addDate( settings.applied.afcDate.from, settings.applied.afcDate.to );
 				this.addState( settings.applied.afcSubmissionState );
 			}
@@ -121,8 +142,18 @@ module.exports = {
 				return;
 			}
 			let localMsg = '';
-			if ( filter === 'username' && filterUser ) {
-				localMsg = this.$i18n( 'pagetriage-filter-stat-username', filterUser ).text();
+			if ( filter === 'username' && filterUser.length ) {
+				if ( filterUser.length === 1 ) {
+					localMsg = this.$i18n(
+						'pagetriage-filter-stat-username',
+						filterUser[ 0 ]
+					).text();
+				} else {
+					localMsg = this.$i18n(
+						'pagetriage-filter-stat-usernames',
+						filterUser.join( this.$i18n( 'comma-separator' ).text() )
+					).text();
+				}
 			} else if ( filter === 'keyword' && filterKeyword && featureFlags.PageTriageEnableKeywordSearch ) {
 				localMsg = this.$i18n( 'pagetriage-filter-stat-keyword', filterKeyword ).text();
 			} else if ( filter === 'bot-edits' ) {
@@ -142,7 +173,7 @@ module.exports = {
 				// 'pagetriage-filter-stat-blocked':
 				// 'pagetriage-filter-stat-autopatrolled-edits':
 				// 'pagetriage-filter-stat-user-heading':
-				// eslint-disable-next-line mediawiki/msg-doc
+
 				localMsg = this.$i18n( `pagetriage-filter-stat-${ filter }` ).text();
 			}
 			this.msgObj.top = [ localMsg ];
@@ -158,9 +189,15 @@ module.exports = {
 				// 'pagetriage-filter-stat-nominated-for-deletion'
 				// 'pagetriage-filter-stat-redirects'
 				// 'pagetriage-filter-stat-others'
-				// eslint-disable-next-line mediawiki/msg-doc
+				// 'pagetriage-filter-stat-hide-own-pages'
+
 				this.$i18n( `pagetriage-filter-stat-${ msgSuffix }` ).text()
 			);
+		},
+		addExclude: function ( excludeFilter ) {
+			if ( excludeFilter === 'own' ) {
+				this.addIf( true, 'hide-own-pages', this.msgObj.exclude );
+			}
 		},
 		addPredictedClass: function ( settingsObj ) {
 			for ( const settingsOption in settingsObj ) {
@@ -175,7 +212,7 @@ module.exports = {
 					// 'pagetriage-filter-stat-predicted-class-b'
 					// 'pagetriage-filter-stat-predicted-class-good'
 					// 'pagetriage-filter-stat-predicted-class-featured'
-					// eslint-disable-next-line mediawiki/msg-doc
+
 					this.$i18n( `pagetriage-filter-stat-predicted-class-${ settingsOption }` ).text()
 				);
 			}
@@ -192,7 +229,7 @@ module.exports = {
 					// 'pagetriage-filter-stat-predicted-issues-attack'
 					// 'pagetriage-filter-stat-predicted-issues-copyvio'
 					// 'pagetriage-filter-stat-predicted-issues-none'
-					// eslint-disable-next-line mediawiki/msg-doc
+
 					this.$i18n( `pagetriage-filter-stat-predicted-issues-${ settingsOption }` ).text()
 				);
 			}
@@ -225,7 +262,7 @@ module.exports = {
 			// 'pagetriage-afc-state-pending'
 			// 'pagetriage-afc-state-reviewing'
 			// 'pagetriage-afc-state-declined'
-			// eslint-disable-next-line mediawiki/msg-doc
+
 			this.msgObj.state.push( this.$i18n( `pagetriage-afc-state-${ state }` ).text() );
 		}
 	}

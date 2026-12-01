@@ -125,7 +125,7 @@ const { ref, computed, toRef, watch, defineComponent } = require( 'vue' );
 const { CdxDialog, CdxButton, CdxIcon, CdxCheckbox, useModelWrapper } = require( '@wikimedia/codex' );
 const { cdxIconNext, cdxIconPrevious, cdxIconClose } = require( './codex-icons.json' );
 const OnboardingStepper = require( './OnboardingStepper.vue' );
-const MultiPane = require( './MultiPane.vue' );
+const MultiPane = require( '../../vue-components/MultiPane.vue' );
 
 /**
  * @name OnboardingDialog
@@ -300,7 +300,6 @@ module.exports = exports = defineComponent( {
 	* https://phabricator.wikimedia.org/T336265
 	*/
 
-	// stylelint-disable selector-class-pattern
 	&.cdx-dialog {
 		.cdx-dialog__body,
 		.cdx-dialog__header {
@@ -311,7 +310,6 @@ module.exports = exports = defineComponent( {
 			padding: @spacing-100 @spacing-150;
 		}
 	}
-	// stylelint-enable selector-class-pattern
 
 	&__header {
 		&__top_row {

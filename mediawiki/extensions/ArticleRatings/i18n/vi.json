@@ -4,8 +4,9 @@
 			"Codyn329"
 		]
 	},
-	"changerating": "Đánh giá sự thay đổi",
-	"massratings": "số đông đánh giá",
+	"articleratings-changerating": "Đánh giá sự thay đổi",
+	"articleratings-massratings": "số đông đánh giá",
 	"log-name-ratings": "sự thay đổi Đánh giá ghi",
-	"logentry-ratings-change": "$1 thay đổi đánh giá của $3 đến $4"
+	"logentry-ratings-change": "$1 thay đổi đánh giá của $3 đến $4",
+	"articleratings-desc": "Một giao diện phức tạp để đánh giá các trang"
 }

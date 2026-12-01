@@ -2,6 +2,7 @@
 
 namespace GrowthExperiments\Tests\Integration;
 
+use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\HelpPanel\QuestionPoster\HelpdeskQuestionPoster;
 use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Context\RequestContext;
@@ -37,11 +38,14 @@ class HelpdeskQuestionPosterTest extends MediaWikiIntegrationTestCase {
 
 		$this->expectException( UserNotLoggedIn::class );
 
+		$geServices = GrowthExperimentsServices::wrap( $this->getServiceContainer() );
 		new HelpdeskQuestionPoster(
 			$this->getServiceContainer()->getWikiPageFactory(),
 			$this->getServiceContainer()->getTitleFactory(),
+			$this->getServiceContainer()->getRedirectLookup(),
 			$this->getServiceContainer()->getPermissionManager(),
 			$this->getServiceContainer()->getStatsFactory(),
+			$geServices->getHelpPanel(),
 			ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'Flow' ),
 			$context,
@@ -58,11 +62,15 @@ class HelpdeskQuestionPosterTest extends MediaWikiIntegrationTestCase {
 			'GEHelpPanelHelpDeskTitle' => 'HelpDeskTest',
 		], 'HelpPanel' );
 		$this->insertPage( 'HelpDeskTest', '' );
+
+		$geServices = GrowthExperimentsServices::wrap( $this->getServiceContainer() );
 		$questionPoster = new HelpdeskQuestionPoster(
 			$this->getServiceContainer()->getWikiPageFactory(),
 			$this->getServiceContainer()->getTitleFactory(),
+			$this->getServiceContainer()->getRedirectLookup(),
 			$this->getServiceContainer()->getPermissionManager(),
 			$this->getServiceContainer()->getStatsFactory(),
+			$geServices->getHelpPanel(),
 			ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'Flow' ),
 			$this->buildContext(),
@@ -71,6 +79,7 @@ class HelpdeskQuestionPosterTest extends MediaWikiIntegrationTestCase {
 		$questionPoster->submit();
 		$revision = $questionPoster->getRevisionId();
 		$this->assertGreaterThan( 0, $revision );
+		$this->assertStringNotContainsString( '##', $questionPoster->getResultUrl() );
 		$page = $this->getServiceContainer()->getWikiPageFactory()
 			->newFromTitle( Title::newFromText( 'HelpDeskTest' ) );
 		$this->assertMatchesRegularExpression(
@@ -88,11 +97,15 @@ class HelpdeskQuestionPosterTest extends MediaWikiIntegrationTestCase {
 		$this->overrideProviderConfig( [
 			'GEHelpPanelHelpDeskTitle' => $title->getPrefixedDBkey(),
 		], 'HelpPanel' );
+
+		$geServices = GrowthExperimentsServices::wrap( $this->getServiceContainer() );
 		$questionPoster = new HelpdeskQuestionPoster(
 			$this->getServiceContainer()->getWikiPageFactory(),
 			$this->getServiceContainer()->getTitleFactory(),
+			$this->getServiceContainer()->getRedirectLookup(),
 			$this->getServiceContainer()->getPermissionManager(),
 			$this->getServiceContainer()->getStatsFactory(),
+			$geServices->getHelpPanel(),
 			ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'Flow' ),
 			$this->buildContext(),
@@ -101,6 +114,7 @@ class HelpdeskQuestionPosterTest extends MediaWikiIntegrationTestCase {
 		$questionPoster->submit();
 		$revision = $questionPoster->getRevisionId();
 		$this->assertGreaterThan( 0, $revision );
+		$this->assertStringNotContainsString( '##', $questionPoster->getResultUrl() );
 		$page = $this->getServiceContainer()->getWikiPageFactory()->newFromTitle( $title );
 		$this->assertMatchesRegularExpression(
 			'/a great question/',
@@ -116,11 +130,15 @@ class HelpdeskQuestionPosterTest extends MediaWikiIntegrationTestCase {
 			'GEHelpPanelHelpDeskTitle' => 'sample',
 		], 'HelpPanel' );
 		$this->insertPage( 'sample' );
+
+		$geServices = GrowthExperimentsServices::wrap( $this->getServiceContainer() );
 		$questionPoster = new HelpdeskQuestionPoster(
 			$this->getServiceContainer()->getWikiPageFactory(),
 			$this->getServiceContainer()->getTitleFactory(),
+			$this->getServiceContainer()->getRedirectLookup(),
 			$this->getServiceContainer()->getPermissionManager(),
 			$this->getServiceContainer()->getStatsFactory(),
+			$geServices->getHelpPanel(),
 			ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'Flow' ),
 			$this->buildContext(),
@@ -131,8 +149,10 @@ class HelpdeskQuestionPosterTest extends MediaWikiIntegrationTestCase {
 		$questionPoster = new HelpdeskQuestionPoster(
 			$this->getServiceContainer()->getWikiPageFactory(),
 			$this->getServiceContainer()->getTitleFactory(),
+			$this->getServiceContainer()->getRedirectLookup(),
 			$this->getServiceContainer()->getPermissionManager(),
 			$this->getServiceContainer()->getStatsFactory(),
+			$geServices->getHelpPanel(),
 			ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 			ExtensionRegistry::getInstance()->isLoaded( 'Flow' ),
 			$this->buildContext(),

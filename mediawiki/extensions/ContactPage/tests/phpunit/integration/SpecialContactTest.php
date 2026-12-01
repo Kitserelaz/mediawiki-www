@@ -2,12 +2,14 @@
 
 namespace MediaWiki\Extension\ContactPage\Tests\Integration;
 
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Exception\ErrorPageError;
 use MediaWiki\Exception\UserBlockedError;
-use MediaWiki\Extension\ContactPage\SpecialContact;
+use MediaWiki\Extension\ConfirmEdit\SimpleCaptcha\SimpleCaptcha;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Request\WebResponse;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Tests\Specials\SpecialPageTestBase;
 use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Title\Title;
@@ -31,6 +33,7 @@ class SpecialContactTest extends SpecialPageTestBase {
 		// For now we must redefine the config variable with the same
 		// values as in extension.json because of T381662
 		$this->overrideConfigValue( 'ContactConfig', self::getDefaults() );
+		RequestContext::getMain()->setTitle( SpecialPage::getTitleFor( 'Contact' ) );
 	}
 
 	public function addDBDataOnce() {
@@ -38,10 +41,7 @@ class SpecialContactTest extends SpecialPageTestBase {
 	}
 
 	protected function newSpecialPage() {
-		return new SpecialContact(
-			$this->getServiceContainer()->getUserOptionsLookup(),
-			$this->getServiceContainer()->getUserFactory()
-		);
+		return $this->getServiceContainer()->getSpecialPageFactory()->getPage( 'Contact' );
 	}
 
 	public function testWhenEnableEmailConfigDisabled() {
@@ -52,7 +52,7 @@ class SpecialContactTest extends SpecialPageTestBase {
 	}
 
 	public function testWhenConfigDefinesRedirect() {
-		$testPageUrl = Title::newFromText( 'Test' )->getFullURL();
+		$testPageUrl = Title::makeTitle( NS_MAIN, 'Test' )->getFullURL();
 
 		$this->setFormConfig( 'redirect', [ 'Redirect' => $testPageUrl ] );
 
@@ -297,6 +297,86 @@ class SpecialContactTest extends SpecialPageTestBase {
 			[ 'wpFromName' ],
 			true
 		);
+	}
+
+	public function testViewShowsCaptchaFieldWhenConfirmEditNotInstalled(): void {
+		if ( $this->getServiceContainer()->has( 'ConfirmEditCaptchaFactory' ) ) {
+			// Simulate no ConfirmEdit by defining the CaptchaFactory service as null (which
+			// is the value of the service if provided via "optional_services")
+			$this->setService( 'ConfirmEditCaptchaFactory', null );
+		}
+		$this->clearHook( 'EmailUserForm' );
+
+		$this->testFormConfigurations(
+			'captcha-displayed',
+			[ 'RecipientEmail' => 'test@test.com', 'UseCustomBlockMessage' => false ],
+			[],
+			[ 'wpCaptchaWord' ],
+			true
+		);
+	}
+
+	public function testViewShowsCaptchaFieldWhenConfirmEditInstalled(): void {
+		$this->markTestSkippedIfExtensionNotLoaded( 'ConfirmEdit' );
+
+		$this->overrideConfigValue( 'CaptchaClass', SimpleCaptcha::class );
+		$this->overrideConfigValue( 'CaptchaTriggers', [
+			'contactpage' => true,
+		] );
+
+		$this->testFormConfigurations(
+			'captcha-displayed',
+			[ 'RecipientEmail' => 'test@test.com', 'UseCustomBlockMessage' => false ],
+			[ 'wpCaptchaWord' ],
+			[],
+			true
+		);
+	}
+
+	public function testViewShowsCaptchaFieldUsingContactPageSpecificClassWhenDefined(): void {
+		$this->markTestSkippedIfExtensionNotLoaded( 'ConfirmEdit' );
+
+		$this->overrideConfigValue( 'CaptchaClass', SimpleCaptcha::class );
+		$this->overrideConfigValue( 'CaptchaTriggers', [ 'contactpage' => [
+			'class' => 'HCaptcha',
+			'trigger' => true,
+		] ] );
+
+		// Should see the h-captcha field if the contactpage config specifies the use of hCaptcha
+		$this->testFormConfigurations(
+			'captcha-displayed',
+			[ 'RecipientEmail' => 'test@test.com', 'UseCustomBlockMessage' => false ],
+			[ 'h-captcha' ],
+			[ 'wpCaptchaWord' ],
+			true
+		);
+	}
+
+	public function testSubmitFailsForIncorrectCaptchaAnswer(): void {
+		$this->markTestSkippedIfExtensionNotLoaded( 'ConfirmEdit' );
+
+		$this->overrideConfigValue( 'CaptchaClass', SimpleCaptcha::class );
+		$this->overrideConfigValue( 'CaptchaTriggers', [
+			'contactpage' => true,
+		] );
+
+		$this->setFormConfig(
+			'captcha-failure',
+			[ 'RecipientEmail' => 'test@test.com', 'UseCustomBlockMessage' => false, 'RequireDetails' => false ]
+		);
+
+		$request = new FauxRequest(
+			[
+				'wpCaptchaWord' => 'incorrect',
+				'wpCaptchaId' => 'captcha-id',
+				'wpText' => 'testing',
+			],
+			true
+		);
+
+		$html = $this->executeSpecialPage( 'captcha-failure', $request, 'qqx' )[ 0 ];
+
+		$this->assertStringContainsString( 'contactpage-captcha-error', $html );
 	}
 
 	private function getFormFields( $formName, $config ) {

@@ -1,8 +1,8 @@
 /* eslint-disable camelcase, no-underscore-dangle */
 
 /**
- * @param ui
- * @param selectButton
+ * @param {Object} ui The Upload step UI (uw.ui.Upload)
+ * @param {OO.ui.ButtonWidget} selectButton
  * @class
  */
 mw.FlickrChecker = function ( ui, selectButton ) {
@@ -74,7 +74,7 @@ mw.FlickrChecker.licenseMaps = {
 	'Attribution-ShareAlike License': '{{cc-by-sa-2.0}}{{flickrreview}}'
 };
 
-mw.FlickrChecker.prototype = {
+mw.FlickrChecker.prototype = /** @lends mw.FlickrChecker.prototype */ {
 	/**
 	 * If a photo is from Flickr, retrieve its license. If the license is valid, display the license
 	 * to the user, hide the normal license selection interface, and set it as the deed for the upload.
@@ -114,7 +114,7 @@ mw.FlickrChecker.prototype = {
 			} else if ( userCollectionMatches ) {
 				this.getCollection( userCollectionMatches, flickrInputUrl );
 			} else if ( userFavoritesMatches && userFavoritesMatches[ 1 ] ) {
-				this.getPhotostream( 'favorites', userPhotostreamMatches, flickrInputUrl );
+				this.getPhotostream( 'favorites', flickrInputUrl );
 			} else if ( userGalleryMatches && userGalleryMatches[ 1 ] ) {
 				this.getGallery( flickrInputUrl );
 			} else if ( userPhotostreamMatches && userPhotostreamMatches[ 1 ] ) {
@@ -178,19 +178,51 @@ mw.FlickrChecker.prototype = {
 		return $.getJSON( this.apiUrl, params );
 	},
 
-	/*
+	/**
+	 * Shows an error for a failed lookup and resets the interface, so the spinner doesn't keep
+	 * spinning.
+	 *
+	 * @return {jQuery.Promise} A rejected promise, to stop the chain the lookup is part of
+	 */
+	showLookupError: function () {
+		const message = mw.msg( 'mwe-upwiz-url-invalid', 'Flickr' );
+
+		mw.errorDialog( message, mw.msg( 'mwe-upwiz-license-photoset-invalid-title' ) );
+		this.$spinner.remove();
+		this.ui.flickrInterfaceReset();
+
+		return $.Deferred().reject( message );
+	},
+
+	/**
+	 * Looks up the Flickr entity (user, group or gallery) a URL points to.
+	 * If that fails, the error is shown with #showLookupError.
+	 *
+	 * @param {string} method Flickr API method, e.g. `flickr.urls.lookupUser`
+	 * @param {string} url URL to look up
+	 * @param {string} key Property of the response holding the entity: `user`, `group` or `gallery`
+	 * @return {jQuery.Promise} Resolves with the entity, which has an `id`
+	 */
+	lookupUrl: function ( method, url, key ) {
+		const fail = () => this.showLookupError();
+
+		return this.flickrRequest( {
+			method: method,
+			url: url
+		} ).then( ( data ) => ( data && data[ key ] ) || fail(), fail );
+	},
+
+	/**
 	 * Retrieves a list of photos in photostream and displays it.
-	 * @see {@link getPhotos}
+	 *
+	 * @see mw.FlickrChecker#getPhotos
 	 * @param {string} mode may be: 'favorites' - user's favorites are retrieved,
 	 * or 'stream' - user's photostream is retrieved
 	 * @param {string} url URL to get the user from.
 	 * @return {jQuery.Promise}
 	 */
 	getPhotostream: function ( mode, url ) {
-		return this.flickrRequest( {
-			method: 'flickr.urls.lookupUser',
-			url: url
-		} ).then( ( data ) => {
+		return this.lookupUrl( 'flickr.urls.lookupUser', url, 'user' ).then( ( user ) => {
 			let method;
 			if ( mode === 'stream' ) {
 				method = 'flickr.people.getPublicPhotos';
@@ -199,7 +231,7 @@ mw.FlickrChecker.prototype = {
 			}
 			return this.getPhotos( 'photos', {
 				method: method,
-				user_id: data.user.id
+				user_id: user.id
 			} );
 		} );
 	},
@@ -209,24 +241,22 @@ mw.FlickrChecker.prototype = {
 	 *
 	 * @param {Object} groupPoolMatches Groups in the input URL
 	 * @param {string} url The URL from which to get the group.
-	 * @see {@link getPhotos}
+	 * @see mw.FlickrChecker#getPhotos
 	 * @return {jQuery.Promise}
 	 */
 	getGroupPool: function ( groupPoolMatches, url ) {
-		return this.flickrRequest( {
-			method: 'flickr.urls.lookupGroup',
-			url: url
-		} ).then( ( data ) => {
-			const gid = data.group.id;
+		return this.lookupUrl( 'flickr.urls.lookupGroup', url, 'group' ).then( ( group ) => {
+			const gid = group.id;
 
 			if ( groupPoolMatches[ 1 ] ) { // URL contains a user ID
-				return this.flickrRequest( {
-					method: 'flickr.urls.lookupUser',
-					url: 'http://www.flickr.com/photos/' + groupPoolMatches[ 1 ]
-				} ).then( ( data ) => this.getPhotos( 'photos', {
+				return this.lookupUrl(
+					'flickr.urls.lookupUser',
+					'http://www.flickr.com/photos/' + groupPoolMatches[ 1 ],
+					'user'
+				).then( ( user ) => this.getPhotos( 'photos', {
 					method: 'flickr.groups.pools.getPhotos',
 					group_id: gid,
-					user_id: data.user.id
+					user_id: user.id
 				} ) );
 			}
 
@@ -243,7 +273,7 @@ mw.FlickrChecker.prototype = {
 	 * @param {boolean} appendId True if you want to append
 	 *  id="mwe-upwiz-files-collection-chooser"; false otherwise
 	 * @param {Object} data The retrieved data
-	 * @see {@link getCollection}
+	 * @see mw.FlickrChecker#getCollection
 	 * @return {jQuery}
 	 */
 	buildCollectionLinks: function ( appendId, data ) {
@@ -265,6 +295,9 @@ mw.FlickrChecker.prototype = {
 					$link.on( 'click', () => {
 						// eslint-disable-next-line no-jquery/no-global-selector
 						$( '#mwe-upwiz-files-collection-chooser' ).remove();
+						this.$spinner = $.createSpinner( { size: 'large', type: 'block' } );
+						// eslint-disable-next-line no-jquery/no-global-selector
+						$( '#mwe-upwiz-flickr-select-list-container' ).after( this.$spinner );
 						this.getPhotos( 'photoset', {
 							method: 'flickr.photosets.getPhotos',
 							photoset_id: $link.data( 'id' )
@@ -287,48 +320,48 @@ mw.FlickrChecker.prototype = {
 	 * @return {jQuery.Promise}
 	 */
 	getCollection: function ( userCollectionMatches, url ) {
-		return this.flickrRequest( {
-			method: 'flickr.urls.lookupUser',
-			url: url
-		} ).then( ( data ) => {
+		return this.lookupUrl( 'flickr.urls.lookupUser', url, 'user' ).then( ( user ) => {
 			const req = {
 				method: 'flickr.collections.getTree',
 				extras: 'license, url_sq, owner_name, original_format, date_taken, geo',
-				user_id: data.user.id
+				user_id: user.id
 			};
 
 			if ( userCollectionMatches[ 1 ] ) {
 				req.collection_id = userCollectionMatches[ 1 ];
 			}
 
+			const fail = () => this.showLookupError();
+
 			return this.flickrRequest( req ).then( ( data ) => {
+				if ( !data.collections || !data.collections.collection ) {
+					return fail();
+				}
 				// eslint-disable-next-line no-jquery/no-global-selector
 				$( '#mwe-upwiz-files' ).append( this.buildCollectionLinks( true, data.collections ) );
-			} );
+				this.$spinner.remove();
+			}, fail );
 		} );
 	},
 
 	/**
 	 * Retrieves a list of photos in gallery and displays it.
 	 *
-	 * @see {@link getPhotos}
+	 * @see mw.FlickrChecker#getPhotos
 	 * @param {string} url URL with which to look up the gallery information.
 	 * @return {jQuery.Promise}
 	 */
 	getGallery: function ( url ) {
-		return this.flickrRequest( {
-			method: 'flickr.urls.lookupGallery',
-			url: url
-		} ).then( ( data ) => this.getPhotos( 'photos', {
+		return this.lookupUrl( 'flickr.urls.lookupGallery', url, 'gallery' ).then( ( gallery ) => this.getPhotos( 'photos', {
 			method: 'flickr.galleries.getPhotos',
-			gallery_id: data.gallery.id
+			gallery_id: gallery.id
 		} ) );
 	},
 
 	/**
 	 * Retrieves a list of photos in photoset and displays it.
 	 *
-	 * @see {@link getPhotos}
+	 * @see mw.FlickrChecker#getPhotos
 	 * @param {Object} albumIdMatches Result of this.url.match
 	 * @return {jQuery.Promise}
 	 */
@@ -366,10 +399,10 @@ mw.FlickrChecker.prototype = {
 				photoset = data.photos;
 			}
 			if ( !photoset ) {
-				$.Deferred().reject( mw.msg( 'mwe-upwiz-url-invalid', 'Flickr' ) );
+				return $.Deferred().reject( mw.msg( 'mwe-upwiz-url-invalid', 'Flickr' ) );
 			}
 			return photoset;
-		} );
+		}, () => $.Deferred().reject( mw.msg( 'mwe-upwiz-url-invalid', 'Flickr' ) ) );
 
 		// would be better to use isBlacklisted(), but didn't find a nice way of combining it with $.each
 		return $.when( flickrPromise, this.getBlacklist() ).then( ( photoset, blacklist ) => {
@@ -436,7 +469,16 @@ mw.FlickrChecker.prototype = {
 				if ( item.url_sq ) {
 					checkboxes.push( new OO.ui.CheckboxMultioptionWidget( {
 						data: i,
-						label: $( '<img class="lazy-thumbnail" data-original="' + item.url_sq + '">' )
+						// Square thumbnails (url_sq) are 75×75px, see
+						// https://www.flickr.com/services/api/misc.urls.html; the size keeps
+						// images outside the viewport from loading before they're scrolled to
+						label: $( '<img>' ).attr( {
+							src: item.url_sq,
+							alt: item.title,
+							width: 75,
+							height: 75,
+							loading: 'lazy'
+						} )
 					} ) );
 				}
 			} );
@@ -488,16 +530,6 @@ mw.FlickrChecker.prototype = {
 			} else {
 				// eslint-disable-next-line no-jquery/no-global-selector
 				$( '#mwe-upwiz-flickr-select-list-container' ).show();
-				// Lazy-load images
-				// eslint-disable-next-line no-jquery/no-global-selector
-				$( 'img.lazy-thumbnail' ).lazyload( {
-					// jQuery considers all images without 'src' to not be ':visible'
-					skip_invisible: false
-				} );
-				// Trigger initial update (HACK)
-				setTimeout( () => {
-					$( window ).triggerHandler( 'resize' );
-				} );
 			}
 		} ).fail( ( message ) => {
 			mw.errorDialog( message, mw.msg( 'mwe-upwiz-license-photoset-invalid-title' ) );
@@ -524,7 +556,7 @@ mw.FlickrChecker.prototype = {
 				return $.Deferred().reject( mw.msg( 'mwe-upwiz-url-invalid', 'Flickr' ) );
 			}
 			return data.photo;
-		} ).then( ( photo ) => {
+		}, () => $.Deferred().reject( mw.msg( 'mwe-upwiz-url-invalid', 'Flickr' ) ) ).then( ( photo ) => {
 			const isBlacklistedPromise = this.isBlacklisted( photo.owner.nsid, photo.owner.path_alias );
 			return isBlacklistedPromise.then( ( isBlacklisted ) => {
 				if ( isBlacklisted ) {

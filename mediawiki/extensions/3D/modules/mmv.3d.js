@@ -23,7 +23,6 @@ function ThreeD( viewer ) {
 	THREE.Cache.enabled = true;
 
 	this.viewer = viewer;
-	this.progressBar = viewer.ui.panel.progressBar;
 	this.$container = viewer.ui.canvas.$imageDiv;
 }
 
@@ -164,15 +163,10 @@ TD.load = function ( extension, url ) {
 
 	this.promise = this.loadFile( extension, url );
 
-	this.progressBar.jumpTo( 0 );
-	this.progressBar.animateTo( 5 );
-
 	// Using jQuery's Deferred#notify/progress
 	// eslint-disable-next-line no-jquery/no-done-fail
 	this.promise.then( ( object ) => {
 		delete this.promise;
-
-		this.progressBar.hide();
 
 		object.castShadow = true;
 		object.receiveShadow = true;
@@ -184,10 +178,7 @@ TD.load = function ( extension, url ) {
 		this.render( this.renderer, this.scene, this.camera );
 
 		mw.threed.base.wrap( this.$container );
-	} ).progress( ( progress ) => {
-		this.progressBar.animateTo( progress );
 	} ).fail( ( /* error */ ) => {
-		this.progressBar.hide();
 		delete this.promise;
 	} );
 };
@@ -245,6 +236,12 @@ TD.getDimensions = function () {
 $( document ).on( 'mmv-metadata.3d', ( e ) => {
 	const extension = e.image.filePageTitle.getExtension();
 
+	// Unload any previously displayed 3D model before displaying the next file,
+	// whether it's another 3D model or a regular image.
+	if ( singleton ) {
+		singleton.unload();
+	}
+
 	// Ignore events from formats that we don't care about
 	if ( extension !== 'stl' ) {
 		return;
@@ -259,8 +256,8 @@ $( document ).on( 'mmv-metadata.3d', ( e ) => {
 	singleton.load( extension, e.imageInfo.url );
 } );
 
-// unload when switching images or cleaning up MMV altogether
-$( document ).on( 'mmv-hash mmv-cleanup-overlay', () => {
+// unload when cleaning up MMV altogether
+$( document ).on( 'mmv-cleanup-overlay', () => {
 	if ( singleton ) {
 		singleton.unload();
 	}

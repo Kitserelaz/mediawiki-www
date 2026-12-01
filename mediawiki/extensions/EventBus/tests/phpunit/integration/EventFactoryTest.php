@@ -8,7 +8,6 @@ use MediaWiki\Content\WikitextContent;
 use MediaWiki\Extension\EventBus\EventFactory;
 use MediaWiki\Extension\EventBus\Serializers\EventSerializer;
 use MediaWiki\MainConfigNames;
-use MediaWiki\Page\PageReference;
 use MediaWiki\Page\PageReferenceValue;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RevisionRecord;
@@ -169,9 +168,11 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 	 * @return RevisionRecord
 	 */
 	public function createMutableRevisionFromArray( $rowOverrides = [] ) {
-		$revision = new MutableRevisionRecord( Title::newFromText( self::MOCK_PAGE_TITLE ) );
+		$revision = MutableRevisionRecord::newFromContent(
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
+			new WikitextContent( 'Some Content' )
+		);
 		$revId = $rowOverrides['id'] ?? 42;
-		$revision->setContent( SlotRecord::MAIN, new WikitextContent( 'Some Content' ) );
 		$slot = SlotRecord::newUnsaved( 'sidetext', new TextContent( 'some side text' ) );
 		$slot = SlotRecord::newSaved( $revId, null, "unknown", $slot );
 		$revision->setId( $revId );
@@ -198,8 +199,8 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 	public static function providePageLinks() {
 		yield 'Add new links' => [
 			[
-				new PageReferenceValue( NS_MAIN, 'Added_link_1', PageReference::LOCAL ),
-				new PageReferenceValue( NS_MAIN, 'Added_link_2', PageReference::LOCAL )
+				PageReferenceValue::localReference( NS_MAIN, 'Added_link_1' ),
+				PageReferenceValue::localReference( NS_MAIN, 'Added_link_2' )
 			],
 			[],
 			[],
@@ -212,8 +213,8 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		];
 		yield 'Add new links and external links' => [
 			[
-				new PageReferenceValue( NS_MAIN, 'Added_link_1', PageReference::LOCAL ),
-				new PageReferenceValue( NS_MAIN, 'Added_link_2', PageReference::LOCAL )
+				PageReferenceValue::localReference( NS_MAIN, 'Added_link_1' ),
+				PageReferenceValue::localReference( NS_MAIN, 'Added_link_2' )
 			],
 			[ 'added_ext_link_1', 'added_ext_link_2' ],
 			[],
@@ -240,8 +241,8 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 			[],
 			[],
 			[
-				new PageReferenceValue( NS_MAIN, 'Removed_link_1', PageReference::LOCAL ),
-				new PageReferenceValue( NS_MAIN, 'Removed_link_2', PageReference::LOCAL )
+				PageReferenceValue::localReference( NS_MAIN, 'Removed_link_1' ),
+				PageReferenceValue::localReference( NS_MAIN, 'Removed_link_2' )
 			],
 			[],
 			[],
@@ -265,8 +266,8 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 			[],
 			[],
 			[
-				new PageReferenceValue( NS_MAIN, 'Removed_link_1', PageReference::LOCAL ),
-				new PageReferenceValue( NS_MAIN, 'Removed_link_2', PageReference::LOCAL )
+				PageReferenceValue::localReference( NS_MAIN, 'Removed_link_1' ),
+				PageReferenceValue::localReference( NS_MAIN, 'Removed_link_2' )
 			],
 			[ 'remove_ext_link_1', 'remove_ext_link_2' ],
 			[],
@@ -279,13 +280,13 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		];
 		yield 'Add/remove new links and external links' => [
 			[
-				new PageReferenceValue( NS_MAIN, 'Added_link_1? =', PageReference::LOCAL ),
-				new PageReferenceValue( NS_MAIN, 'Added_link_2', PageReference::LOCAL )
+				PageReferenceValue::localReference( NS_MAIN, 'Added_link_1? =' ),
+				PageReferenceValue::localReference( NS_MAIN, 'Added_link_2' )
 			],
 			[ 'added_ext_link_1', 'added_ext_link_2' ],
 			[
-				new PageReferenceValue( NS_MAIN, 'Removed_link_1? =', PageReference::LOCAL ),
-				new PageReferenceValue( NS_MAIN, 'Removed_link_2', PageReference::LOCAL )
+				PageReferenceValue::localReference( NS_MAIN, 'Removed_link_1? =' ),
+				PageReferenceValue::localReference( NS_MAIN, 'Removed_link_2' )
 			],
 			[ 'remove_ext_link_1', 'remove_ext_link_2' ],
 			[
@@ -317,7 +318,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPageLinksChangeEvent(
 			'mediawiki.page-links-change',
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			$addedLinks,
 			$addedExternalLinks,
 			$removedLinks,
@@ -389,6 +390,22 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 			[ 'existing_tag_1' ],
 			new UserIdentityValue( 1, 'Test_User' ),
 		];
+		yield 'Restricted tags are stripped from added and prior tags' => [
+			[ 'existing_tag_1', 'mw-private-personal-info' ],
+			[ 'added_tag_1', 'mw-private-foo' ],
+			[],
+			[ 'existing_tag_1', 'added_tag_1' ],
+			new UserIdentityValue( 1, 'Test_User' ),
+			[ 'existing_tag_1' ],
+		];
+		yield 'Removing a restricted tag does not expose it in prior tags' => [
+			[ 'existing_tag_1', 'mw-private-personal-info' ],
+			[],
+			[ 'mw-private-personal-info' ],
+			[ 'existing_tag_1' ],
+			new UserIdentityValue( 1, 'Test_User' ),
+			[ 'existing_tag_1' ],
+		];
 	}
 
 	/**
@@ -399,7 +416,8 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		array $addedTags,
 		array $removedTags,
 		array $expectedTags,
-		?UserIdentity $user
+		?UserIdentity $user,
+		?array $expectedPriorTags = null
 	) {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$revisionRecord = $this->createMutableRevisionFromArray();
@@ -409,7 +427,9 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$this->assertIsArray( $event, 'Returned event should be of type array' );
 		$this->assertRevisionProperties( $event );
 		$this->assertNotNull( $event['prior_state'], "'prior_state' null" );
-		$this->assertArrayEquals( $prevTags, $event['prior_state']['tags'], "'prior_state' incorrect value" );
+		$this->assertArrayEquals(
+			$expectedPriorTags ?? $prevTags, $event['prior_state']['tags'], "'prior_state' incorrect value"
+		);
 		$this->assertArrayEquals( $expectedTags, $event['tags'], "'tags' incorrect values" );
 		$this->assertArrayHasKey( 'performer', $event, "'performer' missing" );
 	}
@@ -526,8 +546,8 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory->setCommentFormatter( $this->getServiceContainer()->getCommentFormatter() );
 		$event = $eventFactory->createPageMoveEvent(
 			'mediawiki.page-move',
-			Title::newFromText( 'Old_Title' ),
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, 'Old_Title' ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			$this->createMutableRevisionFromArray(),
 			UserIdentityValue::newRegistered( 1, 'Test_User' ),
 			'Comment'
@@ -548,13 +568,13 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 
 	public function testPageMoveEventWithRedirectPageId() {
 		$redirect = $this->getExistingTestPage(
-			Title::newFromText( __FUNCTION__ . '/redirect', $this->getDefaultWikitextNS() )
+			Title::makeTitle( $this->getDefaultWikitextNS(), 'TestPageMoveEventWithRedirectPageId/redirect' )
 		);
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPageMoveEvent(
 			'mediawiki.page-move',
-			Title::newFromText( 'Old_Title' ),
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, 'Old_Title' ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			$this->createMutableRevisionFromArray(),
 			UserIdentityValue::newRegistered( 1, 'Test_User' ),
 			'Comment',
@@ -569,7 +589,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPagePropertiesChangeEvent(
 			'mediawiki.page-properties-change',
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			null,
 			null,
 			UserIdentityValue::newRegistered( 1, 'Test_User' ),
@@ -586,7 +606,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPagePropertiesChangeEvent(
 			'mediawiki.page-properties-change',
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			[ 'addedAttr' ],
 			[ 'removedAttr' ],
 			UserIdentityValue::newRegistered( 1, 'Test_User' ),
@@ -603,7 +623,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPagePropertiesChangeEvent(
 			'mediawiki.page-properties-change',
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			null,
 			null,
 			null,
@@ -622,7 +642,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPageLinksChangeEvent(
 			'mediawiki.page-links-change',
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			null,
 			null,
 			null,
@@ -641,7 +661,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPageLinksChangeEvent(
 			'mediawiki.page-links-change',
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			[ 'addedLinks' ],
 			[ 'addedExtLinks' ],
 			[ 'removedLinks' ],
@@ -660,7 +680,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createPageLinksChangeEvent(
 			'mediawiki.page-links-change',
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			null,
 			null,
 			null,
@@ -722,7 +742,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 	public function testRevisionCreationEventContentChangeExists() {
 		// Make sure that the page exists, so we can use its latest revision as parent.
 		$page = $this->getExistingTestPage(
-			Title::newFromText( self::MOCK_PAGE_TITLE, $this->getDefaultWikitextNS() )
+			Title::makeTitle( $this->getDefaultWikitextNS(), self::MOCK_PAGE_TITLE )
 		);
 		$eventFactory = $this->getServiceContainer()->get( 'EventBus.EventFactory' );
 		$event = $eventFactory->createRevisionCreateEvent(
@@ -859,7 +879,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 			'mediawiki.page-delete',
 			UserIdentityValue::newRegistered( 1, 'Test_User' ),
 			self::MOCK_PAGE_ID,
-			Title::newFromText( self::MOCK_PAGE_TITLE ),
+			Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE ),
 			true,
 			2,
 			$revisionRecord,
@@ -877,7 +897,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testPageUndeleteEvent() {
-		$title = Title::newFromText( self::MOCK_PAGE_TITLE, $this->getDefaultWikitextNS() );
+		$title = Title::makeTitle( $this->getDefaultWikitextNS(), self::MOCK_PAGE_TITLE );
 		$page = $this->getExistingTestPage( $title );
 		$expectedRevId = 123;
 		$revisionRecord = $this->createMutableRevisionFromArray( [
@@ -1092,7 +1112,7 @@ class EventFactoryTest extends MediaWikiIntegrationTestCase {
 	public function testCreateJobEvent() {
 		global $wgDBname, $wgServerName;
 		$command = 'deletePage';
-		$title = Title::newFromText( self::MOCK_PAGE_TITLE );
+		$title = Title::makeTitle( NS_MAIN, self::MOCK_PAGE_TITLE );
 		$stream = 'mediawiki.job.' . $command;
 		$services = $this->getServiceContainer();
 		$job = $services->getJobFactory()->newJob( $command, [

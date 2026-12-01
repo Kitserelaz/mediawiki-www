@@ -4,6 +4,7 @@
 	 * This is used when there is no actual file payload (eg. Flickr import)
 	 *
 	 * @class
+	 * @extends mw.ApiUploadHandler
 	 * @param {mw.UploadWizardUpload} upload current upload
 	 * @param {mw.Api} api
 	 */
@@ -15,6 +16,9 @@
 
 	OO.inheritClass( mw.ApiUploadPostHandler, mw.ApiUploadHandler );
 
+	/**
+	 * @inheritdoc
+	 */
 	mw.ApiUploadPostHandler.prototype.abort = function () {
 		this.request.abort();
 	};
@@ -30,8 +34,6 @@
 		if ( tempname.length > 240 ) {
 			tempname = tempname.slice( 0, 240 - ext.length - 1 ) + '.' + ext;
 		}
-
-		this.upload.ui.setStatus( 'mwe-upwiz-transport-started' );
 
 		this.request = this.api.postWithToken( 'csrf', {
 			action: 'upload',

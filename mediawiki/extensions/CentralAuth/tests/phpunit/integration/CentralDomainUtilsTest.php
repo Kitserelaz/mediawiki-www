@@ -3,6 +3,7 @@
 namespace MediaWiki\Extension\CentralAuth\Tests\Phpunit\Integration;
 
 use MediaWiki\Config\SiteConfiguration;
+use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\CentralDomainUtils;
 use MediaWiki\Extension\CentralAuth\Config\CAMainConfigNames;
 use MediaWiki\MainConfigNames;
@@ -39,7 +40,7 @@ class CentralDomainUtilsTest extends MediaWikiIntegrationTestCase {
 			MainConfigNames::LocalDatabases => [ 'foowiki', 'loginwiki', 'enwiktionary', 'metawiki' ],
 			MainConfigNames::CanonicalServer => 'https://foowiki.example.org',
 			MainConfigNames::DBname => 'foowiki',
-			MainConfigNames::DBprefix => null,
+			MainConfigNames::DBprefix => '',
 			CAMainConfigNames::CentralAuthLoginWiki => 'loginwiki',
 			CAMainConfigNames::CentralAuthCentralWiki => 'metawiki',
 			CAMainConfigNames::CentralAuthSharedDomainCallback
@@ -49,11 +50,7 @@ class CentralDomainUtilsTest extends MediaWikiIntegrationTestCase {
 
 	private function getCentralDomainUtils(): CentralDomainUtils {
 		$services = $this->getServiceContainer();
-		return new CentralDomainUtils(
-			$services->getMainConfig(),
-			$services->getTitleFactory(),
-			$services->get( 'CentralAuth.SharedDomainUtils' )
-		);
+		return CentralAuthServices::getCentralDomainUtils( $services );
 	}
 
 	/**

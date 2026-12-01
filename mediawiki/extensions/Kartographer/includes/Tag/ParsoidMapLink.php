@@ -19,6 +19,8 @@ class ParsoidMapLink extends ParsoidTagHandler {
 
 	/**
 	 * @throws DOMException
+	 * @note If this method's output DOM shape changes, bump $wgKartographerParsoidVersion in
+	 *  extension.json so stale cached Parsoid output is rejected.
 	 */
 	public function sourceToDom( ParsoidExtensionAPI $extApi, string $src, array $extArgs ): DocumentFragment {
 		$extApi->getMetadata()->addModules( [ 'ext.kartographer.link' ] );
@@ -36,6 +38,11 @@ class ParsoidMapLink extends ParsoidTagHandler {
 			$text = $formatter->formatParsoidSpan( $extApi, null );
 		} elseif ( $text !== '' && !ctype_alnum( $text ) ) {
 			// Don't parse trivial alphanumeric-only strings, e.g. counters like "A" or "99".
+			// T383004 The $caption can have embedded strip markers! These
+			// should be converted to pfragments
+			$text = $this->dataAccess->preprocessWikitext(
+				$extApi->getPageConfig(), $extApi->getMetadata(), $text
+			);
 			$text = $extApi->wikitextToDOM( $text, [
 				'parseOpts' => [
 					'extTag' => 'maplink',

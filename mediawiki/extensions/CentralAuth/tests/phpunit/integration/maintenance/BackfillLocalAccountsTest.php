@@ -2,12 +2,12 @@
 
 namespace MediaWiki\CentralAuth\Tests\Phpunit\Integration\Maintenance;
 
+use CentralAuthTestUser;
 use MediaWiki\CheckUser\Services\AccountCreationDetailsLookup;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\Maintenance\BackfillLocalAccounts;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\Rdbms\FakeResultWrapper;
@@ -76,7 +76,7 @@ class BackfillLocalAccountsTest extends MaintenanceBaseTestCase {
 		// we will have 'Fake User 1', 2,3,5 with guids 101, 102, etc
 		// the rest of the fields we can just shove arbitrary things into
 		$config = RequestContext::getMain()->getConfig();
-		$passwordFactory = MediaWikiServices::getInstance()->getPasswordFactory();
+		$passwordFactory = $this->getServiceContainer()->getPasswordFactory();
 		$passwordHash = $passwordFactory->newFromPlaintext( "Fake password here" )->toString();
 
 		$registrationDate = '20241118165540';
@@ -172,7 +172,7 @@ class BackfillLocalAccountsTest extends MaintenanceBaseTestCase {
 
 		$db = $this->getDb();
 
-		$cadb = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$cadb = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 
 		$good_uids = [ 1, 2, 3, 5 ];
 		$homeWikis = [ 'testwiki', 'elwiki', 'testwiki', 'none', 'testwiki' ];
@@ -211,7 +211,7 @@ class BackfillLocalAccountsTest extends MaintenanceBaseTestCase {
 
 		$this->maintenance->mBatchSize = 5;
 
-		$cadb = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$cadb = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 
 		// we don't use these values in this test but the table entries need them
 		$homeWikis = array_fill( 0, 11, 'none' );
@@ -242,5 +242,48 @@ class BackfillLocalAccountsTest extends MaintenanceBaseTestCase {
 			$rows[$i] = $row;
 		}
 		$this->assertEquals( $expectedRows, $rows );
+	}
+
+	public function testCreateLocalAccountForExistingUser() {
+		$user = $this->getMutableTestUser()->getUser();
+
+		$this->maintenance->createLocalAccount(
+			$user->getName(),
+			$this->getServiceContainer()->getUserFactory(),
+			true
+		);
+
+		$this->assertSame(
+			"User '{$user->getName()}' created\n",
+			$this->getActualOutputForAssertion()
+		);
+	}
+
+	public function testCreateLocalAccountForSuppressedUserWithIgnoreOption(): void {
+		$u = new CentralAuthTestUser(
+			'SuppressedTestUser',
+			'GUP@ssword',
+			[
+				'gu_id' => '1002',
+				'gu_hidden_level' => CentralAuthUser::HIDDEN_LEVEL_SUPPRESSED,
+			],
+			[
+				[ WikiMap::getCurrentWikiId(), 'primary' ],
+			]
+		);
+		$u->save( $this->getDb() );
+
+		$this->maintenance->setOption( 'ignore-autocreate-errors', 1 );
+
+		$this->maintenance->createLocalAccount(
+			'SuppressedTestUser',
+			$this->getServiceContainer()->getUserFactory(),
+			true
+		);
+
+		$this->assertStringContainsString(
+			'Skipping suppressed user SuppressedTestUser',
+			$this->getActualOutputForAssertion()
+		);
 	}
 }

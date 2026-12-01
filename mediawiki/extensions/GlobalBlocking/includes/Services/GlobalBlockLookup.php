@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Services;
 
@@ -31,6 +32,7 @@ class GlobalBlockLookup {
 		'GlobalBlockingBlockXFF',
 		'GlobalBlockingCIDRLimit',
 		'GlobalBlockingCentralWikiContentLanguage',
+		'GlobalBlockingExemptGlobalAccountsFromAnonOnlyBlocks',
 	];
 
 	private const TYPE_USER = 1;
@@ -190,10 +192,6 @@ class GlobalBlockLookup {
 
 		$this->statsFactory->withComponent( 'GlobalBlocking' )
 			->getCounter( 'get_user_block_calls_total' )
-			->copyToStatsdAt( [
-				'global_blocking.get_user_block',
-				'global_blocking.get_user_block_db_query'
-			] )
 			->increment();
 
 		// We have callers which may leave $ip as null when providing an IP address as the $user.
@@ -211,6 +209,14 @@ class GlobalBlockLookup {
 		}
 		if ( $user->isNamed() ) {
 			// User is a named account, so skip anon-only (soft) IP blocks.
+			$flags |= self::SKIP_SOFT_IP_BLOCKS;
+		} elseif (
+			$this->options->get( 'GlobalBlockingExemptGlobalAccountsFromAnonOnlyBlocks' ) &&
+			!IPUtils::isIPAddress( $user->getName() ) &&
+			!$this->tempUserConfig->isTempName( $user->getName() ) &&
+			$this->centralIdLookup->centralIdFromName( $user->getName(), CentralIdLookup::AUDIENCE_RAW ) !== 0
+		) {
+			// Global account without a local account yet, e.g. during auto-creation. See T427732.
 			$flags |= self::SKIP_SOFT_IP_BLOCKS;
 		}
 
@@ -293,10 +299,11 @@ class GlobalBlockLookup {
 		// Lower will be better
 		$bestBlockScore = 100;
 		foreach ( $blocks as $block ) {
-			// Check for local whitelisting, unless the flag is set to skip the check.
+			// Check if the block is disabled locally, unless the flag is set to skip the check.
 			if (
 				!( $flags & self::SKIP_LOCAL_DISABLE_CHECK ) &&
-				$this->globalBlockLocalStatusLookup->isGlobalBlockLocallyDisabledForBlockApplication( $block->gb_id )
+				$this->globalBlockLocalStatusLookup
+					->isGlobalBlockLocallyDisabledForBlockApplication( (int)$block->gb_id )
 			) {
 				continue;
 			}
@@ -655,6 +662,25 @@ class GlobalBlockLookup {
 			return intval( substr( $target, 1 ) );
 		}
 		return false;
+	}
+
+	/**
+	 * Look up a GlobalBlock by its ID.
+	 *
+	 * @param int $id The ID of the global block from the 'globalblocks' table
+	 * @return GlobalBlock|null The GlobalBlock with the given ID, or null if not found
+	 */
+	public function newFromId( int $id ): ?GlobalBlock {
+		$row = $this->globalBlockingConnectionProvider
+			->getReplicaGlobalBlockingDatabase()
+			->newSelectQueryBuilder()
+			->select( self::selectFields() )
+			->from( 'globalblocks' )
+			->where( [ 'gb_id' => $id ] )
+			->caller( __METHOD__ )
+			->fetchRow();
+
+		return $row ? GlobalBlock::newFromRow( $row, false ) : null;
 	}
 
 	/**

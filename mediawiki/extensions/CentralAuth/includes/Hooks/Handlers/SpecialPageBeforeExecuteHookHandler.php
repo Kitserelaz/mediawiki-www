@@ -7,13 +7,12 @@ use MediaWiki\Extension\CentralAuth\CentralAuthRedirectingPrimaryAuthenticationP
 use MediaWiki\Extension\CentralAuth\CentralAuthTokenManager;
 use MediaWiki\Extension\CentralAuth\CentralDomainUtils;
 use MediaWiki\Extension\CentralAuth\SharedDomainUtils;
-use MediaWiki\HookContainer\HookContainer;
-use MediaWiki\HookContainer\HookRunner;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\Request\WebRequest;
 use MediaWiki\ResourceLoader\ClientHtml;
 use MediaWiki\SpecialPage\Hook\SpecialPageBeforeExecuteHook;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Specials\Helpers\LoginHelper;
 use MediaWiki\Title\Title;
 use MediaWiki\WikiMap\WikiMap;
 
@@ -40,24 +39,12 @@ class SpecialPageBeforeExecuteHookHandler implements SpecialPageBeforeExecuteHoo
 	/** Query parameter used to return error messages from SpecialCentralAutoLogin. */
 	public const AUTOLOGIN_ERROR_QUERY_PARAM = 'centralAuthError';
 
-	private AuthManager $authManager;
-	private HookRunner $hookRunner;
-	private CentralAuthTokenManager $tokenManager;
-	private CentralDomainUtils $centralDomainUtils;
-	private SharedDomainUtils $sharedDomainUtils;
-
 	public function __construct(
-		AuthManager $authManager,
-		HookContainer $hookContainer,
-		CentralAuthTokenManager $tokenManager,
-		CentralDomainUtils $centralDomainUtils,
-		SharedDomainUtils $sharedDomainUtils
+		private AuthManager $authManager,
+		private CentralAuthTokenManager $tokenManager,
+		private CentralDomainUtils $centralDomainUtils,
+		private SharedDomainUtils $sharedDomainUtils
 	) {
-		$this->authManager = $authManager;
-		$this->hookRunner = new HookRunner( $hookContainer );
-		$this->tokenManager = $tokenManager;
-		$this->centralDomainUtils = $centralDomainUtils;
-		$this->sharedDomainUtils = $sharedDomainUtils;
 	}
 
 	/**
@@ -90,26 +77,21 @@ class SpecialPageBeforeExecuteHookHandler implements SpecialPageBeforeExecuteHoo
 			// The isNamed() case is handled in SharedDomainHookHandler::onSpecialPageBeforeExecute()
 			&& !$special->getUser()->isNamed()
 		) {
-			$localLoginUrl = SpecialPage::getTitleFor( 'Userlogin' )->getLocalURL();
-			$params = [];
-			$this->hookRunner->onAuthPreserveQueryParams( $params, [ 'request' => $request ] );
-			// replicate the non-hook part of LoginSignupSpecialPage::getPreservedParams()
-			$params += [
-				'display' => $request->getRawVal( 'display' ),
-				'uselang' => $request->getRawVal( 'uselang' ),
-				'variant' => $request->getRawVal( 'variant' ),
+			$params = [
+				'sul3-action' => 'signup',
 				// support existing warning messages from anon actions that redirect to auth pages (T416057)
 				'error' => $request->getRawVal( 'error' ),
 				'warning' => $request->getRawVal( 'warning' ),
 				'notice' => $request->getRawVal( 'notice' ),
-				'returnto' => $request->getRawVal( 'returnto' ),
-				'returntoquery' => $request->getRawVal( 'returntoquery' ),
-				'returntoanchor' => $request->getRawVal( 'returntoanchor' ),
+				// replicate the non-hook part of LoginSignupSpecialPage::getPreservedParams()
+				// (except HTTP login which is not supported in CentralAuth)
 				'alwaysShowLogin' => '1',
 			];
-			$params['sul3-action'] = 'signup';
-			$url = wfAppendQuery( $localLoginUrl, $params );
+			$loginHelper = new LoginHelper( $special->getContext() );
+			$params = $loginHelper->getPreservedParams( [ 'params' => $params ] );
 
+			$localLoginUrl = SpecialPage::getTitleFor( 'Userlogin' )->getLocalURL();
+			$url = wfAppendQuery( $localLoginUrl, $params );
 			$special->getOutput()->redirect( $url );
 			return false;
 		}

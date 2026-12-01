@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll;
 
 use Generator;
@@ -74,7 +76,7 @@ class DeduplicateMailingList extends Maintenance {
 				yield $entry;
 			}
 		} else {
-			for ( $fileIndex = 0; $fileIndex < count( $args ); $fileIndex++ ) {
+			for ( $fileIndex = 0; $fileIndex < $numArgs; $fileIndex++ ) {
 				$fileName = $this->getArg( $fileIndex );
 				$file = fopen( $fileName, 'r' );
 				if ( !$file ) {

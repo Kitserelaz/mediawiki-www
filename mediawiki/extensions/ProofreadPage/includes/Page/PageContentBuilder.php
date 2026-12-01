@@ -18,23 +18,10 @@ use ProofreadPage\Pagination\PageNotInPaginationException;
  */
 class PageContentBuilder {
 
-	/**
-	 * @var IContextSource
-	 */
-	private $contextSource;
-
-	/**
-	 * @var Context
-	 */
-	private $context;
-
-	/**
-	 * @param IContextSource $contextSource
-	 * @param Context $context
-	 */
-	public function __construct( IContextSource $contextSource, Context $context ) {
-		$this->contextSource = $contextSource;
-		$this->context = $context;
+	public function __construct(
+		private readonly IContextSource $contextSource,
+		private readonly Context $context,
+	) {
 	}
 
 	/**
@@ -48,6 +35,7 @@ class PageContentBuilder {
 		// default header and footer
 		if ( $indexTitle !== null ) {
 			$params = [];
+			$pageNumber = -1;
 			try {
 				$pagination = $this->context->getPaginationFactory()->getPaginationForIndexTitle( $indexTitle );
 				$pageNumber = $pagination->getPageNumber( $pageTitle );
@@ -60,12 +48,63 @@ class PageContentBuilder {
 
 			$indexFieldsParser = $this->context->getCustomIndexFieldsParser();
 			$indexContent = $this->context->getIndexContentLookup()->getIndexContentForTitle( $indexTitle );
-			$header = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
-				$indexContent, 'header', $params
-			);
-			$footer = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
-				$indexContent, 'footer', $params
-			);
+
+			$header = '';
+
+			if ( $pageNumber !== -1 ) {
+				if ( $pageNumber % 2 === 0 ) {
+					try {
+						$header = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
+							$indexContent, 'header_even', $params
+						);
+					} catch ( OutOfBoundsException ) {
+						// fall through since it is not defined in config
+					}
+				} else {
+					try {
+						$header = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
+							$indexContent, 'header_odd', $params
+						);
+					} catch ( OutOfBoundsException ) {
+						// fall through since it is not defined in config
+					}
+				}
+			}
+
+			if ( $header === '' ) {
+				$header = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
+					$indexContent, 'header', $params
+				);
+			}
+
+			$footer = '';
+
+			if ( $pageNumber !== -1 ) {
+				if ( $pageNumber % 2 === 0 ) {
+					try {
+						$footer = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
+							$indexContent, 'footer_even', $params
+						);
+					} catch ( OutOfBoundsException ) {
+						// fall through since it is not defined in config
+					}
+				} else {
+					try {
+						$footer = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
+							$indexContent, 'footer_odd', $params
+						);
+					} catch ( OutOfBoundsException ) {
+						// fall through since it is not defined in config
+					}
+				}
+			}
+
+			if ( $footer === '' ) {
+				$footer = $indexFieldsParser->parseCustomIndexFieldWithVariablesReplacedWithIndexEntries(
+					$indexContent, 'footer', $params
+				);
+			}
+
 		} else {
 			$header = $this->contextSource->msg( 'proofreadpage_default_header' )
 				->inContentLanguage()->plain();

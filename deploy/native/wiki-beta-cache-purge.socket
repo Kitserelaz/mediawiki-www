@@ -1,0 +1,14 @@
+[Unit]
+Description=Cloudflare purge socket for CloudWiki Beta
+
+[Socket]
+ListenStream=/run/wiki-beta-cache-purge.sock
+SocketUser=root
+SocketGroup=wiki-beta
+SocketMode=0660
+Accept=yes
+MaxConnections=8
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

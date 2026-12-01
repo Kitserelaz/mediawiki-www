@@ -9,7 +9,7 @@ use MediaWiki\User\User;
 use MediaWikiUnitTestCase;
 use Psr\Log\LogLevel;
 use TestLogger;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
+use Wikimedia\Stats\StatsFactory;
 use Wikimedia\TestingAccessWrapper;
 
 /**
@@ -23,18 +23,18 @@ class SettingsManagerTest extends MediaWikiUnitTestCase {
 	private function getManager(
 		$logger,
 		$userOptionsManager = null,
-		$statsdDataFactory = null
+		$statsFactory = null
 	) {
 		if ( $userOptionsManager === null ) {
 			$userOptionsManager = $this->createMock( UserOptionsManager::class );
 		}
-		if ( $statsdDataFactory === null ) {
-			$statsdDataFactory = $this->createMock( IBufferingStatsdDataFactory::class );
+		if ( $statsFactory === null ) {
+			$statsFactory = $this->createMock( StatsFactory::class );
 		}
 		$manager = new SettingsManager(
 			$logger,
 			$userOptionsManager,
-			$statsdDataFactory
+			$statsFactory
 		);
 
 		return TestingAccessWrapper::newFromObject( $manager );
@@ -77,12 +77,12 @@ class SettingsManagerTest extends MediaWikiUnitTestCase {
 			->method( 'saveOptions' )
 			->with( $user );
 
-		$statsdDataFactory = $this->createMock( IBufferingStatsdDataFactory::class );
-		$statsdDataFactory->expects( $this->once() )
-			->method( 'increment' )
-			->with( 'globalwatchlist.settings.new' );
+		$statsFactory = $this->createMock( StatsFactory::class );
+		$statsFactory->expects( $this->once() )
+			->method( 'getCounter' )
+			->with( 'globalwatchlist_settings_new_total' );
 
-		$manager = $this->getManager( $logger, $userOptionsManager, $statsdDataFactory );
+		$manager = $this->getManager( $logger, $userOptionsManager, $statsFactory );
 
 		$manager->saveUserOptions( $user, $validSettings );
 
@@ -112,15 +112,15 @@ class SettingsManagerTest extends MediaWikiUnitTestCase {
 			->willReturn( $hasExistingSettings );
 
 		$metric = $hasExistingSettings ?
-			'globalwatchlist.settings.change' :
-			'globalwatchlist.settings.new';
+			'globalwatchlist_settings_change_total' :
+			'globalwatchlist_settings_new_total';
 
-		$statsdDataFactory = $this->createMock( IBufferingStatsdDataFactory::class );
-		$statsdDataFactory->expects( $this->once() )
-			->method( 'increment' )
+		$statsFactory = $this->createMock( StatsFactory::class );
+		$statsFactory->expects( $this->once() )
+			->method( 'getCounter' )
 			->with( $metric );
 
-		$manager = $this->getManager( $logger, $userOptionsManager, $statsdDataFactory );
+		$manager = $this->getManager( $logger, $userOptionsManager, $statsFactory );
 
 		$manager->logSettingsChange( $user );
 	}

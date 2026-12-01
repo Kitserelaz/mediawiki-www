@@ -62,6 +62,7 @@ class ConfigNames {
 	public const StateDays = 'CreateWikiStateDays';
 
 	public const Subdomain = 'CreateWikiSubdomain';
+	public const SubdomainSuffix = 'CreateWikiSubdomainSuffix';
 
 	public const UseClosedWikis = 'CreateWikiUseClosedWikis';
 

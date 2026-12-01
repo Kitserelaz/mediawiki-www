@@ -18,7 +18,12 @@ class CreateTileSheet extends SpecialPage {
 	 * Calls parent constructor and sets special page title
 	 */
 	public function __construct(private ILoadBalancer $dbLoadBalancer) {
-		parent::__construct('CreateTileSheet', 'importtilesheets');
+		parent::__construct('CreateTileSheet');
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'importtilesheets';
 	}
 
 	/**

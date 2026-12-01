@@ -6,12 +6,13 @@ use DateInterval;
 use Exception;
 use InvalidArgumentException;
 use MediaWiki\Block\Restriction\ActionRestriction;
+use MediaWiki\Block\Restriction\CreatePageNamespaceRestriction;
 use MediaWiki\Block\Restriction\NamespaceRestriction;
 use MediaWiki\Block\Restriction\PageRestriction;
 use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\CommentStore\CommentStore;
 use MediaWiki\Context\DerivativeContext;
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Extension\CentralAuth\CentralAuthUIService;
 use MediaWiki\Extension\CentralAuth\GlobalRename\GlobalRenameFactory;
 use MediaWiki\Extension\CentralAuth\Hooks\CentralAuthHookRunner;
@@ -23,6 +24,7 @@ use MediaWiki\Extension\GlobalBlocking\Services\GlobalBlockLookup;
 use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Logging\LogEventsList;
+use MediaWiki\Logging\LogPage;
 use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
@@ -98,7 +100,7 @@ class SpecialCentralAuth extends SpecialPage {
 	private UserFactory $userFactory;
 	private UserNameUtils $userNameUtils;
 	private UserRegistrationLookup $userRegistrationLookup;
-	private CentralAuthDatabaseManager $databaseManager;
+	private CentralAuthConnectionProvider $caConnectionProvider;
 	private CentralAuthUIService $uiService;
 	private GlobalRenameFactory $globalRenameFactory;
 
@@ -110,7 +112,7 @@ class SpecialCentralAuth extends SpecialPage {
 		UserFactory $userFactory,
 		UserNameUtils $userNameUtils,
 		UserRegistrationLookup $userRegistrationLookup,
-		CentralAuthDatabaseManager $databaseManager,
+		CentralAuthConnectionProvider $caConnectionProvider,
 		CentralAuthUIService $uiService,
 		GlobalRenameFactory $globalRenameFactory
 	) {
@@ -122,7 +124,7 @@ class SpecialCentralAuth extends SpecialPage {
 		$this->userFactory = $userFactory;
 		$this->userNameUtils = $userNameUtils;
 		$this->userRegistrationLookup = $userRegistrationLookup;
-		$this->databaseManager = $databaseManager;
+		$this->caConnectionProvider = $caConnectionProvider;
 		$this->uiService = $uiService;
 		$this->globalRenameFactory = $globalRenameFactory;
 	}
@@ -225,7 +227,7 @@ class SpecialCentralAuth extends SpecialPage {
 
 		$continue = true;
 		if ( $this->mCanEdit && $this->mPosted ) {
-			$this->databaseManager->assertNotReadOnly();
+			$this->caConnectionProvider->assertNotReadOnly();
 			$continue = $this->doSubmit();
 		}
 
@@ -242,13 +244,13 @@ class SpecialCentralAuth extends SpecialPage {
 		if ( !$globalUser->exists() && !count( $this->mUnattachedLocalAccounts ) ) {
 			// Nothing to see here
 			$this->showNonexistentError();
+			$this->showRenameLog();
 			return;
 		}
 
 		$this->showUsernameForm();
 		if ( $continue && $globalUser->exists() ) {
 			$this->showInfo();
-			$this->showGlobalBlockingExemptWikisList();
 			if ( $this->mCanLock ) {
 				$this->showStatusForm();
 			}
@@ -256,6 +258,8 @@ class SpecialCentralAuth extends SpecialPage {
 				$this->showDeleteGlobalAccountForm();
 			}
 			$this->showLogExtract();
+			$this->showGlobalBlockingExemptWikisList();
+			$this->showRenameLog();
 			$this->showWikiLists();
 		} elseif ( $continue && !$globalUser->exists() ) {
 			// No global account, but we can still list the local ones
@@ -694,26 +698,35 @@ class SpecialCentralAuth extends SpecialPage {
 	 */
 	private function getWikiListsTable( bool $showUnmergeCheckboxes ): string {
 		$columns = [
-			// centralauth-admin-list-localwiki
-			"localwiki",
-			// centralauth-admin-list-attached-on
-			"attached-on",
-			// centralauth-admin-list-method
-			"method",
-			// centralauth-admin-list-blocked
-			"blocked",
-			// centralauth-admin-list-editcount
-			"editcount",
-			// centralauth-admin-list-groups
-			"groups",
+			'centralauth-admin-list-localwiki' => [],
+			'centralauth-admin-list-attached-on' => [],
+			'centralauth-admin-list-method' => [
+				'data-sort-order' => 'desc',
+			],
+			'centralauth-admin-list-blocked' => [
+				'data-sort-type' => 'number',
+				'data-sort-order' => 'desc',
+			],
+			'centralauth-admin-list-editcount' => [
+				// T250124: First click shows the most significant values first
+				'data-sort-type' => 'number',
+				'data-sort-order' => 'desc',
+			],
+			'centralauth-admin-list-groups' => [
+				'data-sort-type' => 'number',
+				'data-sort-order' => 'desc',
+			],
 		];
-
 		$header = Html::openElement( 'thead' ) . Html::openElement( 'tr' );
 		if ( $showUnmergeCheckboxes ) {
 			$header .= Html::element( 'th', [ 'class' => 'unsortable' ] );
 		}
-		foreach ( $columns as $c ) {
-			$header .= Html::element( 'th', [], $this->msg( "centralauth-admin-list-$c" )->text() );
+		foreach ( $columns as $msgKey => $attribs ) {
+			$header .= Html::element(
+				'th',
+				$attribs,
+				$this->msg( $msgKey )->text()
+			);
 		}
 		$header .= Html::closeElement( 'tr' ) . Html::closeElement( 'thead' );
 
@@ -767,14 +780,36 @@ class SpecialCentralAuth extends SpecialPage {
 
 		if ( empty( $row['attachedMethod'] ) ) {
 			$attachedMethod = $this->msg( 'centralauth-admin-unattached' )->parse();
+			$attachedMethodSortValue = 'unattached';
 		} else {
 			$attachedMethod = $this->formatMergeMethod( $row['attachedMethod'] );
+			$attachedMethodSortValue = $row['attachedMethod'];
 		}
-		$html .= Html::rawElement( 'td', [ 'class' => 'mw-centralauth-wikislist-method' ], $attachedMethod );
-
-		$html .= Html::rawElement( 'td', [ 'style' => 'overflow-wrap: anywhere;' ], $this->formatBlockStatus( $row ) ) .
+		$html .= Html::rawElement(
+			'td',
+			[
+				'class' => 'mw-centralauth-wikislist-method',
+				'data-sort-value' => $attachedMethodSortValue,
+			],
+			$attachedMethod
+		);
+		$html .= Html::rawElement(
+			'td',
+			[
+				'style' => 'overflow-wrap: anywhere;',
+				// SECURITY: If the block is oversighted, don't disclose it here (T432789)
+				'data-sort-value' => isset( $row['blocked'] ) && $row['blocked'] && !$row['block-hideblock']
+					? '1' : '0',
+			],
+			$this->formatBlockStatus( $row )
+		) .
 			Html::rawElement(
-				'td', [ 'class' => 'mw-centralauth-wikislist-editcount' ], $this->formatEditcount( $row )
+				'td',
+				[
+					'class' => 'mw-centralauth-wikislist-editcount',
+					'data-sort-value' => (int)$row['editCount'],
+				],
+				$this->formatEditcount( $row )
 			) .
 			Html::rawElement( 'td',
 				[ 'data-sort-value' => count( $row['groupMemberships'] ) ],
@@ -957,6 +992,7 @@ class SpecialCentralAuth extends SpecialPage {
 		}, [
 			PageRestriction::TYPE => 0,
 			NamespaceRestriction::TYPE => 0,
+			CreatePageNamespaceRestriction::TYPE => 0,
 			ActionRestriction::TYPE => 0,
 		] );
 
@@ -975,6 +1011,7 @@ class SpecialCentralAuth extends SpecialPage {
 					// The following messages are generated here:
 					// * centralauth-block-editing-page
 					// * centralauth-block-editing-ns
+					// * centralauth-block-editing-createpage-ns
 					// * centralauth-block-editing-action
 					$this->msg( 'centralauth-block-editing-' . $type, $value )->text()
 				)
@@ -1317,6 +1354,55 @@ class SpecialCentralAuth extends SpecialPage {
 		}
 	}
 
+	private function showRenameLog() {
+		// For users who are not renamers, only say that the user has been renamed.
+		// Do not display the log or a link to the logs, even though they are publicly accessible,
+		// to avoid broadcasting the old name of users renamed due to privacy concerns.
+		$showLogs = $this->getAuthority()->isAllowed( 'centralauth-rename' );
+
+		$viewRestrictions = [];
+		if ( !$this->getAuthority()->isAllowed( 'deletedhistory' ) ) {
+			$viewRestrictions[] = $this->dbProvider->getReplicaDatabase()
+				->bitAnd( 'log_deleted', LogPage::DELETED_ACTION ) . ' = 0';
+		} elseif ( !$this->getAuthority()->isAllowedAny( 'suppressrevision', 'viewsuppressed' ) ) {
+			$viewRestrictions[] = $this->dbProvider->getReplicaDatabase()
+				->bitAnd( 'log_deleted', LogPage::SUPPRESSED_ACTION ) . ' != ' . LogPage::SUPPRESSED_ACTION;
+		}
+
+		$name = $this->mGlobalUser->getName();
+
+		$logsOldName = '';
+		$countOldName = LogEventsList::showLogExtract( $logsOldName, 'gblrename', '', '', [
+			'conds' => [
+				'ls_field' => 'oldname',
+				'ls_value' => $name,
+				...$viewRestrictions
+			]
+		], $this->getContext() );
+		$logsNewName = '';
+		// View restrictions are added by LogPager::enforceActionRestrictions() when querying by title
+		$countNewName = LogEventsList::showLogExtract( $logsNewName, 'gblrename',
+			Title::makeTitle( NS_SPECIAL, 'CentralAuth/' . $name ), '', [], $this->getContext() );
+
+		if ( $countOldName ) {
+			$this->getOutput()->addHTML( $this->getFramedFieldsetLayout(
+				$showLogs ? $logsOldName :
+					$this->msg( 'centralauth-admin-renamelogsnippet-fromthisname-omitted' )->parse(),
+				'centralauth-admin-renamelogsnippet-fromthisname',
+				'mw-centralauth-admin-renamelogsnippet-fromthisname'
+			) );
+		}
+
+		if ( $countNewName ) {
+			$this->getOutput()->addHTML( $this->getFramedFieldsetLayout(
+				$showLogs ? $logsNewName :
+					$this->msg( 'centralauth-admin-renamelogsnippet-tothisname-omitted' )->parse(),
+				'centralauth-admin-renamelogsnippet-tothisname',
+				'mw-centralauth-admin-renamelogsnippet-tothisname'
+			) );
+		}
+	}
+
 	/**
 	 * @return int
 	 */
@@ -1369,7 +1455,7 @@ class SpecialCentralAuth extends SpecialPage {
 			return [];
 		}
 
-		$dbr = $this->databaseManager->getCentralReplicaDB();
+		$dbr = $this->caConnectionProvider->getReplicaDatabase();
 
 		// Autocomplete subpage as user list - non-hidden users to allow caching
 		return $dbr->newSelectQueryBuilder()

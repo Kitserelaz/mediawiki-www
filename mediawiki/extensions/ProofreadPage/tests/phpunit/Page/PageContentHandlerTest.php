@@ -455,35 +455,35 @@ class PageContentHandlerTest extends ProofreadPageTestCase {
 		return [
 			[
 				self::buildPageContent( '', 'Test', '' ),
-				'<p>Test</p>'
+				'#<p[^>]*>Test<\/p>#'
 			],
 			[
 				self::buildPageContent( 'start', 'Test', 'end' ),
-				'<p>start</p><p>Testend</p>'
+				'#<p[^>]*>start</p><p[^>]*>Testend</p>#'
 			],
 			[
 				self::buildPageContent( 'start', "\n\nTest", '' ),
-				'<p>start</p><p><br /></p><p>Test</p>'
+				'#<p[^>]*>start</p><p[^>]*><br[^/]*/></p><p[^>]*>Test</p>#'
 			],
 			[
 				self::buildPageContent( 'start', "<br/>\n\nTest", '' ),
-				'<p>start</p><p><br /></p><p>Test</p>'
+				'#<p[^>]*>start</p><p[^>]*><br[^/]*/></p><p[^>]*>Test</p>#'
 			],
 			[
 				self::buildPageContent( 'start', '<nowiki/>Test', '' ),
-				'<p>start</p><p>Test</p>'
+				'#<p[^>]*>start</p><p[^>]*>(<span[^>]*></span>)?Test</p>#'
 			],
 			[
 				self::buildPageContent( 'start', "<nowiki/>\nTest", '' ),
-				'<p>start</p><p>Test</p>'
+				'#<p[^>]*>start</p><p[^>]*>(<span[^>]*></span>)?Test</p>#'
 			],
 			[
 				self::buildPageContent( 'start', "<nowiki/>\n\nTest", '' ),
-				'<p>start</p><p class="mw-empty-elt"></p><p>Test</p>'
+				'#<p[^>]*>start</p><p class="mw-empty-elt"[^>]*>(<span[^>]*></span>)?</p><p[^>]*>Test</p>#'
 			],
 			[
 				self::buildPageContent( '', "<nowiki/>\n\nTest", '' ),
-				'<p class="mw-empty-elt"></p><p>Test</p>'
+				'#<p class="mw-empty-elt"[^>]*>(<span[^>]*></span>)?</p><p[^>]*>Test</p>#'
 			]
 		];
 	}
@@ -497,14 +497,14 @@ class PageContentHandlerTest extends ProofreadPageTestCase {
 			$content,
 			Title::makeTitle( self::getPageNamespaceId(), 'Test' )
 		);
-		$actual = str_replace( "\n", '', $output->getRawText() );
+		$actual = str_replace( "\n", '', $output->getContentHolderText() );
 		$this->assertStringStartsWith(
 			'<div class="prp-page-qualityheader quality1">This page has not been proofread</div>' .
 				'<div class="pagetext">',
 			$actual,
 			'prepended'
 		);
-		$this->assertStringContainsString( $html, $actual );
+		$this->assertMatchesRegularExpression( $html, $actual );
 	}
 
 	public static function getParserOutputRedirectHtmlProvider(): array {

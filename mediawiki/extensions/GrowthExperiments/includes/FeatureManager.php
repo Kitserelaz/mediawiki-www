@@ -3,22 +3,60 @@
 namespace GrowthExperiments;
 
 use MediaWiki\Config\Config;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentCoordinatorInterface;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentManagerInterface;
 use MediaWiki\Registration\ExtensionRegistry;
-use MediaWiki\Skin\Skin;
-use MediaWiki\User\User;
+use MediaWiki\User\Options\UserOptionsLookup;
+use MediaWiki\User\Registration\UserRegistrationLookup;
 use MediaWiki\User\UserIdentity;
+use Psr\Log\LoggerInterface;
+use Wikimedia\Timestamp\TimestampFormat;
 
 class FeatureManager {
-	private IExperimentManager $experimentManager;
 
 	public function __construct(
 		private readonly ExtensionRegistry $extensionRegistry,
-		private readonly Config $growthConfig
+		private readonly Config $growthConfig,
+		private readonly UserRegistrationLookup $userRegistrationLookup,
+		private readonly UserOptionsLookup $userOptionsLookup,
+		private readonly LoggerInterface $logger,
+		private readonly ?ExperimentManagerInterface $experimentManager = null,
+		private readonly ?ExperimentCoordinatorInterface $experimentCoordinator = null,
 	) {
 	}
 
-	public function setExperimentManager( IExperimentManager $experimentManager ): void {
-		$this->experimentManager = $experimentManager;
+	public function isGEHomeEnabled(): bool {
+		return $this->growthConfig->get( 'GEHomeEnabled' );
+	}
+
+	/**
+	 * Does this wiki have Home?
+	 *
+	 * The wiki level flag must be on, and PersonalDashboard must be loaded.
+	 * PersonalDashboard serves Special:Home and is an optional dependency.
+	 */
+	public function isHomeAvailable(): bool {
+		return $this->isGEHomeEnabled()
+			&& $this->extensionRegistry->isLoaded( 'PersonalDashboard' );
+	}
+
+	/**
+	 * Can this user use Home?
+	 *
+	 * The wiki must have the feature, and the user must have the newcomer
+	 * homepage enabled. The pilot cohort comes from the users that have the
+	 * homepage, so Home uses the same preference. Revisit this after the pilot.
+	 *
+	 * The wiki level state is also tested here. Entry points other than
+	 * Special:Home ask this question, and they must stay off on a wiki that
+	 * does not have the feature.
+	 */
+	public function isHomeEnabledForUser( UserIdentity $user ): bool {
+		return $this->isHomeAvailable()
+			&& $this->userOptionsLookup->getBoolOption(
+				$user,
+				HomepageHooks::HOMEPAGE_PREF_ENABLE
+			);
 	}
 
 	public function areLinkRecommendationsEnabled(): bool {
@@ -43,37 +81,98 @@ class FeatureManager {
 			$this->extensionRegistry->isLoaded( 'VisualEditor' );
 	}
 
-	public function isReviseToneTasksTypeEnabled(): bool {
-		return $this->isNewcomerTasksAvailable() &&
-			// CirrusSearch is not available in patchdemo
-			// $extensionRegistry->isLoaded( 'CirrusSearch' ) &&
-			$this->extensionRegistry->isLoaded( 'VisualEditor' ) &&
-			$this->growthConfig->get( 'GEReviseToneSuggestedEditEnabled' );
+	/**
+	 * @param UserIdentity $userIdentity the current user
+	 * @param bool $userCreatedInThisRequest set to true if this is called in onLocalUserCreated or similar
+	 *                                       to ensure the ExperimentManager is aware of the user
+	 */
+	public function isEarlyOnboardingExperimentControl(
+		UserIdentity $userIdentity,
+		bool $userCreatedInThisRequest = false
+	): bool {
+		if ( !$this->experimentManager ) {
+			return false;
+		}
+
+		if ( !$this->isEarlyOnboardingExperimentEligible( $userIdentity, $userCreatedInThisRequest ) ) {
+			return false;
+		}
+
+		$experiment = $this->experimentManager->getExperiment(
+			IExperimentManager::DE_1_3_1_SPECIALHOMEPAGE_ONBOARDING_AB_TEST
+		);
+
+		return $experiment->isAssignedGroup( IExperimentManager::VARIANT_CONTROL );
 	}
 
 	/**
-	 * Should TestKitchen extension be used?
-	 *
-	 * @return bool
+	 * @param UserIdentity $user The current user
+	 * @param bool $userCreatedInThisRequest set to true if this is called in onLocalUserCreated or similar
+	 *                                       to ensure the ExperimentManager is aware of the user
 	 */
-	public function useTestKitchen(): bool {
-		return $this->extensionRegistry->isLoaded( 'TestKitchen' );
+	public function isEarlyOnboardingExperimentTreatment(
+		UserIdentity $user,
+		bool $userCreatedInThisRequest = false
+	): bool {
+		if ( !$this->experimentManager ) {
+			return false;
+		}
+
+		if ( !$this->isEarlyOnboardingExperimentEligible( $user, $userCreatedInThisRequest ) ) {
+			return false;
+		}
+
+		$experiment = $this->experimentManager->getExperiment(
+			IExperimentManager::DE_1_3_1_SPECIALHOMEPAGE_ONBOARDING_AB_TEST
+		);
+
+		return $experiment->isAssignedGroup( IExperimentManager::VARIANT_TREATMENT );
 	}
 
-	public function shouldShowReviseToneTasksForUser( UserIdentity $user ): bool {
-		return $this->isReviseToneTasksTypeEnabled() && (
-			$this->experimentManager->getAssignedGroup( IExperimentManager::REVISE_TONE_EXPERIMENT ) ===
-				IExperimentManager::VARIANT_TREATMENT
+	private function isEarlyOnboardingExperimentEligible(
+		UserIdentity $user,
+		bool $userCreatedInThisRequest = false
+	): bool {
+		if ( !$this->experimentManager ) {
+			return false;
+		}
+		$configuredExperimentStartDate = $this->growthConfig->get( 'GEAccountSetupExperimentStartRegistrationDate' );
+		if ( !$configuredExperimentStartDate ) {
+			return false;
+		}
+		$experimentStartDate = wfTimestamp( TimestampFormat::MW, $configuredExperimentStartDate );
+		if ( $experimentStartDate === false ) {
+			$this->logger->error(
+				'Configured timestamp for GEAccountSetupExperimentStartRegistrationDate is invalid!',
+				[
+					'exception' => new \RuntimeException,
+					'configuredTimestamp' => $configuredExperimentStartDate,
+				]
 			);
+			return false;
+		}
+
+		if ( $userCreatedInThisRequest ) {
+			if ( $this->experimentCoordinator ) {
+				$this->experimentCoordinator->updateUser( $user );
+			} else {
+				$this->logger->error(
+					'TestKitchen ExperimentCoordinator missing but experiment user adjustment requested.',
+					[
+						'exception' => new \RuntimeException,
+					]
+				);
+			}
+		}
+
+		$registrationDate = $userCreatedInThisRequest ?
+			wfTimestamp( TimestampFormat::MW ) :
+			$this->userRegistrationLookup->getFirstRegistration( $user );
+		if ( !$registrationDate ) {
+			return false;
+		}
+
+		return $registrationDate > $experimentStartDate;
 	}
 
-	public function shouldShowCreateAccountV1( ?User $user, Skin $skin ): bool {
-		$isAnon = $user === null || $user->isAnon();
-		$isMobile = Util::isMobile( $skin );
-		$isEnWiki = $this->growthConfig->get( 'DBname' ) === 'enwiki';
-
-		return $isAnon && $isMobile && $isEnWiki && $this->experimentManager->getAssignedGroup(
-			IExperimentManager::ACCOUNT_CREATION_FORM_EXPERIMENT_V1
-		) === IExperimentManager::VARIANT_TREATMENT;
-	}
 }

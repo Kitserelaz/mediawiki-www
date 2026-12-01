@@ -1,11 +1,12 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Maintenance;
 
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\WikiMap\WikiMap;
@@ -79,7 +80,7 @@ class FindUsersWithRight extends Maintenance {
 	}
 
 	private function doLocalGroups() {
-		$services = MediaWikiServices::getInstance();
+		$services = $this->getServiceContainer();
 		$groups = $services->getGroupPermissionsLookup()
 			->getGroupsWithPermission( $this->right );
 		if ( !$groups ) {
@@ -87,8 +88,7 @@ class FindUsersWithRight extends Maintenance {
 			return;
 		}
 
-		$lb = $services->getDBLoadBalancer();
-		$dbr = $lb->getConnection( DB_REPLICA );
+		$dbr = $services->getConnectionProvider()->getReplicaDatabase();
 		$res = $dbr->newSelectQueryBuilder()
 			->select( [ 'user_id', 'user_name' ] )
 			->from( 'user_groups' )
@@ -121,7 +121,7 @@ class FindUsersWithRight extends Maintenance {
 		}
 
 		if ( $this->localList ) {
-			$dbw = $lb->getConnection( DB_PRIMARY );
+			$dbw = $services->getConnectionProvider()->getPrimaryDatabase();
 			foreach ( $res as $row ) {
 				$this->addToList( $dbw, $this->localList, $row->user_id );
 			}
@@ -132,7 +132,7 @@ class FindUsersWithRight extends Maintenance {
 		if ( !$this->centralAuthLoaded ) {
 			return;
 		}
-		$services = MediaWikiServices::getInstance();
+		$services = $this->getServiceContainer();
 		$caDbManager = CentralAuthServices::getDatabaseManager();
 		$dbcr = $caDbManager->getCentralReplicaDB();
 
@@ -164,7 +164,7 @@ class FindUsersWithRight extends Maintenance {
 		}
 
 		if ( $localIds && $this->localList ) {
-			$dbw = $services->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+			$dbw = $services->getConnectionProvider()->getPrimaryDatabase();
 			foreach ( $localIds as $id ) {
 				$this->addToList( $dbw, $this->localList, $id );
 			}

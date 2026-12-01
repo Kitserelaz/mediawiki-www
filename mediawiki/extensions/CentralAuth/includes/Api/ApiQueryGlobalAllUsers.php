@@ -5,7 +5,7 @@ namespace MediaWiki\Extension\CentralAuth\Api;
 use MediaWiki\Api\ApiBase;
 use MediaWiki\Api\ApiQuery;
 use MediaWiki\Api\ApiQueryBase;
-use MediaWiki\Extension\CentralAuth\CentralAuthDatabaseManager;
+use MediaWiki\Extension\CentralAuth\CentralAuthConnectionProvider;
 use MediaWiki\Extension\CentralAuth\GlobalGroup\GlobalGroupManager;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\User\TempUser\TempUserConfig;
@@ -32,19 +32,19 @@ use Wikimedia\Rdbms\LikeValue;
 class ApiQueryGlobalAllUsers extends ApiQueryBase {
 
 	private TempUserConfig $tempUserConfig;
-	private CentralAuthDatabaseManager $databaseManager;
+	private CentralAuthConnectionProvider $caConnectionProvider;
 	private GlobalGroupManager $globalGroupManager;
 
 	public function __construct(
 		ApiQuery $query,
 		string $moduleName,
 		TempUserConfig $tempUserConfig,
-		CentralAuthDatabaseManager $databaseManager,
+		CentralAuthConnectionProvider $caConnectionProvider,
 		GlobalGroupManager $globalGroupManager
 	) {
 		parent::__construct( $query, $moduleName, 'agu' );
 		$this->tempUserConfig = $tempUserConfig;
-		$this->databaseManager = $databaseManager;
+		$this->caConnectionProvider = $caConnectionProvider;
 		$this->globalGroupManager = $globalGroupManager;
 	}
 
@@ -56,7 +56,7 @@ class ApiQueryGlobalAllUsers extends ApiQueryBase {
 	 */
 	protected function getDB() {
 		static $db = null;
-		$db ??= $this->databaseManager->getCentralReplicaDB();
+		$db ??= $this->caConnectionProvider->getReplicaDatabase();
 		return $db;
 	}
 
@@ -100,9 +100,6 @@ class ApiQueryGlobalAllUsers extends ApiQueryBase {
 
 		if ( !empty( $params['group'] ) ) {
 			$this->addTables( 'global_user_groups' );
-			// Request more rows than needed to avoid not getting all rows
-			// that belong to one user, because a user might be in multiple groups
-			$limit += count( $params['group'] ) + 1;
 
 			$this->addJoinConds( [
 				'global_user_groups' =>
@@ -114,6 +111,11 @@ class ApiQueryGlobalAllUsers extends ApiQueryBase {
 				$this->getDB()->expr( 'gug_expiry', '=', null )
 					->or( 'gug_expiry', '>=', $this->getDB()->timestamp() )
 			] );
+
+			// Deduplicate rows, because the gug table has one row per user group;
+			// multiple rows may exist for one user, which would otherwise complicate
+			// LIMIT handling and API continuation (T241940)
+			$this->addOption( 'DISTINCT' );
 		}
 
 		if ( !empty( $params['excludegroup'] ) ) {
@@ -172,13 +174,8 @@ class ApiQueryGlobalAllUsers extends ApiQueryBase {
 		}
 
 		$data = [];
-		$previousName = '';
 		$i = 1;
 		foreach ( $result as $row ) {
-			if ( $row->gu_name === $previousName ) {
-				continue;
-			}
-			$previousName = $row->gu_name;
 			if ( $i > $params['limit'] ) {
 				$this->setContinueEnumParameter( 'from', $row->gu_name );
 				break;

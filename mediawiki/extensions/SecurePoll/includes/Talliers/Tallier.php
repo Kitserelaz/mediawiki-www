@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Talliers;
 
 use InvalidArgumentException;
@@ -35,8 +37,6 @@ abstract class Tallier {
 
 	/**
 	 * Restores results from getJSONResult
-	 *
-	 * @param array $data
 	 */
 	abstract public function loadJSONResult( array $data );
 
@@ -101,7 +101,7 @@ abstract class Tallier {
 	 * The descriptors should have an additional key, "SecurePoll_type", with
 	 * the value being "property" or "message".
 	 *
-	 * @return array
+	 * @return array{election: array<string,array>, question: array<string,array>, option: array<string,array>}
 	 */
 	public static function getCreateDescriptors() {
 		return [
@@ -167,10 +167,10 @@ abstract class Tallier {
 		}
 
 		foreach ( $ids as $i => $oid ) {
-			$rank = $ranks[$oid];
+			$rank = (string)$ranks[$oid];
 			$prevRank = isset( $ids[$i - 1] ) ? $ranks[$ids[$i - 1]] : false;
 			$nextRank = isset( $ids[$i + 1] ) ? $ranks[$ids[$i + 1]] : false;
-			if ( $rank === $prevRank || $rank === $nextRank ) {
+			if ( $rank === (string)$prevRank || $rank === (string)$nextRank ) {
 				$rank .= '*';
 			}
 

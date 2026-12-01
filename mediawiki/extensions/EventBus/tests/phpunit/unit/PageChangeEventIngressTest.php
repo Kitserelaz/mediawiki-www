@@ -9,13 +9,16 @@ use MediaWiki\Content\IContentHandlerFactory;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\EventBus\EventBus;
 use MediaWiki\Extension\EventBus\EventBusFactory;
+use MediaWiki\Extension\EventBus\GlobalEditCountLookup;
 use MediaWiki\Extension\EventBus\MediaWikiEventSubscribers\PageChangeEventIngress;
 use MediaWiki\Extension\EventBus\Serializers\EventSerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\PageEntitySerializer;
+use MediaWiki\Extension\EventBus\Serializers\MediaWiki\PageLinkEntitySerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\RevisionEntitySerializer;
-use MediaWiki\Extension\EventBus\Serializers\MediaWiki\RevisionSlotEntitySerializer;
+use MediaWiki\Extension\EventBus\Serializers\MediaWiki\RevisionSlotsEntitySerializer;
 use MediaWiki\Extension\EventBus\Serializers\MediaWiki\UserEntitySerializer;
 use MediaWiki\Extension\EventBus\StreamNameMapper;
+use MediaWiki\Extension\EventBus\WikibaseItemLookup;
 use MediaWiki\HookContainer\HookContainer;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Page\Event\PageDeletedEvent;
@@ -31,11 +34,16 @@ use MediaWiki\Storage\EditResult;
 use MediaWiki\Storage\PageUpdateCauses;
 use MediaWiki\Storage\RevisionSlotsUpdate;
 use MediaWiki\Title\Title;
+use MediaWiki\Title\TitleFactory;
 use MediaWiki\Title\TitleFormatter;
 use MediaWiki\User\CentralId\CentralIdLookup;
+use MediaWiki\User\Registration\UserRegistrationLookup;
+use MediaWiki\User\UserEditTracker;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
+use MediaWiki\User\UserGroupManagerFactory;
 use MediaWiki\User\UserIdentity;
+use MediaWiki\User\UserIdentityUtils;
 use MediaWikiUnitTestCase;
 use PHPUnit\Framework\Assert;
 use Psr\Log\LoggerInterface;
@@ -67,6 +75,15 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 
 	/** @var UserGroupManager */
 	private $userGroupManager;
+
+	/** @var UserGroupManagerFactory */
+	private $userGroupManagerFactory;
+
+	/** @var UserIdentityUtils */
+	private $userIdentityUtils;
+
+	/** @var UserEditTracker */
+	private $userEditTracker;
 
 	/** @var TitleFormatter */
 	private $titleFormatter;
@@ -104,29 +121,19 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		// Mock $wgConf for the first path in WikiMap::getWiki
-		$mockSiteConfiguration = $this->createMock( SiteConfiguration::class );
-		$mockSiteConfiguration->method( 'loadFullData' )
-			->willReturn( null );
-		$mockSiteConfiguration->method( 'siteFromDB' )
-			->willReturn( [ 'wiki', 'unittest' ] );
-		$mockSiteConfiguration->method( 'get' )
-			->willReturnCallback( static function ( $setting ) {
-				switch ( $setting ) {
-					case 'wgCanonicalServer':
-					case 'wgServer':
-						return 'http://localhost';
-					case 'wgArticlePath':
-						return '/wiki/$1';
-					default:
-						return null;
-				}
-			} );
-
-		// Set up the global configuration to be used in static
-		// calls to WikiMap.
+		// Set up globals for static calls to WikiMap
+		global $wgCanonicalServer, $wgServer, $wgArticlePath;
+		$wgCanonicalServer = $wgServer = 'http://localhost';
+		$wgArticlePath = '/wiki/$1';
+		// TODO: $wgConf mock can be remove after https://gerrit.wikimedia.org/r/1351533
 		global $wgConf;
-		$wgConf = $mockSiteConfiguration;
+		$wgConf = new SiteConfiguration();
+		$wgConf->suffixes = [ '' ];
+		$wgConf->settings = [
+			'wgCanonicalServer' => [ 'default' => $wgCanonicalServer ],
+			'wgServer' => [ 'default' => $wgServer ],
+			'wgArticlePath' => [ 'default' => $wgArticlePath ],
+		];
 
 		$handlerSpecs = [
 			'handlerOne' => [
@@ -142,14 +149,20 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 		$this->eventBusFactory = $this->createMock( EventBusFactory::class );
 		$this->streamNameMapper = $this->createMock( StreamNameMapper::class );
 		$this->mainConfig = new HashConfig( [
-			MainConfigNames::Server => 'http://localhost',
-			MainConfigNames::CanonicalServer => 'http://localhost',
+			MainConfigNames::Server => $wgServer,
+			MainConfigNames::CanonicalServer => $wgCanonicalServer,
 			MainConfigNames::DBname => 'my_wiki-unittest_',
-			MainConfigNames::ArticlePath => '/wiki/$1',
+			MainConfigNames::ArticlePath => $wgArticlePath,
+			MainConfigNames::ContentNamespaces => [ NS_MAIN ],
 		] );
 
 		$this->globalIdGenerator = $this->createMock( GlobalIdGenerator::class );
 		$this->userGroupManager = $this->createMock( UserGroupManager::class );
+		$this->userGroupManagerFactory = $this->createMock( UserGroupManagerFactory::class );
+		$this->userGroupManagerFactory->method( 'getUserGroupManager' )
+			->willReturn( $this->userGroupManager );
+		$this->userIdentityUtils = $this->createMock( UserIdentityUtils::class );
+		$this->userEditTracker = $this->createMock( UserEditTracker::class );
 		$this->titleFormatter = $this->createMock( TitleFormatter::class );
 		$this->userFactory = $this->createMock( UserFactory::class );
 		$this->revisionStore = $this->createMock( RevisionStore::class );
@@ -214,8 +227,12 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 			'streamNameMapper' => $this->streamNameMapper ?? $this->createMock( StreamNameMapper::class ),
 			'mainConfig' => $this->mainConfig ?? new HashConfig(),
 			'globalIdGenerator' => $this->globalIdGenerator ?? $this->createMock( GlobalIdGenerator::class ),
-			'userGroupManager' => $this->userGroupManager ?? $this->createMock( UserGroupManager::class ),
+			'userGroupManagerFactory' => $this->userGroupManagerFactory
+				?? $this->createMock( UserGroupManagerFactory::class ),
+			'userIdentityUtils' => $this->userIdentityUtils ?? $this->createMock( UserIdentityUtils::class ),
+			'userEditTracker' => $this->userEditTracker ?? $this->createMock( UserEditTracker::class ),
 			'titleFormatter' => $this->titleFormatter ?? $this->createMock( TitleFormatter::class ),
+			'titleFactory' => $this->createMock( TitleFactory::class ),
 			'userFactory' => $this->userFactory ?? $this->createMock( UserFactory::class ),
 			'revisionStore' => $this->revisionStore ?? $this->createMock( RevisionStore::class ),
 			'contentHandlerFactory' => $this->contentHandlerFactory ?? $this->createMock(
@@ -224,6 +241,7 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 			'redirectLookup' => $this->redirectLookup ?? $this->createMock( RedirectLookup::class ),
 			'pageLookup' => $this->pageLookup ?? $this->createMock( PageLookup::class ),
 			'centralIdLookup' => $this->centralIdLookup ?? $this->createMock( CentralIdLookup::class ),
+			'userRegistrationLookup' => $this->createMock( UserRegistrationLookup::class ),
 		];
 		$deps = array_merge( $defaults, $overrides );
 
@@ -231,27 +249,40 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 			$deps['mainConfig'],
 			$deps['titleFormatter'],
 		);
+		$pageLinkEntitySerializer = new PageLinkEntitySerializer(
+			$deps['titleFormatter'],
+		);
 
 		$userEntitySerializer = new UserEntitySerializer(
 			$deps['userFactory'],
-			$deps['userGroupManager'],
+			$deps['userGroupManagerFactory'],
 			$deps['centralIdLookup'],
+			$deps['userRegistrationLookup'],
+			$deps['userIdentityUtils'],
+			$deps['userEditTracker'],
 		);
-		$revisionEntitySerializer = new RevisionEntitySerializer(
-			new RevisionSlotEntitySerializer(
-				$deps['contentHandlerFactory'],
-			),
-			$userEntitySerializer,
+		// Without CentralAuth services the lookup always returns null, so
+		// edit_global_count is omitted.
+		$globalEditCountLookup = new GlobalEditCountLookup();
+		// Likewise, without Wikibase Client wikibase_item_id, wikibase_wiki_id
+		// and wikibase_concept_uri are omitted.
+		$wikibaseItemLookup = new WikibaseItemLookup( $deps['titleFactory'] );
+		$revisionSlotsEntitySerializer = new RevisionSlotsEntitySerializer(
+			$deps['contentHandlerFactory'],
 		);
+		$revisionEntitySerializer = new RevisionEntitySerializer();
 
 		return new PageChangeEventIngress(
 			$deps['eventBusFactory'],
 			$deps['streamNameMapper'],
 			$this->eventSerializer,
 			$pageEntitySerializer,
+			$pageLinkEntitySerializer,
 			$userEntitySerializer,
+			$globalEditCountLookup,
+			$wikibaseItemLookup,
 			$revisionEntitySerializer,
-			$deps['userFactory'],
+			$revisionSlotsEntitySerializer,
 			$deps['revisionStore'],
 			$deps['redirectLookup'],
 			$deps['pageLookup'],
@@ -309,8 +340,8 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 		bool $isSamePageAs = true,
 		array $additionalMethods = []
 	): ExistingPageRecord {
-		$pageId = $pageId ?? $this->pageId;
-		$dbKey = $dbKey ?? $this->pageDBkey;
+		$pageId ??= $this->pageId;
+		$dbKey ??= $this->pageDBkey;
 
 		$pageRecord = $this->createMock( ExistingPageRecord::class );
 		$pageRecord->method( 'getId' )->willReturn( $pageId );
@@ -333,7 +364,7 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 	 * @param string $timestamp The revision timestamp
 	 * @param string $sha1 The SHA1 hash
 	 * @param ProperPageIdentity|null $pageIdentity The page identity
-	 * @param array $additionalMethods Additional methods to mock
+	 * @param array<string,mixed> $additionalMethods Additional methods to mock
 	 * @return RevisionRecord The mocked object
 	 */
 	private function createMockRevision(
@@ -359,9 +390,9 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 	}
 
 	/**
-	 * Test that page PageRevisionUpdated events are properly handled
+	 * Test that PageLatestRevisionChanged events are properly handled
 	 */
-	public function testPageRevisionUpdatedWithEdit() {
+	public function testPageLatestRevisionChangedWithEdit() {
 		$performer = $this->createMock( UserIdentity::class );
 		$performer->method( 'getName' )->willReturn( 'TestUser' );
 		$performer->method( 'getId' )->willReturn( 123 );
@@ -421,7 +452,7 @@ class PageChangeEventIngressTest extends MediaWikiUnitTestCase {
 			$patrolStatus
 		);
 
-		// `send` triggers only if the PageRevisionUpdated event
+		// `send` triggers only if the PageLatestRevisionChanged event
 		// has successfully been serialized and is ready to be sent
 		// to EventGate.
 		$this->eventBus->expects( $this->once() )

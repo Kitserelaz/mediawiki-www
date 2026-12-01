@@ -441,7 +441,6 @@
 	"globalrenamequeue-request-unknown-body": "Navneendringsforespørselen ble ikke funnet.",
 	"globalrenamequeue-request-unknown-title": "Forespørselen ikke funnet",
 	"globalrenamequeue-request-userinfo-global": "* nåværende brukernavn: [[Special:CentralAuth/$1|$1]]\n* hjemmewiki: $2\n* nytt brukernavn: [[Special:CentralAuth/$3|$3]]\n* global redigeringsteller: $4",
-	"globalrenamequeue-request-userinfo-local": "* bruker: [[Special:CentralAuth/$1|$1]]\n* hjemmewiki: $2\n* nytt navn: [[Special:CentralAuth/$3|$3]]",
 	"globalrenamequeue-request-vanish-no-reason": "Man må angi en årsak til hvorfor forsvinningsforespørsler avvises.",
 	"globalrenamequeue-request-vanish-approve-text": "Godta forsvinning",
 	"globalrenamequeue-request-vanish-deny-text": "Avvis forsvinning",
@@ -463,7 +462,6 @@
 	"globalrenamerequest-email-why-explain": "Vi trenger en epostadresse i denne prosessen for å sikre at du ikke mister tilgang til kontoen din.<br />Du kan fjerne epostadressa etter at navneendringen er fullført.",
 	"globalrenamerequest-email2-help": "Skriv inn samme epostadresse som du skrev inn ovenfor for å bekrefte den.",
 	"globalrenamerequest-email2-label": "Bekreft epostadresse:",
-	"globalrenamerequest-forced": "Denne wikifarmen forener brukernavn på alle prosjekter. Dette brukernavnet ble identifisert som å være i bruk på andre wikier og må endres for å fullføre denne foreningen. På grunn av dette må du velge et nytt brukernavn.",
 	"globalrenamerequest-legend": "Forespørsel om navneendring i forbindelse med sammenslåing",
 	"globalrenamerequest-newname-err-invalid": "Du har ikke oppgitt et gyldig brukernavn.",
 	"globalrenamerequest-newname-err-taken": "Brukernavnet er allerede i bruk. Velg et annet navn.",
@@ -499,9 +497,6 @@
 	"globalvanishrequest-save-error": "Kunne ikke lagre forespørselen. Prøv igjen.",
 	"globalvanishrequest-autoapprove-note": "Forespørselen din om forsvinning er ferdig behandlet.",
 	"globalvanishrequest-autoapprove-public-note": "Denne forespørselen om å få en konto til å forsvinne har blitt godkjent automatisk.",
-	"globalvanishrequest-rejected-subject-notification": "Forespørsel om kontoforsvinning avvist ($1)",
-	"globalvanishrequest-rejected-body-notification": "En forespørsel om å få en konto til å forsvinne ble avvist. Detaljer nedenfor:\n\nBrukernavn: $1\nHjemmewiki: $2\nAntall redigeringer globalt: $3\nEr blokkert: $4\nÅrsaken til forespørselen: $5\nAvvist av: $6\nAvvisningsmerknader: $7\nForespurt: $8\nFullført: $9",
-	"globalvanishrequest-rejected-notification-error": "Kunne ikke varsle det juridiske teamet automatisk. Send dem en e-post manuelt angående avvisningen av forespørselen. Avvisningen av forespørselen er fullført.",
 	"globalusers": "Global brukerkontoliste",
 	"grant-createlocalaccount": "Påtvinge opprettelse av lokal konto for en global konto",
 	"grant-setglobalaccountstatus": "Behandle global kontostatus",
@@ -551,5 +546,8 @@
 	"sessionprovider-centralauthsessionprovider": "sentrale informasjonskapselbaserte økter",
 	"sessionprovider-centralauthtokensessionprovider": "centralauthtoken-økter",
 	"centralauth-badaccess-blacklisted": "Du kan ikke be om global navneendring fordi du er på en svarteliste.",
-	"centralauth-action-forbidden-shared-domain": "Du har ikke tillatelse til å utføre denne handlingen på det delte autentiseringsdomenet."
+	"centralauth-action-forbidden-shared-domain": "Du har ikke tillatelse til å utføre denne handlingen på det delte autentiseringsdomenet.",
+	"notification-header-centralauth-global-user-rights-add-only": "De globale brukerrettighetene {{GENDER:$4|dine}} har blitt {{GENDER:$1|endret}}. Du har blitt lagt til i {{PLURAL:$3|den følgende globale gruppa|de følgende globale gruppene}}: $2.",
+	"notification-header-centralauth-global-user-rights-remove-only": "De globale brukerrettighetene {{GENDER:$4|dine}} har blitt endret. Du er ikke lenger medlem av {{PLURAL:$3|den følgende globale gruppa|de følgende globale gruppene}}: $2.",
+	"notification-header-centralauth-global-user-rights-add-and-remove": "De globale brukerrettighetene {{GENDER:$6|dine}} har blitt {{GENDER:$1|endret}}. Du har blitt lagt til i {{PLURAL:$3|den følgende globale gruppa|de følgende globale gruppene}}: $2. Du er ikke lenger medlem av {{PLURAL:$5|den følgende globale gruppa|de følgende globale gruppene}}: $4."
 }

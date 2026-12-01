@@ -6,7 +6,7 @@ use Defuse\Crypto\Crypto;
 use League\OAuth2\Server\CryptKey;
 use MediaWiki\Extension\OAuth\Backend\Utils;
 use MediaWiki\Extension\OAuth\BearerTokenValidator;
-use MediaWiki\Extension\OAuth\Repository\AccessTokenRepository;
+use MediaWiki\Extension\OAuth\OAuthServices;
 use MediaWiki\MediaWikiServices;
 use Wikimedia\ObjectCache\BagOStuff;
 use Wikimedia\TestingAccessWrapper;
@@ -17,6 +17,10 @@ use Wikimedia\TestingAccessWrapper;
  * @internal must not be used in code, anywhere
  */
 class MWOA {
+
+	public static function srv(): OAuthServices {
+		return OAuthServices::wrap( MediaWikiServices::getInstance() );
+	}
 
 	public static function sessionCache(): BagOStuff {
 		return Utils::getSessionCache();
@@ -41,7 +45,7 @@ class MWOA {
 	 */
 	public static function decryptAccessToken( string $token ): array {
 		$config = MediaWikiServices::getInstance()->getConfigFactory()->makeConfig( 'mwoauth' );
-		$accessTokenRepository = new AccessTokenRepository( $config->get( 'CanonicalServer' ) );
+		$accessTokenRepository = self::srv()->getAccessTokenRepository();
 		$validator = new BearerTokenValidator( $accessTokenRepository );
 		$validator->setPublicKey( new CryptKey( $config->get( 'OAuth2PublicKey' ) ) );
 		/** @var \Lcobucci\JWT\Configuration $jwtConfiguration */

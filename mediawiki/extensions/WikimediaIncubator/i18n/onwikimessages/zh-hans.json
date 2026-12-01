@@ -2,16 +2,16 @@
 	"@metadata": {
 		"authors": [
 			"Diskdance",
+			"GuoPC",
 			"John Smith Ri",
+			"Liangent",
 			"Libamidi",
 			"LittlePaw365",
 			"MangoFanFanw",
+			"Ouclie",
 			"PhiLiP",
 			"星海",
-			"沈澄心",
-			"Liangent",
-			"GuoPC",
-			"Ouclie"
+			"沈澄心"
 		]
 	},
 	"wminc-code-macrolanguage": "[[wikipedia:$2 language|$3]]是[[wikipedia:ISO 639 macrolanguage|宏语言]]之一，由以下成员语言组成：",
@@ -84,7 +84,7 @@
 	"wminc-infopage-language-header": "语言",
 	"wminc-infopage-language-nocode": "无",
 	"wminc-infopage-language-wikipedia-article": "英文维基百科条目：[[$1|$2]]（[[$3|$4]]）",
-	"wminc-infopage-language-translatewiki": "translatewiki.net语言入口",
+	"wminc-infopage-language-translatewiki": "translatewiki.net门户",
 	"wminc-infopage-language-directionality": "书写方向：$1",
 	"wminc-infopage-language-directionality-ltr": "左至右书写",
 	"wminc-infopage-language-directionality-rtl": "右至左书写",
@@ -113,5 +113,6 @@
 	"wminc-infopage-req-error-wikisource": "此计划是一个'''维基文库'''。维基文库版本必须在[[$1|多语言维基文库]]制作。",
 	"wminc-infopage-req-error-wikiversity": "此计划是一个'''维基学院'''。维基学院版本必须在[[$1|维基学院测试版]]制作。",
 	"wminc-infopage-req-codelookup": "检查本地化要求",
-	"wminc-infopage-req-catanalysis": "检查wiki活动"
+	"wminc-infopage-req-catanalysis": "检查wiki活动",
+	"wminc-infopage-title-n": "$1维基新闻"
 }

@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Base",
-			"Piramidion",
-			"Movses"
+			"Movses",
+			"Piramidion"
 		]
 	},
 	"apihelp-strikevote-summary": "Дозволяє адміністраторам викреслити або відновити голоси.",

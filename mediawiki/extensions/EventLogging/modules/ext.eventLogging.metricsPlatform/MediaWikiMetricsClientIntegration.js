@@ -6,10 +6,11 @@ const c = mw.config.get.bind( mw.config );
 let contextAttributes = null;
 
 /**
- * @class
- * @classdesc Adapts the MediaWiki execution environment for the JavaScript Metrics Platform Client.
+ * @class module:ext.eventLogging.metricsPlatform.MediaWikiMetricsClientIntegration
+ * @classdesc
+ *  Adapts the MediaWiki execution environment for the JavaScript Metrics Platform Client. See
+ *  [Metrics Platform](https://wikitech.wikimedia.org/wiki/Metrics_Platform) on Wikitech.
  * @constructor
- * See [Metrics Platform](https://wikitech.wikimedia.org/wiki/Metrics_Platform) on Wikitech.
  *
  * @memberof module:ext.eventLogging.metricsPlatform
  */
@@ -60,7 +61,7 @@ MediaWikiMetricsClientIntegration.prototype.getContextAttributes = function () {
 	const version = String( c( 'wgVersion' ) );
 
 	const userIsLoggedIn = !mw.user.isAnon();
-	const userGroups = c( 'wgUserGroups' );
+	const userGroups = c( 'wgUserGroups', [] );
 
 	/* eslint-disable camelcase */
 	const result = {
@@ -132,12 +133,6 @@ MediaWikiMetricsClientIntegration.prototype.getContextAttributes = function () {
 	Object.defineProperty( result.performer, 'pageview_id', {
 		get: function () {
 			return mw.user.getPageviewToken();
-		}
-	} );
-
-	Object.defineProperty( result.performer, 'active_browsing_session_token', {
-		get: function () {
-			return mw.eventLog.id.getSessionId();
 		}
 	} );
 

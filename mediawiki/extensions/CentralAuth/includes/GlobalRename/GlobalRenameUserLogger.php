@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\CentralAuth\GlobalRename;
 use MediaWiki\Logging\ManualLogEntry;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\User\UserIdentity;
+use Wikimedia\Rdbms\IReadableDatabase;
 
 /**
  * Log a global rename into the local log
@@ -48,31 +49,23 @@ class GlobalRenameUserLogger {
 	}
 
 	/**
-	 * Log the promotion of a local unattached to a global
-	 *
-	 * @param string $oldName
-	 * @param string $wiki
-	 * @param string $newName
-	 * @param string $reason
+	 * This method does not check log_deleted, and thus will reveal the existence of hidden rename log
+	 * entries. This seems unavoidable: we have to reveal that the username can't be registered when
+	 * someone tries to register it, and there is no other plausible error message we could give.
+	 * Please review whether that's appropriate for your use case when calling it.
 	 */
-	public function logPromotion( $oldName, $wiki, $newName, $reason ) {
-		// The following message is generated here:
-		// * logentry-gblrename-promote
-		$logEntry = new ManualLogEntry( 'gblrename', 'promote' );
-		$logEntry->setPerformer( $this->performingUser );
-		$logEntry->setTarget( SpecialPage::getTitleFor( 'CentralAuth', $newName ) );
-		$logEntry->setComment( $reason );
-		$logEntry->setParameters( [
-			'4::olduser' => $oldName,
-			'5::newuser' => $newName,
-			'6::oldwiki' => $wiki,
-		] );
-
-		$logEntry->setRelations( [
-			'oldname' => $oldName,
-		] );
-
-		$logid = $logEntry->insert();
-		$logEntry->publish( $logid );
+	public static function isPreviouslyRenamedAccount( string $username, IReadableDatabase $db ): bool {
+		return (bool)$db->newSelectQueryBuilder()
+			->from( 'logging' )
+			->join( 'log_search', null, 'ls_log_id=log_id' )
+			->where( [
+				'ls_field' => 'oldname',
+				'ls_value' => strtr( $username, '_', ' ' ),
+				'log_type' => 'gblrename',
+				'log_namespace' => NS_SPECIAL,
+			] )
+			->field( '1' )
+			->caller( __METHOD__ )
+			->fetchField();
 	}
 }

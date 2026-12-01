@@ -15,42 +15,30 @@
 	resize: none;
 }
 
-.wikiEditor-ui-view-resizable .cm-mw-panel--status-line {
+.wikiEditor-ui-view-resizable .cm-mw-panel__status-line {
 	padding-right: 0.3em;
 }
 
-// Mimics .group-search
-.wikiEditor-ui-toolbar .section-advanced .group-codemirror {
-	float: right;
-	border-right: 0;
-	border-left: @border-subtle;
-}
-
 .cm-mw-toggle-wikieditor {
-	.oo-ui-icon-syntax-highlight {
-		background-color: @color-base-fixed;
-		// The SVG is just barely over 300 bytes, and is also only temporary
-		// until an official icon has been established in Codex/OOUI (T174145).
-		.embed-img( 'icon' );
-	}
 
 	&:hover {
 		background-color: @background-color-interactive;
 	}
 
-	&.oo-ui-toggleWidget-on {
-		.oo-ui-labelElement-label {
-			color: @color-progressive;
-		}
-
-		.oo-ui-icon-syntax-highlight {
-			background-color: @color-progressive;
-		}
+	&.oo-ui-toggleWidget-on .oo-ui-labelElement-label {
+		color: @color-progressive;
 	}
 
 	&.oo-ui-buttonElement-frameless.oo-ui-labelElement.oo-ui-iconElement:first-child {
 		margin-left: 0;
 	}
+}
+
+// This button is in the toolbar only while highlighting is on, so it takes the
+// background OOUI gives the toggled-on Syntax button beside it.
+.cm-mw-preferences-wikieditor > .oo-ui-buttonElement-button {
+	background-color: @background-color-button-quiet--active;
+	margin-left: 1px;
 }
 
 .oo-ui-icon-wrapping {
@@ -69,12 +57,12 @@
 	.embed-img( 'check-all' );
 }
 
-.oo-ui-icon-preferences {
-	.embed-img( 'preferences' );
+.oo-ui-icon-sortAscending {
+	.embed-img( 'sortAscending' );
 }
 
-.oo-ui-icon-cm-search {
-	.embed-img( 'search' );
+.oo-ui-icon-sortDescending {
+	.embed-img( 'sortDescending' );
 }
 
 // Hide MediaWiki's native edit help link for consistency with CodeEditor.
@@ -91,9 +79,19 @@
 	&.ext-codemirror-readonly,
 	&:not( .ext-codemirror-mediawiki ) {
 		.wikiEditor-section-secondary,
-		.group:not( .group-codemirror ):not( .group-codemirror-format ):not( .group-codemirror-preferences ):not( .group-codemirror-search ),
+		.group:not( .group-codemirror ):not( .group-codemirror-format ):not( .group-codemirror-sort ):not( .group-codemirror-preferences ):not( .group-codemirror-search ),
 		.tabs,
 		.sections {
+			display: none;
+		}
+	}
+
+	.cm-mw-wikieditor-realtime-preview &:not( .ext-codemirror-mediawiki ) .section-secondary .group-default {
+		/* stylelint-disable-next-line declaration-no-important */
+		display: flex !important;
+
+		// Hide duplicated search button.
+		.tool-cm-search {
 			display: none;
 		}
 	}

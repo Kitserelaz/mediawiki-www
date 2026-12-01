@@ -5,6 +5,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "Isticmaaluhu ma laha hagitaan",
+	"growthexperiments-exception-no-mentored-text": "Isticmaaluhu ma laha hage, taas oo macnaheedu yahay in {{GENDER:$1|isaga|iyada|iyaga}} weydiin karin su'aal hagihiisa {{GENDER:$1|isaga|iyada|iyaga}}.",
 	"growthexperiments-mentor-dashboard-title": "Looxa Hagaha",
 	"growthexperiments-mentor-dashboard-pt-link": "Looxa Hagaha",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Si aad u hawlgeliso Looxa Hagaha, {{GENDER:|waxaad}} marka hore u baahan tahay inaad [[$1|iska diiwaangeliso hage ahaan]].",
@@ -55,6 +56,7 @@
 	"growthexperiments-mentor-dashboard-mentee-overview-recent-edits-text": "{{GENDER:|Waxaad}} ku arki kartaa waxkabeddellada ay sameeyeen dhammaan {{GENDER:|la tashanayaashaada}} adigoo booqanaya [$1 muuqaalkan shaandheysan ee Isbeddelladii dhowaa].",
 	"growthexperiments-mentor-dashboard-mentee-overview-error-title": "Khalad aan la garanayn ayaa dhacay marka la raryey liiska la tashanayaasha",
 	"growthexperiments-mentor-dashboard-mentee-overview-error-description": "Haddii ay tani sii socoto, fadlan u sheeg khalkhalkan horumariyayaasha.",
+	"growthexperiments-mentor-dashboard-mentee-overview-error-notification": "Khalad aan la garanayn ayaa dhacay. Fadlan isku day mar kale hadhow.",
 	"growthexperiments-mentor-dashboard-resources-headline": "Kheyraadka",
 	"growthexperiments-mentor-dashboard-resources-link-manage-mentors": "Maamul hagayaasha",
 	"growthexperiments-mentor-dashboard-resources-link-view-mentor-list": "Eeg liiska hagayaasha",
@@ -169,11 +171,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Kaydi",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Jooji",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Dejintaada ammaaninta gaarka loo habeeyay waa la kaydiyay.",
-	"growthexperiments-mentor-list-missing-key": "Furaha <code>$1</code> wuu maqan yahay",
-	"growthexperiments-mentor-list-datatype-mismatch": "<code>$1</code> waxaa laga filayay inuu noqdo <code>$2</code>, balse waa <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "<code>$1</code> waxaa laga filayaa inuu noqdo astaan waqti sax ah oo la beddeli karo, Aqoonsiga isticmaalaha: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "Qeexitaanka lataliyaha waxa ku jira fure aan la filayn <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "<code>$1</code> waxaa laga filayay inuu noqdo mid ka mid ah: <code>$2</code>, balse waa <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "Lataliyaha $1 hore ayaa loogu daray liiska lataliyayaasha",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "Lataliyaha $1 kuma jiro liiska lataliyayaasha",
 	"growthexperiments-mentor-writer-error-anonymous-user": "Lataliyaha $1 ma aha isticmaale diiwaangashan",
@@ -239,5 +237,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Kaliya isticmaaleyaasha leh ugu yaraan $1 {{PLURAL:$1|tafatir|tafatirro}} iyo $2 {{PLURAL:$2|maalin|maalmo}} oo joogitaan ah ayaa iska diiwaan gelin kara lataliye ahaan.",
 	"tag-mentor_list_change": "Isbeddelka liiska lataliyayaasha",
 	"tag-mentor_list_change-description": "Calaamad lagu dabaqay tafatirrada lagu sameeyo liiska lataliyayaasha ee habaysan ee GrowthExperiments.",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Latalintu hadda waa dansan tahay. Maamulayaashu waxay shidi karaan Latalinta iyagoo adeegsanaya [[$1]]."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Latalintu hadda waa dansan tahay. Maamulayaashu waxay shidi karaan Latalinta iyagoo adeegsanaya [[$1]].",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Lataliyaha $1 waxaa loo calaamadinayaa inuu maqan yahay, aan firfircoonayn muddo $2 maalmood ah",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Ka saarista lataliyaha $1, aan firfircoonayn muddo $2 maalmood ah"
 }

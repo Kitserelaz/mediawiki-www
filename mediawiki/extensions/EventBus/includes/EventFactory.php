@@ -4,6 +4,7 @@ namespace MediaWiki\Extension\EventBus;
 
 use MediaWiki\Block\DatabaseBlock;
 use MediaWiki\Block\Restriction\Restriction;
+use MediaWiki\ChangeTags\ChangeTagsStore;
 use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Content\IContentHandlerFactory;
@@ -12,6 +13,7 @@ use MediaWiki\Http\Telemetry;
 use MediaWiki\JobQueue\IJobSpecification;
 use MediaWiki\Language\Language;
 use MediaWiki\Linker\LinkTarget;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\PageReferenceValue;
 use MediaWiki\Page\WikiPageFactory;
@@ -37,93 +39,33 @@ use Psr\Log\LoggerInterface;
 class EventFactory {
 
 	public const CONSTRUCTOR_OPTIONS = [
-		'ArticlePath',
-		'CanonicalServer',
-		'ServerName',
-		'SecretKey'
+		MainConfigNames::ArticlePath,
+		MainConfigNames::CanonicalServer,
+		MainConfigNames::ServerName,
+		MainConfigNames::SecretKey
 	];
-
-	/** @var ServiceOptions */
-	private $options;
-
-	/** @var Language */
-	private $contentLanguage;
-
-	/** @var TitleFormatter */
-	private $titleFormatter;
-
-	/** @var RevisionStore */
-	private $revisionStore;
-
-	/** @var UserGroupManager */
-	private $userGroupManager;
-
-	/** @var UserEditTracker */
-	private $userEditTracker;
-
-	/** @var UserFactory */
-	private $userFactory;
-
-	/** @var string */
-	private $dbDomain;
-
-	/** @var WikiPageFactory */
-	private $wikiPageFactory;
 
 	/**
 	 * @var CommentFormatter|null Will be null unless set by caller with setCommentFormatter().
 	 */
 	private ?CommentFormatter $commentFormatter = null;
 
-	/** @var IContentHandlerFactory */
-	private $contentHandlerFactory;
-
-	/** @var LoggerInterface */
-	private $logger;
-
-	private Telemetry $telemetry;
-
-	/**
-	 * @param ServiceOptions $serviceOptions
-	 * @param string $dbDomain
-	 * @param Language $contentLanguage
-	 * @param RevisionStore $revisionStore
-	 * @param TitleFormatter $titleFormatter
-	 * @param UserGroupManager $userGroupManager
-	 * @param UserEditTracker $userEditTracker
-	 * @param WikiPageFactory $wikiPageFactory
-	 * @param UserFactory $userFactory
-	 * @param IContentHandlerFactory $contentHandlerFactory
-	 * @param LoggerInterface $logger
-	 * @param Telemetry $telemetry
-	 */
 	public function __construct(
-		ServiceOptions $serviceOptions,
-		string $dbDomain,
-		Language $contentLanguage,
-		RevisionStore $revisionStore,
-		TitleFormatter $titleFormatter,
-		UserGroupManager $userGroupManager,
-		UserEditTracker $userEditTracker,
-		WikiPageFactory $wikiPageFactory,
-		UserFactory $userFactory,
-		IContentHandlerFactory $contentHandlerFactory,
-		LoggerInterface $logger,
-		Telemetry $telemetry
+		private readonly ServiceOptions $options,
+		private readonly string $dbDomain,
+		private readonly Language $contentLanguage,
+		private readonly RevisionStore $revisionStore,
+		private readonly TitleFormatter $titleFormatter,
+		private readonly UserGroupManager $userGroupManager,
+		private readonly UserEditTracker $userEditTracker,
+		private readonly WikiPageFactory $wikiPageFactory,
+		private readonly UserFactory $userFactory,
+		private readonly IContentHandlerFactory $contentHandlerFactory,
+		private readonly LoggerInterface $logger,
+		private readonly Telemetry $telemetry,
+		private readonly ChangeTagsStore $changeTagsStore,
 	) {
-		$serviceOptions->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
-		$this->options = $serviceOptions;
-		$this->dbDomain = $dbDomain;
-		$this->contentLanguage = $contentLanguage;
-		$this->titleFormatter = $titleFormatter;
-		$this->revisionStore = $revisionStore;
-		$this->userGroupManager = $userGroupManager;
-		$this->userEditTracker = $userEditTracker;
-		$this->wikiPageFactory = $wikiPageFactory;
-		$this->userFactory = $userFactory;
-		$this->contentHandlerFactory = $contentHandlerFactory;
-		$this->logger = $logger;
-		$this->telemetry = $telemetry;
+		$options->assertRequiredOptions( self::CONSTRUCTOR_OPTIONS );
 	}
 
 	/**
@@ -145,8 +87,8 @@ class EventFactory {
 		$prefixedUserURL = $this->contentLanguage->getNsText( NS_USER ) . ':' . $userName;
 		$encodedUserURL = wfUrlencode( strtr( $prefixedUserURL, ' ', '_' ) );
 		// The ArticlePath contains '$1' string where the article title should appear.
-		return $this->options->get( 'CanonicalServer' ) .
-			str_replace( '$1', $encodedUserURL, $this->options->get( 'ArticlePath' ) );
+		return $this->options->get( MainConfigNames::CanonicalServer ) .
+			str_replace( '$1', $encodedUserURL, $this->options->get( MainConfigNames::ArticlePath ) );
 	}
 
 	/**
@@ -184,8 +126,8 @@ class EventFactory {
 	private function getArticleURL( $target ) {
 		$titleURL = wfUrlencode( $this->titleFormatter->getPrefixedDBkey( $target ) );
 		// The ArticlePath contains '$1' string where the article title should appear.
-		return $this->options->get( 'CanonicalServer' ) .
-			str_replace( '$1', $titleURL, $this->options->get( 'ArticlePath' ) );
+		return $this->options->get( MainConfigNames::CanonicalServer ) .
+			str_replace( '$1', $titleURL, $this->options->get( MainConfigNames::ArticlePath ) );
 	}
 
 	/**
@@ -267,10 +209,6 @@ class EventFactory {
 		return $attrs;
 	}
 
-	/**
-	 * @param RevisionSlots $slots
-	 * @return array
-	 */
 	private function createSlotRecordsAttrs( RevisionSlots $slots ): array {
 		$attrs = [];
 		foreach ( $slots->getSlots() as $slotRecord ) {
@@ -346,12 +284,12 @@ class EventFactory {
 		if ( $wiki !== null ) {
 			$wikiRef = WikiMap::getWiki( $wiki );
 			if ( $wikiRef === null ) {
-				$domain = $this->options->get( 'ServerName' );
+				$domain = $this->options->get( MainConfigNames::ServerName );
 			} else {
 				$domain = $wikiRef->getDisplayName();
 			}
 		} else {
-			$domain = $this->options->get( 'ServerName' );
+			$domain = $this->options->get( MainConfigNames::ServerName );
 		}
 
 		$gen = MediaWikiServices::getInstance()->getGlobalIdGenerator();
@@ -480,7 +418,7 @@ class EventFactory {
 
 		$signature = self::getEventSignature(
 			$serialized_event,
-			$this->options->get( 'SecretKey' )
+			$this->options->get( MainConfigNames::SecretKey )
 		);
 
 		$event['mediawiki_signature'] = $signature;
@@ -703,7 +641,7 @@ class EventFactory {
 	 * Create an resource change message
 	 * @param string $stream the stream to send an event to
 	 * @param LinkTarget $title
-	 * @param array $tags
+	 * @param string[] $tags
 	 * @return array
 	 */
 	public function createResourceChangeEvent(
@@ -722,9 +660,9 @@ class EventFactory {
 	/**
 	 * @param string $stream the stream to send an event to
 	 * @param RevisionRecord $revisionRecord the revision record affected by the change.
-	 * @param array $prevTags an array of previous tags
-	 * @param array $addedTags an array of added tags
-	 * @param array $removedTags an array of removed tags
+	 * @param string[] $prevTags an array of previous tags
+	 * @param string[] $addedTags an array of added tags
+	 * @param string[] $removedTags an array of removed tags
 	 * @param UserIdentity|null $user the user who made a tags change
 	 * @return array
 	 */
@@ -737,6 +675,9 @@ class EventFactory {
 		?UserIdentity $user
 	) {
 		$attrs = $this->createRevisionRecordAttrs( $revisionRecord, $user );
+
+		$prevTags = $this->changeTagsStore->filterViewableTagsForPerformer( $prevTags, null );
+		$addedTags = $this->changeTagsStore->filterViewableTagsForPerformer( $addedTags, null );
 
 		$newTags = array_values(
 			array_unique( array_diff( array_merge( $prevTags, $addedTags ), $removedTags ) )
@@ -935,24 +876,17 @@ class EventFactory {
 		};
 
 		if ( $addedLinks || $addedExternalLinks ) {
-			$addedLinks = $addedLinks === null ? [] : $addedLinks;
-			$addedExternalLinks = $addedExternalLinks === null ? [] : $addedExternalLinks;
-
-			$addedLinks = array_map(
+			$attrs['added_links'] = array_map(
 				$getLinkData,
-				array_merge( $addedLinks, $addedExternalLinks ) );
-
-			$attrs['added_links'] = $addedLinks;
+				array_merge( $addedLinks ?? [], $addedExternalLinks ?? [] )
+			);
 		}
 
 		if ( $removedLinks || $removedExternalLinks ) {
-			$removedLinks = $removedLinks === null ? [] : $removedLinks;
-			$removedExternalLinks = $removedExternalLinks === null ? [] : $removedExternalLinks;
-			$removedLinks = array_map(
+			$attrs['removed_links'] = array_map(
 				$getLinkData,
-				array_merge( $removedLinks, $removedExternalLinks ) );
-
-			$attrs['removed_links'] = $removedLinks;
+				array_merge( $removedLinks ?? [], $removedExternalLinks ?? [] )
+			);
 		}
 
 		return $this->createEvent(

@@ -9,7 +9,7 @@ $wgDBtype = 'mysql';
 $wgDBserver = farmEnv('MW_DB_HOST', 'database') . (getenv('MW_DB_PORT') ? ':' . getenv('MW_DB_PORT') : '');
 $wgDBuser = farmEnv('MW_DB_USER', 'mediawiki');
 $wgDBname = farmWikiId(getenv('MW_BOOTSTRAP_DB'));
-$wgServer = farmWikiBuiltinUrl($wgDBname) ?? 'https://' . preg_replace('/wiki$/', '', $wgDBname) . '.' . farmEnv('MW_DOMAIN', 'localhost');
+$wgServer = farmWikiBuiltinUrl($wgDBname) ?? 'https://' . farmWikiHost(preg_replace('/wiki$/', '', $wgDBname));
 $wgScriptPath = '';
 $wgArticlePath = '/wiki/$1';
 $wgLanguageCode = 'en';
@@ -34,7 +34,7 @@ $wgVirtualDomainsMapping = [
     'virtual-botpasswords' => ['db' => 'centralauth'],
     'virtual-globalblocking' => ['db' => 'centralauth'],
     'virtual-oathauth' => ['db' => 'centralauth'],
-    'virtual-importdump' => ['db' => farmWikiId('metawiki')],
+    'virtual-requestimport' => ['db' => farmWikiId('metawiki')],
     'virtual-checkuser-global' => ['db' => 'wikidb'],
 ];
 defined('MW_DB') || define('MW_DB', $wgDBname);
@@ -55,7 +55,7 @@ $wgCreateWikiDatabaseClusters = [];
 $wgCreateWikiUseJobQueue = false;
 $wgManageWiki = ['cdb' => true, 'core' => true, 'extensions' => true, 'namespaces' => true, 'permissions' => true, 'settings' => true];
 $wmgSharedUploadDBname = '';
-$wmgUploadHostname = 'meta.' . farmEnv('MW_DOMAIN', 'localhost');
+$wmgUploadHostname = farmWikiHost('meta');
 require "$IP/ManageWikiExtensions.php";
 require "$IP/ManageWikiNamespaces.php";
 require "$IP/ManageWikiSettings.php";

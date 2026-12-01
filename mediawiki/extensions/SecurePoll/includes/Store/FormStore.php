@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Store;
 
 use DateTime;
@@ -118,10 +120,10 @@ class FormStore extends MemoryStore {
 			'request-comment' => $formData['request-comment'] ? 1 : 0,
 			'prompt-active-wiki' => (int)( $formData['prompt-active-wiki'] ?? false ),
 		] );
-		$this->messages[$this->lang][$eId] = [
+		$this->messages[$this->lang][$eId] = array_merge( $this->messages[$this->lang][$eId] ?? [], [
 			'title' => $formData['election_title'],
 			'comment-prompt' => $formData['comment-prompt']
-		];
+		] );
 
 		$admins = $this->getAdminsList( $formData['property_admins'] );
 		$this->properties[$eId]['admins'] = $admins;
@@ -403,7 +405,7 @@ class FormStore extends MemoryStore {
 			}
 
 			$host = self::getWikiName( $dbname );
-			if ( strpos( $host, '.' ) ) {
+			if ( str_contains( $host, '.' ) ) {
 				// e.g. "en.wikipedia.org"
 				$wikiNames[$host] = $dbname;
 			}

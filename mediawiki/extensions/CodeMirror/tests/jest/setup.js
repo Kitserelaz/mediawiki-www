@@ -6,36 +6,34 @@ jest.mock( 'ext.CodeMirror', () => mockCodeMirror, { virtual: true } );
 jest.mock( '../../resources/ext.CodeMirror.data.js', () => jest.fn(), { virtual: true } );
 global.mw = require( '@wikimedia/mw-node-qunit/src/mockMediaWiki.js' )();
 mw.user = Object.assign( mw.user, {
-	options: {
-		get: jest.fn().mockImplementation( ( key ) => {
-			switch ( key ) {
-				case 'codemirror-preferences':
-				case 'codemirror-preferences-code':
-					// Use default preferences.
-					return null;
-				case 'usecodemirror':
-				case 'usecodemirror-code':
-					return '1';
-				case 'usecodemirror-colorblind':
-					return '0';
-				case 'editfont':
-					return 'monospace';
-				default:
-					mw.log.warn( `Unmocked mw.user.options.get() for key: ${ key }` );
-					return null;
-			}
-		} ),
-		set: jest.fn()
-	},
+	options: { set: jest.fn() },
 	sessionId: jest.fn().mockReturnValue( 'abc' ),
 	getId: jest.fn().mockReturnValue( 123 ),
 	isNamed: jest.fn().mockReturnValue( true )
 } );
 /**
+ * Mock mw.user.options.get() to return the provided key/value pairs,
+ * merged into the shared defaults for all tests.
+ *
+ * @param {Object} [options]
+ */
+global.mockUserOptionsGet = ( options = {} ) => {
+	const mockOptions = Object.assign( {
+		// `null` uses the default preferences.
+		'codemirror-preferences': null,
+		'codemirror-preferences-code': null,
+		usecodemirror: '1',
+		'usecodemirror-code': '1',
+		editfont: 'monospace'
+	}, options );
+	mw.user.options.get = jest.fn().mockImplementation( ( key ) => mockOptions[ key ] );
+};
+mockUserOptionsGet();
+/**
  * Mock mw.config.get() to return the provided config,
  * merged into an abridged version of the actual config.
  *
- * @param {Object} config
+ * @param {Object} [config]
  */
 global.mockMwConfigGet = ( config = {} ) => {
 	const mockConfig = Object.assign( {
@@ -43,7 +41,6 @@ global.mockMwConfigGet = ( config = {} ) => {
 			urlProtocols: 'ftp://|https://|news:',
 			defaultPreferences: extensionJson.config.CodeMirrorDefaultPreferences.value,
 			defaultPreferencesCode: extensionJson.config.CodeMirrorDefaultPreferencesCode.value,
-			primaryPreferences: extensionJson.config.CodeMirrorPrimaryPreferences.value,
 			doubleUnderscore: [ {
 				__notoc__: 'notoc'
 			}, {} ],
@@ -92,6 +89,15 @@ global.mockMwConfigGet = ( config = {} ) => {
 				'link=$1': 'link',
 				sub: 'sub',
 				thumb: 'thumbnail'
+			},
+			parserFunctionNsIds: {
+				ifexist: 0,
+				lst: 0,
+				lstx: 0,
+				lsth: 0,
+				filepath: 6,
+				int: 8,
+				invoke: 828
 			}
 		},
 		wgMFMode: null,
@@ -163,11 +169,16 @@ mw.log = jest.fn();
 mw.log.warn = jest.fn().mockImplementation( ( ...args ) => {
 	console.warn( ...args );
 } );
+mw.log.error = jest.fn();
 global.CSS = {
 	supports: ( css ) => /^\s*top\s*:\s*(?:inherit|initial)\s*$/i.test( css )
 };
 global.OO = {
 	ui: {
+		ButtonWidget: jest.fn().mockReturnValue( {
+			on: jest.fn(),
+			$element: $( '<button>' )
+		} ),
 		ToggleButtonWidget: jest.fn().mockReturnValue( {
 			on: jest.fn(),
 			$element: $( '<button>' ),
@@ -195,3 +206,12 @@ global.postMessage = ( msg ) => {
 	}
 };
 Range.prototype.getClientRects = jest.fn().mockReturnValue( [] );
+
+HTMLCanvasElement.prototype.getContext = jest.fn().mockReturnValue( {
+	get fillStyle() {
+		return 'rgba(0, 0, 0, 0)';
+	},
+	set fillStyle( value ) {
+		// Skip
+	}
+} );

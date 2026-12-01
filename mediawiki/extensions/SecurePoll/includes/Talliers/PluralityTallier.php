@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll\Talliers;
 
 use MediaWiki\Extension\SecurePoll\Context;
@@ -65,7 +67,7 @@ class PluralityTallier extends Tallier {
 	 */
 	public function getHtmlResult() {
 		// Show the results
-		$s = "<table class=\"securepoll-results\">\n";
+		$s = "<table class=\"securepoll-table securepoll-results\">\n";
 
 		foreach ( $this->tally as $oid => $rank ) {
 			$option = $this->optionsById[$oid];

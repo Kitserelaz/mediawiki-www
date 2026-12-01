@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"ArcaneIE",
 			"Borislav",
 			"DCLXVI",
 			"MegaAlex",
@@ -10,8 +11,7 @@
 			"Stanqo",
 			"Ted Masters",
 			"Turin",
-			"Vlad5250",
-			"ArcaneIE"
+			"Vlad5250"
 		]
 	},
 	"nstab-page": "Страница",
@@ -26,6 +26,8 @@
 	"proofreadpage_index_expected": "Грешка: Очаква се индекс",
 	"proofreadpage_nosuch_index": "Грешка: Няма такъв индекс",
 	"proofreadpage_nosuch_file": "Грешка: Няма такъв файл",
+	"proofreadpage_invalid_attributes_category": "Включвания на страници с невалидни атрибути",
+	"proofreadpage_invalid_attributes_category-desc": "Тагът <code><nowiki><pages/></nowiki></code> използва неподдържан атрибут.",
 	"proofreadpage_indexdupetext": "Страниците не могат да се показват повече от веднъж на индексната страница.",
 	"proofreadpage_nologin": "Не сте влезли",
 	"proofreadpage_nologintext": "Трябва да [[Special:UserLogin|влезете]], за да може да променяте състоянието на коректурата на страниците.",

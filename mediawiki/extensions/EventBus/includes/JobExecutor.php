@@ -14,6 +14,7 @@ use MediaWiki\Exception\MWExceptionHandler;
 use MediaWiki\Http\Telemetry;
 use MediaWiki\JobQueue\Job;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use Psr\Log\LoggerInterface;
 use Wikimedia\Stats\StatsFactory;
@@ -96,7 +97,7 @@ class JobExecutor {
 			$lbFactory->commitPrimaryChanges(
 				$fnameTrxOwner,
 				// Abort if any transaction was too big
-				$this->config()->get( 'MaxJobDBWriteDuration' )
+				$this->config()->get( MainConfigNames::MaxJobDBWriteDuration )
 			);
 
 			if ( $status === false ) {
@@ -164,7 +165,6 @@ class JobExecutor {
 		$jobDuration = microtime( true ) - $startTime;
 		self::stats()->getTiming( 'jobexecutor_exec_runtime_seconds' )
 				->setLabel( 'type', $job->getType() )
-				->copyToStatsdAt( "jobexecutor.{$job->getType()}.exec" )
 				->observeSeconds( $jobDuration );
 		$this->logger()->info( 'Finished job execution',
 			[

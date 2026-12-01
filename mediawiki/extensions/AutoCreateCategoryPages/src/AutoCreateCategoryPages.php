@@ -1,20 +1,20 @@
 <?php
 
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\WikiPageFactory;
+use MediaWiki\Title\Title;
+use MediaWiki\User\UserFactory;
+use Wikimedia\Rdbms\IConnectionProvider;
 
-class AutoCreateCategoryPages {
+class AutoCreateCategoryPages implements
+	\MediaWiki\Storage\Hook\PageSaveCompleteHook,
+	\MediaWiki\User\Hook\UserGetReservedNamesHook
+{
 
-	/**
-	 * Register hooks depending on version
-	 */
-	public static function registerExtension() {
-		global $wgHooks;
-		if ( class_exists( MediaWiki\HookContainer\HookContainer::class ) ) {
-			// MW 1.35+
-			$wgHooks['PageSaveComplete'][] = 'AutoCreateCategoryPages::onPageContentSaveComplete';
-		} else {
-			$wgHooks['PageContentSaveComplete'][] = 'AutoCreateCategoryPages::onPageContentSaveComplete';
-		}
+	public function __construct(
+		private readonly IConnectionProvider $connectionProvider,
+		private readonly UserFactory $userFactory,
+		private readonly WikiPageFactory $wikiPageFactory,
+	) {
 	}
 
 	/**
@@ -22,28 +22,22 @@ class AutoCreateCategoryPages {
 	 *
 	 * @param array $page_cats
 	 *
-	 * @return array
+	 * @return string[]
 	 */
-	private static function getExistingCategories( $page_cats ) {
+	private function getExistingCategories( $page_cats ) {
 		if ( empty( $page_cats ) ) {
 			return [];
 		}
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
-		$res = $dbr->select(
-			'page',
-			'page_title',
-			[
+		$dbr = $this->connectionProvider->getReplicaDatabase();
+		return $dbr->newSelectQueryBuilder()
+			->select( 'page_title' )
+			->from( 'page' )
+			->where( [
 				'page_namespace' => NS_CATEGORY,
 				'page_title' => $page_cats
-			],
-			__METHOD__
-		);
-		$categories = [];
-		foreach ( $res as $row ) {
-			$categories[] = $row->page_title;
-		}
-
-		return $categories;
+			] )
+			->caller( __METHOD__ )
+			->fetchFieldValues();
 	}
 
 	/**
@@ -51,29 +45,16 @@ class AutoCreateCategoryPages {
 	 * and see if they exist as "proper" pages; if not,
 	 * create a simple page for them automatically
 	 *
-	 * @param WikiPage $article
-	 * @param User $user
-	 *
-	 * @return true
+	 * @inheritDoc
 	 */
-	public static function onPageContentSaveComplete(
-		WikiPage $article,
-		$user
-	) {
+	public function onPageSaveComplete( $wikiPage, $user, $summary, $flags, $revisionRecord, $editResult ) {
 		global $wgAutoCreateCategoryStub;
 
 		// Get a ParserOutput
-		$parser_out = $article->getParserOutput();
+		$parser_out = $wikiPage->getParserOutput();
 
-		// Check if on 1.40+, getCategoryNames exists
-		if ( method_exists( $parser_out, "getCategoryNames" ) ) {
-			// Get the category names
-			$page_cats = $parser_out->getCategoryNames();
-		} else {
-			$page_cats = $parser_out->getCategories();
-			$page_cats = array_map( 'strval', array_keys( $page_cats ) );
-		}
-		$existing_cats = self::getExistingCategories( $page_cats );
+		$page_cats = $parser_out->getCategoryNames();
+		$existing_cats = $this->getExistingCategories( $page_cats );
 
 		// Determine which categories on page do not exist
 		$new_cats = array_diff( $page_cats, $existing_cats );
@@ -87,7 +68,7 @@ class AutoCreateCategoryPages {
 
 			// Create a user object for the editing user and add it to the database
 			// if it is not there already
-			$editor = User::newFromName(
+			$editor = $this->userFactory->newFromName(
 				wfMessage( 'autocreatecategorypages-editor' )->inContentLanguage()->text()
 			);
 			if ( !$editor->isRegistered() ) {
@@ -95,12 +76,6 @@ class AutoCreateCategoryPages {
 			}
 
 			$summary = wfMessage( 'autocreatecategorypages-createdby' )->inContentLanguage()->text();
-			if ( method_exists( MediaWikiServices::class, 'getWikiPageFactory' ) ) {
-				// MW 1.36+
-				$wikiPageFactory = MediaWikiServices::getInstance()->getWikiPageFactory();
-			} else {
-				$wikiPageFactory = null;
-			}
 
 			foreach ( $new_cats as $cat ) {
 				$catTitle = Title::newFromDBkey( $cat )->getText();
@@ -112,20 +87,10 @@ class AutoCreateCategoryPages {
 					)->inContentLanguage()->text();
 
 				$safeTitle = Title::makeTitleSafe( NS_CATEGORY, $cat );
-				if ( $wikiPageFactory !== null ) {
-					// MW 1.36+
-					$catPage = $wikiPageFactory->newFromTitle( $safeTitle );
-				} else {
-					$catPage = new WikiPage( $safeTitle );
-				}
+				$catPage = $this->wikiPageFactory->newFromTitle( $safeTitle );
 				try {
 					$content = ContentHandler::makeContent( $stub, $safeTitle );
-					if ( method_exists( $catPage, 'doUserEditContent' ) ) {
-						// MW 1.36+
-						$catPage->doUserEditContent( $content, $editor, $summary, EDIT_NEW & EDIT_SUPPRESS_RC );
-					} else {
-						$catPage->doEditContent( $content, $summary, EDIT_NEW & EDIT_SUPPRESS_RC, false, $editor );
-					}
+					$catPage->doUserEditContent( $content, $editor, $summary, EDIT_NEW & EDIT_SUPPRESS_RC );
 				} catch ( MWException $e ) {
 					/* fail silently...
 					* todo: what can go wrong here? */
@@ -137,9 +102,10 @@ class AutoCreateCategoryPages {
 	}
 
 	/**
-	 * @param string[] &$names
+	 * @inheritDoc
 	 */
-	public static function onUserGetReservedNames( &$names ) {
-		$names[] = 'msg:autocreatecategorypages-editor';
+	public function onUserGetReservedNames( &$reservedUsernames ) {
+		$reservedUsernames[] = 'msg:autocreatecategorypages-editor';
 	}
+
 }

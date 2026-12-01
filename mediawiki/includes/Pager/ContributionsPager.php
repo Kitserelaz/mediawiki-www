@@ -8,7 +8,7 @@
 namespace MediaWiki\Pager;
 
 use InvalidArgumentException;
-use MediaWiki\ChangeTags\ChangeTags;
+use MediaWiki\ChangeTags\ChangeTagsFormatter;
 use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\HookContainer\HookContainer;
@@ -22,6 +22,7 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\LinkBatchFactory;
 use MediaWiki\Parser\Sanitizer;
 use MediaWiki\RecentChanges\ChangesList;
+use MediaWiki\RecentChanges\ChangeTools\ChangeToolsFactory;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionStore;
 use MediaWiki\SpecialPage\SpecialPage;
@@ -123,10 +124,8 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 	protected ?Title $currentPage;
 	protected ?RevisionRecord $currentRevRecord;
 
-	/**
-	 * @var array
-	 */
-	private $mParentLens;
+	/** @var array<int,int> */
+	private array $parentSizes;
 
 	/** @var UserIdentity */
 	protected $targetUser;
@@ -148,6 +147,8 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 	private LinkBatchFactory $linkBatchFactory;
 	protected NamespaceInfo $namespaceInfo;
 	protected RevisionStore $revisionStore;
+	protected readonly ChangeToolsFactory $changeToolsFactory;
+	private readonly ChangeTagsFormatter $changeTagsFormatter;
 
 	/** @var string[] */
 	private $formattedComments = [];
@@ -172,18 +173,6 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 	protected string $pageNamespaceField = 'page_namespace';
 	protected string $pageTitleField = 'page_title';
 
-	/**
-	 * @param LinkRenderer $linkRenderer
-	 * @param LinkBatchFactory $linkBatchFactory
-	 * @param HookContainer $hookContainer
-	 * @param RevisionStore $revisionStore
-	 * @param NamespaceInfo $namespaceInfo
-	 * @param CommentFormatter $commentFormatter
-	 * @param UserFactory $userFactory
-	 * @param IContextSource $context
-	 * @param array $options
-	 * @param UserIdentity|null $targetUser
-	 */
 	public function __construct(
 		LinkRenderer $linkRenderer,
 		LinkBatchFactory $linkBatchFactory,
@@ -194,7 +183,9 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 		UserFactory $userFactory,
 		IContextSource $context,
 		array $options,
-		?UserIdentity $targetUser
+		?UserIdentity $targetUser,
+		?ChangeToolsFactory $changeToolsFactory = null,
+		?ChangeTagsFormatter $changeTagsFormatter = null,
 	) {
 		$this->isArchive = $options['isArchive'] ?? false;
 		$this->runHooks = $options['runHooks'] ?? true;
@@ -268,6 +259,8 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 		$this->linkBatchFactory = $linkBatchFactory;
 		$this->hookRunner = new HookRunner( $hookContainer );
 		$this->revisionStore = $revisionStore;
+		$this->changeToolsFactory = $changeToolsFactory ?? MediaWikiServices::getInstance()->getChangeToolsFactory();
+		$this->changeTagsFormatter = $changeTagsFormatter ?? MediaWikiServices::getInstance()->getChangeTagsFormatter();
 		$this->namespaceInfo = $namespaceInfo;
 		$this->commentFormatter = $commentFormatter;
 		$this->tagsCache = new MapCacheLRU( 50 );
@@ -453,15 +446,15 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 	 * @stable to override
 	 */
 	protected function modifyQueryInfoWithTagFilter( array &$queryInfo ): void {
-		MediaWikiServices::getInstance()->getChangeTagsStore()->modifyDisplayQuery(
-			$queryInfo['tables'],
-			$queryInfo['fields'],
-			$queryInfo['conds'],
-			$queryInfo['join_conds'],
-			$queryInfo['options'],
-			$this->tagFilter,
-			$this->tagInvert,
+		$queryBuilder = $this->getDatabase()->newSelectQueryBuilder()->queryInfo( $queryInfo );
+		MediaWikiServices::getInstance()->getChangeTagsStore()->addTagsToDisplayQuery(
+			$queryBuilder,
+			$this->isArchive ? 'archive' : 'revision',
+			$this->getAuthority(),
+			$this->tagFilter === false ? '' : $this->tagFilter,
+			$this->tagInvert
 		);
+		$queryInfo = $queryBuilder->getQueryInfo( 'join_conds' );
 	}
 
 	protected function getNamespaceCond(): array {
@@ -534,7 +527,7 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 		# Do a link batch query
 		$this->mResult->seek( 0 );
 		$parentRevIds = [];
-		$this->mParentLens = [];
+		$this->parentSizes = [];
 		$revisions = [];
 		$linkBatch = $this->linkBatchFactory->newLinkBatch();
 		# Give some pointers to make (last) links
@@ -546,7 +539,7 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 			if ( isset( $row->{$this->revisionParentIdField} ) && $row->{$this->revisionParentIdField} ) {
 				$parentRevIds[] = (int)$row->{$this->revisionParentIdField};
 			}
-			$this->mParentLens[(int)$row->{$this->revisionIdField}] = $row->{$this->revisionLengthField};
+			$this->parentSizes[$row->{$this->revisionIdField}] = (int)$row->{$this->revisionLengthField};
 			if ( $this->target !== $row->{$this->userNameField} ) {
 				// If the target does not match the author, batch the author's talk page
 				$linkBatch->add( NS_USER_TALK, $row->{$this->userNameField} );
@@ -557,7 +550,7 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 		// Fetch rev_len/ar_len for revisions not already scanned above
 		// TODO: is it possible to make this fully abstract?
 		if ( $this->isArchive ) {
-			$parentRevIds = array_diff( $parentRevIds, array_keys( $this->mParentLens ) );
+			$parentRevIds = array_diff( $parentRevIds, array_keys( $this->parentSizes ) );
 			if ( $parentRevIds ) {
 				$result = $this->revisionStore
 					->newArchiveSelectQueryBuilder( $this->getDatabase() )
@@ -567,12 +560,12 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 					->caller( __METHOD__ )
 					->fetchResultSet();
 				foreach ( $result as $row ) {
-					$this->mParentLens[(int)$row->{$this->revisionIdField}] = $row->{$this->revisionLengthField};
+					$this->parentSizes[$row->{$this->revisionIdField}] = (int)$row->{$this->revisionLengthField};
 				}
 			}
 		}
-		$this->mParentLens += $this->revisionStore->getRevisionSizes(
-			array_diff( $parentRevIds, array_keys( $this->mParentLens ) )
+		$this->parentSizes += $this->revisionStore->getRevisionSizes(
+			array_diff( $parentRevIds, array_keys( $this->parentSizes ) )
 		);
 		$linkBatch->execute();
 
@@ -849,23 +842,20 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 		}
 		$topmarktext = '';
 		if ( !$this->isArchive ) {
-			$pagerTools = new PagerTools(
+			$changeTools = $this->changeToolsFactory->buildChangeTools(
 				$this->currentRevRecord,
 				null,
 				$row->{$this->revisionIdField} === $row->page_latest && !$row->page_is_new,
-				$this->hookRunner,
-				$this->currentPage,
 				$this->getContext(),
-				$this->getLinkRenderer()
 			);
 			if ( $row->{$this->revisionIdField} === $row->page_latest ) {
 				$topmarktext .= '<span class="mw-uctop">' . $this->messages['uctop'] . '</span>';
 				$classes[] = 'mw-contributions-current';
 			}
-			if ( $pagerTools->shouldPreventClickjacking() ) {
+			if ( $changeTools->shouldPreventClickjacking() ) {
 				$this->setPreventClickjacking( true );
 			}
-			$topmarktext .= $pagerTools->toHTML();
+			$topmarktext .= $changeTools->toHTML();
 		}
 		return $topmarktext;
 	}
@@ -900,11 +890,10 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 
 	/**
 	 * Get the byte length of the parent revision of a given row.
-	 * @param stdClass $row
-	 * @return int
 	 */
-	protected function getParentRevisionSize( $row ): int {
-		return $this->mParentLens[$row->{$this->revisionParentIdField}] ?? 0;
+	protected function getParentRevisionSize( stdClass $row ): int {
+		$parentId = $row->{$this->revisionParentIdField};
+		return $parentId ? $this->parentSizes[$parentId] ?? 0 : 0;
 	}
 
 	/**
@@ -1008,10 +997,10 @@ abstract class ContributionsPager extends RangeChronologicalPager {
 				$this->getUser()->getName(),
 				$this->getLanguage()->getCode()
 			),
-			fn () => ChangeTags::formatSummaryRow(
+			fn () => $this->changeTagsFormatter->formatTagsAsSummaryList(
 				$row->ts_tags,
-				null,
-				$this->getContext()
+				$this->getContext(),
+				$this->getAuthority()
 			)
 		);
 		$classes = array_merge( $classes, $newClasses );

@@ -6,6 +6,7 @@ const {
 	syntaxTree,
 	tags,
 	Decoration,
+	EditorState,
 	HighlightStyle,
 	StreamLanguage
 } = require( 'ext.CodeMirror.lib' );
@@ -13,7 +14,9 @@ const { lua } = require( '../lib/codemirror.bundle.modes.js' );
 const CodeMirrorMode = require( './codemirror.mode.js' );
 const { markDocTagType, getViewPlugin } = require( './codemirror.doctag.js' );
 const CodeMirrorWorker = require( '../workers/codemirror.worker.js' );
-const getCodeMirrorValidator = require( '../codemirror.validate.js' );
+const CodeMirrorValidator = require( '../codemirror.validator.js' );
+const { getOpenLinksExtension } = require( '../codemirror.openLinks.js' );
+const getOpenLinksDecoration = require( './codemirror.openLinks.decoration.js' );
 
 const map = {
 		1: 'constant',
@@ -146,6 +149,7 @@ const map = {
 				contentNamespaces: 3,
 				subjectNamespaces: 3,
 				talkNamespaces: 3,
+				interwikiMap: 2,
 				stats: {
 					pages: 1,
 					articles: 1,
@@ -386,6 +390,50 @@ const markDocTag = ( tree, visibleRanges, state ) => {
 class CodeMirrorLua extends CodeMirrorMode {
 
 	/**
+	 * Resolves the internal link at a given position in the document.
+	 *
+	 * @param {EditorState} state
+	 * @param {number} position
+	 * @return {Object|null}
+	 * @internal
+	 * @ignore
+	 */
+	static resolveLinkAt( state, position ) {
+		const node = syntaxTree( state ).resolveInner( position, 1 );
+		if ( !node || node.name !== 'string' ) {
+			return null;
+		}
+		const { prevSibling } = node;
+		if (
+			!prevSibling ||
+			/[^\s(]/.test( state.sliceDoc( prevSibling.to, node.from ) ) ||
+			prevSibling.name !== 'variableName' && prevSibling.name !== 'variableName.standard'
+		) {
+			return null;
+		}
+		const func = state.sliceDoc( prevSibling.from, prevSibling.to ),
+			isLua = func === 'require' || func === 'mw.loadData',
+			isCSS = func === 'mw.ext.TemplateStyles.link';
+		if ( isLua || isCSS || func === 'mw.loadJsonData' ) {
+			const str = state.sliceDoc( node.from, node.to );
+			const mt = /^(['"]).+\1$|^\[(=*)\[.+\]\2\]$/.exec( str );
+			if ( !mt ) {
+				return null;
+			}
+			const from = mt[ 1 ] ? 1 : mt[ 2 ].length + 2;
+			const to = mt[ 1 ] ? -1 : -mt[ 2 ].length - 2;
+			const page = str.slice( from, to );
+			const ns = isCSS ? mw.config.get( 'extCodeMirrorConfig' ).templateStylesDefaultNamespace : 0;
+			const title = mw.Title.newFromText( page, ns );
+			const nsid = title && title.getNamespaceId();
+			if ( title && ( !isLua || nsid === 828 || func === 'require' && nsid === 850 ) ) {
+				return { url: title.getUrl(), from: node.from + from, to: node.to + to };
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * @param {string} name
 	 * @internal
 	 * @hideconstructor
@@ -393,15 +441,24 @@ class CodeMirrorLua extends CodeMirrorMode {
 	constructor( name ) {
 		super( name );
 
+		/**
+		 * The API-powered validator.
+		 *
+		 * @type {CodeMirrorValidator}
+		 */
+		this.validator = new CodeMirrorValidator( 'Scribunto' );
+
 		// Update for Scribunto globals
 		this.worker.onload( () => {
 			this.worker.setConfig( {
 				read_globals: { // eslint-disable-line camelcase
+					arg: { other_fields: true }, // eslint-disable-line camelcase
 					mw: {
 						fields: {
 							site: {
 								fields: {
-									wikiId: {}
+									wikiId: {},
+									interwikiMap: {}
 								}
 							}
 						}
@@ -545,13 +602,8 @@ class CodeMirrorLua extends CodeMirrorMode {
 
 	/** @inheritdoc */
 	get lintApi() {
-		const execute = getCodeMirrorValidator(
-			new mw.Api(),
-			mw.config.get( 'wgPageName' ),
-			'Scribunto'
-		);
 		return async ( { state: { doc } } ) => {
-			const errors = await execute( doc.toString() );
+			const errors = await this.validator.execute( doc.toString() );
 			return errors.map( ( { message, line } ) => {
 				const { from, to } = line === undefined ? { from: 0, to: 0 } : doc.line( line );
 				return {
@@ -565,10 +617,18 @@ class CodeMirrorLua extends CodeMirrorMode {
 		};
 	}
 
+	/** @inheritdoc */
+	get openLinksExtension() {
+		return [
+			getOpenLinksExtension( CodeMirrorLua.resolveLinkAt ),
+			getOpenLinksDecoration( CodeMirrorLua.resolveLinkAt )
+		];
+	}
+
 	/** @inheritDoc */
 	get support() {
 		return [
-			this.theme,
+			this.docTagExtension,
 			syntaxHighlighting( HighlightStyle.define(
 				[
 					// Include default highlight styles for other tokens

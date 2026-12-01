@@ -13,7 +13,7 @@ class VerifyFarmVirtualDomains extends MediaWiki\Maintenance\Maintenance {
             'virtual-botpasswords' => 'centralauth',
             'virtual-globalblocking' => 'centralauth',
             'virtual-oathauth' => 'centralauth',
-            'virtual-importdump' => 'metawiki',
+            'virtual-requestimport' => 'metawiki',
         ] as $domain => $expected) {
             $db = $provider->getReplicaDatabase($domain);
             if ($db->getDBname() !== farmWikiId($expected)) {

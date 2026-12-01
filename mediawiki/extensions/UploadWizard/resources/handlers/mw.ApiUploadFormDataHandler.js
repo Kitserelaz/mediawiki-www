@@ -4,6 +4,7 @@
 	 * Large files are uploaded in chunks.
 	 *
 	 * @class
+	 * @extends mw.ApiUploadHandler
 	 * @param {mw.UploadWizardUpload} upload
 	 * @param {mw.Api} api
 	 */
@@ -20,12 +21,20 @@
 			this.api,
 			this.formData
 		).on( 'update-stage', ( stage ) => {
+			// The following messages are used here:
+			// * mwe-upwiz-queued
+			// * mwe-upwiz-fetching
+			// * mwe-upwiz-publish
+			// * mwe-upwiz-assembling
 			upload.ui.setStatus( 'mwe-upwiz-' + stage );
 		} );
 	};
 
 	OO.inheritClass( mw.ApiUploadFormDataHandler, mw.ApiUploadHandler );
 
+	/**
+	 * @inheritdoc
+	 */
 	mw.ApiUploadFormDataHandler.prototype.abort = function () {
 		this.transport.abort();
 	};
@@ -36,8 +45,6 @@
 	mw.ApiUploadFormDataHandler.prototype.submit = function () {
 		return this.configureEditToken().then( () => {
 			this.beginTime = Date.now();
-			this.upload.ui.setStatus( 'mwe-upwiz-transport-started' );
-			this.upload.ui.showTransportProgress();
 
 			return this.transport.upload( this.upload.file, this.upload.title.getMainText() )
 				.progress( ( fraction ) => {

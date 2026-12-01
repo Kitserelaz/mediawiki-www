@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\ReportIncident\Tests\Unit;
 
@@ -7,6 +8,8 @@ use MediaWiki\Config\HashConfig;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Extension\ReportIncident\Api\Rest\Handler\ReportHandler;
 use MediaWiki\Extension\ReportIncident\Services\ReportIncidentController;
+use MediaWiki\Extension\TestKitchen\Sdk\Experiment;
+use MediaWiki\Extension\TestKitchen\Sdk\ExperimentManager;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Request\WebRequest;
 use MediaWiki\Skin\Skin;
@@ -27,7 +30,8 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 
 	private function newReportIncidentController(
 		array $globalConfig,
-		array $communityConfig = []
+		array $communityConfig = [],
+		?ExperimentManager $experimentManager = null
 	): ReportIncidentController {
 		$communityConfig += [
 			'ReportIncidentEnabledNamespaces' => [],
@@ -41,10 +45,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 			'ReportIncident_NonEmergency_Doxing_ShowWarning' => true,
 			'ReportIncident_NonEmergency_Doxing_HideEditURL' => '',
 			'ReportIncident_NonEmergency_Doxing_HelpMethod' => (object)[
-				'WikiEmailURL' => '',
 				'Email' => '',
-				'OtherURL' => '',
-				'EmailStewards' => false,
 			],
 			'ReportIncident_NonEmergency_SexualHarassment_HelpMethod' => (object)[
 				'ContactAdmin' => '',
@@ -97,10 +98,19 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 				'ContactCommunity' => '',
 			],
 		];
-		return new ReportIncidentController(
-			new HashConfig( $globalConfig ),
-			new HashConfig( $communityConfig )
-		);
+
+		// getFullURL is not under test here and will make a call to the service container otherwise
+		$objectUnderTest = $this->getMockBuilder( ReportIncidentController::class )
+			->setConstructorArgs( [
+				new HashConfig( $globalConfig ),
+				new HashConfig( $communityConfig ),
+				$experimentManager
+			] )
+			->onlyMethods( [ 'getFullURL' ] )
+			->getMock();
+		$objectUnderTest->method( 'getFullURL' )
+			->willReturnArgument( 0 );
+		return $objectUnderTest;
 	}
 
 	/** @dataProvider provideShouldShowButtonForNamespace */
@@ -145,13 +155,15 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 			->willReturn( $editCount );
 		$mockUser->method( 'getBlock' )
 			->willReturn( $isBlocked ? $this->createMock( Block::class ) : null );
-		$accountAge = $accountAgeOverMinimum ? 0 : (int)ConvertibleTimestamp::now();
+		$accountAge = $accountAgeOverMinimum ? '20220405060708' : ConvertibleTimestamp::now();
 		$mockUser->method( 'getRegistration' )
 			->willReturn( $accountAge );
 
 		$objectUnderTest = $this->newReportIncidentController( [
-			'ReportIncidentMinimumAccountAgeInSeconds' => (int)ConvertibleTimestamp::now() - 86400,
+			'ReportIncidentMinimumAccountAgeInSeconds' => 86400,
 			'ReportIncidentDeveloperMode' => false,
+			'ReportIncidentIsStaggeredRollout' => false,
+			'ReportIncidentEnableDirectReporting' => false,
 		] );
 		$objectUnderTest = TestingAccessWrapper::newFromObject( $objectUnderTest );
 		$this->assertSame(
@@ -168,6 +180,58 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 			'User is  blocked' => [ true, 1, true, true, false ],
 			'User account age does not meet threshold' => [ true, 1, false, false, false ],
 			'User is eligible' => [ true, 1, false, true, true ],
+		];
+	}
+
+	/** @dataProvider provideTestShouldShowButtonForUserInExperiment */
+	public function testShouldShowButtonForUserInExperiment(
+		$isExperimentRunning,
+		$isEnrolled,
+		$shouldShow
+	) {
+		if ( !class_exists( ExperimentManager::class ) ) {
+			$this->markTestSkipped( 'TestKitchen not loaded' );
+		}
+
+		$mockUser = $this->createMock( User::class );
+		$mockUser->method( 'isNamed' )
+			->willReturn( true );
+		$mockUser->method( 'getEditCount' )
+			->willReturn( 1 );
+		$mockUser->method( 'getBlock' )
+			->willReturn( null );
+		$mockUser->method( 'getRegistration' )
+			->willReturn( '20250403020100' );
+
+		$mockExperiment = $this->createMock( Experiment::class );
+		$mockExperiment->method( 'isAssignedGroup' )
+			->willReturn( $isEnrolled );
+		$mockExperimentManager = $this->createMock( ExperimentManager::class );
+		$mockExperimentManager->method( 'getExperiment' )
+			->willReturn( $mockExperiment );
+		$objectUnderTest = $this->newReportIncidentController(
+			[
+				'ReportIncidentMinimumAccountAgeInSeconds' => 86400,
+				'ReportIncidentDeveloperMode' => false,
+				'ReportIncidentIsStaggeredRollout' => $isExperimentRunning,
+				'ReportIncidentEnableDirectReporting' => false,
+			],
+			[],
+			$mockExperimentManager,
+		);
+		$objectUnderTest = TestingAccessWrapper::newFromObject( $objectUnderTest );
+		$this->assertSame(
+			$shouldShow,
+			$objectUnderTest->shouldShowButtonForUser( $mockUser ),
+			'::shouldShowButtonForUser did not return the expected boolean.'
+		);
+	}
+
+	public static function provideTestShouldShowButtonForUserInExperiment() {
+		return [
+			'experiment not running' => [ false, false, true ],
+			'experiment running, not enrolled' => [ true, false, false ],
+			'experiment running, enrolled' => [ true, true, true ],
 		];
 	}
 
@@ -188,13 +252,14 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 			->willReturn( 0 );
 		$mockUser->method( 'getBlock' )
 			->willReturn( $this->createMock( Block::class ) );
-		$accountAge = (int)ConvertibleTimestamp::now();
 		$mockUser->method( 'getRegistration' )
-			->willReturn( $accountAge );
+			->willReturn( ConvertibleTimestamp::now() );
 
 		$objectUnderTest = $this->newReportIncidentController( [
-			'ReportIncidentMinimumAccountAgeInSeconds' => (int)ConvertibleTimestamp::now(),
+			'ReportIncidentMinimumAccountAgeInSeconds' => 300,
 			'ReportIncidentDeveloperMode' => $isDeveloperMode,
+			'ReportIncidentIsStaggeredRollout' => false,
+			'ReportIncidentEnableDirectReporting' => false,
 		], [
 			'ReportIncidentE2ETesterUsers' => $isE2ETester ? [ 'Foo' ] : [],
 		] );
@@ -257,6 +322,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 					'ReportIncidentEnableInstrumentation' => true,
 					'ReportIncidentMinimumAccountAgeInSeconds' => 0,
 					'ReportIncidentDeveloperMode' => false,
+					'ReportIncidentIsStaggeredRollout' => false,
 				],
 				NS_TEMPLATE,
 				'minerva',
@@ -270,6 +336,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 					'ReportIncidentEnableInstrumentation' => true,
 					'ReportIncidentMinimumAccountAgeInSeconds' => 0,
 					'ReportIncidentDeveloperMode' => false,
+					'ReportIncidentIsStaggeredRollout' => false,
 				],
 				NS_USER_TALK,
 				'vector',
@@ -284,6 +351,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 					'ReportIncidentEnableInstrumentation' => true,
 					'ReportIncidentMinimumAccountAgeInSeconds' => 0,
 					'ReportIncidentDeveloperMode' => false,
+					'ReportIncidentIsStaggeredRollout' => false,
 				],
 				NS_TEMPLATE,
 				'vector',
@@ -297,6 +365,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 					'ReportIncidentEnableInstrumentation' => true,
 					'ReportIncidentMinimumAccountAgeInSeconds' => 0,
 					'ReportIncidentDeveloperMode' => false,
+					'ReportIncidentIsStaggeredRollout' => false,
 				],
 				NS_USER_TALK,
 				'vector',
@@ -310,6 +379,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 					'ReportIncidentEnableInstrumentation' => true,
 					'ReportIncidentMinimumAccountAgeInSeconds' => 0,
 					'ReportIncidentDeveloperMode' => false,
+					'ReportIncidentIsStaggeredRollout' => false,
 				],
 				NS_USER_TALK,
 				'vector',
@@ -331,6 +401,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 				'wgReportIncidentDetailsCodePointLength' => ReportHandler::MAX_DETAILS_LENGTH,
 				'wgReportIncidentUserHasEmail' => false,
 				'wgReportIncidentE2ETesterUsers' => (object)[],
+				'wgReportIncidentEnableDirectReporting' => false,
 				'wgReportIncidentEnabledNonEmergencyCategories' => [],
 				'wgReportIncidentNonEmergencyIntimidationDisputeResolutionURL' => '',
 				'wgReportIncidentNonEmergencyIntimidationHelpMethodContactAdmin' => '',
@@ -338,10 +409,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 				'wgReportIncidentNonEmergencyIntimidationHelpMethodContactCommunity' => '',
 				'wgReportIncidentNonEmergencyDoxingShowWarning' => true,
 				'wgReportIncidentNonEmergencyDoxingHideEditURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodWikiEmailURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodOtherURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodEmailStewards' => false,
+				'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => 'stewards-oversight@wikimedia.org',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactAdmin' => '',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodEmail' => '',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactCommunity' => '',
@@ -388,6 +456,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 			'ReportIncidentDeveloperMode' => false,
 			'ReportIncidentEnableInstrumentation' => true,
 			'ReportIncidentEnabledNonEmergencyCategories' => [],
+			'ReportIncidentEnableDirectReporting' => false,
 		] );
 		$objectUnderTest->addModulesAndConfigVars( $outputPageMock );
 	}
@@ -411,6 +480,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 				'wgReportIncidentDetailsCodePointLength' => ReportHandler::MAX_DETAILS_LENGTH,
 				'wgReportIncidentUserHasEmail' => false,
 				'wgReportIncidentE2ETesterUsers' => (object)[],
+				'wgReportIncidentEnableDirectReporting' => false,
 				'wgReportIncidentEnabledNonEmergencyCategories' => [],
 				'wgReportIncidentNonEmergencyIntimidationDisputeResolutionURL' => '',
 				'wgReportIncidentNonEmergencyIntimidationHelpMethodContactAdmin' => '',
@@ -418,10 +488,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 				'wgReportIncidentNonEmergencyIntimidationHelpMethodContactCommunity' => '',
 				'wgReportIncidentNonEmergencyDoxingShowWarning' => true,
 				'wgReportIncidentNonEmergencyDoxingHideEditURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodWikiEmailURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodOtherURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodEmailStewards' => false,
+				'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => 'stewards-oversight@wikimedia.org',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactAdmin' => '',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodEmail' => '',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactCommunity' => '',
@@ -467,6 +534,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 			'ReportIncidentDeveloperMode' => false,
 			'ReportIncidentEnableInstrumentation' => true,
 			'ReportIncidentEnabledNonEmergencyCategories' => [],
+			'ReportIncidentEnableDirectReporting' => false,
 		];
 		/** @var ReportIncidentController $objectUnderTest */
 		$objectUnderTest = $this->newReportIncidentController( $globalConfig, $communityConfig );
@@ -524,6 +592,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 				'wgReportIncidentDetailsCodePointLength' => ReportHandler::MAX_DETAILS_LENGTH,
 				'wgReportIncidentUserHasEmail' => false,
 				'wgReportIncidentE2ETesterUsers' => (object)[],
+				'wgReportIncidentEnableDirectReporting' => false,
 				'wgReportIncidentEnabledNonEmergencyCategories' => [],
 				'wgReportIncidentNonEmergencyIntimidationDisputeResolutionURL' => '',
 				'wgReportIncidentNonEmergencyIntimidationHelpMethodContactAdmin' => '',
@@ -531,10 +600,7 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 				'wgReportIncidentNonEmergencyIntimidationHelpMethodContactCommunity' => '',
 				'wgReportIncidentNonEmergencyDoxingShowWarning' => true,
 				'wgReportIncidentNonEmergencyDoxingHideEditURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodWikiEmailURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodOtherURL' => '',
-				'wgReportIncidentNonEmergencyDoxingHelpMethodEmailStewards' => false,
+				'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => 'stewards-oversight@wikimedia.org',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactAdmin' => '',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodEmail' => '',
 				'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactCommunity' => '',
@@ -581,7 +647,229 @@ class ReportIncidentControllerTest extends MediaWikiUnitTestCase {
 			'ReportIncidentDeveloperMode' => false,
 			'ReportIncidentEnableInstrumentation' => true,
 			'ReportIncidentEnabledNonEmergencyCategories' => [],
+			'ReportIncidentEnableDirectReporting' => false,
 		] );
 		$objectUnderTest->addModulesAndConfigVars( $outputPageMock );
+	}
+
+	/** @dataProvider provideTestCommunityConfigPriorityOptionOverrides */
+	public function testCommunityConfigPriorityOptionOverrides(
+		$communityConfig,
+		$expectedJsConfigVars
+	) {
+		$expectedJsConfigVars += [
+			'wgReportIncidentUserHasConfirmedEmail' => true,
+			'wgReportIncidentEnableInstrumentation' => true,
+			'wgReportIncidentDetailsCodePointLength' => ReportHandler::MAX_DETAILS_LENGTH,
+			'wgReportIncidentUserHasEmail' => false,
+			'wgReportIncidentE2ETesterUsers' => (object)[],
+			'wgReportIncidentEnableDirectReporting' => true,
+			'wgReportIncidentEnabledNonEmergencyCategories' => [],
+			'wgReportIncidentNonEmergencyIntimidationDisputeResolutionURL' => '',
+			'wgReportIncidentNonEmergencyIntimidationHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencyIntimidationHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencyIntimidationHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencyDoxingShowWarning' => true,
+			'wgReportIncidentNonEmergencyDoxingHideEditURL' => '',
+			'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => 'stewards-oversight@wikimedia.org',
+			'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencySexualHarassmentHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencySexualHarassmentHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencyTrollingHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencyTrollingHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencyTrollingHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencyHateSpeechHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencyHateSpeechHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencySpamSpamContentURL' => '',
+			'wgReportIncidentNonEmergencySpamHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencySpamHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencyOtherDisputeResolutionURL' => '',
+			'wgReportIncidentNonEmergencySomethingElseHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencySomethingElseHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencySomethingElseHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencySockpuppetryHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencySockpuppetryHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencySockpuppetryHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencyVandalismHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencyVandalismHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencyVandalismHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencyUserDisputeHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencyUserDisputeHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencyUserDisputeHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodContactCommunity' => '',
+			'wgReportIncidentNonEmergencyOtherHelpMethodContactAdmin' => '',
+			'wgReportIncidentNonEmergencyOtherHelpMethodEmail' => '',
+			'wgReportIncidentNonEmergencyOtherHelpMethodContactCommunity' => '',
+		];
+		$outputPageMock = $this->createMock( OutputPage::class );
+		$userMock = $this->createMock( User::class );
+		$userMock->method( 'isEmailConfirmed' )->willReturn( true );
+		$outputPageMock->method( 'getUser' )->willReturn( $userMock );
+		$outputPageMock->expects( $this->once() )->method( 'addJsConfigVars' )
+			->with( $expectedJsConfigVars );
+		$outputPageMock->expects( $this->once() )->method( 'addModules' )
+			->with( 'ext.reportIncident' );
+		$outputPageMock->expects( $this->never() )->method( 'addModuleStyles' )
+			->with( 'ext.reportIncident.menuStyles' );
+		$mockSkin = $this->createMock( Skin::class );
+		$mockSkin->method( 'getSkinName' )
+			->willReturn( 'vector' );
+		$outputPageMock->expects( $this->once() )->method( 'getSkin' )
+			->willReturn( $mockSkin );
+		$globalConfig = [
+			'ReportIncidentDeveloperMode' => false,
+			'ReportIncidentEnableInstrumentation' => true,
+			'ReportIncidentEnabledNonEmergencyCategories' => [],
+			'ReportIncidentEnableDirectReporting' => true,
+		];
+		/** @var ReportIncidentController $objectUnderTest */
+		$objectUnderTest = $this->newReportIncidentController( $globalConfig, $communityConfig );
+		$objectUnderTest->addModulesAndConfigVars( $outputPageMock );
+	}
+
+	public static function provideTestCommunityConfigPriorityOptionOverrides() {
+		return [
+			'Intimidation category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_Intimidation_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencyIntimidationHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Doxing category defaults to the stewards email if another email is not set' => [
+				[
+					'ReportIncident_NonEmergency_Doxing_HelpMethod' => (object)[
+						'Email' => '',
+					],
+				], [
+					'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => 'stewards-oversight@wikimedia.org',
+				],
+			],
+			'Doxing category prioritizes the email method if stewards email method is false' => [
+				[
+					'ReportIncident_NonEmergency_Doxing_HelpMethod' => (object)[
+						'Email' => 'foo@bar.com',
+					],
+				], [
+					'wgReportIncidentNonEmergencyDoxingHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Sexual harassment category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_SexualHarassment_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					]
+				], [
+					'wgReportIncidentNonEmergencySexualHarassmentHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Trolling category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_Trolling_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencyTrollingHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Hate speech category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_HateSpeech_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+					],
+				], [
+					'wgReportIncidentNonEmergencyHateSpeechHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Spam category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_Spam_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+					],
+				], [
+					'wgReportIncidentNonEmergencySpamHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Something else category passes through configs as-is' => [
+				[
+					'ReportIncident_NonEmergency_SomethingElse_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencySomethingElseHelpMethodContactAdmin' => 'Main_Page',
+					'wgReportIncidentNonEmergencySomethingElseHelpMethodEmail' => 'foo@bar.com',
+					'wgReportIncidentNonEmergencySomethingElseHelpMethodContactCommunity' => 'Main_Page'
+				],
+			],
+			'Sockpuppetry category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_Sockpuppetry_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencySockpuppetryHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Vandalism category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_Vandalism_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencyVandalismHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'User dispute category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_UserDispute_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencyUserDisputeHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Disruptive editing category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_DisruptiveEditing_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencyDisruptiveEditingHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+			'Other category prioritizes the email method' => [
+				[
+					'ReportIncident_NonEmergency_Other_HelpMethod' => (object)[
+						'ContactAdmin' => 'Main_Page',
+						'Email' => 'foo@bar.com',
+						'ContactCommunity' => 'Main_Page',
+					],
+				], [
+					'wgReportIncidentNonEmergencyOtherHelpMethodEmail' => 'foo@bar.com',
+				],
+			],
+		];
 	}
 }

@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Test\Integration\Special;
 
@@ -32,7 +33,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 
 	public function testUserDoesNotHaveRequiredRight() {
 		$this->expectException( PermissionsError::class );
-		// The "normal" test user should not have the globalblock-whitelist right
+		// The "normal" test user should not have the globalblock-local-status right
 		RequestContext::getMain()->setUser( $this->getTestUser()->getUser() );
 		$this->newSpecialPage()->execute( '127.0.0.1/24' );
 	}
@@ -63,7 +64,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 			[
 				'address' => $target,
 				'wpReason' => '',
-				'wpWhitelistStatus' => 1,
+				'wpNewStatus' => 1,
 			],
 			true,
 			RequestContext::getMain()->getRequest()->getSession()
@@ -107,7 +108,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 		// Simulate the user using Special:GlobalBlockStatus to locally enable the block
 		$request = new FauxRequest(
 			[
-				// wpWhitelistStatus not being present in the fake request data means the checkbox was unchecked.
+				// wpNewStatus not being present in the fake request data means the checkbox was unchecked.
 				'address' => '1.2.3.4',
 				'wpReason' => 'removing local disable',
 			],
@@ -150,7 +151,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 		// Use the special page to locally re-enable the global autoblock.
 		$request = new FauxRequest(
 			[
-				// wpWhitelistStatus not being present in the fake request data means the checkbox was unchecked.
+				// wpNewStatus not being present in the fake request data means the checkbox was unchecked.
 				'address' => '#' . $autoBlockId, 'wpReason' => 'removing local disable',
 			],
 			true,
@@ -158,7 +159,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 		);
 		[ $html ] = $this->executeSpecialPage( '', $request, 'qqx', $performer );
 		// Check that the correct success message is present
-		$this->assertStringContainsString( '(globalblocking-whitelist-dewhitelisted-target-is-id', $html );
+		$this->assertStringContainsString( '(globalblocking-local-status-enabled-success-target-is-id', $html );
 		$this->assertFalse(
 			$globalBlockingServices->getGlobalBlockLocalStatusLookup()->getLocalStatusInfo( $autoBlockId ),
 			'Block should be locally enabled after using the special page'
@@ -182,14 +183,14 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 		$performer = $this->getTestSysop()->getUser();
 		$request = new FauxRequest(
 			[
-				'address' => '#' . $autoBlockId, 'wpReason' => 'local disable', 'wpWhitelistStatus' => 1,
+				'address' => '#' . $autoBlockId, 'wpReason' => 'local disable', 'wpNewStatus' => 1,
 			],
 			true,
 			RequestContext::getMain()->getRequest()->getSession()
 		);
 		[ $html ] = $this->executeSpecialPage( '', $request, 'qqx', $performer );
 		// Check that the correct success message is present
-		$this->assertStringContainsString( '(globalblocking-whitelist-whitelisted-target-is-id', $html );
+		$this->assertStringContainsString( '(globalblocking-local-status-disabled-success-target-is-id', $html );
 		$this->assertArrayEquals(
 			[ 'user' => $performer->getId(), 'reason' => 'local disable' ],
 			$globalBlockingServices->getGlobalBlockLocalStatusLookup()->getLocalStatusInfo( $autoBlockId )
@@ -199,7 +200,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 	public function testDisabledIfApplyGlobalBlocksIsFalse() {
 		$this->overrideConfigValue( 'ApplyGlobalBlocks', false );
 		$this->expectException( ErrorPageError::class );
-		$this->expectExceptionMessage( wfMessage( 'globalblocking-whitelist-notapplied' )->text() );
+		$this->expectExceptionMessage( wfMessage( 'globalblocking-local-status-notapplied' )->text() );
 		RequestContext::getMain()->setUser( $this->getTestSysop()->getUser() );
 		$this->newSpecialPage()->execute( '' );
 	}
@@ -213,7 +214,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 				// The username # is invalid.
 				'address' => '#',
 				'wpReason' => 'local disable',
-				'wpWhitelistStatus' => 1,
+				'wpNewStatus' => 1,
 			],
 			true,
 			RequestContext::getMain()->getRequest()->getSession()
@@ -240,7 +241,7 @@ class SpecialGlobalBlockStatusTest extends FormSpecialPageTestCase {
 			[
 				'address' => '#1234',
 				'wpReason' => 'local disable',
-				'wpWhitelistStatus' => 1,
+				'wpNewStatus' => 1,
 			],
 			true,
 			RequestContext::getMain()->getRequest()->getSession()

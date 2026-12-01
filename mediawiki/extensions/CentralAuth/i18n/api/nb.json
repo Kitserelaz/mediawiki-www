@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Jon Harald Søby",
-			"EdoAug"
+			"EdoAug",
+			"Jon Harald Søby"
 		]
 	},
 	"apierror-centralauth-badsession": "Kan bare hente centralauthtoken når man bruker CentralAuth-økter.",
@@ -59,6 +59,20 @@
 	"apihelp-query+globalrenamestatus-example-1": "Få informasjon om den gjeldende globale brukeren",
 	"apihelp-query+globalrenamestatus-param-user": "Brukeren som endrer navn. Kan være enten det gamle eller det nye navnet.",
 	"apihelp-query+globalrenamestatus-summary": "Vis informasjon om pågående globale navneendringer.",
+	"apihelp-query+globalusers-example-1": "Få informasjon om brukeren <kbd>Eksempel</kbd>.",
+	"apihelp-query+globalusers-example-2": "Få informasjon for brukeren med sentral-ID <kbd>1</kbd>.",
+	"apihelp-query+globalusers-param-prop": "Hvilken informasjon som skal inkluderes:",
+	"apihelp-query+globalusers-paramvalue-prop-locked": "Legger til informasjon om hvorvidt brukeren er låst globalt.",
+	"apihelp-query+globalusers-paramvalue-prop-editcount": "Legger til brukerens teller over redigeringer globalt.",
+	"apihelp-query+globalusers-paramvalue-prop-registration": "Legger til tidsstempelet for brukerens kontoregistrering globalt",
+	"apihelp-query+globalusers-paramvalue-prop-localinfo": "Letter til informasjon om brukerens lokale konto.",
+	"apihelp-query+globalusers-paramvalue-prop-groups": "Lister opp alle gruppene hver bruker tilhører globalt.",
+	"apihelp-query+globalusers-paramvalue-prop-groupmemberships": "Lister opp alle gruppene som hver bruker har eksplisitt blitt tilføyd til globalt, inkludert utløptsdatoen for hvert gruppemedlemskap.",
+	"apihelp-query+globalusers-paramvalue-prop-rights": "Lister opp alle rettighetene hver bruker har globalt.",
+	"apihelp-query+globalusers-param-users": "En liste over brukere å skaffe informasjon om globalt. Kan ikke brukes sammen med <var>$1centralids</var>.",
+	"apihelp-query+globalusers-param-centralids": "En liste over sentrale bruker-ID-er å skaffe informasjon om. Kan ikke brukes sammen med <var>$1users</var>.",
+	"apihelp-query+globalusers-param-localgroups": "Når grupper eller rettigheter listes opp, inkluder kun de som gjelder for den gjeldende wikien.",
+	"apihelp-query+globalusers-summary": "Hent informasjon om en liste over globale brukere.",
 	"apihelp-query+globaluserinfo-example-1": "Hent informasjon om den aktuelle globale brukeren",
 	"apihelp-query+globaluserinfo-example-2": "Hent informasjon om den globale brukeren [[User:Example|Example]]",
 	"apihelp-query+globaluserinfo-param-id": "Global bruker-ID det skal hentes informasjon om. Om verken <var>$1user</var> eller <var>$1id</var> er med er standardresultatet den gjeldende brukeren.",

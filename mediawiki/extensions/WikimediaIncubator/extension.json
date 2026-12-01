@@ -10,14 +10,14 @@
 	"url": "https://www.mediawiki.org/wiki/Extension:WikimediaIncubator",
 	"descriptionmsg": "wminc-desc",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"type": "other",
 	"config": {
-		"Pref": {
+		"WmincPref": {
 			"value": "incubatortestwiki"
 		},
-		"Projects": {
+		"WmincProjects": {
 			"value": {
 				"p": {
 					"name": "Wikipedia",
@@ -43,12 +43,6 @@
 					"wikitag": "wikiquote",
 					"sister": false
 				},
-				"n": {
-					"name": "Wikinews",
-					"dbsuffix": "wikinews",
-					"wikitag": "wikinews",
-					"sister": false
-				},
 				"y": {
 					"name": "Wikivoyage",
 					"dbsuffix": "wikivoyage",
@@ -69,7 +63,7 @@
 				}
 			}
 		},
-		"MultilingualProjects": {
+		"WmincMultilingualProjects": {
 			"value": {
 				"meta": "Meta-Wiki",
 				"commons": "Wikimedia Commons",
@@ -79,13 +73,13 @@
 				"wikifunctions": "Wikifunctions"
 			}
 		},
-		"ProjectSite": {
+		"WmincProjectSite": {
 			"value": {
 				"name": "Incubator",
 				"short": "inc"
 			}
 		},
-		"TestWikiNamespaces": {
+		"WmincTestWikiNamespaces": {
 			"value": [
 				0,
 				1,
@@ -97,10 +91,10 @@
 				829
 			]
 		},
-		"LangCodeLength": {
+		"WmincLangCodeLength": {
 			"value": 12
 		},
-		"PseudoCategoryNSes": {
+		"WmincPseudoCategoryNSes": {
 			"value": [
 				"Incubator",
 				"Help",
@@ -109,14 +103,13 @@
 				"Files"
 			]
 		},
-		"ExistingWikis": {
+		"WmincExistingWikis": {
 			"value": null
 		},
-		"ClosedWikis": {
+		"WmincClosedWikis": {
 			"value": false
 		}
 	},
-	"config_prefix": "wgWminc",
 	"GroupPermissions": {
 		"test-sysop": {
 			"delete": true,

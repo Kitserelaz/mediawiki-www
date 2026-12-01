@@ -2,12 +2,12 @@
 	"@metadata": {
 		"authors": [
 			"01miki10",
+			"Jack Phoenix",
 			"Nike",
 			"Pyscowicz",
 			"Samoasambia",
 			"Wikipeedikko",
-			"Yupik",
-			"Jack Phoenix"
+			"Yupik"
 		]
 	},
 	"codemirror-desc": "Lisää syntaksin korostuksen wikitekstin muokkaimeen",
@@ -37,8 +37,6 @@
 	"codemirror-prefs-whitespace": "Korosta tulostumattomat merkit",
 	"codemirror-prefs-highlightrefs": "Korosta <ref>-merkkien sisältämä sisältö",
 	"codemirror-prefs-reset": "Palauta oletusarvoihin",
-	"codemirror-prefs-colorblind": "Käytä värisokeille sopivaa väripalettia syntaksin korostuksessa wikitekstiä muokattaessa",
-	"codemirror-prefs-colorblind-help": "Jos käytät pienoisohjelmaa syntaksin korostamiseen, tämä asetus ei toimi.",
 	"codemirror-close": "Sulje",
 	"codemirror-find": "Etsi",
 	"codemirror-next": "Etsi seuraava",
@@ -62,7 +60,6 @@
 	"codemirror-special-char-newline": "Rivinvaihto",
 	"codemirror-special-char-nbsp": "Sitova välilyönti",
 	"codemirror-keymap-help-title": "Pikanäppäimet",
-	"codemirror-keymap-help-close": "Sulje",
 	"codemirror-keymap-accessibility": "Saavutettavuus",
 	"codemirror-keymap-textstyling": "Tekstin tyyli",
 	"codemirror-keymap-bold": "Lihavointi",
@@ -107,6 +104,9 @@
 	"prefs-accessibility": "Saavutettavuus",
 	"prefs-syntax-highlighting": "Syntaksin korostus",
 	"codemirror-wikilint-close": "sulje",
+	"codemirror-wikilint-invalid-category": "virheellinen luokan nimi",
+	"codemirror-wikilint-invalid-gallery-link": "virheellinen linkki galleriakuvassa",
+	"codemirror-wikilint-invalid-thumb": "virheellinen pikkukuvan tiedostonimi",
 	"codemirror-wikilint-remove": "poista",
 	"codemirror-ve-limit-exceeded": "Asiakirja on liian suuri syntaksin korostamiseen, joten toiminto on otettu pois käytöstä.",
 	"codemirror-ve-limit-exceeded-info": "Lisätietoja"

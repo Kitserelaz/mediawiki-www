@@ -5,7 +5,6 @@ namespace GrowthExperiments\Tests\Integration;
 use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskType;
 use MediaWiki\Extension\CommunityConfiguration\Tests\SchemaProviderTestCase;
-use MediaWiki\MediaWikiServices;
 use MockMessageLocalizer;
 use StatusValue;
 use Wikimedia\JsonCodec\Hint;
@@ -37,8 +36,6 @@ class SuggestedEditsSchemaTest extends SchemaProviderTestCase {
 	public function testDefaultTaskTypesDataWithEmptyConfig(): void {
 		$this->overrideConfigValues( [
 			'GEReviseToneSuggestedEditEnabled' => true,
-			'GEReviseToneExcludedTemplates' => [],
-			'GEReviseToneExcludedCategories' => [],
 			'GENewcomerTasksLinkRecommendationsEnabled' => true,
 			'GENewcomerTasksImageRecommendationsEnabled' => true,
 			'GENewcomerTasksSectionImageRecommendationsEnabled' => true,
@@ -46,7 +43,8 @@ class SuggestedEditsSchemaTest extends SchemaProviderTestCase {
 
 		$this->getNonexistingTestPage( 'MediaWiki:GrowthExperimentsSuggestedEdits.json' );
 
-		$growthServices = GrowthExperimentsServices::wrap( $this->getServiceContainer() );
+		$services = $this->getServiceContainer();
+		$growthServices = GrowthExperimentsServices::wrap( $services );
 		$configurationValidator = $growthServices->getNewcomerTasksConfigurationValidator();
 		$configurationValidator->setMessageLocalizer( new MockMessageLocalizer() );
 		$configurationLoader = $growthServices->getNewcomerTasksConfigurationLoader();
@@ -64,7 +62,7 @@ class SuggestedEditsSchemaTest extends SchemaProviderTestCase {
 			);
 		}
 
-		$jsonCodec = MediaWikiServices::getInstance()->getJsonCodec();
+		$jsonCodec = $services->getJsonCodec();
 		$this->assertEquals( [
 			[
 				'id' => 'copyedit',
@@ -191,7 +189,6 @@ class SuggestedEditsSchemaTest extends SchemaProviderTestCase {
 				'excludedTemplates' => [],
 				'excludedCategories' => [],
 				'settings' => [
-					'minimumTasksPerTopic' => 500,
 					'minimumLinksPerTask' => 2,
 					'minimumLinkScore' => 0.6,
 					'maximumLinksPerTask' => 10,
@@ -229,8 +226,6 @@ class SuggestedEditsSchemaTest extends SchemaProviderTestCase {
 	public function testDefaultTaskTypesDataWithPartialConfig(): void {
 		$this->overrideConfigValues( [
 			'GEReviseToneSuggestedEditEnabled' => true,
-			'GEReviseToneExcludedTemplates' => [ 'Foo' ],
-			'GEReviseToneExcludedCategories' => [ 'Bar' ],
 			'GENewcomerTasksLinkRecommendationsEnabled' => true,
 			'GENewcomerTasksImageRecommendationsEnabled' => true,
 			'GENewcomerTasksSectionImageRecommendationsEnabled' => true,
@@ -262,7 +257,8 @@ JSON;
 
 		$this->editPage( 'MediaWiki:GrowthExperimentsSuggestedEdits.json', $partialConfigJson );
 
-		$growthServices = GrowthExperimentsServices::wrap( $this->getServiceContainer() );
+		$services = $this->getServiceContainer();
+		$growthServices = GrowthExperimentsServices::wrap( $services );
 		$configurationValidator = $growthServices->getNewcomerTasksConfigurationValidator();
 		$configurationValidator->setMessageLocalizer( new MockMessageLocalizer() );
 		$configurationLoader = $growthServices->getNewcomerTasksConfigurationLoader();
@@ -280,7 +276,7 @@ JSON;
 			);
 		}
 
-		$jsonCodec = MediaWikiServices::getInstance()->getJsonCodec();
+		$jsonCodec = $services->getJsonCodec();
 		$this->assertEquals( [
 			[
 				'id' => 'copyedit',
@@ -394,7 +390,6 @@ JSON;
 				'excludedTemplates' => [],
 				'excludedCategories' => [],
 				'settings' => [
-					'minimumTasksPerTopic' => 500,
 					'minimumLinksPerTask' => 2,
 					'minimumLinkScore' => 0.6,
 					'maximumLinksPerTask' => 10,
@@ -420,8 +415,8 @@ JSON;
 					'filterIcon' => 'robot',
 					'descriptionMessageKey' => 'growthexperiments-homepage-suggestededits-tasktype-machine-description',
 				],
-				'excludedTemplates' => [ [ 10, 'Foo' ] ],
-				'excludedCategories' => [ [ 14, 'Bar' ] ],
+				'excludedTemplates' => [],
+				'excludedCategories' => [],
 				'_type_' => 'GrowthExperiments\NewcomerTasks\TaskType\ReviseToneTaskType',
 			],
 		], self::removeComplexMarkers( $jsonCodec->toJsonArray(

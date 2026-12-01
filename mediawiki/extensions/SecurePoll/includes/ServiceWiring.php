@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 namespace MediaWiki\Extension\SecurePoll;
 
 use MediaWiki\MediaWikiServices;
@@ -19,7 +21,7 @@ return [
 	},
 	'SecurePoll.TranslationRepo' => static function ( MediaWikiServices $services ): TranslationRepo {
 		return new TranslationRepo(
-			$services->getDBLoadBalancerFactory(),
+			$services->getConnectionProvider(),
 			$services->getWikiPageFactory()
 		);
 	}

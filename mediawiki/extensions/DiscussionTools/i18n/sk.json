@@ -2,13 +2,13 @@
 	"@metadata": {
 		"authors": [
 			"Dušan Kreheľ",
+			"KormiSK",
 			"Luky001",
 			"Matroxko",
 			"Teslaton",
-			"Woytecr",
-			"Yardom78",
 			"Wizzard",
-			"KormiSK"
+			"Woytecr",
+			"Yardom78"
 		]
 	},
 	"discussiontools-autotopicsubpopup-body": "Keď niekto pridá nový príspevok do tejto diskusie, dostanete upozornenie. Nastavenia upozornení môžete zmeniť v nastaveniach.",
@@ -47,7 +47,6 @@
 	"discussiontools-newtopicssubscription-button-subscribe-tooltip": "Prihlásiť sa na odber upozornení, keď sa na tejto stránke objavia nové témy.",
 	"discussiontools-newtopicssubscription-button-unsubscribe-label": "Neodoberať",
 	"discussiontools-newtopicssubscription-button-unsubscribe-tooltip": "Odhlásiť sa z odberu upozornení o založení nových tém na tejto stránke.",
-	"discussiontools-newtopicssubscription-notify-subscribed-body": "Akonáhle na tejto stránke pribudnú nové témy, dostanete upozornenie.",
 	"discussiontools-newtopicssubscription-notify-subscribed-title": "{{GENDER:|Začali ste}} sledovať!",
 	"discussiontools-notification-added-topic-header": "$1 {{GENDER:$2|vytvoril|vytvorila|vytvoril(a)}} na stránke <strong>$3</strong> novú tému „<strong>$4</strong>“.",
 	"discussiontools-notification-removed-topic-view": "Zobraziť stránku",
@@ -157,5 +156,6 @@
 	"tag-discussiontools-reply-description": "Používateľ odpovedal na príspevok pomocou Diskusných nástrojov",
 	"tag-discussiontools-source-description": "Úprava bola uložená pomocou Diskusných nástrojov v editore zdrojového kódu",
 	"tag-discussiontools-source-enhanced-description": "Diskusné nástroje boli v rozšírenom editore zdrojového kódu s panelom nástrojov",
-	"tag-discussiontools-visual-description": "Úprava bola uložená pomocou Diskusných nástrojov vo vizuálnom režime"
+	"tag-discussiontools-visual-description": "Úprava bola uložená pomocou Diskusných nástrojov vo vizuálnom režime",
+	"discussiontools-newtopicssubscription-notify-subscribed-body": "Akonáhle na tejto stránke pribudnú nové témy, dostanete upozornenie."
 }

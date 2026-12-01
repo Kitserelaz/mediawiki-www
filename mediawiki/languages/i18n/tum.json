@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Tumbuka Arch",
-			"Anthonymunthali44"
+			"Anthonymunthali44",
+			"Tumbuka Arch"
 		]
 	},
 	"pagecategories": "{{PLURAL:$1|Mtundu|Mitundu}}",
@@ -73,7 +73,7 @@
 	"protect_change": "sintha",
 	"skin-action-unprotect": "Kusintha matchinjilizgo",
 	"unprotect": "Kusintha matchinjilizgo",
-	"newpage": "Hamba lanyuwani",
+	"newpage": "Jani liphya",
 	"newpage-desc": "Yambiska jani liphya pa mutu uwo wapempheka",
 	"view-missing-pages": "Woneska majani ghakusoŵa",
 	"talkpagelinktext": "pakuchezgela",
@@ -292,7 +292,6 @@
 	"userlogin-helplink2": "Wovwili wapakunjila",
 	"userlogin-createanother": "Pangani akaunti yinyake",
 	"createacct-emailrequired": "Adiresi ya imelu",
-	"createacct-emailoptional": "Kalata yapa compyuta (ni khumbo)",
 	"createacct-email-ph": "Njizgani email yinu",
 	"createacct-another-email-ph": "Njizgani emelu yinu",
 	"createacct-realname": "Zina linu leneko (khumbo linu)",
@@ -304,10 +303,6 @@
 	"createacct-another-submit": "Panga akaunti",
 	"createacct-continue-submit": "Lutilirani kupanga akaunti",
 	"createacct-another-continue-submit": "Lutilirani kupanga akaunti",
-	"createacct-benefit-heading": "{{SITENAME}} njakupangika na ŵanthu nga ndimwe.",
-	"createacct-benefit-text1": "$2 {{PLURAL:$1|kulemba|volemba}}",
-	"createacct-benefit-text2": "$2 {{PLURAL:$1|jani|majani}}",
-	"createacct-benefit-text3": "$2 mwasono {{PLURAL:$1|mlembi|ŵalembi}}",
 	"badretype": "Mapasiwedi agho mwalemba ghakuyana yayi.",
 	"usernameinprogress": "Pali kale ndondomeko ya kupanga akaunti ya zina ili. Chonde lindizgani.",
 	"userexists": "Zina ili mwanjizga apa lina kale munthu. Chonde sankhani zina linyake.",
@@ -416,7 +411,7 @@
 	"shown-title": "Kuoneska $1 {{PLURAL:$1|chiulusko|viulusko}} pakwendela hamba",
 	"viewprevnext": "Wonani ($1 {{int:pipe-separator}} $2) ($3)",
 	"searchmenu-exists": "Pali hamba lakuchemeka \"[[:$1]]\" pa {{SITENAME}}. {{PLURAL:$2|0=|Wonaniso vyakulondezga vya ivyo mwapenjanga.}}",
-	"searchmenu-new": "penja",
+	"searchmenu-new": "Yatani jani la \"[[:$1]]\" pa wiki yino! {{PLURAL:$2|0=|Wonaniso jani ilo lasangika mu kufufuza kwinu.|Wonaniso vyakulondezga vya kufufuza ivyo vyasangika.}}{{PLURAL:$2|}}",
 	"searchprofile-articles": "Majani ghavyolemba",
 	"searchprofile-images": "Multimedia",
 	"searchprofile-everything": "Chilichose",

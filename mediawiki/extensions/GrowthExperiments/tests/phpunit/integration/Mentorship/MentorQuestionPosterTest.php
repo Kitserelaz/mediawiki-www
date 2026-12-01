@@ -100,10 +100,12 @@ class MentorQuestionPosterTest extends MediaWikiIntegrationTestCase {
 			->setConstructorArgs( [
 				$wikiPageFactory,
 				$titleFactory,
+				$this->getServiceContainer()->getRedirectLookup(),
 				$mentorManager,
 				$mentorStatusManager,
 				$permissionManager,
 				$this->getServiceContainer()->getStatsFactory(),
+				$this->getServiceContainer()->getUserFactory(),
 				ExtensionRegistry::getInstance()->isLoaded( 'ConfirmEdit' ),
 				ExtensionRegistry::getInstance()->isLoaded( 'Flow' ),
 				$context,

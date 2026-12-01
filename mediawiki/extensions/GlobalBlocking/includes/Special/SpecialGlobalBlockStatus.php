@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Special;
 
@@ -22,7 +23,7 @@ use Wikimedia\IPUtils;
 class SpecialGlobalBlockStatus extends FormSpecialPage {
 	private ?string $mTarget;
 	private ?bool $mCurrentStatus;
-	private ?bool $mWhitelistStatus;
+	private ?bool $newStatus;
 
 	public function __construct(
 		private readonly BlockUtils $blockUtils,
@@ -66,7 +67,7 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 			// is the most common action).
 			$this->mTarget = $target;
 			$this->mCurrentStatus = true;
-			$this->mWhitelistStatus = false;
+			$this->newStatus = false;
 			return;
 		}
 
@@ -93,14 +94,14 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 
 		$this->mCurrentStatus = (bool)$this->globalBlockLocalStatusLookup
 			->getLocalStatusInfo( $this->globalBlockLookup->getGlobalBlockId( $this->mTarget ) );
-		$this->mWhitelistStatus = $request->getCheck( 'wpWhitelistStatus' );
+		$this->newStatus = $request->getCheck( 'wpNewStatus' );
 	}
 
 	/** @inheritDoc */
 	protected function alterForm( HTMLForm $form ) {
-		$form->setPreHtml( $this->msg( 'globalblocking-whitelist-intro' )->parse() );
-		$form->setWrapperLegendMsg( 'globalblocking-whitelist-legend' );
-		$form->setSubmitTextMsg( 'globalblocking-whitelist-submit' );
+		$form->setPreHtml( $this->msg( 'globalblocking-local-status-intro' )->parse() );
+		$form->setWrapperLegendMsg( 'globalblocking-local-status-legend' );
+		$form->setSubmitTextMsg( 'globalblocking-local-status-submit' );
 	}
 
 	/** @inheritDoc */
@@ -119,11 +120,11 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 			],
 			'Reason' => [
 				'type' => 'text',
-				'label-message' => 'globalblocking-whitelist-reason'
+				'label-message' => 'globalblocking-local-status-reason'
 			],
-			'WhitelistStatus' => [
+			'NewStatus' => [
 				'type' => 'check',
-				'label-message' => 'globalblocking-whitelist-statuslabel',
+				'label-message' => 'globalblocking-local-status-status-label',
 				'default' => $this->mCurrentStatus
 			]
 		];
@@ -131,7 +132,7 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 
 	/** @inheritDoc */
 	public function onSubmit( array $data ) {
-		if ( $this->mWhitelistStatus ) {
+		if ( $this->newStatus ) {
 			// Locally disable the block
 			$status = $this->globalBlockLocalStatusManager
 				->locallyDisableBlock( $this->mTarget, $data['Reason'], $this->getUser() );
@@ -156,17 +157,17 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 	 */
 	private function showSuccess( int $id ): bool {
 		// Generate the appropriate message to display
-		if ( $this->mWhitelistStatus ) {
-			$successMsg = 'globalblocking-whitelist-whitelisted';
+		if ( $this->newStatus ) {
+			$successMsg = 'globalblocking-local-status-disabled-success';
 		} else {
-			$successMsg = 'globalblocking-whitelist-dewhitelisted';
+			$successMsg = 'globalblocking-local-status-enabled-success';
 		}
 
 		$out = $this->getOutput();
 		if ( GlobalBlockLookup::isAGlobalBlockId( $this->mTarget ) ) {
 			// Generates:
-			// * globalblocking-whitelist-whitelisted-target-is-id
-			// * globalblocking-whitelist-dewhitelisted-target-is-id
+			// * globalblocking-local-status-disabled-success-target-is-id
+			// * globalblocking-local-status-enabled-success-target-is-id
 			$successMsg .= '-target-is-id';
 			$out->addWikiMsg( $successMsg, $id );
 		} else {
@@ -186,7 +187,10 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 		return true;
 	}
 
-	/** @inheritDoc */
+	/**
+	 * @codeCoverageIgnore Merely declarative
+	 * @inheritDoc
+	 */
 	protected function getGroupName() {
 		return 'users';
 	}
@@ -198,7 +202,7 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 
 	/** @inheritDoc */
 	public function getDescription() {
-		return $this->msg( 'globalblocking-whitelist' );
+		return $this->msg( 'globalblocking-local-status' );
 	}
 
 	/** @inheritDoc */
@@ -206,7 +210,7 @@ class SpecialGlobalBlockStatus extends FormSpecialPage {
 		parent::checkExecutePermissions( $user );
 		// If wgApplyGlobalBlocks is false, the user should not be able to access this special page.
 		if ( !$this->getConfig()->get( 'ApplyGlobalBlocks' ) ) {
-			throw new ErrorPageError( $this->getDescription(), 'globalblocking-whitelist-notapplied' );
+			throw new ErrorPageError( $this->getDescription(), 'globalblocking-local-status-notapplied' );
 		}
 	}
 }

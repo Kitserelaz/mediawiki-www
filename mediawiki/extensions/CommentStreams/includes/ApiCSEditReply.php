@@ -23,8 +23,7 @@ namespace MediaWiki\Extension\CommentStreams;
 
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Api\ApiUsageException;
-use MediaWiki\Config\Config;
-use MWException;
+use MediaWiki\Extension\CommentStreams\Log\CommentStreamsLogFactory;
 use Wikimedia\ParamValidator\ParamValidator;
 
 class ApiCSEditReply extends ApiCSReplyBase {
@@ -32,22 +31,21 @@ class ApiCSEditReply extends ApiCSReplyBase {
 	 * @param ApiMain $main main module
 	 * @param string $action name of this module
 	 * @param ICommentStreamsStore $commentStreamsStore
-	 * @param Config $config
+	 * @param CommentStreamsLogFactory $logFactory
 	 */
 	public function __construct(
 		ApiMain $main,
 		string $action,
 		ICommentStreamsStore $commentStreamsStore,
-		Config $config
+		private readonly CommentStreamsLogFactory $logFactory,
 	) {
-		parent::__construct( $main, $action, $commentStreamsStore, $config, true );
+		parent::__construct( $main, $action, $commentStreamsStore, true );
 	}
 
 	/**
 	 * the real body of the execute function
 	 * @return ?array result of API request
 	 * @throws ApiUsageException
-	 * @throws MWException
 	 */
 	protected function executeBody(): ?array {
 		$user = $this->getUser();
@@ -73,9 +71,9 @@ class ApiCSEditReply extends ApiCSReplyBase {
 		}
 
 		if ( $action === 'cs-comment' ) {
-			$this->logAction( 'reply-edit' );
+			$this->logFactory->logReplyAction( 'reply-edit-v2', $user, $this->reply );
 		} else {
-			$this->logAction( 'reply-moderator-edit' );
+			$this->logFactory->logReplyAction( 'reply-moderator-edit-v2', $user, $this->reply );
 		}
 
 		return null;

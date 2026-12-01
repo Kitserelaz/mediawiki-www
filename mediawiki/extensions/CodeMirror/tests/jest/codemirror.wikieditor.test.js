@@ -12,6 +12,9 @@ function getCodeMirrorWikiEditor( readOnly = false, langSupport = [] ) {
 	textarea.selectionStart = textarea.selectionEnd = 0;
 	const cmWe = new CodeMirrorWikiEditor( textarea, langSupport );
 
+	// Mock requestAnimationFrame to immediately call the callback, since JSDOM doesn't implement it
+	// and some tests rely on it to synchronously apply changes.
+	jest.spyOn( cmWe, 'requestAnimationFrame' ).mockImplementation( ( cb ) => cb() );
 	// Simulate the button that enables/disables CodeMirror as WikiEditor doesn't exist here.
 	cmWe.$textarea.wikiEditor = jest.fn();
 	const toolbar = document.createElement( 'div' );
@@ -62,6 +65,16 @@ describe( 'initialize', () => {
 		expect( cmWe.context.$ui[ 0 ].classList ).toContain( 'ext-codemirror-readonly' );
 	} );
 
+	it( 'should toggle .ext-codemirror-readonly with the read-only state', () => {
+		const cmWe = getCodeMirrorWikiEditor( true );
+		cmWe.initialize();
+		expect( cmWe.context.$ui[ 0 ].classList ).toContain( 'ext-codemirror-readonly' );
+		cmWe.readOnly = false;
+		expect( cmWe.context.$ui[ 0 ].classList ).not.toContain( 'ext-codemirror-readonly' );
+		cmWe.readOnly = true;
+		expect( cmWe.context.$ui[ 0 ].classList ).toContain( 'ext-codemirror-readonly' );
+	} );
+
 	it( 'should add a CSS class for the CodeMirror mode', () => {
 		const cmWe = getCodeMirrorWikiEditor( false, javascript() );
 		cmWe.initialize();
@@ -72,7 +85,7 @@ describe( 'initialize', () => {
 } );
 
 describe( 'deactivate', () => {
-	it( 'should remove the button from the toolbar', () => {
+	it( 'should remove the Settings button but keep the Syntax toggle', () => {
 		const cmWe = getCodeMirrorWikiEditor();
 		cmWe.initialize();
 		cmWe.deactivate();
@@ -80,8 +93,9 @@ describe( 'deactivate', () => {
 		expect( cmWe.$textarea.wikiEditor ).toHaveBeenCalledWith(
 			'removeFromToolbar',
 			expect.objectContaining( {
-				section: 'advanced',
-				group: 'codemirror'
+				section: 'main',
+				group: 'codemirror',
+				tool: 'CodeMirrorPreferences'
 			} )
 		);
 	} );
@@ -94,8 +108,9 @@ describe( 'deactivate', () => {
 		expect( cmWe.$textarea.wikiEditor ).toHaveBeenCalledWith(
 			'removeFromToolbar',
 			expect.objectContaining( {
-				section: 'secondary',
-				group: 'codemirror'
+				section: 'main',
+				group: 'codemirror',
+				tool: 'CodeMirrorPreferences'
 			} )
 		);
 		expect( cmWe.$textarea.wikiEditor ).toHaveBeenCalledWith(
@@ -192,6 +207,17 @@ describe( 'Hook handlers and event listeners', () => {
 		[ ...Array( 3 ) ].forEach( () => mediawiki() );
 		expect( mw.hook.mockHooks[ 'ext.CodeMirror.ready' ].length ).toBe( 1 );
 	} );
+
+	it( 'should not put focus on the editor after previewing with RTP', () => {
+		const cmWe = getCodeMirrorWikiEditor();
+		// Autofocus is on by default.
+		cmWe.initialize();
+		expect( document.activeElement ).toBe( cmWe.view.contentDOM );
+		document.activeElement.blur();
+		cmWe.realtimePreviewHandler = jest.fn();
+		mw.hook( 'wikipage.editform' ).fire();
+		expect( document.activeElement ).toBe( document.body );
+	} );
 } );
 
 describe( 'logEditFeature', () => {
@@ -222,15 +248,43 @@ describe( 'logEditFeature', () => {
 		} );
 	} );
 
-	it( 'should show a Preferences button in the advanced section of the toolbar', () => {
+	it( 'should render the Preferences button as always-progressive', () => {
+		const cmWe = getCodeMirrorWikiEditor();
+		cmWe.initialize();
+		cmWe.preferencesTool.element();
+
+		// It only appears while highlighting is on, so it is never in an "off" state.
+		expect( OO.ui.ButtonWidget ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				icon: 'settings',
+				flags: { progressive: true }
+			} )
+		);
+	} );
+
+	it( 'should show a Preferences button beside the Syntax toggle', () => {
 		const cmWe = getCodeMirrorWikiEditor();
 		cmWe.initialize();
 
 		expect( cmWe.$textarea.wikiEditor ).toHaveBeenCalledWith(
 			'addToToolbar',
 			expect.objectContaining( {
+				section: 'main',
+				group: 'codemirror',
+				tools: { CodeMirrorPreferences: expect.any( Object ) }
+			} )
+		);
+		expect( cmWe.$textarea.wikiEditor ).toHaveBeenCalledWith(
+			'addToToolbar',
+			expect.objectContaining( {
 				section: 'advanced',
-				groups: { codemirror: { tools: { CodeMirrorPreferences: expect.any( Object ) } } }
+				groups: { 'codemirror-sort': {
+					label: 'codemirror-we-group-sort',
+					tools: {
+						sortLines: expect.any( Object ),
+						sortLinesDescending: expect.any( Object )
+					} }
+				}
 			} )
 		);
 	} );
@@ -255,21 +309,20 @@ describe( 'logEditFeature', () => {
 		// Re-call the extension getter to verify *all* enabled extensions are logged.
 		// eslint-disable-next-line no-unused-expressions
 		cmWe.preferences.extension;
-		expect( spy ).toHaveBeenNthCalledWith( 2, 'prefs-autofocus' );
-		expect( spy ).toHaveBeenNthCalledWith( 3, 'prefs-bracketMatching' );
-		expect( spy ).toHaveBeenNthCalledWith( 4, 'prefs-lineNumbering' );
-		expect( spy ).toHaveBeenNthCalledWith( 5, 'prefs-lineWrapping' );
-		expect( spy ).toHaveBeenNthCalledWith( 6, 'prefs-activeLine' );
+		expect( spy ).toHaveBeenNthCalledWith( 2, 'prefs-activeLine' );
+		expect( spy ).toHaveBeenNthCalledWith( 3, 'prefs-autofocus' );
+		expect( spy ).toHaveBeenNthCalledWith( 4, 'prefs-bracketMatching' );
+		expect( spy ).toHaveBeenNthCalledWith( 5, 'prefs-lineNumbering' );
+		expect( spy ).toHaveBeenNthCalledWith( 6, 'prefs-lineWrapping' );
 		expect( spy ).toHaveBeenNthCalledWith( 7, 'prefs-specialChars' );
 		// Other extensions are not used here because we aren't using the mediawiki language.
 	} );
 
-	it( 'should log when opening the preferences panel', () => {
+	it( 'should log when opening the preferences dialog', () => {
 		const cmWe = getCodeMirrorWikiEditor();
 		cmWe.initialize();
 		const spy = jest.spyOn( cmWe, 'logEditFeature' );
-		expect( cmWe.view.dom.isConnected ).toBe( true );
-		cmWe.preferences.toggle( cmWe.view, true );
+		cmWe.preferences.showPreferencesDialog( cmWe.view );
 		expect( spy ).toHaveBeenCalledWith( 'prefs-display' );
 	} );
 
@@ -301,9 +354,17 @@ describe( 'addCodeFormattingButtonsToToolbar', () => {
 			expect.objectContaining( {
 				groups: {
 					'codemirror-format': {
+						label: 'wikieditor-toolbar-group-format',
 						tools: {
 							indentMore: expect.any( Object ),
 							indentLess: expect.any( Object )
+						}
+					},
+					'codemirror-sort': {
+						label: 'codemirror-we-group-sort',
+						tools: {
+							sortLines: expect.any( Object ),
+							sortLinesDescending: expect.any( Object )
 						}
 					},
 					'codemirror-preferences': {

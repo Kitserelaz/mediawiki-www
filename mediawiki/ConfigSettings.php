@@ -1183,7 +1183,7 @@ $wgConf->settings += [
                         'virtual-oathauth' => [
                                 'db' => 'centralauth',
                         ],
-                        'virtual-importdump' => [
+                        'virtual-requestimport' => [
                                 'db' => 'metawiki',
                         ],
                         'virtual-createwiki' => [

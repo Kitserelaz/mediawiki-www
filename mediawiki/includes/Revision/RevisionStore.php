@@ -57,7 +57,6 @@ use Wikimedia\Assert\PreconditionException;
 use Wikimedia\IPUtils;
 use Wikimedia\ObjectCache\BagOStuff;
 use Wikimedia\ObjectCache\WANObjectCache;
-use Wikimedia\Rdbms\Database;
 use Wikimedia\Rdbms\DBAccessObjectUtils;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\IDBAccessObject;
@@ -767,7 +766,9 @@ class RevisionStore implements RevisionFactory, RevisionLookup, LoggerAwareInter
 					}
 					$fname = __METHOD__;
 					$dbw->onTransactionResolution(
-						static fn () => $dbw->unlock( 'fix-for-T202032', $fname ),
+						static function () use ( $dbw, $fname ): void {
+							$dbw->unlock( 'fix-for-T202032', $fname );
+						},
 						__METHOD__
 					);
 
@@ -2597,27 +2598,26 @@ class RevisionStore implements RevisionFactory, RevisionLookup, LoggerAwareInter
 	 * MCR migration note: this replaced Revision::getParentLengths
 	 *
 	 * @param int[] $revIds
-	 * @return int[] associative array mapping revision IDs from $revIds to the nominal size
+	 * @return array<int,int> Associative array mapping revision IDs from $revIds to the nominal size
 	 *         of the corresponding revision.
 	 */
-	public function getRevisionSizes( array $revIds ) {
-		$dbr = $this->getReplicaConnection();
-		$revLens = [];
+	public function getRevisionSizes( array $revIds ): array {
 		if ( !$revIds ) {
-			return $revLens; // empty
+			return [];
 		}
 
-		$res = $dbr->newSelectQueryBuilder()
+		$res = $this->getReplicaConnection()
+			->newSelectQueryBuilder()
 			->select( [ 'rev_id', 'rev_len' ] )
 			->from( 'revision' )
 			->where( [ 'rev_id' => $revIds ] )
 			->caller( __METHOD__ )->fetchResultSet();
 
+		$sizes = [];
 		foreach ( $res as $row ) {
-			$revLens[$row->rev_id] = intval( $row->rev_len );
+			$sizes[$row->rev_id] = (int)$row->rev_len;
 		}
-
-		return $revLens;
+		return $sizes;
 	}
 
 	/**
@@ -2923,10 +2923,7 @@ class RevisionStore implements RevisionFactory, RevisionLookup, LoggerAwareInter
 			// Page/rev IDs passed in from DB to reflect history merges
 			$this->getRevisionRowCacheKey( $db, $pageId, $revId ),
 			WANObjectCache::TTL_WEEK,
-			function ( $curValue, &$ttl, array &$setOpts ) use (
-				$db, $revId, &$fromCache
-			) {
-				$setOpts += Database::getCacheSetOptions( $db );
+			function () use ( $db, $revId, &$fromCache ) {
 				$row = $this->fetchRevisionRowFromConds( $db, [ 'rev_id' => intval( $revId ) ] );
 				if ( $row ) {
 					$fromCache = false;

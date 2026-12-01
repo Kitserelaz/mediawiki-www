@@ -8,7 +8,11 @@ use GrowthExperiments\Mentorship\IMentorManager;
 use GrowthExperiments\Mentorship\ReassignMentees;
 use GrowthExperiments\Mentorship\Store\MentorStore;
 use MediaWiki\Context\IContextSource;
+use MediaWiki\Deferred\DeferredUpdates;
+use MediaWiki\JobQueue\JobQueue;
+use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\JobQueue\JobQueueGroupFactory;
+use MediaWiki\JobQueue\JobSpecification;
 use MediaWiki\Message\Message;
 use MediaWiki\Status\Status;
 use MediaWiki\User\User;
@@ -17,7 +21,8 @@ use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiUnitTestCase;
 use Psr\Log\NullLogger;
-use Wikimedia\Rdbms\IDatabase;
+use Wikimedia\LockManager\ILockManager;
+use Wikimedia\ScopedCallback;
 
 /**
  * @covers \GrowthExperiments\Mentorship\ReassignMentees
@@ -31,12 +36,6 @@ class ReassignMenteesTest extends MediaWikiUnitTestCase {
 		?ChangeMentorFactory $changeMentorFactoryMock = null,
 		?IContextSource $contextMock = null
 	): ReassignMentees {
-		$dbw = $this->createMock( IDatabase::class );
-		$dbw->method( 'lock' )
-			->willReturn( true );
-		$dbw->method( 'unlock' )
-			->willReturn( true );
-
 		$user = $this->createNoOpMock( User::class, [ 'isHidden' ] );
 		$user->method( 'isHidden' )
 			->willReturn( false );
@@ -44,17 +43,106 @@ class ReassignMenteesTest extends MediaWikiUnitTestCase {
 		$userFactory->method( 'newFromUserIdentity' )
 			->willReturn( $user );
 
+		$lockManager = $this->createNoOpMock( ILockManager::class, [ 'scopedLock' ] );
+		$lockManager->expects( $this->once() )
+			->method( 'scopedLock' )
+			->with( 'GrowthExperiments-ReassignMentees-123' )
+			->willReturn( $this->createNoOpMock( ScopedCallback::class ) );
+
 		return new ReassignMentees(
 			new NullLogger(),
-			$dbw,
 			$mentorManagerMock ?? $this->createNoOpMock( IMentorManager::class ),
 			$mentorStoreMock ?? $this->createNoOpMock( MentorStore::class ),
 			$changeMentorFactoryMock ?? $this->createNoOpMock( ChangeMentorFactory::class ),
 			$this->createNoOpMock( JobQueueGroupFactory::class ),
 			$userFactory,
+			$lockManager,
 			$mentor,
 			$mentor,
 			$contextMock ?? $this->createNoOpMock( IContextSource::class )
+		);
+	}
+
+	/**
+	 * Build a ReassignMentees that records the jobs it pushes.
+	 *
+	 * @param UserIdentity $mentor
+	 * @param UserIdentity $performer
+	 * @param JobSpecification[] &$pushedJobs Collects every pushed job
+	 */
+	private function newReassignMenteesForScheduling(
+		UserIdentity $mentor,
+		UserIdentity $performer,
+		array &$pushedJobs
+	): ReassignMentees {
+		$jobQueueGroup = $this->createNoOpMock( JobQueueGroup::class, [ 'get', 'lazyPush' ] );
+		$jobQueueGroup->method( 'get' )
+			->willReturn( $this->createMock( JobQueue::class ) );
+		$jobQueueGroup->method( 'lazyPush' )
+			->willReturnCallback( static function ( $job ) use ( &$pushedJobs ) {
+				$pushedJobs[] = $job;
+			} );
+		$jobQueueGroupFactory = $this->createNoOpMock(
+			JobQueueGroupFactory::class,
+			[ 'makeJobQueueGroup' ]
+		);
+		$jobQueueGroupFactory->method( 'makeJobQueueGroup' )
+			->willReturn( $jobQueueGroup );
+
+		return new ReassignMentees(
+			new NullLogger(),
+			$this->createNoOpMock( IMentorManager::class ),
+			$this->createNoOpMock( MentorStore::class ),
+			$this->createNoOpMock( ChangeMentorFactory::class ),
+			$jobQueueGroupFactory,
+			$this->createNoOpMock( UserFactory::class ),
+			$this->createNoOpMock( ILockManager::class ),
+			$performer,
+			$mentor,
+			$this->createNoOpMock( IContextSource::class )
+		);
+	}
+
+	/**
+	 * Two reassignments for one mentor must collapse into one job (T322374).
+	 *
+	 * The queue reads the deduplication options from the pushed object, and the pushed
+	 * object is a JobSpecification. It never reads ReassignMenteesJob, so a job class that
+	 * declares ignoreDuplicates() does not deduplicate anything (T418194).
+	 */
+	public function testScheduleReassignMenteesJobDeduplicates() {
+		$mentor = new UserIdentityValue( 123, 'Mentor' );
+		$otherMentor = new UserIdentityValue( 456, 'Other Mentor' );
+		$performer = new UserIdentityValue( 321, 'Performer' );
+		$otherPerformer = new UserIdentityValue( 654, 'Other Performer' );
+
+		$pushedJobs = [];
+		$this->newReassignMenteesForScheduling( $mentor, $performer, $pushedJobs )
+			->scheduleReassignMenteesJob( 'first-message', 'Mentor' );
+		$this->newReassignMenteesForScheduling( $mentor, $otherPerformer, $pushedJobs )
+			->scheduleReassignMenteesJob( 'second-message', 'Something else' );
+		$this->newReassignMenteesForScheduling( $otherMentor, $performer, $pushedJobs )
+			->scheduleReassignMenteesJob( 'first-message', 'Other Mentor' );
+
+		// scheduleReassignMenteesJob defers the push, to compute the job release
+		// timestamp at push time (T418194). Run the queue to get the jobs.
+		DeferredUpdates::doUpdates();
+
+		[ $job, $sameMentorOtherPerformer, $otherMentorJob ] = $pushedJobs;
+
+		$this->assertTrue(
+			$job->ignoreDuplicates(),
+			'the job must opt into deduplication, or the queue keeps every copy'
+		);
+		$this->assertSame(
+			$job->getDeduplicationInfo(),
+			$sameMentorOtherPerformer->getDeduplicationInfo(),
+			'performer and message must not make two jobs for one mentor look different'
+		);
+		$this->assertNotSame(
+			$job->getDeduplicationInfo(),
+			$otherMentorJob->getDeduplicationInfo(),
+			'jobs for different mentors must never deduplicate against each other'
 		);
 	}
 
@@ -123,17 +211,6 @@ class ReassignMenteesTest extends MediaWikiUnitTestCase {
 		$normalMentee = new UserIdentityValue( 2, 'Normal Mentee' );
 		$mentees = [ $blockedMentee, $normalMentee ];
 
-		$menteeUser = $this->createNoOpMock( User::class, [ 'isHidden' ] );
-		$menteeUser->method( 'isHidden' )
-			->willReturn( false );
-		$userFactory = $this->createMock( UserFactory::class );
-		$userFactory->method( 'newFromUserIdentity' )
-			->willReturn( $menteeUser );
-
-		$dbw = $this->createMock( IDatabase::class );
-		$dbw->method( 'lock' )->willReturn( true );
-		$dbw->method( 'unlock' )->willReturn( true );
-
 		$msg = $this->createMock( Message::class );
 		$msg->method( 'text' )->willReturn( 'foo' );
 		$context = $this->createMock( IContextSource::class );
@@ -172,16 +249,11 @@ class ReassignMenteesTest extends MediaWikiUnitTestCase {
 			->with( $normalMentee, $mentor )
 			->willReturn( $changeMentor );
 
-		$reassignMentees = new ReassignMentees(
-			new NullLogger(),
-			$dbw,
+		$reassignMentees = $this->newReassignMentees(
+			$mentor,
 			$mentorManager,
 			$mentorStore,
 			$changeMentorFactory,
-			$this->createNoOpMock( JobQueueGroupFactory::class ),
-			$userFactory,
-			$mentor,
-			$mentor,
 			$context
 		);
 

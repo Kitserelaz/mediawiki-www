@@ -209,7 +209,7 @@ module.exports = exports = {
 					key,
 					icon,
 					sortBy,
-					// eslint-disable-next-line mediawiki/msg-doc
+
 					label: this.$i18n( label ).text(),
 					data: data || identity
 				};
@@ -281,7 +281,7 @@ module.exports = exports = {
 				.then( ( starredMentees ) => {
 					this.rows.forEach( ( mentee ) => {
 						mentee.isStarred = starredMentees
-							.indexOf( Number( mentee.user_id ) ) !== -1;
+							.includes( Number( mentee.user_id ) );
 					} );
 				}, ( err ) => {
 					// TODO add UI error handling & logging
@@ -290,7 +290,7 @@ module.exports = exports = {
 				} );
 		},
 		onMenteeSearchSelection( value ) {
-			this.$store.dispatch( 'mentees/getAllMentees', { prefix: value } );
+			this.$store.dispatch( 'mentees/getAllMentees', { prefix: value, page: 1 } );
 		},
 		navigateToPrevPage() {
 			this.$store.dispatch( 'mentees/getAllMentees', { page: this.currentPage - 1 } );
@@ -364,7 +364,6 @@ module.exports = exports = {
 	}
 }
 
-/* stylelint-disable-next-line selector-class-pattern */
 .skin-minerva {
 	.ext-growthExperiments-MenteeOverview {
 		// Override Minerva's default top margin for `.content table` elements

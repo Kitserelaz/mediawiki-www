@@ -10,11 +10,13 @@ use MediaWiki\Extension\CommunityConfiguration\Store\WikiPageStore;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\Maintenance\LoggedUpdateMaintenance;
-use MediaWiki\Status\Status;
+use MediaWiki\Maintenance\LoggedUpdateOutcome;
+use MediaWiki\Status\StatusFormatter;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 $IP = getenv( 'MW_INSTALL_PATH' );
 if ( $IP === false ) {
@@ -27,6 +29,7 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 	private UserOptionsLookup $userOptionsLookup;
 	private ConfigurationProviderFactory $providerFactory;
 	private MessageLocalizer $messageLocalizer;
+	private StatusFormatter $statusFormatter;
 	// Copy of MentorStatusManager::MENTOR_AWAY_TIMESTAMP_PREF
 	private const MENTOR_AWAY_TIMESTAMP_PREF = 'growthexperiments-mentor-away-timestamp';
 	private UserFactory $userFactory;
@@ -40,8 +43,11 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 	}
 
 	/** @inheritDoc */
-	protected function doDBUpdates(): bool {
+	protected function doDBUpdates(): LoggedUpdateOutcome {
 		$this->initServices();
+
+		$successStatus = $this->hasOption( 'dry-run' ) ? LoggedUpdateOutcome::SIMULATED :
+			LoggedUpdateOutcome::COMPLETE;
 
 		$user = User::newSystemUser( User::MAINTENANCE_SCRIPT_USER, [ 'steal' => true ] );
 		if ( !$user ) {
@@ -52,13 +58,13 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 		$store = $provider->getStore();
 		if ( $store instanceof WikiPageStore && !$store->getConfigurationTitle()->exists() ) {
 			$this->output( "No configuration page found, skipping..." );
-			return true;
+			return $successStatus;
 		}
 		// $this->titleFactory->newFromTextThrow( $this->configLocation );
 		$loadStatus = $provider->loadValidConfigurationUncached();
 		if ( !$loadStatus->isOK() ) {
 			$this->fatalError(
-				Status::wrap( $loadStatus )->getWikiText( false, false, 'en' )
+				$this->statusFormatter->getWikiText( $loadStatus, [ 'lang' => 'en' ] )
 			);
 		}
 
@@ -68,12 +74,12 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 
 		if ( !array_key_exists( CommunityStructuredMentorWriter::CONFIG_KEY, $config ) ) {
 			$this->output( "Expected \"Mentors\" key to be present in config, exiting.\n" );
-			return false;
+			return LoggedUpdateOutcome::FAILED;
 		}
 
 		if ( !$config[ CommunityStructuredMentorWriter::CONFIG_KEY ] ) {
 			$this->output( "No mentors found in config, skipping migration.\n" );
-			return true;
+			return $successStatus;
 		}
 
 		foreach ( $config[ CommunityStructuredMentorWriter::CONFIG_KEY ] as $mentorId => $mentorData ) {
@@ -83,7 +89,10 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 				$config[CommunityStructuredMentorWriter::CONFIG_KEY][$mentor->getId()] = array_merge(
 					$config[CommunityStructuredMentorWriter::CONFIG_KEY][$mentor->getId()],
 					[
-						'awayTimestamp' => ConvertibleTimestamp::convert( TS_ISO_8601, $awayTimestamp ),
+						'awayTimestamp' => ConvertibleTimestamp::convert(
+							TimestampFormat::ISO_8601,
+							$awayTimestamp
+						),
 					]
 				);
 			} elseif ( array_key_exists(
@@ -97,7 +106,8 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 		$deletions = $this->arrayDiffAssocRecursive( $originalConfig, $config );
 		if ( !$additions && !$deletions ) {
 			$this->output( "Nothing new to save, skipping\n" );
-			return false;
+
+			return $successStatus;
 		}
 		if ( $this->hasOption( 'dry-run' ) ) {
 			$this->output( "There are changes:\n" );
@@ -107,11 +117,16 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 			$this->output( FormatJson::encode( $deletions, true ) . "\n" );
 			$this->output( "Would save:\n" );
 			$this->output( FormatJson::encode( $config, true ) . "\n" );
-			$validationStatus = $provider->getValidator()->validateStrictly( $config );
+			$validationStatus = $provider->getValidator()->validateStrictly(
+				// IValidator::validateStrictly is not subject to any config normalization, it validates directly
+				// the PHP types received in $config to the types defined in MentorListSchema.
+				FormatJson::decode( FormatJson::encode( $config ) )
+			);
 			$this->output( "Validation status:\n" );
 			$this->output( $validationStatus->__toString() );
 			$this->output( "\n" );
-			return false;
+
+			return LoggedUpdateOutcome::SIMULATED;
 		}
 
 		$summaryAsWikitext = $this->messageLocalizer->msg(
@@ -124,11 +139,11 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 		);
 		if ( !$saveStatus->isOK() ) {
 			$this->error( $saveStatus );
-			return false;
+			return LoggedUpdateOutcome::FAILED;
 		}
 
 		$this->output( "Saved!\n" );
-		return true;
+		return LoggedUpdateOutcome::COMPLETE;
 	}
 
 	private function initServices(): void {
@@ -138,6 +153,7 @@ class MigrateMentorStatusAway extends LoggedUpdateMaintenance {
 		$this->userFactory = $services->getUserFactory();
 		$this->providerFactory = $ccServices->getConfigurationProviderFactory();
 		$this->messageLocalizer = RequestContext::getMain();
+		$this->statusFormatter = $services->getFormatterFactory()->getStatusFormatter( $this->messageLocalizer );
 	}
 
 	private function arrayDiffAssocRecursive( array $array1, array $array2 ): array {

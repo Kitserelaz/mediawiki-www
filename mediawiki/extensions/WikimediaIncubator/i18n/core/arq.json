@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Oldstoneage",
-			"Bachounda"
+			"Bachounda",
+			"Oldstoneage"
 		]
 	},
 	"wminc-desc": "سيستام الويكي التجريبي لويكيمديا المحضنة",
@@ -70,7 +70,6 @@
 	"wminc-infopage-title-b": "ويكي كتب $1",
 	"wminc-infopage-title-t": "ويكي قاموس $1",
 	"wminc-infopage-title-q": "ويكي كلام$1",
-	"wminc-infopage-title-n": "ويكيخبارات $1",
 	"wminc-infopage-title-s": "ويكي مصادر $1",
 	"wminc-infopage-title-v": "ويكي جامعة $1",
 	"wminc-infopage-title-y": "ويكي رحّالة$1",

@@ -10,6 +10,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "İstifadəçinin mentoru yoxdur",
+	"growthexperiments-exception-no-mentored-text": "İstifadəçinin mentoru olmadığı üçün {{GENDER:$1|öz}} mentoruna sual ünvanlaya bilmir",
 	"growthexperiments-mentor-dashboard-title": "Mentor paneli",
 	"growthexperiments-mentor-dashboard-pt-link": "Mentor paneli",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Mentor panelini aktivləşdirmək üçün [[$1|mentor kimi qeydiyyatdan keçməlisiniz.]]",
@@ -175,11 +176,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Yadda saxla",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "İmtina",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Fərdiləşdirilmiş tərif parametrləriniz yadda saxlanıldı.",
-	"growthexperiments-mentor-list-missing-key": "<code>$1</code> açarı yoxdur.",
-	"growthexperiments-mentor-list-datatype-mismatch": "<code>$1</code>, <code>$2</code> olmalıdır, amma <code>$3</code> olaraq qeyd olunub.",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "<code>$1</code> etibarlı an möhrü olmalı idi, istifadəçi identifikatoru: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "Mentor tərifində gözlənilməz bir açar var: <code>$1</code>",
-	"growthexperiments-mentor-list-invalid-weight": "<code>$1</code> bunlardan biri olmalı idi: <code>$2</code>, amma <code>$3</code> oldu",
 	"growthexperiments-mentor-writer-error-already-added": "$1 onsuz da mentor siyahısına əlavə edilib",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "$1 mentor siyahısında deyil",
 	"growthexperiments-mentor-writer-error-anonymous-user": "$1 qeydiyyatdan keçmiş istifadəçi deyil",
@@ -245,5 +242,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Ən azı $1 {{PLURAL:$1|redaktə}} və $2 {{PLURAL:$2|gün}} fəaliyyəti olanlar mentor kimi qeydiyyatdan keçə bilər.",
 	"tag-mentor_list_change": "Mentor siyahısının dəyişdirilməsi",
 	"tag-mentor_list_change-description": "GrowthExperiments vasitəsilə strukturlaşdırılmış mentor siyahısına edilən redaktələrə tətbiq edilən teq",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Mentorluq hazırda söndürülüb. Administratorlar [[$1]] vasitəsilə Mentorluğu aktivləşdirə bilərlər."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Mentorluq hazırda söndürülüb. Administratorlar [[$1]] vasitəsilə Mentorluğu aktivləşdirə bilərlər.",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "$2 günlük fəaliyyətsizlikdən sonra $1 qeyri-aktiv mentor kimi qeyd edilir",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "$2 günlük fəaliyyətsizlikdən sonra $1 mentorluqdan kənarlaşdırılır"
 }

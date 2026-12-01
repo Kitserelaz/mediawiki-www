@@ -1,35 +1,18 @@
 <?php
+
+declare( strict_types = 1 );
+
 namespace GrowthExperiments;
 
 /**
- * An implementation of IExperimentManager should be capable of returning a variant
- * for a given experiment if the user is sampled in the experiment.
+ * This interface holds constants for experiments that we may wish to use across our code-base instead of magic strings.
+ * This interface is not intended to be implemented.
  */
 interface IExperimentManager {
 
-	public const VARIANT_CONTROL = 'control';
-	public const VARIANT_TREATMENT = 'treatment';
-	public const REVISE_TONE_EXPERIMENT = 'growthexperiments-revise-tone';
-	public const ACCOUNT_CREATION_FORM_EXPERIMENT_V1 = 'we-1-8-account-creation-form-v1';
-	public const ACCOUNT_CREATION_FORM_EXPERIMENT_V2 = 'we-1-8-account-creation-form-v2';
+	public const string VARIANT_CONTROL = 'control';
+	public const string VARIANT_TREATMENT = 'treatment';
+	public const string DE_1_3_1_SPECIALHOMEPAGE_ONBOARDING_AA_TEST = 'de-1-3-1-specialhomepage-onboarding-aa-test';
+	public const string DE_1_3_1_SPECIALHOMEPAGE_ONBOARDING_AB_TEST = 'de-1-3-1-specialhomepage-onboarding-ab-test';
 
-	// TODO: valid experiments and variants should/could be read from config
-	public const EXPERIMENTS = [
-		self::REVISE_TONE_EXPERIMENT,
-		self::ACCOUNT_CREATION_FORM_EXPERIMENT_V1,
-		self::ACCOUNT_CREATION_FORM_EXPERIMENT_V2,
-	];
-
-	/**
-	 * Return the group assigned to a user for a given experiment
-	 * @param string $experimentName
-	 * @return string|null
-	 */
-	public function getAssignedGroup( string $experimentName ): ?string;
-
-	/**
-	 * Return group assignments for the known experiments,
-	 * @return array<string,string|null> Array of experiment => assignment
-	 */
-	public function getAssignments(): array;
 }

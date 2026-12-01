@@ -4,7 +4,8 @@
  * @ingroup Maintenance
  */
 
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Maintenance\LoggedUpdateMaintenance;
+use MediaWiki\User\User;
 
 $IP = getenv( 'MW_INSTALL_PATH' );
 if ( $IP === false ) {
@@ -67,7 +68,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 		foreach ( $res as $row ) {
 			$user = $this->getUser( $row->wfc_added_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_category',
 					[
@@ -82,7 +83,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 
 			$user = $this->getUser( $row->wfc_edited_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_category',
 					[
@@ -111,7 +112,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 		foreach ( $res as $row ) {
 			$user = $this->getUser( $row->wff_last_post_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_forums',
 					[
@@ -126,7 +127,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 
 			$user = $this->getUser( $row->wff_added_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_forums',
 					[
@@ -141,7 +142,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 
 			$user = $this->getUser( $row->wff_edited_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_forums',
 					[
@@ -149,7 +150,8 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 					],
 					[
 						'wff_edited_user' => (int)$row->wff_edited_user
-					]
+					],
+					__METHOD__
 				);
 			}
 		}
@@ -170,7 +172,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 		foreach ( $res as $row ) {
 			$user = $this->getUser( $row->wft_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_threads',
 					[
@@ -185,7 +187,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 
 			$user = $this->getUser( $row->wft_edit_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_threads',
 					[
@@ -200,7 +202,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 
 			$user = $this->getUser( $row->wft_closed_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_threads',
 					[
@@ -215,7 +217,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 
 			$user = $this->getUser( $row->wft_last_post_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_threads',
 					[
@@ -243,7 +245,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 		foreach ( $res as $row ) {
 			$user = $this->getUser( $row->wfr_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_replies',
 					[
@@ -258,7 +260,7 @@ class MigrateOldWikiForumUserColumnsToActor extends LoggedUpdateMaintenance {
 
 			$user = $this->getUser( $row->wfr_edit_user );
 			if ( $user ) {
-				$actorId = MediaWikiServices::getInstance()->getActorNormalization()->acquireActorId( $user, $dbw );
+				$actorId = $this->getServiceContainer()->getActorNormalization()->acquireActorId( $user, $dbw );
 				$dbw->update(
 					'wikiforum_replies',
 					[

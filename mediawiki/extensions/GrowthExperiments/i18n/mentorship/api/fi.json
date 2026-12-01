@@ -7,6 +7,7 @@
 		]
 	},
 	"apihelp-growthsetmentorstatus-param-gesstatus": "Uusi tila",
+	"apierror-growthexperiments-setmenteestatus-no-change": "Mentorointiasemaasi ei tehty muutoksia.",
 	"apihelp-growthmanagementorlist-param-geaction": "Toiminto",
 	"apihelp-growthmanagementorlist-param-summary": "Syy muutokselle"
 }

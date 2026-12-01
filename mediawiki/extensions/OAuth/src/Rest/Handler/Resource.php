@@ -12,10 +12,11 @@ use MediaWiki\Json\FormatJson;
 use MediaWiki\Rest\Handler;
 use MediaWiki\Rest\HttpException;
 use Psr\Http\Message\ResponseInterface;
+use Wikimedia\Message\MessageValue;
 use Wikimedia\ParamValidator\ParamValidator;
 
 /**
- * Handles the oauth2/resource/profile and oauth2/resource/scope endpoints, which return
+ * Handles the oauth2/resource/profile and oauth2/resource/scopes endpoints, which return
  * information about the user and the grants of the application, respectively.
  */
 class Resource extends Handler {
@@ -66,10 +67,11 @@ class Resource extends Handler {
 	 */
 	public function execute() {
 		$response = new Response();
-		$request = ServerRequest::fromGlobals()->withHeader(
-			'authorization',
-			$this->getRequest()->getHeader( 'authorization' )
-		);
+		$request = ServerRequest::fromGlobals();
+		if ( $this->getRequest()->hasHeader( 'authorization' ) ) {
+			// Unclear if this is necessary... the request from globals should already have the same header
+			$request = $request->withHeader( 'authorization', $this->getRequest()->getHeader( 'authorization' ) );
+		}
 
 		$callback = [ $this, 'getByType' ];
 		return $this->resourceServer->verify( $request, $response, $callback );
@@ -152,6 +154,7 @@ class Resource extends Handler {
 				self::PARAM_SOURCE => 'path',
 				ParamValidator::PARAM_TYPE => [ self::TYPE_PROFILE, self::TYPE_SCOPES ],
 				ParamValidator::PARAM_REQUIRED => true,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-type' ),
 			],
 		];
 	}

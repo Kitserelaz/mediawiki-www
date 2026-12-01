@@ -16,7 +16,12 @@ class SpecialUpgrade extends FormSpecialPage {
 	public function __construct(
 		private readonly RemoteWikiFactory $remoteWikiFactory,
 	) {
-		parent::__construct( 'Upgrade', 'upgrade-mediawiki' );
+		parent::__construct( 'Upgrade' );
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'upgrade-mediawiki';
 	}
 
 	/** @inheritDoc */

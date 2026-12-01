@@ -1,7 +1,7 @@
 {
 	"name": "CentralAuth",
 	"author": [
-		"Brion Vibber",
+		"Brooke Vibber",
 		"Kunal Mehta",
 		"Sam Reed",
 		"Aaron Schulz",
@@ -25,9 +25,9 @@
 	"url": "https://www.mediawiki.org/wiki/Extension:CentralAuth",
 	"descriptionmsg": "centralauth-desc",
 	"license-name": "GPL-2.0-or-later",
-	"type": "specialpage",
+	"type": "wikifamily",
 	"requires": {
-		"MediaWiki": ">= 1.46",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"AntiSpoof": "*"
 		}
@@ -112,7 +112,7 @@
 			"class": "MediaWiki\\Extension\\CentralAuth\\User\\CentralAuthIdLookup",
 			"services": [
 				"MainConfig",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.CentralAuthUserCache"
 			]
 		}
@@ -134,7 +134,7 @@
 				"UserFactory",
 				"UserNameUtils",
 				"UserRegistrationLookup",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.CentralAuthUIService",
 				"CentralAuth.GlobalRenameFactory"
 			]
@@ -149,8 +149,7 @@
 				"CentralAuth.CentralAuthSessionManager",
 				"CentralAuth.CentralAuthTokenManager",
 				"CentralAuth.CentralAuthUtilityService",
-				"CentralAuth.CentralDomainUtils",
-				"CentralAuth.SharedDomainUtils"
+				"CentralAuth.CentralDomainUtils"
 			]
 		},
 		"CentralLogin": {
@@ -172,7 +171,7 @@
 			"services": [
 				"NamespaceInfo",
 				"UserFactory",
-				"CentralAuth.CentralAuthDatabaseManager"
+				"CentralAuth.CentralAuthConnectionProvider"
 			]
 		},
 		"GlobalGroupMembership": {
@@ -191,7 +190,7 @@
 			"services": [
 				"PermissionManager",
 				"RestrictedUserGroupConfigReader",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.GlobalGroupManager"
 			]
 		},
@@ -206,7 +205,7 @@
 			"services": [
 				"ContentLanguage",
 				"LinkBatchFactory",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.GlobalGroupManager"
 			]
 		},
@@ -214,7 +213,7 @@
 			"class": "MediaWiki\\Extension\\CentralAuth\\Special\\SpecialMultiLock",
 			"services": [
 				"UserNameUtils",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.CentralAuthUIService"
 			]
 		},
@@ -224,6 +223,7 @@
 				"UserFactory",
 				"UserNameUtils",
 				"CentralAuth.CentralAuthAntiSpoofManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.CentralAuthUIService",
 				"CentralAuth.GlobalRenameDenylist",
 				"CentralAuth.GlobalRenameFactory",
@@ -372,7 +372,9 @@
 		"globaluserinfo": {
 			"class": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalUserInfo",
 			"services": [
-				"UserNameUtils"
+				"UserNameUtils",
+				"CentralAuth.GlobalGroupManager",
+				"CentralAuth.GlobalPermissionManager"
 			]
 		},
 		"globalrenamestatus": {
@@ -386,7 +388,7 @@
 		"globalgroups": {
 			"class": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalGroups",
 			"services": [
-				"CentralAuth.CentralAuthDatabaseManager"
+				"CentralAuth.CentralAuthConnectionProvider"
 			]
 		},
 		"wikisets": {
@@ -399,8 +401,22 @@
 			"class": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalAllUsers",
 			"services": [
 				"TempUserConfig",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.GlobalGroupManager"
+			]
+		},
+		"globalusers": {
+			"class": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalUsers",
+			"services": [
+				"MainConfig",
+				"UserNameUtils",
+				"CentralAuth.CentralAuthConnectionProvider"
+			]
+		},
+		"globalrenamequeue": {
+			"class": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalRenameQueue",
+			"services": [
+				"CentralAuth.GlobalRenameRequestStore"
 			]
 		}
 	},
@@ -431,6 +447,7 @@
 		"MediaWiki\\Extension\\CentralAuth\\Maintenance\\SendConfirmAndMigrateEmail": "maintenance/sendConfirmAndMigrateEmail.php",
 		"MediaWiki\\Extension\\CentralAuth\\Maintenance\\AddToGlobalGroup": "maintenance/addToGlobalGroup.php",
 		"MediaWiki\\Extension\\CentralAuth\\Maintenance\\EmptyGlobalUserGroup": "maintenance/emptyGlobalUserGroup.php",
+		"MediaWiki\\Extension\\CentralAuth\\Maintenance\\PopulateHomeDB": "maintenance/populateHomeDB.php",
 		"MWCA": "includes/MWCA.php"
 	},
 	"TestAutoloadClasses": {
@@ -633,6 +650,7 @@
 		"loginredirect": {
 			"class": "MediaWiki\\Extension\\CentralAuth\\Hooks\\Handlers\\RedirectingLoginHookHandler",
 			"services": [
+				"AuthManager",
 				"CentralAuth.CentralAuthTokenManager",
 				"CentralAuth.CentralDomainUtils",
 				"CentralAuth.SharedDomainUtils"
@@ -654,7 +672,6 @@
 			"class": "MediaWiki\\Extension\\CentralAuth\\Hooks\\Handlers\\SpecialPageBeforeExecuteHookHandler",
 			"services": [
 				"AuthManager",
-				"HookContainer",
 				"CentralAuth.CentralAuthTokenManager",
 				"CentralAuth.CentralDomainUtils",
 				"CentralAuth.SharedDomainUtils"
@@ -687,6 +704,7 @@
 		"usergroups": {
 			"class": "MediaWiki\\Extension\\CentralAuth\\Hooks\\Handlers\\UserGroupsHookHandler",
 			"services": [
+				"WANObjectCache",
 				"CentralAuth.GlobalGroupAssignmentService"
 			]
 		},
@@ -694,7 +712,7 @@
 			"class": "MediaWiki\\Extension\\CentralAuth\\Hooks\\Handlers\\UserCreationHookHandler",
 			"services": [
 				"CentralAuth.CentralAuthAntiSpoofManager",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"CentralAuth.CentralAuthUtilityService"
 			]
 		},
@@ -767,7 +785,6 @@
 		"ResourceLoaderModifyEmbeddedSourceUrls": "shareddomain",
 		"RestCheckCanExecute": "shareddomain",
 		"SecurePoll_GetUserParams": "securepoll",
-		"SecuritySensitiveOperationStatus": "loginredirect",
 		"SetupAfterCache": "shareddomain",
 		"SessionCheckInfo": "default",
 		"SpecialLogAddLogSearchRelations": "log",
@@ -800,9 +817,6 @@
 		"UserSaveSettings": "default",
 		"UserSetEmail": "default",
 		"UserSetEmailAuthenticationTimestamp": "default"
-	},
-	"ConfigRegistry": {
-		"CentralAuth": "MediaWiki\\Config\\GlobalVarConfig::newInstance"
 	},
 	"config": {
 		"CentralAuthDatabase": {
@@ -921,10 +935,6 @@
 			"description": "If set, this will be used instead of $wgSessionCacheType for session storage",
 			"value": null
 		},
-		"CentralAuthRejectVanishUserNotification": {
-			"description": "User name to be notified when a global vanish request is rejected.",
-			"value": ""
-		},
 		"CentralAuthAutomaticVanishPerformer": {
 			"description": "Username of a global user to set as the performer for vanish requests that get fulfilled automatically. If this is left unset, then automatic vanishing will be disabled.",
 			"value": null
@@ -994,7 +1004,7 @@
 					"LanguageNameUtils",
 					"UserIdentityLookup",
 					"UserOptionsLookup",
-					"CentralAuth.CentralAuthDatabaseManager",
+					"CentralAuth.CentralAuthConnectionProvider",
 					"CentralAuth.CentralAuthUtilityService",
 					"CentralAuth.SharedDomainUtils"
 				]
@@ -1007,7 +1017,7 @@
 					"TempUserDetailsLookup",
 					"UserIdentityLookup",
 					"CentralAuth.CentralAuthAntiSpoofManager",
-					"CentralAuth.CentralAuthDatabaseManager",
+					"CentralAuth.CentralAuthConnectionProvider",
 					"CentralAuth.CentralAuthUtilityService",
 					"CentralAuth.GlobalRenameRequestStore",
 					"CentralAuth.SharedDomainUtils"
@@ -1033,6 +1043,14 @@
 			}
 		},
 		"preauth": {
+			"CentralAuthPreviouslyRenamedAccountPreAuthenticationProvider": {
+				"class": "MediaWiki\\Extension\\CentralAuth\\CentralAuthPreviouslyRenamedAccountPreAuthenticationProvider",
+				"services": [
+					"ConnectionProvider",
+					"UserFactory",
+					"CentralAuth.CentralAuthConnectionProvider"
+				]
+			},
 			"CentralAuthSharedDomainPreAuthenticationProvider": {
 				"class": "MediaWiki\\Extension\\CentralAuth\\CentralAuthSharedDomainPreAuthenticationProvider",
 				"services": [
@@ -1045,7 +1063,7 @@
 		"centralauth": {
 			"class": "MediaWiki\\Extension\\CentralAuth\\CentralAuthTempUserSerialProvider",
 			"services": [
-				"CentralAuth.CentralAuthDatabaseManager"
+				"CentralAuth.CentralAuthConnectionProvider"
 			]
 		}
 	},
@@ -1054,7 +1072,7 @@
 			"class": "MediaWiki\\Extension\\CentralAuth\\User\\CentralAuthGlobalRegistrationProvider",
 			"services": [
 				"CentralAuth.GlobalUserSelectQueryBuilderFactory",
-				"CentralAuth.CentralAuthDatabaseManager",
+				"CentralAuth.CentralAuthConnectionProvider",
 				"UserNameUtils"
 			]
 		}
@@ -1071,5 +1089,22 @@
 			"profile": "installer"
 		}
 	],
+	"attributes": {
+		"Echo": {
+			"Notifications": {
+				"centralauth-global-user-rights": {
+					"category": "user-rights",
+					"section": "alert",
+					"group": "neutral",
+					"presentation-model": "MediaWiki\\Extension\\CentralAuth\\Notifications\\EchoGlobalUserRightsPresentationModel",
+					"bundle": {
+						"web": true,
+						"email": true,
+						"expandable": true
+					}
+				}
+			}
+		}
+	},
 	"manifest_version": 2
 }

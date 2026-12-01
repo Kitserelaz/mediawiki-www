@@ -10,7 +10,7 @@
 	],
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"MessagesDirs": {
 		"SubPageList3": [
@@ -36,5 +36,19 @@
 			"value": 200
 		}
 	},
+	"ParsoidModules": [
+		{
+			"name": "SubPageList3",
+			"tags": [
+				{
+					"name": "splist",
+					"handler": "MediaWiki\\Extension\\SubPageList3\\ParsoidTagHandler",
+					"options": {
+						"outputHasCoreMwDomSpecMarkup": true
+					}
+				}
+			]
+		}
+	],
 	"manifest_version": 2
 }

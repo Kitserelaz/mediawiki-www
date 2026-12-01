@@ -12,7 +12,6 @@ use MediaWiki\Extension\CommunityConfiguration\CommunityConfigurationServices;
 use MediaWiki\Extension\CommunityConfiguration\Provider\IConfigurationProvider;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\Maintenance\MaintenanceFatalError;
 use MediaWiki\Permissions\UltimateAuthority;
 use MediaWiki\Status\StatusFormatter;
 use MediaWiki\User\User;
@@ -20,6 +19,7 @@ use MediaWiki\User\UserFactory;
 use Wikimedia\Rdbms\IDatabase;
 use Wikimedia\Rdbms\IReadableDatabase;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
+use Wikimedia\Timestamp\TimestampFormat;
 
 // @codeCoverageIgnoreStart
 $IP = getenv( 'MW_INSTALL_PATH' );
@@ -79,7 +79,8 @@ class PurgeExpiredMentorStatus extends Maintenance {
 		foreach ( $this->getRows() as $row ) {
 			if (
 				$row->up_value === null ||
-				ConvertibleTimestamp::convert( TS_UNIX, $row->up_value ) < wfTimestamp( TS_UNIX )
+				ConvertibleTimestamp::convert( TimestampFormat::UNIX, $row->up_value ) <
+					wfTimestamp( TimestampFormat::UNIX )
 			) {
 				$batch[] = $row->up_user;
 
@@ -108,7 +109,7 @@ class PurgeExpiredMentorStatus extends Maintenance {
 		if ( $this->getOption( 'dry-run' ) ) {
 			return;
 		}
-		$this->beginTransaction( $this->dbw, __METHOD__ );
+		$this->beginTransactionRound( __METHOD__ );
 		$this->dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'user_properties' )
 			->where( [
@@ -117,7 +118,7 @@ class PurgeExpiredMentorStatus extends Maintenance {
 			] )
 			->caller( __METHOD__ )
 			->execute();
-		$this->commitTransaction( $this->dbw, __METHOD__ );
+		$this->commitTransactionRound( __METHOD__ );
 	}
 
 	private function purgeUserOptions(): void {
@@ -137,14 +138,7 @@ class PurgeExpiredMentorStatus extends Maintenance {
 	private function purgeConfig(): void {
 		$configStatus = $this->mentorListProvider->loadValidConfiguration();
 		if ( !$configStatus->isOK() ) {
-			$err = $this->statusFormatter->getWikiText( $configStatus, [ 'lang' => 'en' ] );
-			if ( $configStatus->hasMessage( 'growthexperiments-mentor-list-missing-key' ) ) {
-				$this->output( "Initial config is invalid, skipping because: " );
-				$this->output( $err );
-				$this->output( ".\n" );
-				return;
-			}
-			$this->fatalError( $err );
+			$this->fatalError( $this->statusFormatter->getWikiText( $configStatus, [ 'lang' => 'en' ] ) );
 		}
 		$deletedCount = 0;
 		$config = $configStatus->getValue();
@@ -173,7 +167,8 @@ class PurgeExpiredMentorStatus extends Maintenance {
 
 			if (
 				$awayTimestamp &&
-				ConvertibleTimestamp::convert( TS_UNIX, $awayTimestamp ) < wfTimestamp( TS_UNIX )
+				ConvertibleTimestamp::convert( TimestampFormat::UNIX, $awayTimestamp )
+					< wfTimestamp( TimestampFormat::UNIX )
 			) {
 				$batch[] = $userId;
 
@@ -189,18 +184,12 @@ class PurgeExpiredMentorStatus extends Maintenance {
 		}
 	}
 
-	/**
-	 * @throws MaintenanceFatalError
-	 */
 	private function getMentorEntries( array $config ): array {
 		return array_map( function ( int $userId ) {
 			return $this->userFactory->newFromId( $userId );
 		}, array_keys( $config[CommunityStructuredMentorWriter::CONFIG_KEY] ) );
 	}
 
-	/**
-	 * @throws MaintenanceFatalError
-	 */
 	private function deleteTimestampsFromConfig( array $config, array $batch ): void {
 		foreach ( $batch as $mentorId ) {
 			unset( $config[CommunityStructuredMentorWriter::CONFIG_KEY][$mentorId]['awayTimestamp'] );

@@ -9,14 +9,15 @@ use GrowthExperiments\NewcomerTasks\Task\TaskSet;
 use GrowthExperiments\NewcomerTasks\Task\TaskSetFilters;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\RemoteSearchTaskSuggester;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchStrategy;
+use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchTaskSuggester;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeHandlerRegistry;
 use GrowthExperiments\NewcomerTasks\TaskType\TemplateBasedTaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\TemplateBasedTaskTypeHandler;
 use GrowthExperiments\NewcomerTasks\TemplateBasedTaskSubmissionHandler;
+use GrowthExperiments\NewcomerTasks\Topic\InterestBasedTopic;
 use GrowthExperiments\NewcomerTasks\Topic\OresBasedTopic;
 use GrowthExperiments\NewcomerTasks\Topic\Topic;
-use GrowthExperiments\Tests\InvokedBetween;
 use GrowthExperiments\Util;
 use MediaWiki\Api\ApiRawMessage;
 use MediaWiki\Http\HttpRequestFactory;
@@ -24,6 +25,8 @@ use MediaWiki\Http\MWHttpRequest;
 use MediaWiki\Page\LinkBatch;
 use MediaWiki\Page\LinkBatchFactory;
 use MediaWiki\Status\Status;
+use MediaWiki\Status\StatusFormatter;
+use MediaWiki\Title\MalformedTitleException;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
 use MediaWiki\Title\TitleParser;
@@ -31,7 +34,9 @@ use MediaWiki\Title\TitleValue;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiUnitTestCase;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LogLevel;
 use StatusValue;
+use TestLogger;
 
 /**
  * @covers \GrowthExperiments\NewcomerTasks\TaskSuggester\RemoteSearchTaskSuggester
@@ -43,6 +48,11 @@ use StatusValue;
  * @covers \GrowthExperiments\NewcomerTasks\TaskType\TaskTypeHandler::createTaskFromSearchResult
  */
 class RemoteSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
+
+	/**
+	 * See also GENewcomerTasksInterestBasedTaskPoolSize
+	 */
+	private const int DEFAULT_INTEREST_TASK_POOL_SIZE = 50;
 
 	/**
 	 * @dataProvider provideSuggest
@@ -66,17 +76,19 @@ class RemoteSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 		$searchStrategy = $this->getMockSearchStrategy( $taskTypeHandlerRegistry );
 		$newcomerTasksUserOptionsLookup = $this->getNewcomerTasksUserOptionsLookup();
 		$linkBatchFactory = $this->getMockLinkBatchFactory();
+		$statusFormatter = $this->createNoOpMock( StatusFormatter::class );
 		$requestFactory = $this->getMockRequestFactory( $requests );
 		$titleFactory = $this->getMockTitleFactory();
 
 		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry, $searchStrategy,
-			$newcomerTasksUserOptionsLookup, $linkBatchFactory, $requestFactory, $titleFactory,
+			$newcomerTasksUserOptionsLookup, $linkBatchFactory, $statusFormatter,
+			$this->getMockTitleParser(), $requestFactory, $titleFactory,
 			'https://example.com', $taskTypes, $topics );
 
 		$taskSet = $suggester->suggest( $user, $taskSetFilters, $limit );
 		if ( $expectedTaskSet instanceof StatusValue ) {
 			$this->assertInstanceOf( StatusValue::class, $taskSet );
-			$this->assertEquals( $expectedTaskSet->getErrors(), $taskSet->getErrors() );
+			$this->assertStatusMessagesExactly( $expectedTaskSet, $taskSet );
 		} else {
 			$this->assertInstanceOf( TaskSet::class, $taskSet );
 			$this->assertSame( $expectedTaskSet->getOffset(), $taskSet->getOffset() );
@@ -87,6 +99,306 @@ class RemoteSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 			$actualTaskData = $this->taskSetToArray( $taskSet );
 			$this->assertArrayEquals( $expectedTaskData, $actualTaskData, false, false );
 		}
+	}
+
+	/**
+	 * One query per task type, and an article can carry the templates of several task types.
+	 * The duplicates must not use up the limit while distinct articles are still available.
+	 */
+	public function testSuggestFillsTheLimitWhenQueriesFindTheSameArticles() {
+		$user = new UserIdentityValue( 1, 'Foo' );
+		$taskTypes = self::getTaskTypes( [ 'copyedit' => [ 'Copy-1' ], 'link' => [ 'Link-1' ] ] );
+
+		// Both queries find the same fifteen articles, so half of the thirty results are
+		// duplicates of the other half.
+		$articles = array_map(
+			static fn ( int $i ) => [ 'ns' => 0, 'title' => "Article-$i" ],
+			range( 1, SearchTaskSuggester::DEFAULT_LIMIT )
+		);
+		$requests = [];
+		foreach ( [ 'Copy-1', 'Link-1' ] as $template ) {
+			$requests[] = [
+				'params' => [ 'srsearch' => 'hastemplate:"' . $template . '"' ],
+				'response' => [
+					'query' => [
+						'search' => $articles,
+						'searchinfo' => [ 'totalhits' => 1000 ],
+					],
+				],
+			];
+		}
+
+		$taskTypeHandlerRegistry = $this->getMockTaskTypeHandlerRegistry();
+		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry,
+			$this->getMockSearchStrategy( $taskTypeHandlerRegistry ),
+			$this->getNewcomerTasksUserOptionsLookup(), $this->getMockLinkBatchFactory(),
+			$this->createNoOpMock( StatusFormatter::class ), $this->getMockTitleParser(),
+			$this->getMockRequestFactory( $requests ), $this->getMockTitleFactory(),
+			'https://example.com', $taskTypes, [] );
+
+		$taskSet = $suggester->suggest( $user, new TaskSetFilters( [ 'copyedit', 'link' ] ) );
+
+		$this->assertInstanceOf( TaskSet::class, $taskSet );
+		$this->assertCount( SearchTaskSuggester::DEFAULT_LIMIT, $taskSet );
+	}
+
+	public function testSuggestWithInterests() {
+		$user = new UserIdentityValue( 1, 'Foo' );
+		$taskTypes = self::getTaskTypes( [ 'copyedit' => [ 'Copy-1' ] ] );
+
+		$taskTypeHandlerRegistry = $this->getMockTaskTypeHandlerRegistry();
+		$searchStrategy = $this->getMockSearchStrategy( $taskTypeHandlerRegistry );
+		$requestFactory = $this->getMockRequestFactory( [
+			[
+				'params' => [
+					'srsearch' => 'hastemplate:"Copy-1" morelikethis:"Albert_Einstein"',
+					'srsort' => 'relevance',
+				],
+				'response' => [
+					'query' => [
+						'search' => [
+							[ 'ns' => 0, 'title' => 'Foo' ],
+						],
+						'searchinfo' => [ 'totalhits' => 10 ],
+					],
+				],
+			],
+			[
+				'params' => [
+					'srsearch' => 'hastemplate:"Copy-1" morelikethis:"Coffee"',
+					'srsort' => 'relevance',
+				],
+				'response' => [
+					'query' => [
+						'search' => [
+							[ 'ns' => 0, 'title' => 'Bar' ],
+						],
+						'searchinfo' => [ 'totalhits' => 5 ],
+					],
+				],
+			],
+		] );
+
+		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry, $searchStrategy,
+			$this->getNewcomerTasksUserOptionsLookup(), $this->getMockLinkBatchFactory(),
+			$this->createNoOpMock( StatusFormatter::class ), $this->getMockTitleParser(),
+			$requestFactory, $this->getMockTitleFactory(),
+			'https://example.com', $taskTypes, [] );
+
+		$taskSetFilters = new TaskSetFilters( [ 'copyedit' ], [], null,
+			[ 'Albert Einstein', 'Coffee' ] );
+		$taskSet = $suggester->suggest( $user, $taskSetFilters );
+
+		$this->assertInstanceOf( TaskSet::class, $taskSet );
+		$this->assertTrue( $taskSet->filtersEqual( $taskSetFilters ) );
+		// The count is the size of the deduplicated set, not the sum of the hit counts.
+		$this->assertSame( 2, $taskSet->getTotalCount() );
+		// Every task is tagged with the interest that produced it.
+		$interestsByTitle = [];
+		foreach ( $taskSet as $task ) {
+			$topics = $task->getTopics();
+			$this->assertCount( 1, $topics );
+			$this->assertInstanceOf( InterestBasedTopic::class, $topics[0] );
+			$interestsByTitle[$task->getTitle()->getDBkey()] = $topics[0]->getId();
+		}
+		$this->assertSame( [
+			'Foo' => 'Albert Einstein',
+			'Bar' => 'Coffee',
+		], $interestsByTitle );
+	}
+
+	public function testSuggestWithInterestsBalancesThePoolAcrossQueries() {
+		$user = new UserIdentityValue( 1, 'Foo' );
+		$taskTypes = self::getTaskTypes( [ 'copyedit' => [ 'Copy-1' ], 'link' => [ 'Link-1' ] ] );
+		$interests = array_map( static fn ( int $i ) => "Interest $i", range( 1, 10 ) );
+
+		// Ten interests times two task types is twenty queries for a pool of fifty, so each
+		// query asks for its share of the pool plus slack, and each returns that many
+		// distinct articles.
+		$expectedQueryLimit = 5;
+		$requests = [];
+		foreach ( [ 'Copy-1', 'Link-1' ] as $template ) {
+			foreach ( $interests as $interest ) {
+				$requests[] = [
+					'params' => [
+						'srsearch' => 'hastemplate:"' . $template . '" morelikethis:"'
+							. strtr( $interest, ' ', '_' ) . '"',
+						'srlimit' => (string)$expectedQueryLimit,
+					],
+					'response' => [
+						'query' => [
+							'search' => array_map(
+								static fn ( int $i ) => [ 'ns' => 0, 'title' => "$template-$interest-$i" ],
+								range( 1, $expectedQueryLimit )
+							),
+							'searchinfo' => [ 'totalhits' => 1000 ],
+						],
+					],
+				];
+			}
+		}
+
+		$taskTypeHandlerRegistry = $this->getMockTaskTypeHandlerRegistry();
+		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry,
+			$this->getMockSearchStrategy( $taskTypeHandlerRegistry ),
+			$this->getNewcomerTasksUserOptionsLookup(), $this->getMockLinkBatchFactory(),
+			$this->createNoOpMock( StatusFormatter::class ), $this->getMockTitleParser(),
+			$this->getMockRequestFactory( $requests ), $this->getMockTitleFactory(),
+			'https://example.com', $taskTypes, [] );
+
+		$taskSet = $suggester->suggest( $user,
+			new TaskSetFilters( [ 'copyedit', 'link' ], [], null, $interests ),
+			self::DEFAULT_INTEREST_TASK_POOL_SIZE );
+
+		$this->assertInstanceOf( TaskSet::class, $taskSet );
+		$this->assertCount( self::DEFAULT_INTEREST_TASK_POOL_SIZE, $taskSet );
+		// Every interest reaches the pool, because the queries are read in turn.
+		$interestsInPool = [];
+		foreach ( $taskSet as $task ) {
+			$interestsInPool[$task->getTopics()[0]->getId()] = true;
+		}
+		$this->assertSame( $interests, array_keys( $interestsInPool ) );
+	}
+
+	/**
+	 * The same article is often similar to several interests. The pool must still reach its
+	 * target size when enough distinct articles match.
+	 */
+	public function testSuggestWithInterestsFillsThePoolWhenInterestsOverlap() {
+		$user = new UserIdentityValue( 1, 'Foo' );
+		$taskTypes = self::getTaskTypes( [ 'copyedit' => [ 'Copy-1' ], 'link' => [ 'Link-1' ] ] );
+		$interests = array_map( static fn ( int $i ) => "Interest $i", range( 1, 10 ) );
+
+		// Interests come in pairs which find the same articles, so half of the results are
+		// duplicates. Five distinct groups times five results times two task types is fifty
+		// distinct articles, exactly the target pool size.
+		$queryLimit = 5;
+		$requests = [];
+		foreach ( [ 'Copy-1', 'Link-1' ] as $template ) {
+			foreach ( $interests as $index => $interest ) {
+				$group = intdiv( $index, 2 );
+				$requests[] = [
+					'params' => [
+						'srsearch' => 'hastemplate:"' . $template . '" morelikethis:"'
+							. strtr( $interest, ' ', '_' ) . '"',
+						'srlimit' => (string)$queryLimit,
+					],
+					'response' => [
+						'query' => [
+							'search' => array_map(
+								static fn ( int $i ) => [ 'ns' => 0, 'title' => "$template-$group-$i" ],
+								range( 1, $queryLimit )
+							),
+							'searchinfo' => [ 'totalhits' => 1000 ],
+						],
+					],
+				];
+			}
+		}
+
+		$taskTypeHandlerRegistry = $this->getMockTaskTypeHandlerRegistry();
+		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry,
+			$this->getMockSearchStrategy( $taskTypeHandlerRegistry ),
+			$this->getNewcomerTasksUserOptionsLookup(), $this->getMockLinkBatchFactory(),
+			$this->createNoOpMock( StatusFormatter::class ), $this->getMockTitleParser(),
+			$this->getMockRequestFactory( $requests ), $this->getMockTitleFactory(),
+			'https://example.com', $taskTypes, [] );
+
+		$taskSet = $suggester->suggest( $user,
+			new TaskSetFilters( [ 'copyedit', 'link' ], [], null, $interests ),
+			self::DEFAULT_INTEREST_TASK_POOL_SIZE );
+
+		$this->assertInstanceOf( TaskSet::class, $taskSet );
+		$this->assertCount( self::DEFAULT_INTEREST_TASK_POOL_SIZE, $taskSet );
+	}
+
+	public function testSuggestWithInterestsSkipsInvalidTitles() {
+		$user = new UserIdentityValue( 1, 'Foo' );
+		$taskTypes = self::getTaskTypes( [ 'copyedit' => [ 'Copy-1' ] ] );
+
+		$taskTypeHandlerRegistry = $this->getMockTaskTypeHandlerRegistry();
+		$searchStrategy = $this->getMockSearchStrategy( $taskTypeHandlerRegistry );
+		// The request factory mock asserts that exactly one request is made: neither
+		// the malformed interest nor the non-main-namespace interest may become
+		// a search query.
+		$requestFactory = $this->getMockRequestFactory( [
+			[
+				'params' => [
+					'srsearch' => 'hastemplate:"Copy-1" morelikethis:"Coffee"',
+					'srsort' => 'relevance',
+				],
+				'response' => [
+					'query' => [
+						'search' => [
+							[ 'ns' => 0, 'title' => 'Bar' ],
+						],
+						'searchinfo' => [ 'totalhits' => 5 ],
+					],
+				],
+			],
+		] );
+
+		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry, $searchStrategy,
+			$this->getNewcomerTasksUserOptionsLookup(), $this->getMockLinkBatchFactory(),
+			$this->createNoOpMock( StatusFormatter::class ), $this->getMockTitleParser(),
+			$requestFactory, $this->getMockTitleFactory(),
+			'https://example.com', $taskTypes, [] );
+		$logger = new TestLogger( true );
+		$suggester->setLogger( $logger );
+
+		$taskSet = $suggester->suggest( $user,
+			new TaskSetFilters( [ 'copyedit' ], [], null, [ '<bad>', 'Talk:Baz', 'Coffee' ] ) );
+
+		$this->assertInstanceOf( TaskSet::class, $taskSet );
+		$this->assertCount( 1, $taskSet );
+		$task = iterator_to_array( $taskSet )[0];
+		$this->assertSame( 'Coffee', $task->getTopics()[0]->getId() );
+		$this->assertSame( [
+			[ LogLevel::WARNING, 'Skipping malformed interest title: {interest}' ],
+			[ LogLevel::WARNING, 'Skipping interest that is not a plain main-namespace title: {interest}' ],
+		], $logger->getBuffer() );
+	}
+
+	public function testSuggestWithInterestsCountsDeduplicatedTasks() {
+		$user = new UserIdentityValue( 1, 'Foo' );
+		$taskTypes = self::getTaskTypes( [ 'copyedit' => [ 'Copy-1' ] ] );
+
+		$taskTypeHandlerRegistry = $this->getMockTaskTypeHandlerRegistry();
+		$searchStrategy = $this->getMockSearchStrategy( $taskTypeHandlerRegistry );
+		// Both interests find the same article.
+		$requestFactory = $this->getMockRequestFactory( [
+			[
+				'params' => [ 'srsearch' => 'hastemplate:"Copy-1" morelikethis:"Albert_Einstein"' ],
+				'response' => [
+					'query' => [
+						'search' => [ [ 'ns' => 0, 'title' => 'Foo' ] ],
+						'searchinfo' => [ 'totalhits' => 10 ],
+					],
+				],
+			],
+			[
+				'params' => [ 'srsearch' => 'hastemplate:"Copy-1" morelikethis:"Coffee"' ],
+				'response' => [
+					'query' => [
+						'search' => [ [ 'ns' => 0, 'title' => 'Foo' ] ],
+						'searchinfo' => [ 'totalhits' => 5 ],
+					],
+				],
+			],
+		] );
+
+		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry, $searchStrategy,
+			$this->getNewcomerTasksUserOptionsLookup(), $this->getMockLinkBatchFactory(),
+			$this->createNoOpMock( StatusFormatter::class ), $this->getMockTitleParser(),
+			$requestFactory, $this->getMockTitleFactory(),
+			'https://example.com', $taskTypes, [] );
+
+		$taskSet = $suggester->suggest( $user,
+			new TaskSetFilters( [ 'copyedit' ], [], null, [ 'Albert Einstein', 'Coffee' ] ) );
+
+		$this->assertInstanceOf( TaskSet::class, $taskSet );
+		$this->assertCount( 1, $taskSet );
+		$this->assertSame( 1, $taskSet->getTotalCount() );
 	}
 
 	public static function provideSuggest() {
@@ -419,15 +731,17 @@ class RemoteSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 		$linkBatchFactory = $this->getMockLinkBatchFactory( $pageIds );
 		$requestFactory = $this->getMockRequestFactory( $requests );
 		$titleFactory = $this->getMockTitleFactory();
+		$statusFormatter = $this->createNoOpMock( StatusFormatter::class );
 
 		$suggester = new RemoteSearchTaskSuggester( $taskTypeHandlerRegistry, $searchStrategy,
-			$newcomerTasksUserOptionsLookup, $linkBatchFactory, $requestFactory, $titleFactory,
+			$newcomerTasksUserOptionsLookup, $linkBatchFactory, $statusFormatter,
+			$this->getMockTitleParser(), $requestFactory, $titleFactory,
 			'https://example.com', $taskTypes, $topics );
 
 		$filteredTaskSet = $suggester->filter( $user, $taskSet );
 		if ( $expectedTaskSet instanceof StatusValue ) {
 			$this->assertInstanceOf( StatusValue::class, $filteredTaskSet );
-			$this->assertEquals( $expectedTaskSet->getErrors(), $filteredTaskSet->getErrors() );
+			$this->assertStatusMessagesExactly( $expectedTaskSet, $filteredTaskSet );
 		} else {
 			$this->assertInstanceOf( TaskSet::class, $filteredTaskSet );
 			$this->assertSame( $expectedTaskSet->getOffset(), $filteredTaskSet->getOffset() );
@@ -589,7 +903,7 @@ class RemoteSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 		$numErrors = count( array_filter( $requests, static function ( $request ) {
 			return $request['response'] instanceof StatusValue;
 		} ) );
-		$expectation = $numErrors ? $this->exactlyBetween( 1, $numRequests - $numErrors + 1 )
+		$expectation = $numErrors ? $this->atMost( $numRequests - $numErrors + 1 )
 			: $this->exactly( $numRequests );
 		$requestFactory->expects( $expectation )
 			->method( 'create' )
@@ -637,6 +951,31 @@ class RemoteSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 			return $title;
 		} );
 		return $titleFactory;
+	}
+
+	/**
+	 * A parser which handles main-namespace and talk-namespace titles and
+	 * throws for titles that start with '<'.
+	 * @return TitleParser|MockObject
+	 */
+	private function getMockTitleParser() {
+		// The real constructor calls wfMessage(), which needs services.
+		$malformedTitleException = $this->createMock( MalformedTitleException::class );
+		$titleParser = $this->createNoOpMock( TitleParser::class, [ 'parseTitle' ] );
+		$titleParser->method( 'parseTitle' )->willReturnCallback(
+			static function ( $text ) use ( $malformedTitleException ) {
+				if ( str_starts_with( $text, '<' ) ) {
+					throw $malformedTitleException;
+				}
+				$namespace = NS_MAIN;
+				if ( str_starts_with( $text, 'Talk:' ) ) {
+					$namespace = NS_TALK;
+					$text = substr( $text, strlen( 'Talk:' ) );
+				}
+				return new TitleValue( $namespace, strtr( $text, ' ', '_' ) );
+			}
+		);
+		return $titleParser;
 	}
 
 	/**
@@ -704,16 +1043,6 @@ class RemoteSearchTaskSuggesterTest extends MediaWikiUnitTestCase {
 			$topics[] = new OresBasedTopic( $topicId, null, $oresTopics );
 		}
 		return $topics;
-	}
-
-	/**
-	 * Returns a PHPUnit invocation matcher which matches a range.
-	 * @param int $min
-	 * @param int $max
-	 * @return InvokedBetween
-	 */
-	private function exactlyBetween( $min, $max ) {
-		return new InvokedBetween( $min, $max );
 	}
 
 	private function taskSetToArray( TaskSet $taskSet ) {

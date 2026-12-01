@@ -1,37 +1,34 @@
 const {
 	EditorView,
 	Extension,
-	StateEffect,
-	StateEffectType,
-	StateField,
-	keymap,
-	showPanel
+	keymap
 } = require( 'ext.CodeMirror.lib' );
-const CodeMirrorPanel = require( './codemirror.panel.js' );
-const CodeMirrorExtensionRegistry = require( './codemirror.extensionRegistry.js' );
+const CodeMirrorCodex = require( './codemirror.codex.js' );
 require( './ext.CodeMirror.data.js' );
 
 /**
- * CodeMirrorPreferences is a panel that allows users to configure CodeMirror preferences.
- * It is toggled by pressing `Ctrl`-`Shift`-`,` (or `Command`-`Shift`-`,` on macOS).
- * Only the commonly used "primary" preferences with a visual effect are shown in the panel,
- * in order to reduce in-editor clutter. A "Full preferences" link is provided to open a dialog
- * with all available preferences. This can also be opened by pressing `Alt`-`Shift`-`,`.
+ * @typedef {boolean|string} CodeMirrorPreferences~PrefValue
+ */
+
+/**
+ * CodeMirrorPreferences is a dialog that allows users to configure CodeMirror preferences.
+ * It is opened by pressing `Ctrl`-`Shift`-`,` (or `Command`-`Shift`-`,` on macOS).
  *
  * Note that this code, like MediaWiki Core, refers to the user's preferences as "options".
  * In this class, "preferences" refer to the user's preferences for CodeMirror, which
  * are stored as a single user 'option' in the database.
  */
-class CodeMirrorPreferences extends CodeMirrorPanel {
+class CodeMirrorPreferences extends CodeMirrorCodex {
 
 	/**
 	 * @param {CodeMirrorExtensionRegistry} extensionRegistry
 	 * @param {string} mode The CodeMirror mode being used, e.g. 'mediawiki', 'javascript', etc.
 	 * @param {CodeMirrorKeymap} cmKeymap Reference to the keymap instance.
-	 * @param {boolean} [isVisualEditor=false] Whether the VE 2017 editor is being used.
+	 * @param {boolean} [persistPreferences=true] Save changes to the user's options.
+	 *   Pass `false` to keep them for the life of the editor only.
 	 * @fires CodeMirror~'ext.CodeMirror.preferences.ready'
 	 */
-	constructor( extensionRegistry, mode, cmKeymap, isVisualEditor = false ) {
+	constructor( extensionRegistry, mode, cmKeymap, persistPreferences = true ) {
 		super();
 
 		/** @type {CodeMirrorExtensionRegistry} */
@@ -43,44 +40,24 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		/** @type {CodeMirrorKeymap} */
 		this.keymap = cmKeymap;
 
-		/** @type {boolean} */
-		this.isVisualEditor = isVisualEditor;
-
 		/** @type {mw.Api} */
 		this.api = new mw.Api();
 
-		/** @type {StateEffectType} */
-		this.prefsToggleEffect = StateEffect.define();
+		/** @type {boolean} */
+		this.persistPreferences = persistPreferences;
 
-		/** @type {StateField} */
-		this.panelStateField = StateField.define( {
-			create: () => true,
-			update: ( value, transaction ) => {
-				for ( const e of transaction.effects ) {
-					if ( e.is( this.prefsToggleEffect ) ) {
-						value = e.value;
-					}
-				}
-				return value;
-			},
-			// eslint-disable-next-line arrow-body-style
-			provide: ( stateField ) => {
-				// eslint-disable-next-line arrow-body-style
-				return showPanel.from( stateField, ( on ) => {
-					return on ? () => this.panel : null;
-				} );
-			}
-		} );
+		/** @type {EditorView} */
+		this.view = undefined;
 
 		/**
 		 * The user's CodeMirror preferences.
 		 *
-		 * @type {Object<string, boolean>}
+		 * @type {Object<string, PrefValue>}
 		 */
 		this.preferences = this.fetchPreferences();
 
 		/**
-		 * Preferences that are disabled from being changed in the panel or dialog
+		 * Preferences that are disabled from being changed in the preferences dialog
 		 * when {@link CodeMirrorPreferences#lockPreference lockPreference()} is called.
 		 *
 		 * @type {Set<string>}
@@ -107,6 +84,15 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		this.slowPreferences = new Set();
 
 		/**
+		 * If any feature calls for a form element that's not just a checkbox,
+		 * it needs to be listed here. Key is the preference name, and the value
+		 * is a {@link FormSpecifier form specifier}.
+		 *
+		 * @type {Map<string, FormSpecifier>}
+		 */
+		this.formSpecification = new Map();
+
+		/**
 		 * Fired just before {@link CodeMirrorPreferences} has been instantiated.
 		 *
 		 * @event CodeMirror~'ext.CodeMirror.preferences.ready'
@@ -115,20 +101,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		mw.hook( 'ext.CodeMirror.preferences.ready' ).fire( this );
 
 		/**
-		 * Preferences that are shown in the preferences panel, as defined by
-		 * `$wgCodeMirrorPrimaryPreferences`. These "primary" preferences should:
-		 * - Be commonly used,
-		 * - Be easy to understand,
-		 * - Have an immediate visual effect, and
-		 * - Limited to a small subset to avoid consuming too much in-editor space.
-		 *
-		 * @type {string[]}
-		 */
-		this.primaryPreferences = Object.keys( this.mwConfigPrimary )
-			.filter( ( prefName ) => !!this.mwConfigPrimary[ prefName ] );
-
-		/**
-		 * Configuration for the full preferences dialog.
+		 * Configuration for the preferences dialog.
 		 *
 		 * Each key is a section name having an i18n message key
 		 * of the form `codemirror-prefs-section-<section>`.
@@ -139,6 +112,10 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		 * @type {Object}
 		 */
 		this.dialogConfig = {
+			appearance: [
+				'theme',
+				'compactPanels'
+			],
 			lines: [
 				'lineNumbering',
 				'lineWrapping',
@@ -161,7 +138,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	}
 
 	/**
-	 * @return {Object<string, boolean|Array>}
+	 * @return {Object<string, PrefValue|Array>}
 	 * @private
 	 */
 	getMwConfigDefaults() {
@@ -169,14 +146,6 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 			return mw.config.get( 'extCodeMirrorConfig' ).defaultPreferences;
 		}
 		return mw.config.get( 'extCodeMirrorConfig' ).defaultPreferencesCode;
-	}
-
-	/**
-	 * @type {Object<string, boolean>}
-	 * @private
-	 */
-	get mwConfigPrimary() {
-		return mw.config.get( 'extCodeMirrorConfig' ).primaryPreferences;
 	}
 
 	/**
@@ -194,7 +163,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 * `$wgCodeMirrorDefaultPreferences` or `$wgCodeMirrorDefaultPreferencesCode`
 	 * depending on the current mode.
 	 *
-	 * @return {Object<string, boolean>}
+	 * @return {Object<string, PrefValue>}
 	 */
 	getDefaultPreferences() {
 		if ( this.defaultPreferences ) {
@@ -205,8 +174,9 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		const newDefaults = {};
 
 		for ( const prefName in this.getMwConfigDefaults() ) {
-			const prefValue = this.getMwConfigDefaults()[ prefName ] || false;
-			if ( typeof prefValue === 'boolean' ) {
+			const defaultValue = this.getMwConfigDefaults()[ prefName ];
+			const prefValue = defaultValue === undefined ? false : defaultValue;
+			if ( typeof prefValue === 'boolean' || typeof prefValue === 'string' ) {
 				newDefaults[ prefName ] = prefValue;
 				continue;
 			}
@@ -217,7 +187,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		}
 
 		/**
-		 * @type {Object<string, boolean>}
+		 * @type {Object<string, PrefValue>}
 		 * @private
 		 */
 		this.defaultPreferences = newDefaults;
@@ -229,7 +199,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 * Fetch the user's CodeMirror preferences from the user options API,
 	 * or clientside storage for unnamed users.
 	 *
-	 * @return {Object<string, boolean>}
+	 * @return {Object<string, PrefValue>}
 	 * @internal
 	 */
 	fetchPreferences() {
@@ -250,14 +220,14 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 				prefValue = this.mode !== 'mediawiki';
 			}
 
-			preferences[ prefName ] = !!prefValue;
+			preferences[ prefName ] = typeof prefValue === 'string' ? prefValue : !!prefValue;
 		}
 
 		return preferences;
 	}
 
 	/**
-	 * @return {Object<string, number>}
+	 * @return {Object<string, number|string>}
 	 * @internal
 	 * @private
 	 */
@@ -279,16 +249,30 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 * or clientside storage for unnamed users. Preferences remain "sticky" only for
 	 * the mediawiki (wikitext) mode, or to all non-mediawiki modes.
 	 *
+	 * The `value` is either a boolean (enabled or disabled), or a string. The string can
+	 * be of any form, such serialized JSON. Each individual feature is responsible for
+	 * decoding or normalizing the value, if necessary.
+	 *
 	 * @param {string} key
-	 * @param {boolean} value
+	 * @param {PrefValue} value A string value indicates enabled but with the given value.
+	 * @param {Editor} [editor] Apply the preference to this editor as well as storing it.
+	 *   Integrations that cannot be reconfigured through the
+	 *   {@link CodeMirrorExtensionRegistry} should instead act on the
+	 *   {@link CodeMirror~'ext.CodeMirror.preferences.apply'} hook.
 	 * @internal
 	 */
-	setPreference( key, value ) {
+	setPreference( key, value, editor ) {
 		if ( this.getPreference( key ) === value ) {
 			// No change or pref is disabled, so do nothing.
 			return;
 		}
 		this.preferences[ key ] = value;
+
+		if ( editor ) {
+			// toggle() reconfigures from the value map when given a string, so this covers
+			// both switches and choices.
+			this.extensionRegistry.toggle( key, editor, value );
+		}
 
 		if ( this.disabledPreferences.has( key ) ) {
 			// Preference is locked, so do not update storage or fire hooks.
@@ -305,11 +289,22 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		}
 
 		// Only save the preferences that differ from the defaults,
-		// and use a binary representation for storage.
+		// and use a binary representation for booleans.
+		const storedPreferences = this.fetchPreferencesInternal();
 		let storageObj = {};
 		for ( const prefName in this.preferences ) {
-			if ( !!this.preferences[ prefName ] !== !!this.getDefaultPreferences()[ prefName ] ) {
-				storageObj[ prefName ] = this.preferences[ prefName ] ? 1 : 0;
+			// A locked preference holds the forced value rather than the user's, so serializing
+			// it would overwrite what they set elsewhere. Carry the stored value through instead.
+			if ( this.disabledPreferences.has( prefName ) ) {
+				if ( storedPreferences[ prefName ] !== undefined ) {
+					storageObj[ prefName ] = storedPreferences[ prefName ];
+				}
+				continue;
+			}
+			if ( this.preferences[ prefName ] !== this.getDefaultPreferences()[ prefName ] ) {
+				storageObj[ prefName ] = typeof this.preferences[ prefName ] === 'string' ?
+					this.preferences[ prefName ] :
+					Number( !!this.preferences[ prefName ] );
 			}
 		}
 
@@ -328,6 +323,9 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 * @private
 	 */
 	setPreferencesInternal( storageObj ) {
+		if ( !this.persistPreferences ) {
+			return;
+		}
 		const stringified = storageObj === null ? null : JSON.stringify( storageObj );
 		if ( mw.user.isNamed() ) {
 			this.saveUserOptionInternal( this.getOptionName(), stringified );
@@ -338,51 +336,44 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	}
 
 	/**
-	 * Save the given user option with GlobalPreferences if it is installed,
-	 * otherwise save locally. Also update the mw.user.options Map.
+	 * Update the given user option, overriding the global user option if applicable.
+	 * All CodeMirror user options should also be listed in "GlobalPreferencesAutoPrefs"
+	 * in extension.json so that they are auto-globals (T428887).
 	 *
 	 * @param {string} optionname
 	 * @param {string|number|null} optionvalue
 	 * @internal
 	 */
 	saveUserOptionInternal( optionname, optionvalue ) {
-		if ( mw.config.get( 'extCodeMirrorConfig' ).hasGlobalPreferences ) {
-			this.api.postWithToken( 'csrf', {
-				action: 'globalpreferences',
-				change: optionname +
-					// Omitting =value will delete the row
-					( optionvalue !== null ? `=${ optionvalue }` : '' )
-			} );
-		} else {
-			this.api.saveOption( optionname, optionvalue );
+		if ( !this.persistPreferences ) {
+			return;
 		}
+		this.api.saveOption( optionname, optionvalue, { global: 'update' } );
 		mw.user.options.set( optionname, optionvalue || null );
 	}
 
 	/**
 	 * Lock a preference to the given value, disabling the option in
-	 * the preferences panel and dialog. The user option in the database
+	 * the preferences dialog. The user option in the database
 	 * is **not** changed.
 	 *
 	 * This is useful for integrations that need to disable incompatible extensions.
 	 *
 	 * @param {string} prefName
-	 * @param {EditorView} [view]
-	 * @param {boolean} [force=false] Force the extension to be enabled or disabled.
+	 * @param {Editor} [editor]
+	 * @param {PrefValue} [force=false] Force the extension to be enabled or
+	 *   disabled (boolean), or enabled with a given value (string).
 	 * @stable to call
 	 */
-	lockPreference( prefName, view, force = false ) {
-		if ( view ) {
-			this.extensionRegistry.toggle( prefName, view, force );
-		}
+	lockPreference( prefName, editor, force = false ) {
 		this.disabledPreferences.add( prefName );
-		this.setPreference( prefName, force );
+		this.setPreference( prefName, force, editor );
 		this.firePreferencesApplyHook( prefName, force );
 	}
 
 	/**
 	 * @param {string} prefName
-	 * @param {boolean} [value]
+	 * @param {PrefValue} [value]
 	 * @fires CodeMirror~'ext.CodeMirror.preferences.apply'
 	 * @internal
 	 */
@@ -393,7 +384,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		 *
 		 * @event CodeMirror~'ext.CodeMirror.preferences.apply'
 		 * @param {string} prefName
-		 * @param {boolean} prefValue
+		 * @param {PrefValue} prefValue
 		 */
 		mw.hook( 'ext.CodeMirror.preferences.apply' ).fire(
 			prefName,
@@ -405,14 +396,12 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 * Get the value of the given CodeMirror preference.
 	 *
 	 * @param {string} prefName
-	 * @return {boolean}
+	 * @return {PrefValue}
 	 * @stable to call
 	 */
 	getPreference( prefName ) {
 		// First check the preference explicitly set by the user.
-		// For now, we don't allow CodeMirror preferences to override
-		// config settings in the 2017 editor, since there's no UI to set them.
-		if ( !this.isVisualEditor && this.preferences[ prefName ] !== undefined ) {
+		if ( this.preferences[ prefName ] !== undefined ) {
 			return this.preferences[ prefName ];
 		}
 
@@ -429,7 +418,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 */
 	hasNonDefaultPreferences() {
 		for ( const prefName in this.preferences ) {
-			if ( !!this.preferences[ prefName ] !== !!this.getDefaultPreferences()[ prefName ] ) {
+			if ( this.preferences[ prefName ] !== this.getDefaultPreferences()[ prefName ] ) {
 				return true;
 			}
 		}
@@ -442,17 +431,45 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 *
 	 * @param {string} name
 	 * @param {Extension} extension
-	 * @param {EditorView} view
+	 * @param {Editor} editor
 	 * @param {boolean} [slow=false] Setting to true will indicate that
 	 *   the feature is "potentially slow" in the preferences dialog.
 	 * @internal
 	 */
-	registerExtension( name, extension, view, slow = false ) {
-		this.extensionRegistry.register( name, extension, view, this.getPreference( name ) );
+	registerExtension( name, extension, editor, slow = false ) {
+		this.extensionRegistry.register( name, extension, editor, !!this.getPreference( name ) );
 		if ( slow ) {
 			this.slowPreferences.add( name );
 		}
 		this.firePreferencesApplyHook( name );
+	}
+
+	/**
+	 * Register and enable an {@link Extension} with {@link CodeMirrorExtensionRegistry}
+	 * from a {@link CodeMirrorExtensionRegistry#reconfigValueMap reconfiguration value}
+	 * retrieved from the preference value.
+	 *
+	 * This can be used for initially registering features that use non-boolean values.
+	 *
+	 * @param {string} name
+	 * @param {Editor} editor
+	 * @param {boolean} [slow=false] Setting to true will indicate that
+	 *   the feature is "potentially slow" in the preferences dialog.
+	 * @internal
+	 */
+	registerExtensionFromValueMap( name, editor, slow = false ) {
+		const prefValue = this.getPreference( name );
+		if ( typeof prefValue !== 'string' ) {
+			throw new Error(
+				`[CodeMirror] Registering "${ name }" from reconfig ` +
+				'value map with a non-string value'
+			);
+		}
+		this.extensionRegistry.registerFromValueMap( name, editor, prefValue );
+		if ( slow ) {
+			this.slowPreferences.add( name );
+		}
+		this.firePreferencesApplyHook( name, prefValue );
 	}
 
 	/**
@@ -462,14 +479,14 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 *
 	 * @param {string} name
 	 * @param {Function} callback Function that takes the new preference value.
-	 * @param {EditorView} view
+	 * @param {Editor} editor
 	 * @param {boolean} [slow=false] Setting to true will indicate that
 	 *   the feature is "potentially slow" in the preferences dialog.
 	 * @internal
 	 */
-	registerCallback( name, callback, view, slow = false ) {
+	registerCallback( name, callback, editor, slow = false ) {
 		// Register a dummy extension.
-		this.extensionRegistry.register( name, [], view, this.getPreference( name ) );
+		this.extensionRegistry.register( name, [], editor, this.getPreference( name ) );
 		this.callbackPreferences.set( name, callback );
 		if ( this.getPreference( name ) ) {
 			callback( true );
@@ -484,13 +501,16 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	 * and update the preference.
 	 *
 	 * @param {string} name
-	 * @param {EditorView} view
+	 * @param {Editor} editor
 	 * @internal
 	 */
-	toggleExtension( name, view ) {
+	toggleExtension( name, editor ) {
+		const prefValue = this.getPreference( name );
+		if ( typeof prefValue !== 'boolean' ) {
+			throw new Error( `[CodeMirror] Toggling the non-boolean preference "${ prefValue }"` );
+		}
 		const toEnable = !this.getPreference( name );
-		this.extensionRegistry.toggle( name, view, toEnable );
-		this.setPreference( name, toEnable );
+		this.setPreference( name, toEnable, editor );
 	}
 
 	/**
@@ -499,10 +519,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	get extension() {
 		return [
 			keymap.of( [
-				// Toggling the preferences panel.
-				{ key: 'Mod-Shift-,', run: ( view ) => this.toggle( view, true ) },
-				// Toggling the full preferences dialog.
-				{ key: 'Alt-Shift-,', run: ( view ) => this.showPreferencesDialog( view ) }
+				{ key: 'Mod-Shift-,', run: ( view ) => this.showPreferencesDialog( view ) }
 			] ),
 			// At this point the registry contains only extensions managed by CodeMirrorPreferences.
 			this.extensionRegistry.names.map( ( name ) => {
@@ -517,98 +534,39 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	}
 
 	/**
-	 * @inheritDoc
-	 */
-	get panel() {
-		const container = document.createElement( 'div' );
-		container.className = 'cm-mw-preferences-panel cm-mw-panel';
-		container.addEventListener( 'keydown', this.onKeydownPanel.bind( this ) );
-
-		const heading = document.createElement( 'div' );
-		heading.textContent = mw.msg( 'codemirror-prefs-title' );
-		heading.appendChild( this.getHelpLinks() );
-		container.appendChild(
-			this.getCheckboxesFieldset(
-				this.primaryPreferences,
-				heading
-			)
-		);
-
-		const closeBtn = this.getButton( 'codemirror-close', { icon: 'close', iconOnly: true } );
-		closeBtn.classList.add( 'cdx-button--weight-quiet', 'cm-mw-panel-close' );
-		container.appendChild( closeBtn );
-		closeBtn.addEventListener( 'click', () => {
-			this.toggle( this.view, false );
-		} );
-
-		/**
-		 * Fired when the preferences panel is opened or closed.
-		 *
-		 * @event CodeMirror~'ext.CodeMirror.preferences.display'
-		 * @param {HTMLDivElement|null} container The preferences panel container,
-		 *   or null if the panel is being closed.
-		 * @internal
-		 */
-		mw.hook( 'ext.CodeMirror.preferences.display' ).fire( container );
-
-		return {
-			dom: container,
-			top: true
-		};
-	}
-
-	/**
-	 * @return {HTMLSpanElement}
+	 * @return {HTMLDivElement}
 	 * @private
 	 */
 	getHelpLinks() {
-		const helpSpan = document.createElement( 'span' );
-		helpSpan.className = 'cm-mw-panel--help';
+		const helpDiv = document.createElement( 'div' );
+		helpDiv.className = 'cm-mw-dialog__help';
 		const helpLink = document.createElement( 'a' );
 		helpLink.href = 'https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Extension:CodeMirror';
 		helpLink.target = '_blank';
 		helpLink.textContent = mw.msg( 'codemirror-prefs-help' );
-		// Click listener added in CodeMirrorKeymap since we don't have a CodeMirror instance here.
 		const shortcutLink = document.createElement( 'a' );
-		shortcutLink.className = 'cm-mw-panel--kbd-help';
 		shortcutLink.href = 'https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Extension:CodeMirror#Keyboard_shortcuts';
 		shortcutLink.textContent = mw.msg( 'codemirror-prefs-keymap' );
-		shortcutLink.onclick = ( e ) => e.preventDefault();
+		shortcutLink.onclick = ( e ) => {
+			e.preventDefault();
+			this.keymap.showHelpDialog();
+		};
 		shortcutLink.title = this.keymap.getTitleWithShortcut(
 			this.keymap.keymapHelpRegistry.other.help
 		);
-		const fullPrefsLink = document.createElement( 'a' );
-		fullPrefsLink.href = 'https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Extension:CodeMirror#Features';
-		fullPrefsLink.textContent = mw.msg( 'codemirror-prefs-panel-full' );
-		fullPrefsLink.onclick = ( e ) => {
-			e.preventDefault();
-			this.showPreferencesDialog( this.view );
-		};
-		fullPrefsLink.title = this.keymap.getTitleWithShortcut(
-			this.keymap.keymapHelpRegistry.other.fullPreferences
-		);
-		helpSpan.append(
-			' ',
-			mw.msg( 'parentheses-start' ),
-			helpLink,
-			mw.msg( 'pipe-separator' ),
-			shortcutLink,
-			mw.msg( 'pipe-separator' ),
-			fullPrefsLink,
-			mw.msg( 'parentheses-end' )
-		);
-		return helpSpan;
+		helpDiv.append( helpLink, '·', shortcutLink );
+		return helpDiv;
 	}
 
 	/**
-	 * Get a fieldset containing checkboxes for the given preferences.
+	 * Get a fieldset containing form fields (namely checkboxes) for the given preferences.
 	 *
 	 * @param {string[]} prefNames Names of preferences to include.
 	 * @param {string|HTMLElement} [title] Title of the fieldset.
 	 * @return {HTMLFieldSetElement}
 	 * @private
 	 */
-	getCheckboxesFieldset(
+	getFieldsetWithFields(
 		prefNames,
 		title = mw.msg( 'codemirror-prefs-title' )
 	) {
@@ -619,11 +577,17 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		);
 		const wrappers = [];
 		for ( const prefName of prefNames ) {
-			const [ wrapper, input ] = this.getCheckbox(
-				prefName,
-				`codemirror-prefs-${ prefName.toLowerCase() }`,
-				this.getPreference( prefName )
-			);
+			let wrapper, input;
+			const formSpecifier = this.formSpecification.get( prefName );
+			if ( formSpecifier ) {
+				[ wrapper, input ] = this.getFormField( prefName, formSpecifier );
+			} else {
+				[ wrapper, input ] = this.getCheckbox(
+					prefName,
+					`codemirror-prefs-${ prefName.toLowerCase() }`,
+					this.getPreference( prefName )
+				);
+			}
 			if ( this.disabledPreferences.has( prefName ) ) {
 				input.disabled = true;
 			}
@@ -641,73 +605,16 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	}
 
 	/**
-	 * Toggle display of the preferences panel.
-	 *
-	 * @param {EditorView} view
-	 * @param {boolean} [force] Force the panel to open or close.
-	 * @return {boolean}
-	 */
-	toggle( view, force ) {
-		this.view = view;
-
-		// If there is no primary CodeMirror instance (e.g. on Special:SecurePoll/translate).
-		if ( !view.dom.isConnected ) {
-			this.showPreferencesDialog( view );
-			return true;
-		}
-
-		const effects = [];
-		let bool;
-
-		// Add the panel state field to the state if it doesn't exist.
-		if ( !this.view.state.field( this.panelStateField, false ) ) {
-			effects.push( StateEffect.appendConfig.of( [ this.panelStateField ] ) );
-			bool = true;
-		} else {
-			bool = !this.view.state.field( this.panelStateField );
-		}
-		if ( typeof force === 'boolean' ) {
-			bool = force;
-		}
-		effects.push( this.prefsToggleEffect.of( bool ) );
-		this.view.dispatch( { effects } );
-
-		// If the panel is being opened, focus the first input.
-		if ( bool ) {
-			this.view.dom.querySelector(
-				'.cm-mw-preferences-panel input:first-child'
-			).focus();
-		} else {
-			mw.hook( 'ext.CodeMirror.preferences.display' ).fire( null );
-		}
-
-		return true;
-	}
-
-	/**
-	 * Handle keydown events on the preferences panel.
-	 *
-	 * @param {KeyboardEvent} event
-	 */
-	onKeydownPanel( event ) {
-		if ( event.key === 'Escape' ) {
-			event.preventDefault();
-			this.toggle( this.view, false );
-			this.view.focus();
-		} else if ( event.key === 'Enter' ) {
-			event.preventDefault();
-		}
-	}
-
-	/**
 	 * Show the dialog with all available preferences.
 	 *
 	 * @param {EditorView} view
+	 * @fires CodeMirror~'ext.CodeMirror.preferences.display'
 	 * @return {boolean}
 	 */
 	showPreferencesDialog( view ) {
 		if ( this.dialog ) {
 			this.animateDialog( true );
+			this.firePreferencesDisplayHook();
 			return true;
 		}
 
@@ -717,9 +624,10 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		const sectionPrefs = [];
 		for ( const [ section, prefs ] of Object.entries( this.dialogConfig ) ) {
 			sectionPrefs.push( ...prefs );
-			const fieldset = this.getCheckboxesFieldset(
+			const fieldset = this.getFieldsetWithFields(
 				prefs,
 				// Message here may include but are not limited to:
+				// * codemirror-prefs-section-appearance
 				// * codemirror-prefs-section-lines
 				// * codemirror-prefs-section-characters
 				// * codemirror-prefs-section-code-assistance
@@ -738,7 +646,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 		);
 		if ( otherPrefs.length > 0 ) {
 			fieldsets.push(
-				this.getCheckboxesFieldset(
+				this.getFieldsetWithFields(
 					otherPrefs,
 					mw.msg( 'codemirror-prefs-section-other' )
 				)
@@ -755,8 +663,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 					continue;
 				}
 				const defaultPref = this.getDefaultPreferences()[ prefName ];
-				this.setPreference( prefName, defaultPref );
-				this.extensionRegistry.toggle( prefName, view, defaultPref );
+				this.setPreference( prefName, defaultPref, view );
 			}
 		} );
 
@@ -766,8 +673,24 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 			fieldsets,
 			resetButton
 		);
+		this.dialog.querySelector( '.cdx-dialog__footer' ).prepend( this.getHelpLinks() );
+		this.firePreferencesDisplayHook();
 
 		return true;
+	}
+
+	/**
+	 * @private
+	 */
+	firePreferencesDisplayHook() {
+		/**
+		 * Fired when the preferences dialog is opened.
+		 *
+		 * @event CodeMirror~'ext.CodeMirror.preferences.display'
+		 * @param {HTMLDivElement} dialog The preferences dialog backdrop.
+		 * @internal
+		 */
+		mw.hook( 'ext.CodeMirror.preferences.display' ).fire( this.dialog );
 	}
 
 	/**
@@ -776,8 +699,7 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 	getCheckbox( name, label, checked ) {
 		const [ wrapper, input ] = super.getCheckbox( name, label, checked );
 		input.addEventListener( 'change', () => {
-			this.extensionRegistry.toggle( name, this.view, input.checked );
-			this.setPreference( name, input.checked );
+			this.setPreference( name, input.checked, this.view );
 		} );
 		// Update the checked state when the preference is changed.
 		mw.hook( 'ext.CodeMirror.preferences.apply' ).add( ( pref, enabled ) => {
@@ -786,6 +708,23 @@ class CodeMirrorPreferences extends CodeMirrorPanel {
 			}
 		} );
 		return [ wrapper, input ];
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	getSelect( name, label, options, selected ) {
+		const [ wrapper, select ] = super.getSelect( name, label, options, selected );
+		select.addEventListener( 'change', () => {
+			this.setPreference( name, select.value, this.view );
+		} );
+		// Update the selected value when the preference is changed.
+		mw.hook( 'ext.CodeMirror.preferences.apply' ).add( ( pref, value ) => {
+			if ( pref === name ) {
+				select.value = value;
+			}
+		} );
+		return [ wrapper, select ];
 	}
 }
 

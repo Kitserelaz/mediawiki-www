@@ -69,6 +69,28 @@ class ApiQuerySiteinfoTest extends ApiTestCase {
 		$this->assertTrue( $data['mainpageisdomainroot'] );
 	}
 
+	public function testThumbSizes() {
+		// Test discontinuous thumbnail sizes
+		$this->overrideConfigValues( [
+			MainConfigNames::ThumbLimits => [
+				1 => 150,
+				5 => 250,
+				7 => 400,
+			],
+			MainConfigNames::DefaultUserOptions => [
+				'thumbsize' => 5,
+			],
+		] );
+
+		// Thumb size list should be compact in API results
+		$general = $this->doQuery( 'general' );
+		$this->assertSame( [ 150, 250, 400 ], $general['thumblimits'] );
+
+		// Default thumbsize option should be adjusted to match compact list
+		$defaultoptions = $this->doQuery( 'defaultoptions' );
+		$this->assertSame( 1, $defaultoptions['thumbsize'] );
+	}
+
 	public function testLinkPrefixCharset() {
 		$contLang = $this->getServiceContainer()->getLanguageFactory()->getLanguage( 'ar' );
 		$this->setContentLang( $contLang );
@@ -454,7 +476,10 @@ class ApiQuerySiteinfoTest extends ApiTestCase {
 
 		// We don't care about the arrays being equal, just that actual contains
 		// expected values...
-		$this->assertArrayContains( $expected, $this->doQuery( 'libraries' ) );
+		$actual = $this->doQuery( 'libraries' );
+		foreach ( $expected as $item ) {
+			$this->assertContains( $item, $actual );
+		}
 	}
 
 	public function testExtensions() {
@@ -717,6 +742,12 @@ class ApiQuerySiteinfoTest extends ApiTestCase {
 		global $wgUploadDialog;
 
 		$this->assertSame( $wgUploadDialog, $this->doQuery( 'uploaddialog' ) );
+	}
+
+	public function testCrossSiteAJAXdomains() {
+		$this->overrideConfigValue( MainConfigNames::CrossSiteAJAXdomains, [ '*.example.com' ] );
+
+		$this->assertSame( [ '*.example.com' ], $this->doQuery( 'crosssiteajaxdomains' ) );
 	}
 
 	public function testGetHooks() {

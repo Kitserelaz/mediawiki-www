@@ -2,6 +2,7 @@
 
 namespace MediaWiki\Extension\OAuth\Rest\Handler;
 
+use MediaWiki\Extension\OAuth\Entity\ClientEntity;
 use MediaWiki\Extension\OAuth\Repository\ScopeRepository;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Rest\LocalizedHttpException;
@@ -40,61 +41,74 @@ class RequestClient extends AbstractClientHandler {
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => true,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-name' ),
 			],
 			'version' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => [ '1.0', '2.0' ],
 				ParamValidator::PARAM_REQUIRED => false,
 				ParamValidator::PARAM_DEFAULT => '1.0',
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-version' ),
 			],
 			'description' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => true,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-description' ),
 			],
 			'wiki' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
 				ParamValidator::PARAM_DEFAULT => '*',
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-wiki' ),
 			],
 			'owner_only' => [
 				self::PARAM_SOURCE => 'body',
-				ParamValidator::PARAM_TYPE => 'boolean'
+				ParamValidator::PARAM_TYPE => 'boolean',
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-owner_only' ),
 			],
 			'callback_url' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => false,
-				ParamValidator::PARAM_DEFAULT => ''
+				ParamValidator::PARAM_DEFAULT => '',
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-callback_url' ),
 			],
 			'callback_is_prefix' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'boolean',
 				ParamValidator::PARAM_REQUIRED => false,
 				ParamValidator::PARAM_DEFAULT => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-callback_is_prefix' ),
 			],
+			// Ignored; retained as an optional parameter for backwards compatibility.
+			// The consumer's contact address is always taken from the proposer's account.
 			'email' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
-				ParamValidator::PARAM_REQUIRED => true,
+				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-email' ),
 			],
 			'is_confidential' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'boolean',
 				ParamValidator::PARAM_REQUIRED => true,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-is_confidential' ),
 			],
 			'grant_types'  => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => 'string',
 				ParamValidator::PARAM_REQUIRED => true,
-				ParamValidator::PARAM_ISMULTI => true
+				ParamValidator::PARAM_ISMULTI => true,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-grant_types' ),
 			],
 			'scopes' => [
 				self::PARAM_SOURCE => 'body',
 				ParamValidator::PARAM_TYPE => $scopeRepo->getAllowedScopes(),
 				ParamValidator::PARAM_REQUIRED => true,
-				ParamValidator::PARAM_ISMULTI => true
+				ParamValidator::PARAM_ISMULTI => true,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-scopes' ),
 			]
 		];
 	}
@@ -104,6 +118,13 @@ class RequestClient extends AbstractClientHandler {
 	 */
 	protected function getUnifiedParams(): array {
 		$params = parent::getUnifiedParams();
+		if (
+			count( $params['oauth2GrantTypes'] ) === 1
+			&& in_array( ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS, $params['oauth2GrantTypes'], true )
+		) {
+			$params['callbackUrl'] = '';
+			$params['oauth2IsConfidential'] = true;
+		}
 		return $this->adjustScopes( $params );
 	}
 
@@ -158,10 +179,14 @@ class RequestClient extends AbstractClientHandler {
 		parent::validate( $restValidator );
 
 		$params = $this->getValidatedBody();
+		$grantTypes = $params['grant_types'] ?? [];
+		$isClientCredentialsOnly = count( $grantTypes ) === 1
+			&& in_array( ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS, $grantTypes, true );
 
 		if (
 			( isset( $params['owner_only'] ) && !$params['owner_only'] ) &&
-			( isset( $params['callback_url'] ) && !$params['callback_url'] )
+			( isset( $params['callback_url'] ) && !$params['callback_url'] ) &&
+			!$isClientCredentialsOnly
 		) {
 			throw new LocalizedHttpException(
 				new MessageValue( 'mwoauth-error-missing-callback-url-non-owner', [] ), 400

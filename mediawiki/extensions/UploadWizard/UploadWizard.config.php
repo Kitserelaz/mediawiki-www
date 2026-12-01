@@ -5,6 +5,8 @@
  * $wgUploadWizardConfig[ 'name'] =  'value';
  */
 
+// phpcs:disable Generic.Files.LineLength.TooLong
+
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Language\LanguageCode;
 use MediaWiki\Language\LanguageNameUtils;
@@ -149,6 +151,26 @@ return [
 	// Does not consider autoAdd.categories, which are hidden.
 	'missingCategoriesWikiText' => '',
 
+	// Dynamic category suggestions shown on the Details step. When enabled, the
+	// Categories field offers categories derived from the file (title, metadata,
+	// location, the user's history, ...) which the user can click to add.
+	// Suggestions are only ever offered, never added automatically. Individual
+	// suggestion sources degrade gracefully when their dependencies (e.g. GeoData,
+	// CirrusSearch) are unavailable.
+	'categorySuggestions' => [
+		// Wiki-level availability of the feature. Off by default; enable it where
+		// the suggestion sources can produce useful results (e.g. Wikimedia
+		// Commons). When enabled, individual users still opt in via the
+		// "Show category suggestions" preference (off by default), so this acts as
+		// the rollout gate rather than turning suggestions on for everyone.
+		'enabled' => false,
+
+		// Maximum number of suggestions to display at once. Caps the combined,
+		// ranked list (across all suggestion sources) so the form doesn't get
+		// crowded. Falls back to 5 if not a positive number.
+		'maxSuggestions' => 5,
+	],
+
 	'display' => [
 		// wikitext to display above the UploadWizard UI.
 		'headerLabel' => '',
@@ -226,7 +248,7 @@ return [
 			'required' => false,
 
 			// Define the type of widget that will be rendered,
-			// pick between text and select
+			// pick between text, textarea (multiline text) and select
 			'type' => "text",
 
 			// If the type above is select, provide a dictionary of
@@ -268,7 +290,8 @@ return [
 
 	// 'uwLanguages' is a list of languages and codes, for use in the description step.
 	// See the definition of $uwLanguages above. If empty we'll just set a default.
-	'uwLanguages' => empty( $uwLanguages ) ? [ 'en' => 'English' ] : $uwLanguages,
+	// @phan-suppress-next-line PhanImpossibleConditionInGlobalScope
+	'uwLanguages' => $uwLanguages ?: [ 'en' => 'English' ],
 
 	// 'licenses' is a list of licenses you could possibly use elsewhere, for instance in
 	// licensesOwnWork or licensesThirdParty.
@@ -396,6 +419,22 @@ return [
 			'languageCodePrefix' => 'deed.',
 			'availableLanguages' => $uwCcAvailableLanguages
 		],
+		'cc-by-4.0-heirs' => [
+			'msg' => 'mwe-upwiz-license-cc-by-4.0-text',
+			'msgExplain' => 'mwe-upwiz-source-heirs-cc-by-4.0-explain',
+			'icons' => [ 'cc-by' ],
+			'url' => '//creativecommons.org/licenses/by/4.0/',
+			'languageCodePrefix' => 'deed.',
+			'availableLanguages' => $uwCcAvailableLanguages
+		],
+		'cc-by-sa-4.0-heirs' => [
+			'msg' => 'mwe-upwiz-license-cc-by-sa-4.0-text',
+			'msgExplain' => 'mwe-upwiz-source-heirs-cc-by-sa-4.0-explain',
+			'icons' => [ 'cc-by', 'cc-sa' ],
+			'url' => '//creativecommons.org/licenses/by-sa/4.0/',
+			'languageCodePrefix' => 'deed.',
+			'availableLanguages' => $uwCcAvailableLanguages
+		],
 		'cc-by-3.0' => [
 			'msg' => 'mwe-upwiz-license-cc-by-3.0-text',
 			'msgExplain' => 'mwe-upwiz-source-ownwork-cc-by-3.0-explain',
@@ -460,7 +499,7 @@ return [
 		'pd-art' => [
 			'msg' => 'mwe-upwiz-license-pd-art-70',
 			'templates' => [ 'PD-Art|PD-old-70' ],
-			'url' => '//commons.wikimedia.org/wiki/Commons:Licensing#Material_in_the_public_domain',
+			'url' => '//commons.wikimedia.org/wiki/Special:MyLanguage/Commons:Licensing#Material_in_the_public_domain',
 		],
 		'pd-us-generic' => [
 			'msg' => 'mwe-upwiz-license-pd-us-generic',
@@ -609,12 +648,20 @@ return [
 					]
 				],
 				[
+					'head' => 'mwe-upwiz-license-heirs-head',
+					'subhead' => 'mwe-upwiz-license-heirs-subhead',
+					'licenses' => [
+						'cc-by-4.0-heirs',
+						'cc-by-sa-4.0-heirs'
+					]
+				],
+				[
 					'head' => 'mwe-upwiz-license-cc0-head',
 					'head-extra' => 'mwe-upwiz-license-cc0-head-extra',
 					'subhead' => 'mwe-upwiz-license-cc0-subhead-2',
 					'subhead-extra' => 'mwe-upwiz-license-cc0-subhead-extra',
 					'icons' => [ 'cc-public-domain' ],
-					'url' => '//commons.wikimedia.org/wiki/Commons:Licensing#Material_in_the_public_domain',
+					'url' => '//commons.wikimedia.org/wiki/Special:MyLanguage/Commons:Licensing#Material_in_the_public_domain',
 					'type' => 'and',
 					'licenses' => [
 						'pd-us',
@@ -645,9 +692,9 @@ return [
 					'head' => 'mwe-upwiz-license-unknown-head',
 					'subhead' => 'mwe-upwiz-license-unknown-subhead',
 					'url' => [
-						'//commons.wikimedia.org/wiki/Commons:Licensing#Acceptable_licenses',
-						'//commons.wikimedia.org/wiki/Commons:Licensing#Material_in_the_public_domain',
-						'//commons.wikimedia.org/wiki/Commons:Licensing',
+						'//commons.wikimedia.org/wiki/Special:MyLanguage/Commons:Licensing#Acceptable_licenses',
+						'//commons.wikimedia.org/wiki/Special:MyLanguage/Commons:Licensing#Material_in_the_public_domain',
+						'//commons.wikimedia.org/wiki/Special:MyLanguage/Commons:Licensing',
 						'//commons.wikimedia.org/wiki/Commons:Village_pump/Copyright',
 					],
 					'defaults' => [ 'none' ],
@@ -790,7 +837,7 @@ return [
 	//		'default'	=> 'Commons:Upload',
 	//		'de'		=> 'Commons:Hochladen'
 	//	 );
-	'altUploadForm' => '',
+	'altUploadForm' => 'Special:Upload',
 
 	// Wiki page that lists alternative ways to upload
 	'alternativeUploadToolsPage' => 'Commons:Upload_tools',

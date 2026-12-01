@@ -211,7 +211,9 @@
 			this.$addFileContainer.add( this.$buttons ).show();
 
 			if ( this.isFlickrImportEnabled() ) {
-				this.$uploadCenterDivide.hide();
+				// Show the Flickr button inside the "Add more files" box
+				this.addFile.$element.append( this.addFlickrFile.$element );
+				this.$flickrAddFileContainer.hide();
 			}
 
 			// fix the rounded corners on file elements.
@@ -233,7 +235,7 @@
 			this.showNoticeForImageMetadata( false );
 
 			if ( this.isFlickrImportEnabled() ) {
-				this.$uploadCenterDivide.show();
+				this.$flickrAddFileContainer.append( this.addFlickrFile.$element ).show();
 			}
 		}
 
@@ -250,6 +252,11 @@
 	 * @param {boolean} more
 	 */
 	uw.ui.Upload.prototype.setAddButtonText = function ( more ) {
+		// The following messages are used here:
+		// * mwe-upwiz-add-file-0-free
+		// * mwe-upwiz-add-file-n
+		// * mwe-upwiz-add-file-flickr
+		// * mwe-upwiz-add-file-flickr-n
 		let msg = 'mwe-upwiz-add-file-',
 			fmsg = 'mwe-upwiz-add-file-flickr';
 
@@ -331,7 +338,7 @@
 						// We're no longer displaying any of these thumbnails, stop
 						deferred.reject();
 					}
-					upload.ui.showThumbnail().done( () => {
+					upload.ui.showThumbnail().then( () => {
 						deferred.resolve();
 					} );
 				} );
@@ -341,7 +348,7 @@
 	};
 
 	uw.ui.Upload.prototype.addNextButton = function () {
-		this.nextButtonPromise.done( () => {
+		this.nextButtonPromise.then( () => {
 			this.$buttons.append(
 				$( '<div>' )
 					.addClass( 'mwe-upwiz-file-next-all-ok mwe-upwiz-file-endchoice' )
@@ -388,7 +395,8 @@
 					)
 			);
 
-			this.$buttons.append( this.$progress );
+			// Above the buttons, hidden by visibility when done, so that the buttons don't move
+			this.$buttons.prepend( this.$progress );
 		} );
 	};
 
@@ -525,7 +533,7 @@
 	uw.ui.Upload.prototype.flickrChecker = function ( checker ) {
 		const flickrInputUrl = this.flickrInput.getValue();
 
-		checker.getLicenses().done( () => {
+		checker.getLicenses().then( () => {
 			checker.checkFlickr( flickrInputUrl );
 		} );
 	};

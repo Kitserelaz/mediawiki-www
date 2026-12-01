@@ -11,6 +11,7 @@ namespace MediaWiki\Actions\Pager;
 
 use MediaWiki\Actions\HistoryAction;
 use MediaWiki\ChangeTags\ChangeTags;
+use MediaWiki\ChangeTags\ChangeTagsFormatter;
 use MediaWiki\ChangeTags\ChangeTagsStore;
 use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\HookContainer\HookContainer;
@@ -25,10 +26,10 @@ use MediaWiki\Page\LinkBatchFactory;
 use MediaWiki\Pager\ReverseChronologicalPager;
 use MediaWiki\Parser\Sanitizer;
 use MediaWiki\RecentChanges\ChangesList;
+use MediaWiki\RecentChanges\ChangeTools\ChangeToolsFactory;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionStore;
 use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\Specials\Pager\PagerTools;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\Watchlist\WatchlistManager;
 use stdClass;
@@ -49,29 +50,28 @@ class HistoryPager extends ReverseChronologicalPager {
 
 	public string $buttons;
 
-	/** @var int */
-	protected $oldIdChecked;
+	protected int $oldIdChecked;
 
-	/** @var bool */
-	protected $preventClickjacking = false;
-	/**
-	 * @var array
-	 */
-	protected $parentLens;
+	protected bool $preventClickjacking = false;
+
+	/** @var array<int,int> */
+	private array $parentSizes;
 
 	/** @var bool Whether to show the tag editing UI */
-	protected $showTagEditUI;
+	protected readonly bool $showTagEditUI;
 
-	protected MapCacheLRU $tagsCache;
+	protected readonly MapCacheLRU $tagsCache;
 
 	/** @var string|null|false */
 	private $notificationTimestamp;
 
-	private RevisionStore $revisionStore;
-	private LinkBatchFactory $linkBatchFactory;
-	private CommentFormatter $commentFormatter;
-	private HookRunner $hookRunner;
-	private ChangeTagsStore $changeTagsStore;
+	private readonly RevisionStore $revisionStore;
+	private readonly LinkBatchFactory $linkBatchFactory;
+	private readonly CommentFormatter $commentFormatter;
+	private readonly HookRunner $hookRunner;
+	private readonly ChangeTagsStore $changeTagsStore;
+	private readonly ChangeToolsFactory $changeToolsFactory;
+	private readonly ChangeTagsFormatter $changeTagsFormatter;
 
 	/**
 	 * @var RevisionRecord[] Revisions, with the key being their result offset
@@ -96,6 +96,8 @@ class HistoryPager extends ReverseChronologicalPager {
 	 * @param CommentFormatter|null $commentFormatter
 	 * @param HookContainer|null $hookContainer
 	 * @param ChangeTagsStore|null $changeTagsStore
+	 * @param ChangeToolsFactory|null $changeToolsFactory
+	 * @param ChangeTagsFormatter|null $changeTagsFormatter
 	 */
 	public function __construct(
 		public readonly HistoryAction $historyPage,
@@ -109,7 +111,9 @@ class HistoryPager extends ReverseChronologicalPager {
 		?WatchlistManager $watchlistManager = null,
 		?CommentFormatter $commentFormatter = null,
 		?HookContainer $hookContainer = null,
-		?ChangeTagsStore $changeTagsStore = null
+		?ChangeTagsStore $changeTagsStore = null,
+		?ChangeToolsFactory $changeToolsFactory = null,
+		?ChangeTagsFormatter $changeTagsFormatter = null,
 	) {
 		parent::__construct( $historyPage->getContext() );
 		$this->getDateCond( $year, $month, $day );
@@ -125,6 +129,8 @@ class HistoryPager extends ReverseChronologicalPager {
 			? $watchlistManager->getTitleNotificationTimestamp( $this->getUser(), $this->getTitle() )
 			: false;
 		$this->changeTagsStore = $changeTagsStore ?? $services->getChangeTagsStore();
+		$this->changeToolsFactory = $changeToolsFactory ?? $services->getChangeToolsFactory();
+		$this->changeTagsFormatter = $changeTagsFormatter ?? $services->getChangeTagsFormatter();
 
 		$this->fixQueryOffset();
 	}
@@ -173,17 +179,11 @@ class HistoryPager extends ReverseChronologicalPager {
 			->where( [ 'rev_page' => $this->getWikiPage()->getId() ] )
 			->andWhere( $this->conds );
 
-		$queryInfo = $queryBuilder->getQueryInfo( 'join_conds' );
-		$this->changeTagsStore->modifyDisplayQuery(
-			$queryInfo['tables'],
-			$queryInfo['fields'],
-			$queryInfo['conds'],
-			$queryInfo['join_conds'],
-			$queryInfo['options'],
-			$this->tagFilter,
-			$this->tagInvert
+		$this->changeTagsStore->addTagsToDisplayQuery(
+			$queryBuilder, 'revision', $this->getAuthority(), $this->tagFilter ?? '', $this->tagInvert
 		);
 
+		$queryInfo = $queryBuilder->getQueryInfo( 'join_conds' );
 		$this->hookRunner->onPageHistoryPager__getQueryInfo( $this, $queryInfo );
 
 		return $queryInfo;
@@ -221,7 +221,7 @@ class HistoryPager extends ReverseChronologicalPager {
 				$title
 			);
 		}
-		$this->parentLens = $this->revisionStore->getRevisionSizes( $revIds );
+		$this->parentSizes = $this->revisionStore->getRevisionSizes( $revIds );
 		$batch->execute();
 
 		# The keys of $this->formattedComments will be the same as the keys of $this->revisions
@@ -392,8 +392,7 @@ class HistoryPager extends ReverseChronologicalPager {
 			$lastlink = $this->lastLink( $revRecord, null );
 		} else {
 			// Do not display a link, because this is the oldest revision of the page
-			// @phan-suppress-next-line SecurityCheck-DoubleEscaped
-			$lastlink = Html::element( 'span', [
+			$lastlink = Html::rawElement( 'span', [
 				'class' => 'mw-history-histlinks-previous',
 			], $this->historyPage->message['last'] );
 		}
@@ -465,7 +464,7 @@ class HistoryPager extends ReverseChronologicalPager {
 		# Sometimes rev_len isn't populated
 		if ( $revRecord->getSize() !== null ) {
 			# Size is always public data
-			$prevSize = $this->parentLens[$row->rev_parent_id] ?? 0;
+			$prevSize = $row->rev_parent_id ? $this->parentSizes[$row->rev_parent_id] ?? 0 : 0;
 			$sDiff = ChangesList::showCharacterDifference(
 				$prevSize, $revRecord->getSize(), $this->getContext()
 			);
@@ -490,19 +489,16 @@ class HistoryPager extends ReverseChronologicalPager {
 			$classes[] = 'mw-history-line-updated';
 		}
 
-		$pagerTools = new PagerTools(
+		$changeTools = $this->changeToolsFactory->buildChangeTools(
 			$revRecord,
 			$previousRevRecord,
 			$latest && $previousRevRecord,
-			$this->hookRunner,
-			$this->getTitle(),
 			$this->getContext(),
-			$this->getLinkRenderer()
 		);
-		if ( $pagerTools->shouldPreventClickjacking() ) {
+		if ( $changeTools->shouldPreventClickjacking() ) {
 			$this->preventClickjacking = true;
 		}
-		$s .= $pagerTools->toHTML();
+		$s .= $changeTools->toHTML();
 
 		# Tags
 		[ $tagSummary, $newClasses ] = $this->tagsCache->getWithSetCallback(
@@ -511,10 +507,10 @@ class HistoryPager extends ReverseChronologicalPager {
 				$this->getUser()->getName(),
 				$lang->getCode()
 			),
-			fn () => ChangeTags::formatSummaryRow(
+			fn () => $this->changeTagsFormatter->formatTagsAsSummaryList(
 				$row->ts_tags,
-				'history',
-				$this->getContext()
+				$this->getContext(),
+				$this->getAuthority()
 			)
 		);
 		$classes = array_merge( $classes, $newClasses );
@@ -555,8 +551,7 @@ class HistoryPager extends ReverseChronologicalPager {
 		if ( $latest === $rev->getId()
 			|| !$rev->userCan( RevisionRecord::DELETED_TEXT, $this->getAuthority() )
 		) {
-			// @phan-suppress-next-line SecurityCheck-DoubleEscaped
-			return Html::element( 'span', [
+			return Html::rawElement( 'span', [
 				'class' => 'mw-history-histlinks-current',
 			], $cur );
 		}
@@ -589,8 +584,7 @@ class HistoryPager extends ReverseChronologicalPager {
 		if ( !$prevRev->userCan( RevisionRecord::DELETED_TEXT, $this->getAuthority() ) ||
 			( $nextRev && !$nextRev->userCan( RevisionRecord::DELETED_TEXT, $this->getAuthority() ) )
 		) {
-			// @phan-suppress-next-line SecurityCheck-DoubleEscaped
-			return Html::element( 'span', [
+			return Html::rawElement( 'span', [
 				'class' => 'mw-history-histlinks-previous',
 			], $last );
 		}

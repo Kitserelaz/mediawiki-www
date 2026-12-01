@@ -2,10 +2,10 @@
 	"@metadata": {
 		"authors": [
 			"Base",
+			"Movses",
 			"Piramidion",
 			"Vlad5250",
-			"Ата",
-			"Movses"
+			"Ата"
 		]
 	},
 	"apihelp-query+coordinates-summary": "Повертає координати заданих сторінок.",

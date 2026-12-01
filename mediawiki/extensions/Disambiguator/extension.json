@@ -8,7 +8,7 @@
 	"descriptionmsg": "disambig-desc",
 	"license-name": "MIT",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"type": "other",
 	"ExtensionMessagesFiles": {
@@ -17,6 +17,7 @@
 	},
 	"Hooks": {
 		"GetDoubleUnderscoreIDs": "main",
+		"OutputPageParserOutput": "main",
 		"wgQueryPages": "main",
 		"AncientPagesQuery": "main",
 		"LonelyPagesQuery": "main",
@@ -36,6 +37,9 @@
 				"DisambiguatorLookup",
 				"MainConfig",
 				"PageStore"
+			],
+			"optional_services": [
+				"MobileFrontend.Context"
 			]
 		}
 	},

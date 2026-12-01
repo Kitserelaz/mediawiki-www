@@ -5,6 +5,7 @@
 		]
 	},
 	"growthexperiments-exception-not-mentored": "Pengguna yang tidak dibimbing",
+	"growthexperiments-exception-no-mentored-text": "Pengguna yang tidak ada mentor, maksudnya {{GENDER:$1|dia}} tidak boleh bertanya soalan kepada mentor{{GENDER:$1|nya}}",
 	"growthexperiments-mentor-dashboard-title": "Papan pemuka mentor",
 	"growthexperiments-mentor-dashboard-pt-link": "Papan pemuka mentor",
 	"growthexperiments-mentor-dashboard-must-be-mentor": "Untuk mendayakan papan pemuka mentor, {{GENDER:|anda}} perlu terlebih dahulu [[$1|mendaftar sebagai seorang mentor]].",
@@ -171,11 +172,7 @@
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-save": "Simpan",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cancel": "Batalkan",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-success": "Tetapan pujian yang diperibadikan oleh anda telah disimpan.",
-	"growthexperiments-mentor-list-missing-key": "Kunci <code>$1</code> hilang",
-	"growthexperiments-mentor-list-datatype-mismatch": "<code>$1</code> dijangka sebagai <code>$2</code>, tetapi menjadi <code>$3</code>",
 	"growthexperiments-mentor-list-datatype-mismatch-not-convertible-timestamp": "<code>$1</code> dijangka sebagai cap masa boleh tukar yang sah, ID pengguna: <code>$2</code>",
-	"growthexperiments-mentor-list-unexpected-key-mentor": "Definisi mentor mengandungi kunci <code>$1</code> yang tidak dijangka",
-	"growthexperiments-mentor-list-invalid-weight": "<code>$1</code> dijangka menjadi salah satu daripada: <code>$2</code>, tetapi sebenarnya <code>$3</code>",
 	"growthexperiments-mentor-writer-error-already-added": "Mentor $1 telah ditambahkan pada senarai mentor",
 	"growthexperiments-mentor-writer-error-not-in-the-list": "Mentor $1 tiada dalam senarai mentor",
 	"growthexperiments-mentor-writer-error-anonymous-user": "Mentor $1 bukan seorang pengguna berdaftar",
@@ -241,5 +238,7 @@
 	"growthexperiments-mentorship-enrollasmentor-error-not-autoeligible": "Hanya pengguna dengan sekurang-kurangnya $1 {{PLURAL:$1|suntingan}} dan $2 {{PLURAL:$2|hari}} kehadiran boleh mendaftar menjadi seorang mentor.",
 	"tag-mentor_list_change": "Tukar senarai mentor",
 	"tag-mentor_list_change-description": "Teg digunakan pada suntingan yang dibuat pada senarai mentor berstruktur melalui GrowthExperiments",
-	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Ciri bimbingan kini ditutup. Penyelia boleh buka semula ciri bimbingan melalui [[$1]]."
+	"growthexperiments-mentor-dashboard-mentorship-disabled-with-link": "Ciri bimbingan kini ditutup. Penyelia boleh buka semula ciri bimbingan melalui [[$1]].",
+	"growthexperiments-mentor-list-cleaner-mark-mentor-as-away-action": "Menandakan mentor $1 sebagai tidak hadir, tidak aktif selama $2 hari",
+	"growthexperiments-mentor-list-cleaner-remove-mentor-action": "Mengalih keluar mentor $1, tidak aktif selama $2 hari"
 }

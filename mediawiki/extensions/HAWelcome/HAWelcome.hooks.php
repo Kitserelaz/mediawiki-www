@@ -1,13 +1,20 @@
 <?php
 
+use MediaWiki\Config\Config;
+use MediaWiki\Exception\MWException;
 use MediaWiki\JobQueue\JobFactory;
+use MediaWiki\JobQueue\JobQueueGroup;
+use MediaWiki\Page\WikiPage;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Storage\EditResult;
+use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
+use MediaWiki\User\UserGroupMembership;
 use MediaWiki\User\UserIdentity;
 use Wikimedia\ObjectCache\WANObjectCache;
+use Wikimedia\Rdbms\ReadOnlyMode;
 
 class HAWelcomeHooks implements
 	\MediaWiki\Storage\Hook\PageSaveCompleteHook,
@@ -15,6 +22,7 @@ class HAWelcomeHooks implements
 	\MediaWiki\User\Hook\UserGroupsChangedHook
 {
 	public function __construct(
+		private readonly Config $config,
 		private readonly JobFactory $jobFactory,
 		private readonly JobQueueGroup $jobQueueGroup,
 		private readonly ReadOnlyMode $readOnlyMode,
@@ -105,8 +113,6 @@ class HAWelcomeHooks implements
 	 * @return bool Status of the operation
 	 */
 	public function isWelcomer( UserIdentity $user ) {
-		global $wgHAWelcomeStaffGroupName;
-
 		$sysop  = trim( wfMessage( 'welcome-user' )->plain() );
 		$groups = $this->userGroupManager->getUserEffectiveGroups( $user );
 		$result = false;
@@ -116,7 +122,8 @@ class HAWelcomeHooks implements
 			if ( $sysop === '@sysop' ) {
 				$result = in_array( 'sysop', $groups );
 			} else {
-				$result = in_array( 'sysop', $groups ) || in_array( $wgHAWelcomeStaffGroupName, $groups );
+				$staffGroupName = $this->config->get( 'HAWelcomeStaffGroupName' );
+				$result = in_array( 'sysop', $groups ) || in_array( $staffGroupName, $groups );
 			}
 		}
 
@@ -157,8 +164,6 @@ class HAWelcomeHooks implements
 	 * @param array &$reservedUsernames
 	 */
 	public function onUserGetReservedNames( &$reservedUsernames ) {
-		global $wgHAWelcomeWelcomeUsername;
-
-		$reservedUsernames[] = $wgHAWelcomeWelcomeUsername;
+		$reservedUsernames[] = $this->config->get( 'HAWelcomeWelcomeUsername' );
 	}
 }

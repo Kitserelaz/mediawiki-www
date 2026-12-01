@@ -60,14 +60,26 @@ class StaticTaskSuggester implements TaskSuggester {
 			}
 		);
 		return new TaskSet( array_slice( $filteredTasks, $offset ?? 0, $limit ),
-			count( $filteredTasks ), $offset ?: 0, new TaskSetFilters() );
+			count( $filteredTasks ), $offset ?: 0, $taskSetFilters );
 	}
 
 	/** @inheritDoc */
 	public function filter( UserIdentity $user, TaskSet $taskSet ) {
-		$tasks = array_filter( iterator_to_array( $taskSet ), function ( Task $task ) {
-			return in_array( $task, $this->tasks, true );
-		} );
+		$tasks = [];
+		foreach ( $taskSet as $task ) {
+			// Match by task type and page, like SearchTaskSuggester::filter(), not by token.
+			foreach ( $this->tasks as $expectedTask ) {
+				if ( $expectedTask->getTaskType()->getId() === $task->getTaskType()->getId()
+					&& $expectedTask->getTitle()->getNamespace() === $task->getTitle()->getNamespace()
+					// Fixture titles can have spaces in the DB key.
+					&& strtr( $expectedTask->getTitle()->getDBkey(), ' ', '_' )
+						=== strtr( $task->getTitle()->getDBkey(), ' ', '_' )
+				) {
+					$tasks[] = $task;
+					break;
+				}
+			}
+		}
 		$newTaskSet = new TaskSet( $tasks, $taskSet->getTotalCount(), $taskSet->getOffset(),
 			$taskSet->getFilters() );
 		$newTaskSet->setDebugData( $taskSet->getDebugData() );

@@ -7,7 +7,10 @@ use MediaWiki\Extension\Notifications\AttributeManager;
 use MediaWiki\Extension\Notifications\Formatters\EchoEventPresentationModel;
 use MediaWiki\Extension\OAuth\Backend\Consumer;
 use MediaWiki\Extension\OAuth\Backend\Utils;
+use MediaWiki\Extension\OAuth\OAuthServices;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\User;
 
 class EchoOAuthStageChangePresentationModel extends EchoEventPresentationModel {
@@ -17,7 +20,7 @@ class EchoOAuthStageChangePresentationModel extends EchoEventPresentationModel {
 	/** @var Consumer|false */
 	protected $consumer;
 
-	/** @var User|false The owner of the OAuth consumer */
+	/** @var ?string Username of the owner of the OAuth consumer */
 	protected $owner;
 
 	/**
@@ -57,14 +60,14 @@ class EchoOAuthStageChangePresentationModel extends EchoEventPresentationModel {
 	public function getHeaderMessage() {
 		$action = $this->event->getExtraParam( 'action' );
 		return $this->msg( "notification-oauth-app-$action-title",
-			$this->event->getAgent(), $this->getConsumerName(), $this->getOwner() );
+			$this->event->getAgent()->getName(), $this->getConsumerName(), $this->getOwnerName() );
 	}
 
 	/** @inheritDoc */
 	public function getSubjectMessage() {
 		$action = $this->event->getExtraParam( 'action' );
 		return $this->msg( "notification-oauth-app-$action-subject",
-			$this->event->getAgent(), $this->getConsumerName(), $this->getOwner() );
+			$this->event->getAgent()->getName(), $this->getConsumerName(), $this->getOwnerName() );
 	}
 
 	/** @inheritDoc */
@@ -110,20 +113,19 @@ class EchoOAuthStageChangePresentationModel extends EchoEventPresentationModel {
 	 */
 	protected function getConsumer() {
 		if ( $this->consumer === null ) {
-			$dbr = Utils::getOAuthDB( DB_REPLICA );
-			$this->consumer =
-				Consumer::newFromKey( $dbr, $this->event->getExtraParam( 'app-key' ) );
+			$consumerRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )->getConsumerRepository();
+			$this->consumer = $consumerRepository->getByKey( $this->event->getExtraParam( 'app-key' ) );
 		}
 		return $this->consumer;
 	}
 
-	/**
-	 * @return User|false
-	 */
-	protected function getOwner() {
+	protected function getOwnerName(): string {
 		if ( $this->owner === null ) {
-			$this->owner = Utils::getLocalUserFromCentralId(
-				$this->event->getExtraParam( 'owner-id' ) );
+			$userIdentity = Utils::getCentralIdLookup()->localUserFromCentralId(
+				$this->event->getExtraParam( 'owner-id' ),
+				CentralIdLookup::AUDIENCE_RAW
+			);
+			$this->owner = $userIdentity ? $userIdentity->getName() : '';
 		}
 		// No need to check whether the user is hidden, the only messages in which the owner
 		// is a parameter are only shown to the owner.

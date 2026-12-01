@@ -23,6 +23,7 @@ use MediaWiki\Config\Config;
 use MediaWiki\JobQueue\Job;
 use MediaWiki\JobQueue\JobRunner;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Rest\Handler;
 use MediaWiki\Rest\HttpException;
 use MediaWiki\Rest\Validator\Validator;
@@ -36,29 +37,11 @@ class RunSingleJobHandler extends Handler {
 	 */
 	private $logger;
 
-	/**
-	 * @var Config
-	 */
-	private $config;
-
-	/**
-	 * @var JobRunner
-	 */
-	private $jobRunner;
-
-	/**
-	 * @var ReadOnlyMode
-	 */
-	private $readOnly;
-
 	public function __construct(
-		ReadOnlyMode $readOnlyMode,
-		Config $config,
-		JobRunner $jobRunner
+		private readonly ReadOnlyMode $readOnly,
+		private readonly Config $config,
+		private readonly JobRunner $jobRunner,
 	) {
-		$this->readOnly = $readOnlyMode;
-		$this->config = $config;
-		$this->jobRunner = $jobRunner;
 		$this->logger = LoggerFactory::getInstance( 'RunSingleJobHandler' );
 	}
 
@@ -115,7 +98,7 @@ class RunSingleJobHandler extends Handler {
 
 	private function makeJob( array $event ): Job {
 		$validator = new EventBodyValidator(
-			$this->config->get( 'SecretKey' ),
+			$this->config->get( MainConfigNames::SecretKey ),
 			$this->logger
 		);
 		return $validator->validateEvent( $event );

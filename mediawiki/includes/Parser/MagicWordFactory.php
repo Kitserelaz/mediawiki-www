@@ -56,7 +56,6 @@ class MagicWordFactory {
 		'directionmark',
 		'fullpagename',
 		'fullpagenamee',
-		'isbn',
 		'language',
 		'localday',
 		'localday2',
@@ -117,6 +116,7 @@ class MagicWordFactory {
 
 	/** @var string[] */
 	private array $mDoubleUnderscoreIDs = [
+		'expectshortpage',
 		'expectunusedcategory',
 		'expectunusedtemplate',
 		'forcetoc',

@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Tensama0415",
 			"Ykhwong",
-			"Yunbj",
-			"Tensama0415"
+			"Yunbj"
 		]
 	},
 	"apihelp-flagconfig-summary": "이 사이트의 검토 플래그 설정에 대한 기본 정보를 가져옵니다.",

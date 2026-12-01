@@ -8,8 +8,6 @@
 
 namespace MediaWiki\Extension\CentralAuth;
 
-use CentralAuthSessionProvider;
-use CentralAuthTokenSessionProvider;
 use LogicException;
 use MediaWiki\Auth\AbstractPasswordPrimaryAuthenticationProvider;
 use MediaWiki\Auth\AuthenticationRequest;
@@ -48,7 +46,7 @@ class CentralAuthPrimaryAuthenticationProvider
 	private TempUserDetailsLookup $tempUserDetailsLookup;
 	private UserIdentityLookup $userIdentityLookup;
 	private CentralAuthAntiSpoofManager $caAntiSpoofManager;
-	private CentralAuthDatabaseManager $databaseManager;
+	private CentralAuthConnectionProvider $caConnectionProvider;
 	private CentralAuthUtilityService $utilityService;
 	private GlobalRenameRequestStore $globalRenameRequestStore;
 	private SharedDomainUtils $sharedDomainUtils;
@@ -66,7 +64,7 @@ class CentralAuthPrimaryAuthenticationProvider
 	 * @param TempUserDetailsLookup $tempUserDetailsLookup
 	 * @param UserIdentityLookup $userIdentityLookup
 	 * @param CentralAuthAntiSpoofManager $caAntiSpoofManager
-	 * @param CentralAuthDatabaseManager $databaseManager
+	 * @param CentralAuthConnectionProvider $caConnectionProvider
 	 * @param CentralAuthUtilityService $utilityService
 	 * @param GlobalRenameRequestStore $globalRenameRequestStore
 	 * @param SharedDomainUtils $sharedDomainUtils
@@ -84,7 +82,7 @@ class CentralAuthPrimaryAuthenticationProvider
 		TempUserDetailsLookup $tempUserDetailsLookup,
 		UserIdentityLookup $userIdentityLookup,
 		CentralAuthAntiSpoofManager $caAntiSpoofManager,
-		CentralAuthDatabaseManager $databaseManager,
+		CentralAuthConnectionProvider $caConnectionProvider,
 		CentralAuthUtilityService $utilityService,
 		GlobalRenameRequestStore $globalRenameRequestStore,
 		SharedDomainUtils $sharedDomainUtils,
@@ -98,7 +96,7 @@ class CentralAuthPrimaryAuthenticationProvider
 		$this->tempUserDetailsLookup = $tempUserDetailsLookup;
 		$this->userIdentityLookup = $userIdentityLookup;
 		$this->caAntiSpoofManager = $caAntiSpoofManager;
-		$this->databaseManager = $databaseManager;
+		$this->caConnectionProvider = $caConnectionProvider;
 		$this->utilityService = $utilityService;
 		$this->globalRenameRequestStore = $globalRenameRequestStore;
 		$this->sharedDomainUtils = $sharedDomainUtils;
@@ -473,7 +471,7 @@ class CentralAuthPrimaryAuthenticationProvider
 			return $status;
 		}
 
-		if ( !$this->isAutoCreatedByCentralAuth( $user, $autocreate ) ) {
+		if ( !$autocreate ) {
 			// Prevent creation if the user exists centrally
 			if ( $centralUser->exists() ) {
 				$status->fatal( 'centralauth-account-exists' );
@@ -575,7 +573,7 @@ class CentralAuthPrimaryAuthenticationProvider
 		// Do the attach in finishAccountCreation instead of begin because now the user has been
 		// added to database and local ID exists (which is needed in attach)
 		$centralUser->attach( WikiMap::getCurrentWikiId(), 'new' );
-		$this->databaseManager->getCentralPrimaryDB()->onTransactionCommitOrIdle(
+		$this->caConnectionProvider->getPrimaryDatabase()->onTransactionCommitOrIdle(
 			function () use ( $centralUser ) {
 				$this->utilityService->scheduleCreationJobs( $centralUser );
 			},
@@ -600,16 +598,6 @@ class CentralAuthPrimaryAuthenticationProvider
 					]
 				);
 			}
-		} elseif ( !$this->isAutoCreatedByCentralAuth( $user, $source )
-			&& $centralUser->listUnattached()
-		) {
-			$this->logger->warning(
-				'Not centralizing auto-created user {user}, unattached accounts exist',
-				[
-					'user' => $user->getName(),
-					'source' => $source,
-				]
-			);
 		} else {
 			$this->logger->info(
 				'Centralizing auto-created user {user}',
@@ -624,33 +612,6 @@ class CentralAuthPrimaryAuthenticationProvider
 				$user->setEmail( $centralUser->getEmail() );
 				$user->mEmailAuthenticated = $centralUser->getEmailAuthenticationTimestamp();
 			}
-		}
-	}
-
-	/**
-	 * @param User $user
-	 * @param string $source Autocreation source - the $autocreate parameter passed to
-	 *   testUserForCreation(), or the $source parameter passed to autoCreatedAccount().
-	 */
-	private function isAutoCreatedByCentralAuth( User $user, string $source ): bool {
-		if ( $source === AuthManager::AUTOCREATE_SOURCE_SESSION ) {
-			// True if the autocreating session provider belongs to CentralAuth.
-			// There isn't a clean way to obtain the session, but since we are autocreating
-			// from the session, $user should be the session user.
-			$sessionProvider = $user->getRequest()->getSession()->getProvider();
-			return $sessionProvider instanceof CentralAuthSessionProvider
-				|| $sessionProvider instanceof CentralAuthTokenSessionProvider;
-		} elseif ( $source ) {
-			// True if the autocreating authentication provider belongs to CentralAuth.
-			$centralAuthPrimaryProviderIds = [
-				$this->getUniqueId(),
-				CentralAuthRedirectingPrimaryAuthenticationProvider::class,
-				CentralAuthTemporaryPasswordPrimaryAuthenticationProvider::class,
-			];
-			return in_array( $source, $centralAuthPrimaryProviderIds, true );
-		} else {
-			// Not an autocreation at all.
-			return false;
 		}
 	}
 }

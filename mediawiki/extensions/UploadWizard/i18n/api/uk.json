@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Movses",
 			"Piramidion",
-			"Ата",
-			"Movses"
+			"Ата"
 		]
 	},
 	"apihelp-flickrblacklist-summary": "Перевірити URL-адресу Flickr за допомогою ідентифікатора (NSID) користувача для занесення в чорний список.",

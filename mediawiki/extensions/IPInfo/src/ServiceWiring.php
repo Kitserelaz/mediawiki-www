@@ -1,5 +1,7 @@
 <?php
 
+declare( strict_types=1 );
+
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\IPInfo\AnonymousUserIPLookup;
 use MediaWiki\IPInfo\InfoManager;
@@ -86,9 +88,7 @@ return [
 	'IPInfoAnonymousUserIPLookup' => static function ( MediaWikiServices $services ): AnonymousUserIPLookup {
 		return new AnonymousUserIPLookup(
 			$services->getConnectionProvider(),
-			$services->getUserIdentityUtils(),
 			ExtensionRegistry::getInstance(),
-			LoggerFactory::getInstance( 'IPInfo' )
 		);
 	},
 	'IPInfoPermissionManager' => static function ( MediaWikiServices $services ): IPInfoPermissionManager {

@@ -133,7 +133,7 @@ class SharedDomainHookHandler implements
 			'Userlogin', 'Userlogout', 'CreateAccount', 'CentralAutoLogin', 'CentralLogin', 'Captcha',
 			// credentials change
 			'PasswordReset', 'ChangePassword', 'ChangeCredentials', 'RemoveCredentials', 'OATHManage',
-			'LinkAccounts', 'UnlinkAccounts',
+			'LinkAccounts', 'UnlinkAccounts', 'AccountRecovery',
 			// debugging
 			'WikimediaDebug',
 		],
@@ -143,7 +143,7 @@ class SharedDomainHookHandler implements
 		],
 		self::CENTRAL_SPECIAL_PAGES_UNAUTHENTICATED => [
 			// credentials change special pages that may not require the user to be authenticated.
-			'PasswordReset',
+			'PasswordReset', 'AccountRecovery',
 		],
 		self::ALLOWED_ACTION_API_MODULES => [
 			// needed for allowing any query API, even if we only want meta modules; it can be
@@ -154,6 +154,8 @@ class SharedDomainHookHandler implements
 			'clientlogin', 'logout', 'createaccount', 'query+authmanagerinfo', 'paraminfo', 'help',
 			// APIs used during web login
 			'validatepassword', 'query+users', 'webauthn', 'fancycaptchareload',
+			// CSP reports
+			'cspreport',
 			// generic meta APIs, there's a good chance something somewhere will use them
 			'query+tokens', 'query+siteinfo', 'query+globaluserinfo',
 		],
@@ -282,6 +284,16 @@ class SharedDomainHookHandler implements
 	public function onBeforePageDisplay( $out, $skin ): void {
 		if ( $this->sharedDomainUtils->shouldRestrictCurrentDomain() ) {
 			$out->disallowUserJs();
+			// T381096: CentralAuth hides broken search interface on the auth domain
+			$out->addInlineStyle( <<<CSS
+				.minerva-search-form,
+				.vector-sticky-header-search-toggle,
+				.vector-search-box,
+				.mw-centralauth-T381096 {
+					/* T381096: CentralAuth hides broken search interface on the auth domain */
+					visibility: hidden !important;
+				}
+				CSS );
 		}
 	}
 

@@ -97,6 +97,10 @@ class ThreeDHandler extends ImageHandler {
 	public function doTransform( $image, $dstPath, $dstUrl, $params, $flags = 0 ) {
 		global $wg3dProcessor, $wg3dProcessEnviron, $wgMax3d2pngMemory;
 
+		if ( !$this->normaliseParams( $image, $params ) ) {
+			return new TransformParameterError( $params );
+		}
+
 		// Impose an aspect ratio
 		$params['height'] = (int)round( $params['width'] / ( 640 / 480 ) );
 
@@ -145,14 +149,12 @@ class ThreeDHandler extends ImageHandler {
 		}
 	}
 
-	/**
-	 * @param File $file
-	 * @param string $path Unused
-	 * @param bool|array $metadata
-	 * @return array
-	 */
-	public function getImageSize( $file, $path, $metadata = false ) {
-		return [ 5120, 2880 ];
+	/** @inheritDoc */
+	public function getSizeAndMetadata( $state, $path ) {
+		return [
+			'width' => 5120,
+			'height' => 2880,
+		];
 	}
 
 	/**

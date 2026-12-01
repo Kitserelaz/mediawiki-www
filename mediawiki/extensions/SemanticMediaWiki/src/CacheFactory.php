@@ -45,8 +45,8 @@ class CacheFactory {
 	 * @return string
 	 */
 	public static function getCachePrefix() {
-		return $GLOBALS['wgCachePrefix'] === false ?
-			WikiMap::getCurrentWikiId() : $GLOBALS['wgCachePrefix'];
+		$cachePrefix = $GLOBALS['wgCachePrefix'] ?? false;
+		return $cachePrefix === false ? WikiMap::getCurrentWikiId() : $cachePrefix;
 	}
 
 	/**

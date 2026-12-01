@@ -21,7 +21,7 @@
 namespace MediaWiki\Extension\Phonos\Job;
 
 use Job;
-use Liuggio\StatsdClient\Factory\StatsdDataFactoryInterface;
+use Wikimedia\Stats\StatsFactory;
 use MediaWiki\Extension\Phonos\Engine\AudioParams;
 use MediaWiki\Extension\Phonos\Engine\Engine;
 use MediaWiki\Extension\Phonos\Exception\PhonosException;
@@ -39,7 +39,7 @@ use Psr\Log\LoggerInterface;
  */
 class PhonosIPAFilePersistJob extends Job {
 	private Engine $engine;
-	private StatsdDataFactoryInterface $statsdDataFactory;
+	private StatsFactory $statsFactory;
 	protected LoggerInterface $logger;
 
 	/**
@@ -48,11 +48,11 @@ class PhonosIPAFilePersistJob extends Job {
 	public function __construct(
 		array $params,
 		Engine $engine,
-		StatsdDataFactoryInterface $statsdDataFactory
+		StatsFactory $statsFactory
 	) {
 		parent::__construct( 'phonosIPAFilePersist', $params );
 		$this->engine = $engine;
-		$this->statsdDataFactory = $statsdDataFactory;
+		$this->statsFactory = $statsFactory;
 		$this->removeDuplicates = true;
 		$this->logger = LoggerFactory::getInstance( 'Phonos' );
 		$this->logger->info(
@@ -94,7 +94,8 @@ class PhonosIPAFilePersistJob extends Job {
 				]
 			);
 			$key = $e->getStatsdKey();
-			$this->statsdDataFactory->increment( "extension.Phonos.error.$key" );
+			$this->statsFactory
+				->withComponent( 'Phonos' )->getCounter( 'error_total' )->setLabel( 'type', $key )->increment();
 
 			throw $e;
 		}

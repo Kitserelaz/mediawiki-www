@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"Aquasen",
 			"Bananax47",
 			"Crochet.david",
 			"Derugon",
@@ -31,8 +32,7 @@
 			"Wladek92",
 			"Wyz",
 			"Yann",
-			"Əric",
-			"Aquasen"
+			"Əric"
 		]
 	},
 	"securepoll": "Sondage sécurisé",
@@ -270,7 +270,6 @@
 	"securepoll-votereligibility-basic": "Options de base",
 	"securepoll-votereligibility-basic-info": "Les options de base sont vérifiées quand l’utilisateur tente de voter.",
 	"securepoll-votereligibility-invalid-list": "La liste d’éligibilité des électeurs fournie n’est pas connue.",
-	"securepoll-votereligibility-list-is-processing": "La liste d’éligibilité des électeurs fournie est remplie automatiquement et ne peut pas être modifiée maintenant.",
 	"securepoll-votereligibility-label-min_edits": "Il doit avoir un nombre minimum de modifications:",
 	"securepoll-votereligibility-label-max_registration": "Il doit être enregistré avant:",
 	"securepoll-votereligibility-label-not_blocked_sitewide": "Ne doit pas être bloqué sur tout le site",
@@ -280,16 +279,14 @@
 	"securepoll-votereligibility-label-not_bot": "Ne doit pas être marqué comme robot",
 	"securepoll-votereligibility-label-need_group": "Il doit être dans l'un de ces groupes:",
 	"securepoll-votereligibility-lists": "Listes des électeurs inscrits",
-	"securepoll-votereligibility-lists-info": "Les votants éligibles peuvent aussi être listés explicitement. Il y a trois listes :\n* la ''{{int:securepoll-votereligibility-voter}}'' est une liste des votants autorisés à voter, s’ils correspondent aussi aux exigences de base définies ci-dessous. Cette liste est souvent automatiquement remplie ;\n* la ''{{int:securepoll-votereligibility-include}}'' est une liste de votants qui ont le droit de voter indépendamment des exigences de base ou de la liste d’éligibilité ;\n* la ''{{int:securepoll-votereligibility-exclude}}'' est une liste de votants qui n’ont pas le droit de voter, indépendamment de toutes les autres listes.",
+	"securepoll-votereligibility-lists-info": "Les votants éligibles peuvent aussi être listés explicitement. Il y a trois listes :\n* la ''{{int:securepoll-votereligibility-voter}}'' est une liste des votants autorisés à voter, s’ils correspondent aussi aux exigences de base définies ci-dessous. Cette liste est souvent remplie automatiquement ;\n* la ''{{int:securepoll-votereligibility-include}}'' est une liste de votants qui ont le droit de voter indépendamment des exigences de base ou de la liste d’éligibilité ;\n* la ''{{int:securepoll-votereligibility-exclude}}'' est une liste de votants qui n’ont pas le droit de voter, indépendamment de toutes les autres listes.",
 	"securepoll-votereligibility-voter": "Liste d’éligibilité",
 	"securepoll-votereligibility-include": "Liste des admis par avance",
 	"securepoll-votereligibility-exclude": "Liste des exclus par avance",
 	"securepoll-votereligibility-label-inuse": "Cette liste est utilisée",
 	"securepoll-votereligibility-label-notinuse": "Cette liste n’est pas utilisée",
-	"securepoll-votereligibility-label-processing": "Cette liste est en cours de construction ($1 % d’achèvement)",
 	"securepoll-votereligibility-label-edit": "Modifier la liste",
 	"securepoll-votereligibility-label-clear": "Retirer la liste",
-	"securepoll-votereligibility-label-populate": "Remplir la liste automatiquement",
 	"securepoll-votereligibility-label-edits_before": "Nécessite un nombre minimal de modifications avant une date",
 	"securepoll-votereligibility-label-edits_before_count": "Nombre minimal de modifications",
 	"securepoll-votereligibility-label-edits_before_date": "Avant la date",
@@ -297,12 +294,10 @@
 	"securepoll-votereligibility-label-edits_between_count": "Nombre minimal de modifications",
 	"securepoll-votereligibility-label-edits_startdate": "Modifications le ou après le :",
 	"securepoll-votereligibility-label-edits_enddate": "Et avant le :",
-	"securepoll-votereligibility-label-exclude_groups": "Exclure les utilisateurs dans ces groupes",
 	"securepoll-votereligibility-label-include_groups": "Incluez toujours les utilisateurs dans ces groupes, quelle que soit la liste d'admissibilité ou les options de base:",
 	"securepoll-votereligibility-label-names": "Noms d’utilisateur",
 	"securepoll-votereligibility-label-comment": "Motif",
 	"securepoll-votereligibility-action": "Enregistrer la configuration",
-	"securepoll-votereligibility-fail-nothing-to-process": "Le remplissage automatique de la {{int:securepoll-votereligibility-voter}} a été demandé, mais tous les filtres ont été laissés vides.",
 	"securepoll-votereligibility-edit-title": "Modification de la liste de votants : $1",
 	"securepoll-votereligibility-edit-header": "Entrer les noms d’utilisateurs pour la liste dans le champ texte ci-dessous, un par ligne. Un utilisateur sur un wiki spécifique peut être identifié en suffixant le nom par « @ » suivi du nom du projet ; par exemple, User:Exemple sur Wikipédia en anglais peut être spécifié comme « Exemple@enwiki ».\n\nLes noms d’utilisateur sont recherchés quand ce formulaire est envoyé et les utilisateurs qui n’existent pas sont ignorés. Les noms d’utilisateur non valides sont aussi ignorés de façon silencieuse.",
 	"securepoll-votereligibility-edit-action": "Enregistrer la liste",

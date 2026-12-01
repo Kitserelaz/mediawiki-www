@@ -74,7 +74,7 @@
 	"wminc-infopage-language-header": "Luuqada",
 	"wminc-infopage-language-nocode": "midna",
 	"wminc-infopage-language-wikipedia-article": "Maqaalka Wikipedia Ingiriisiga: [[$1|$2]] ([[$3|$4]])",
-	"wminc-infopage-language-translatewiki": "Bogga Translatewiki.net",
+	"wminc-infopage-language-translatewiki": "Bogga translatewiki.net",
 	"wminc-infopage-language-directionality": "Jihada qoraalka: $1",
 	"wminc-infopage-language-directionality-ltr": "bidix-ilaa-midig",
 	"wminc-infopage-language-directionality-rtl": "midig-ilaa-bidix",
@@ -103,5 +103,6 @@
 	"wminc-infopage-req-error-wikisource": "Mashruucani waa '''Wikisource'''. Noocyada Wikisource waa in lagu sameeyaa [[$1|Wikisource Luuqadaha Badan]].",
 	"wminc-infopage-req-error-wikiversity": "Mashruucani waa '''Wikiversity'''. Noocyada Wikiversity waa in lagu sameeyaa [[$1|Beta Wikiversity]].",
 	"wminc-infopage-req-codelookup": "Hubi shuruudaha deegaan u yeelaynta",
-	"wminc-infopage-req-catanalysis": "Hubi hawlgalka wiki-ga"
+	"wminc-infopage-req-catanalysis": "Hubi hawlgalka wiki-ga",
+	"wminc-infopage-title-n": "$1 Wikinews"
 }

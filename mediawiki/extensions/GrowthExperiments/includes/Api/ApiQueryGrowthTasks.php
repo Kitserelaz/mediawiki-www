@@ -1,14 +1,17 @@
 <?php
+declare( strict_types = 1 );
 
 namespace GrowthExperiments\Api;
 
 use GrowthExperiments\FeatureManager;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationLoader;
 use GrowthExperiments\NewcomerTasks\ImageRecommendationFilter;
+use GrowthExperiments\NewcomerTasks\InterestValidator;
 use GrowthExperiments\NewcomerTasks\LinkRecommendationFilter;
 use GrowthExperiments\NewcomerTasks\ProtectionFilter;
 use GrowthExperiments\NewcomerTasks\Task\TaskSet;
 use GrowthExperiments\NewcomerTasks\Task\TaskSetFilters;
+use GrowthExperiments\NewcomerTasks\Task\TaskSetFiltersFactory;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\NewcomerTasksCacheRefreshJob;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchStrategy;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\TaskSuggesterFactory;
@@ -21,8 +24,10 @@ use MediaWiki\Api\ApiQuery;
 use MediaWiki\Api\ApiQueryGeneratorBase;
 use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\JobQueue\JobSpecification;
+use MediaWiki\Message\Message;
 use MediaWiki\Title\Title;
 use StatusValue;
+use Wikimedia\Message\ListType;
 use Wikimedia\ParamValidator\ParamValidator;
 use Wikimedia\ParamValidator\TypeDef\IntegerDef;
 
@@ -32,36 +37,21 @@ use Wikimedia\ParamValidator\TypeDef\IntegerDef;
  */
 class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 
-	private TaskSuggesterFactory $taskSuggesterFactory;
-	private ConfigurationLoader $configurationLoader;
-	private LinkRecommendationFilter $linkRecommendationFilter;
-	private ImageRecommendationFilter $imageRecommendationFilter;
-	private ProtectionFilter $protectionFilter;
-	private JobQueueGroup $jobQueueGroup;
-	private ITopicRegistry $topicRegistry;
-	private FeatureManager $featureManager;
-
 	public function __construct(
 		ApiQuery $queryModule,
 		string $moduleName,
-		JobQueueGroup $jobQueueGroup,
-		TaskSuggesterFactory $taskSuggesterFactory,
-		ConfigurationLoader $configurationLoader,
-		LinkRecommendationFilter $linkRecommendationFilter,
-		ImageRecommendationFilter $imageRecommendationFilter,
-		ProtectionFilter $protectionFilter,
-		ITopicRegistry $topicRegistry,
-		FeatureManager $featureManager
+		private readonly JobQueueGroup $jobQueueGroup,
+		private readonly TaskSuggesterFactory $taskSuggesterFactory,
+		private readonly ConfigurationLoader $configurationLoader,
+		private readonly LinkRecommendationFilter $linkRecommendationFilter,
+		private readonly ImageRecommendationFilter $imageRecommendationFilter,
+		private readonly ProtectionFilter $protectionFilter,
+		private readonly ITopicRegistry $topicRegistry,
+		private readonly FeatureManager $featureManager,
+		private readonly TaskSetFiltersFactory $taskSetFiltersFactory,
+		private readonly InterestValidator $interestValidator,
 	) {
 		parent::__construct( $queryModule, $moduleName, 'gt' );
-		$this->taskSuggesterFactory = $taskSuggesterFactory;
-		$this->configurationLoader = $configurationLoader;
-		$this->linkRecommendationFilter = $linkRecommendationFilter;
-		$this->imageRecommendationFilter = $imageRecommendationFilter;
-		$this->protectionFilter = $protectionFilter;
-		$this->jobQueueGroup = $jobQueueGroup;
-		$this->topicRegistry = $topicRegistry;
-		$this->featureManager = $featureManager;
 	}
 
 	/** @inheritDoc */
@@ -87,9 +77,35 @@ class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 		$offset = $params['offset'];
 		$debug = $params['debug'];
 		$excludePageIds = $params['excludepageids'] ?? [];
+		// The topics parameter defaults to an empty array, which counts as set.
+		$this->requireMaxOneParameter(
+			[ 'topics' => $topics ?: null, 'interests' => $params['interests'] ],
+			'topics', 'interests'
+		);
+		$isPreviewingInterests = $params['interests'] !== null;
+		// The surface that asks says whether it filters by interests for every user it serves.
+		// Special:Home does that. Every other surface leaves the choice to the experiment.
+		$surfaceUsesInterests = $params['useinterests'];
+		if ( $isPreviewingInterests ) {
+			$interests = $this->getUsableInterests( $params['interests'] );
+		} else {
+			// Explicit topics win over stored interests; TaskSetFilters allows only one
+			// of the two.
+			$interests = $topics ? [] : $this->taskSetFiltersFactory->getInterestFilters(
+				$user,
+				$surfaceUsesInterests
+			);
+		}
+		$isInterestTaskSet = (bool)$interests;
+		// The cache holds one task set per user. An interest task set is a pool which is
+		// deeper than one request serves, so loading more tasks reads that pool and
+		// subtracts the articles the front end already has. Topic-based and unfiltered
+		// requests still need a live search to load more. Skip the cache when the front end
+		// previews an unsaved interest selection.
+		$useCache = !$isPreviewingInterests && ( !$excludePageIds || $isInterestTaskSet );
 
 		$taskSuggester = $this->taskSuggesterFactory->create();
-		$taskSetFilters = new TaskSetFilters( $taskTypes, $topics, $topicsMode );
+		$taskSetFilters = new TaskSetFilters( $taskTypes, $topics, $topicsMode, $interests );
 
 		/** @var TaskSet $tasks */
 		$tasks = $taskSuggester->suggest(
@@ -100,10 +116,7 @@ class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 			[
 				'debug' => $debug,
 				'excludePageIds' => $excludePageIds,
-				// Don't use the cache if exclude page IDs has been provided;
-				// the page IDs are supplied if we are attempting to load more
-				// tasks into the queue in the front end.
-				'useCache' => !$excludePageIds,
+				'useCache' => $useCache,
 			]
 		);
 		if ( $tasks instanceof StatusValue ) {
@@ -169,11 +182,13 @@ class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 				$result->addValue( $basePath, 'debug', $tasks->getDebugData() );
 			}
 		}
-		if ( !$excludePageIds ) {
+		if ( $useCache && !$isInterestTaskSet ) {
 			// Refresh the cached suggestions via the job queue when the user hasn't asked to exclude
 			// page IDs. This makes the API endpoint behave in the same way as SuggestedEdits.php on
 			// Special:Homepage. If we don't do this, then repeat queries to this API endpoint with the same user
 			// ID and without `pageids` set will result in returning the same cached task set.
+			// An interest task set does not need this: each request serves a different random
+			// slice of the cached pool, and a rebuild costs one search per interest per task type.
 			if ( !$user->isNamed() ) {
 				\MediaWiki\Logger\LoggerFactory::getInstance( 'GrowthExperiments' )->error(
 					'Scheduling NewcomerTasksCacheRefreshJob for non-named user',
@@ -184,9 +199,11 @@ class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 				);
 			}
 			$this->jobQueueGroup->lazyPush(
-				new JobSpecification( NewcomerTasksCacheRefreshJob::JOB_NAME, [
-					'userId' => $user->getId(),
-				] )
+				new JobSpecification(
+					NewcomerTasksCacheRefreshJob::JOB_NAME,
+					[ 'userId' => $user->getId() ],
+					[ 'removeDuplicates' => true ]
+				)
 			);
 		}
 	}
@@ -228,6 +245,14 @@ class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 			'topicsmode' => [
 				ParamValidator::PARAM_TYPE => SearchStrategy::TOPIC_MATCH_MODES,
 			],
+			'interests' => [
+				ParamValidator::PARAM_TYPE => 'title',
+				ParamValidator::PARAM_ISMULTI => true,
+				ParamValidator::PARAM_ISMULTI_LIMIT1 =>
+					$this->getConfig()->get( 'GENewcomerTasksMaxInterestsForQueries' ),
+				ParamValidator::PARAM_ISMULTI_LIMIT2 =>
+					$this->getConfig()->get( 'GENewcomerTasksMaxInterestsForQueries' ),
+			],
 			'limit' => [
 				ParamValidator::PARAM_TYPE => 'limit',
 				IntegerDef::PARAM_MAX => 250,
@@ -236,8 +261,12 @@ class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 			'offset' => [
 				ParamValidator::PARAM_TYPE => 'integer',
 				IntegerDef::PARAM_MIN => 1,
-				ApiBase::PARAM_RANGE_ENFORCE => true,
+				IntegerDef::PARAM_IGNORE_RANGE => false,
 				ApiBase::PARAM_HELP_MSG => 'api-help-param-continue',
+			],
+			'useinterests' => [
+				ParamValidator::PARAM_TYPE => 'boolean',
+				ParamValidator::PARAM_DEFAULT => false,
 			],
 			'debug' => [
 				ParamValidator::PARAM_TYPE => 'boolean',
@@ -250,6 +279,36 @@ class ApiQueryGrowthTasks extends ApiQueryGeneratorBase {
 				ParamValidator::PARAM_ISMULTI_LIMIT2 => 1000,
 			],
 		];
+	}
+
+	/**
+	 * Remove the interests that cannot get suggestions, and warn about them so that the
+	 * caller can tell the user why the selection gives fewer suggestions than expected.
+	 * Fail when no value of the selection can get suggestions.
+	 * @param string[] $interests Prefixed titles, already validated by the title parameter type.
+	 * @return string[] The interests that can get suggestions.
+	 */
+	private function getUsableInterests( array $interests ): array {
+		[ 'valid' => $usable, 'invalid' => $unusable ] = $this->interestValidator->validate( $interests );
+		if ( $unusable ) {
+			$unusableList = Message::listParam( $unusable, ListType::COMMA );
+			if ( $usable ) {
+				$this->addWarning( [
+					'apiwarn-growthexperiments-unusable-interests',
+					$unusableList,
+					count( $unusable ),
+				] );
+			} else {
+				// The caller asked for suggestions about these interests. The unfiltered
+				// suggestions are no answer to that request.
+				$this->dieWithError( [
+					'apierror-growthexperiments-no-usable-interests',
+					$unusableList,
+					count( $unusable ),
+				] );
+			}
+		}
+		return $usable;
 	}
 
 	/**

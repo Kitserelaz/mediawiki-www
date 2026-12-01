@@ -108,7 +108,7 @@
 	 * Add a 'next' button to the step's button container
 	 */
 	uw.ui.Step.prototype.addNextButton = function () {
-		this.nextButtonPromise.done( () => {
+		this.nextButtonPromise.then( () => {
 			this.$buttons.append( this.nextButton.$element );
 		} );
 	};
@@ -117,7 +117,7 @@
 	 * Add a 'previous' button to the step's button container
 	 */
 	uw.ui.Step.prototype.addPreviousButton = function () {
-		this.previousButtonPromise.done( () => {
+		this.previousButtonPromise.then( () => {
 			this.$buttons.append( this.previousButton.$element );
 		} );
 	};
@@ -131,7 +131,26 @@
 	 * This method also opens up collapsed elements if the form has errors.
 	 */
 
-	uw.ui.Step.prototype.updateErrorSummary = function () {
+	/**
+	 * Clears the error summary container and restores the state of the buttons.
+	 */
+	uw.ui.Step.prototype.clearErrorSummary = function () {
+		this.$errorCount.empty();
+		this.$div.find( '.mwe-upwiz-details-error-scroll' ).remove();
+		this.nextButton.$element.show();
+	};
+
+	/**
+	 * @return {boolean} Whether an error or warning summary is shown
+	 */
+	uw.ui.Step.prototype.hasErrorSummary = function () {
+		return this.$errorCount.children().length > 0;
+	};
+
+	/**
+	 * @param {boolean} [scroll=true] Whether to scroll to the first error or warning
+	 */
+	uw.ui.Step.prototype.updateErrorSummary = function ( scroll ) {
 		// eslint-disable-next-line no-jquery/no-sizzle
 		const getElements = ( kind ) => this.$div.find( '.mwe-upwiz-fieldLayout-' + kind ).filter( ':visible' );
 		const uploadCount = ( this.uploads || [] ).length;
@@ -146,9 +165,7 @@
 			const errorCount = $elements.length;
 
 			// reset to pristine state: no error, no scroll button, visible next button
-			this.$errorCount.empty();
-			this.$div.find( '.mwe-upwiz-details-error-scroll' ).remove();
-			this.nextButton.$element.show();
+			this.clearErrorSummary();
 
 			if ( errorCount === 0 ) {
 				return;
@@ -163,6 +180,9 @@
 
 			const scrollWidget = new OO.ui.ButtonWidget( {
 				classes: [ 'mwe-upwiz-details-error-scroll' ],
+				// The following messages are used here:
+				// * mwe-upwiz-details-error-scroll
+				// * mwe-upwiz-details-warning-scroll
 				label: mw.message( 'mwe-upwiz-details-' + kind + '-scroll', errorCount, uploadCount ).text(),
 				flags: [ 'progressive' ]
 			} );
@@ -177,6 +197,9 @@
 					observer.disconnect();
 					updateSummary(
 						kind,
+						// The following messages are used here:
+						// * mwe-upwiz-details-error-generic
+						// * mwe-upwiz-details-warning-generic
 						mw.message( 'mwe-upwiz-details-' + kind + '-generic' ),
 						// eslint-disable-next-line no-jquery/no-sizzle
 						$observedElements.filter( ':visible' )
@@ -194,6 +217,9 @@
 
 			updateSummary(
 				kind,
+				// The following messages are used here:
+				// * mwe-upwiz-details-error-count
+				// * mwe-upwiz-details-warning-count
 				mw.message( 'mwe-upwiz-details-' + kind + '-count' ),
 				$elements
 			);
@@ -209,7 +235,9 @@
 					}
 				} );
 
-				scrollToFirst( $elements );
+				if ( scroll !== false ) {
+					scrollToFirst( $elements );
+				}
 			}
 
 			return $elements.length;

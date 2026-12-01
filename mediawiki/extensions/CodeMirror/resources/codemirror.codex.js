@@ -1,7 +1,5 @@
 /**
  * Provides methods to create CSS-only Codex components.
- *
- * @todo Move HTML generation to Mustache templates.
  */
 class CodeMirrorCodex {
 	constructor() {
@@ -23,7 +21,7 @@ class CodeMirrorCodex {
 	 */
 	getTextInput( name, value = '', placeholder = '' ) {
 		const wrapper = document.createElement( 'div' );
-		wrapper.className = 'cdx-text-input cm-mw-panel--text-input';
+		wrapper.className = 'cdx-text-input cm-mw-panel__text-input';
 		const input = document.createElement( 'input' );
 		input.className = 'cdx-text-input__input';
 		input.type = 'text';
@@ -55,7 +53,7 @@ class CodeMirrorCodex {
 			opts
 		);
 		const button = document.createElement( 'button' );
-		button.className = 'cdx-button cm-mw-panel--button';
+		button.className = 'cdx-button cm-mw-panel__button';
 		// The following CSS classes may be used here:
 		// * cdx-button--action-default
 		// * cdx-button--action-progressive
@@ -116,7 +114,7 @@ class CodeMirrorCodex {
 	 */
 	getCheckbox( name, label, checked = false ) {
 		const wrapper = document.createElement( 'span' );
-		wrapper.className = 'cdx-checkbox cdx-checkbox--inline cm-mw-panel--checkbox';
+		wrapper.className = 'cdx-checkbox cdx-checkbox--inline cm-mw-panel__checkbox';
 		const input = document.createElement( 'input' );
 		input.className = 'cdx-checkbox__input';
 		input.id = `cm-mw__${ this.getRandomId() }`;
@@ -143,6 +141,95 @@ class CodeMirrorCodex {
 		labelWrapper.appendChild( labelElement );
 		wrapper.appendChild( labelWrapper );
 		return [ wrapper, input ];
+	}
+
+	/**
+	 * Get a CSS-only Codex Select. This only supports a flat list of options, not optgroups.
+	 *
+	 * @param {string} name
+	 * @param {string} label
+	 * @param {Array} options Array of [label, value] pairs.
+	 * @param {string} [selected]
+	 * @return {Array<HTMLElement>} [HTMLDivElement, HTMLSelectElement]
+	 */
+	getSelect( name, label, options, selected ) {
+		const id = `cm-mw__${ this.getRandomId() }`;
+		const wrapper = document.createElement( 'div' );
+		wrapper.className = `cdx-field cm-mw-panel__select cm-mw-panel__select--${ name }`;
+		const labelWrapper = document.createElement( 'div' );
+		labelWrapper.className = 'cdx-label';
+		const labelElement = document.createElement( 'label' );
+		labelElement.className = 'cdx-label__label';
+		labelElement.htmlFor = id;
+		const innerSpan = document.createElement( 'span' );
+		innerSpan.className = 'cdx-label__label__text';
+
+		innerSpan.textContent = mw.msg( label );
+		labelElement.appendChild( innerSpan );
+		labelWrapper.appendChild( labelElement );
+		wrapper.appendChild( labelWrapper );
+		const fieldControl = document.createElement( 'div' );
+		fieldControl.className = 'cdx-field__control';
+		wrapper.appendChild( fieldControl );
+		const select = document.createElement( 'select' );
+		select.className = 'cdx-select';
+		select.name = name;
+		select.id = id;
+		for ( const [ optionLabel, value ] of options ) {
+			const option = document.createElement( 'option' );
+			option.value = value;
+
+			option.textContent = mw.msg( optionLabel );
+			if ( value === selected ) {
+				option.selected = true;
+			}
+			select.appendChild( option );
+		}
+		fieldControl.appendChild( select );
+		return [ wrapper, select ];
+	}
+
+	/**
+	 * @typedef {Object} CodeMirrorCodex~FormSpecifier
+	 * @description Specifier for form elements, in particular for {@link CodeMirrorPreferences},
+	 *   when the feature calls for a form element other than a simple checkbox.
+	 * @property {string} [type='checkbox'] Currently supported include:
+	 * - 'checkbox' (default)
+	 * - 'text'
+	 * - 'select'
+	 * @property {string} [label] Key for an i18n message that labels the form element.
+	 *   Required for the 'checkbox' and 'select' types, ignored for 'text' type.
+	 * @property {string} [placeholder] Key for an i18n message that serves as the placeholder text,
+	 *   for use by the 'text' type.
+	 * @property {Array} [options] Array of [label, value] pairs, for use by the 'select' type.
+	 *   The label should be a message key.
+	 * @property {Mixed} [default] The initial value of the field.
+	 */
+
+	/**
+	 * Generate a form field from a {@link FormSpecifier}.
+	 *
+	 * @param {string} name
+	 * @param {FormSpecifier} specifier
+	 * @return {Array<HTMLElement>} Array of [wrapper, input] elements, where `wrapper` is an HTML
+	 *   element that wraps the input and its label, and `input` is the actual form control element
+	 *   (e.g. `<input>`, `<select>`, etc.) that can be listened to for changes.
+	 * @internal
+	 */
+	getFormField( name, specifier ) {
+		specifier = Object.assign( { type: 'checkbox' }, specifier );
+		switch ( specifier.type ) {
+			case 'checkbox':
+				return this.getCheckbox( name, specifier.label, Boolean( specifier.default ) );
+			case 'text':
+				return this.getTextInput( name, specifier.default, specifier.placeholder );
+			case 'select':
+				return this.getSelect(
+					name, specifier.label, specifier.options, specifier.default
+				);
+			default:
+				throw new Error( `[CodeMirror] Unsupported form field type: ${ specifier.type }` );
+		}
 	}
 
 	/**
@@ -177,7 +264,7 @@ class CodeMirrorCodex {
 		// * cdx-toggle-button--toggled-on
 		// * cdx-toggle-button--toggled-off
 		btn.className = 'cdx-toggle-button cdx-toggle-button--framed ' +
-			`cdx-toggle-button--toggled-${ checked ? 'on' : 'off' } cm-mw-panel--toggle-button`;
+			`cdx-toggle-button--toggled-${ checked ? 'on' : 'off' } cm-mw-panel__toggle-button`;
 		btn.type = 'button';
 		btn.dataset.checked = String( checked );
 		btn.setAttribute( 'aria-pressed', checked );
@@ -221,7 +308,7 @@ class CodeMirrorCodex {
 	 */
 	getFieldset( legendText, ...fields ) {
 		const fieldset = document.createElement( 'fieldset' );
-		fieldset.className = 'cm-mw-panel--fieldset cdx-field';
+		fieldset.className = 'cm-mw-panel__fieldset cdx-field';
 
 		const legend = document.createElement( 'legend' );
 		legend.className = 'cdx-label';
@@ -310,7 +397,7 @@ class CodeMirrorCodex {
 			'cdx-dialog__header__close-button',
 			'cdx-dialog__header__close'
 		);
-		closeBtn.setAttribute( 'aria-label', mw.msg( 'codemirror-keymap-help-close' ) );
+		closeBtn.setAttribute( 'aria-label', mw.msg( 'codemirror-close' ) );
 		const cdxIcon = document.createElement( 'span' );
 		cdxIcon.classList.add( 'cdx-button__icon', 'cm-mw-icon--close' );
 		closeBtn.appendChild( cdxIcon );
@@ -374,16 +461,20 @@ class CodeMirrorCodex {
 				// Determine the width of the scrollbar and compensate for it if necessary
 				const scrollWidth = window.innerWidth - document.documentElement.clientWidth;
 				document.documentElement.style.setProperty( 'margin-right', `${ scrollWidth }px` );
+				// Toggle a class on <body> to prevent scrolling
+				document.body.classList.add( 'cdx-dialog-open' );
 			} else {
-				document.documentElement.style.removeProperty( 'margin-right' );
+				// A dialog stacked below this one needs the page to stay locked.
+				if ( !this.getOpenDialogs().length ) {
+					document.documentElement.style.removeProperty( 'margin-right' );
+					document.body.classList.remove( 'cdx-dialog-open' );
+				}
 				// Put focus back to wherever it was before opening the dialog.
 				if ( this.focusedElement ) {
 					this.focusedElement.focus();
 					this.focusedElement = null;
 				}
 			}
-			// Toggle a class on <body> to prevent scrolling
-			document.body.classList.toggle( 'cdx-dialog-open', open );
 		} );
 		// Animates the dialog in or out.
 		// Use setTimeout() with slight delay to allow rendering threads to catch up.
@@ -394,7 +485,9 @@ class CodeMirrorCodex {
 		// Add or remove the keydown listener.
 		if ( open && !this.keydownListener ) {
 			this.keydownListener = ( e ) => {
-				if ( e.key === 'Escape' && !this.dialog.classList.contains( 'cm-mw-dialog--hidden' ) ) {
+				const openDialogs = this.getOpenDialogs();
+				// Only the top-most dialog closes, so Escape doesn't dismiss a whole stack.
+				if ( e.key === 'Escape' && openDialogs[ openDialogs.length - 1 ] === this.dialog ) {
 					this.animateDialog( false );
 				}
 			};
@@ -403,6 +496,17 @@ class CodeMirrorCodex {
 			document.body.removeEventListener( 'keydown', this.keydownListener );
 			this.keydownListener = null;
 		}
+	}
+
+	/**
+	 * All open dialogs, in stacking order. They share a z-index,
+	 * so the last one in the DOM is the one on top.
+	 *
+	 * @return {NodeList}
+	 * @protected
+	 */
+	getOpenDialogs() {
+		return document.querySelectorAll( '.cm-mw-dialog-backdrop:not( .cm-mw-dialog--hidden )' );
 	}
 
 	/**

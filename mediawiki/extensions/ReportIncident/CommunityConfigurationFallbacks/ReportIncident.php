@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 // phpcs:ignoreFile
 // This file was automatically generated. Please update it via extensions/CommunityConfiguration/UpdateEmergencyDefaults.php maintenance script
 return (object) array(
@@ -25,10 +26,7 @@ return (object) array(
    'ReportIncident_NonEmergency_Doxing_HideEditURL' => '',
    'ReportIncident_NonEmergency_Doxing_HelpMethod' => 
   (object) array(
-     'WikiEmailURL' => '',
-     'Email' => '',
-     'OtherURL' => '',
-     'EmailStewards' => false,
+     'Email' => 'stewards-oversight@wikimedia.org',
   ),
    'ReportIncident_NonEmergency_SexualHarassment' => 
   (object) array(

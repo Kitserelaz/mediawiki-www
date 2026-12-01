@@ -2,6 +2,7 @@
 
 namespace GrowthExperiments\Tests\Integration;
 
+use GrowthExperiments\GrowthConnectionProvider;
 use GrowthExperiments\GrowthExperimentsServices;
 use GrowthExperiments\Mentorship\Store\DatabaseMentorStore;
 use GrowthExperiments\Mentorship\Store\MentorStore;
@@ -12,10 +13,8 @@ use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityLookup;
 use PHPUnit\Framework\Constraint\Constraint;
-use Psr\Log\NullLogger;
 use Wikimedia\ObjectCache\HashBagOStuff;
 use Wikimedia\ObjectCache\WANObjectCache;
-use Wikimedia\Rdbms\ILoadBalancer;
 
 /**
  * @group API
@@ -195,12 +194,11 @@ class ApiSetMentorTest extends ApiTestCase {
 	private function getMockMentorStore( UserIdentity $mentee, UserIdentity $mentor ) {
 		$mock = $this->getMockBuilder( DatabaseMentorStore::class )
 			->setConstructorArgs( [
-				new NullLogger(),
 				new WANObjectCache( [ 'cache' => new HashBagOStuff() ] ),
 				$this->createMock( UserFactory::class ),
 				$this->createMock( UserIdentityLookup::class ),
 				$this->createMock( JobQueueGroup::class ),
-				$this->createNoOpMock( ILoadBalancer::class ),
+				$this->createNoOpMock( GrowthConnectionProvider::class ),
 				true,
 				true,
 			] )

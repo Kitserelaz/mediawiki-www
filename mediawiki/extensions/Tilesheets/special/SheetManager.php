@@ -21,7 +21,12 @@ class SheetManager extends SpecialPage {
 	 * Calls parent constructor and sets special page title
 	 */
 	public function __construct(private ILoadBalancer $dbLoadBalancer, private UserGroupManager $groupManager) {
-		parent::__construct('SheetManager', 'edittilesheets');
+		parent::__construct('SheetManager');
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'edittilesheets';
 	}
 
 	/**

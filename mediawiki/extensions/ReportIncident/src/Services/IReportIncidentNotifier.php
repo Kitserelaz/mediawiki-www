@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\ReportIncident\Services;
 
@@ -15,4 +16,11 @@ interface IReportIncidentNotifier {
 	 * @return StatusValue Status holding the result of the notification creation process.
 	 */
 	public function notify( IncidentReport $incidentReport ): StatusValue;
+
+	/**
+	 * Get the send to email for an incident report if one exists
+	 * @param IncidentReport $incidentReport
+	 * @return string
+	 */
+	public function getSendToEmail( IncidentReport $incidentReport ): string;
 }

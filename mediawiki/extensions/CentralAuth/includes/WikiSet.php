@@ -11,7 +11,6 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\WikiMap\WikiMap;
 use stdClass;
 use Wikimedia\ObjectCache\WANObjectCache;
-use Wikimedia\Rdbms\Database;
 
 class WikiSet {
 
@@ -131,13 +130,12 @@ class WikiSet {
 		$cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
 		$fname = __METHOD__;
 
-		$data = $cache->getWithSetCallback(
-			self::getPerNameCacheKey( $cache, $name ),
-			$cache::TTL_INDEFINITE,
-			function ( $oldValue, &$ttl, &$setOpts ) use ( $name, $fname ) {
-				$dbr = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
-				$setOpts += Database::getCacheSetOptions( $dbr );
-
+		$data = $cache->buildGetWithSetCallback()
+			->globalKey( __CLASS__, 'name', md5( $name ) )
+			->keepIndefinitely()
+			->valueVersion( self::VERSION )
+			->callback( function ( $oldValue, &$ttl ) use ( $name, $fname ) {
+				$dbr = CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
 				$row = $dbr->newSelectQueryBuilder()
 					->select( '*' )
 					->from( 'wikiset' )
@@ -155,9 +153,8 @@ class WikiSet {
 				}
 
 				return $value;
-			},
-			[ 'version' => self::VERSION ]
-		);
+			} )
+			->fetch();
 
 		if ( !$data ) {
 			return null;
@@ -176,13 +173,12 @@ class WikiSet {
 		$cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
 		$fname = __METHOD__;
 
-		$data = $cache->getWithSetCallback(
-			self::getPerIdCacheKey( $cache, $id ),
-			$cache::TTL_INDEFINITE,
-			function ( $oldValue, &$ttl, &$setOpts ) use ( $id, $fname ) {
-				$dbr = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
-				$setOpts += Database::getCacheSetOptions( $dbr );
-
+		$data = $cache->buildGetWithSetCallback()
+			->globalKey( __CLASS__, 'id', $id )
+			->keepIndefinitely()
+			->valueVersion( self::VERSION )
+			->callback( function ( $oldValue, &$ttl ) use ( $id, $fname ) {
+				$dbr = CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
 				$row = $dbr->newSelectQueryBuilder()
 					->select( '*' )
 					->from( 'wikiset' )
@@ -200,9 +196,8 @@ class WikiSet {
 				}
 
 				return $value;
-			},
-			[ 'version' => self::VERSION ]
-		);
+			} )
+			->fetch();
 
 		if ( !$data ) {
 			return null;
@@ -238,7 +233,7 @@ class WikiSet {
 	 * @return bool
 	 */
 	public function saveToDB() {
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->startAtomic( __METHOD__ );
 		$dbw->newReplaceQueryBuilder()
 			->replaceInto( 'wikiset' )
@@ -263,7 +258,7 @@ class WikiSet {
 	 * @return bool
 	 */
 	public function delete() {
-		$dbw = CentralAuthServices::getDatabaseManager()->getCentralPrimaryDB();
+		$dbw = CentralAuthServices::getConnectionProvider()->getPrimaryDatabase();
 		$dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'wikiset' )
 			->where( [ 'ws_id' => $this->mId ] )
@@ -277,6 +272,7 @@ class WikiSet {
 		$cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
 		$cache->delete( self::getPerIdCacheKey( $cache, $this->mId ) );
 		$cache->delete( self::getPerNameCacheKey( $cache, $this->mName ) );
+		$cache->touchCheckKey( $cache->makeGlobalKey( __CLASS__, 'list' ) );
 	}
 
 	/**
@@ -295,6 +291,43 @@ class WikiSet {
 	 */
 	private static function getPerNameCacheKey( WANObjectCache $cache, $name ) {
 		return $cache->makeGlobalKey( __CLASS__, 'name', md5( $name ) );
+	}
+
+	/**
+	 * Get the IDs of all wiki sets that the given wiki belongs to.
+	 * Results are cached in WAN cache with process-local caching.
+	 *
+	 * @param string $wiki Wiki ID to check membership for
+	 * @return int[]
+	 */
+	public static function getWikiSetIdsForWiki( string $wiki ): array {
+		$cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
+		$fname = __METHOD__;
+		return $cache->getWithSetCallback(
+			$cache->makeGlobalKey( 'centralauth-wikiset', 'wiki', $wiki ),
+			$cache::TTL_DAY,
+			static function () use ( $wiki, $fname ) {
+				$dbr = CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
+				$res = $dbr->newSelectQueryBuilder()
+					->select( [ 'ws_id', 'ws_name', 'ws_type', 'ws_wikis' ] )
+					->from( 'wikiset' )
+					->caller( $fname )
+					->fetchResultSet();
+				$matchedIds = [];
+				foreach ( $res as $row ) {
+					$set = self::newFromRow( $row );
+					if ( $set->inSet( $wiki ) ) {
+						$matchedIds[] = $set->getId();
+					}
+				}
+
+				return $matchedIds;
+			},
+			[
+				'checkKeys' => [ $cache->makeGlobalKey( 'centralauth-wikiset', 'list' ) ],
+				'pcTTL' => WANObjectCache::TTL_PROC_LONG,
+			]
+		);
 	}
 
 	/**
@@ -324,7 +357,7 @@ class WikiSet {
 	 * @return string[]
 	 */
 	public function getRestrictedGroups() {
-		$dbr = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
+		$dbr = CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
 		return $dbr->newSelectQueryBuilder()
 			->select( 'ggr_group' )
 			->from( 'global_group_restrictions' )
@@ -340,7 +373,7 @@ class WikiSet {
 	 * @return self[]
 	 */
 	public static function getAllWikiSets( $from = null, $limit = null, $orderByName = false ) {
-		$dbr = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
+		$dbr = CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
 
 		$qb = $dbr->newSelectQueryBuilder()
 			->select( '*' )
@@ -374,7 +407,7 @@ class WikiSet {
 	 * @return int
 	 */
 	public static function getWikiSetForGroup( $group ) {
-		$dbr = CentralAuthServices::getDatabaseManager()->getCentralReplicaDB();
+		$dbr = CentralAuthServices::getConnectionProvider()->getReplicaDatabase();
 		return (int)$dbr->newSelectQueryBuilder()
 			->select( 'ggr_set' )
 			->from( 'global_group_restrictions' )

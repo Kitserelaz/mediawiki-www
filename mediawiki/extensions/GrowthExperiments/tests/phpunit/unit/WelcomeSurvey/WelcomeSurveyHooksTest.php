@@ -4,13 +4,16 @@ declare( strict_types = 1 );
 
 namespace GrowthExperiments\Tests\Unit;
 
+use GrowthExperiments\AccountSetup\PostSignupOnboardingEligibility;
 use GrowthExperiments\Campaigns\CampaignLoader;
+use GrowthExperiments\FeatureManager;
 use GrowthExperiments\NewcomerTasks\CampaignConfig;
 use GrowthExperiments\WelcomeSurvey;
 use GrowthExperiments\WelcomeSurveyFactory;
 use GrowthExperiments\WelcomeSurveyHooks;
 use MediaWiki\Config\HashConfig;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\Request\FauxRequest;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
@@ -171,7 +174,7 @@ class WelcomeSurveyHooksTest extends MediaWikiUnitTestCase {
 
 		yield 'growth campaign' => [
 			[
-				'returnTo' => 'Main Page',
+				'returnTo' => '',
 				'returnToQuery' => 'baz=fizz',
 				'type' => 'signup',
 			],
@@ -191,7 +194,7 @@ class WelcomeSurveyHooksTest extends MediaWikiUnitTestCase {
 
 		yield 'growth campaign and pre-existing accountJustCreated' => [
 			[
-				'returnTo' => 'Main Page',
+				'returnTo' => '',
 				'returnToQuery' => 'baz=fizz&accountJustCreated=1',
 				'type' => 'signup',
 			],
@@ -206,6 +209,41 @@ class WelcomeSurveyHooksTest extends MediaWikiUnitTestCase {
 				// phpcs:ignore Generic.Files.LineLength.TooLong
 				'returnToQuery' => 'baz=fizz&accountJustCreated=1',
 				'returnVal' => false,
+			],
+		];
+
+		yield 'growth campaign with returnTo' => [
+			[
+				'returnTo' => 'Main Page',
+				'returnToQuery' => 'baz=fizz',
+				'type' => 'signup',
+			],
+			[
+				'campaign' => [
+					'isGrowthCampaign' => true,
+					'shouldSkipWelcomeSurvey' => true,
+				],
+			],
+			[
+				'returnTo' => 'Main Page',
+				'returnToQuery' => 'baz=fizz&accountJustCreated=1',
+				'returnVal' => true,
+			],
+		];
+
+		yield 'signup with display=popup' => [
+			[
+				'returnTo' => 'Foo:Bar',
+				'returnToQuery' => 'baz=fizz',
+				'type' => 'signup',
+			],
+			[
+				'request' => new FauxRequest( [ 'display' => 'popup' ] ),
+			],
+			[
+				'returnTo' => 'Foo:Bar',
+				'returnToQuery' => 'baz=fizz&accountJustCreated=1',
+				'returnVal' => true,
 			],
 		];
 	}
@@ -251,6 +289,10 @@ class WelcomeSurveyHooksTest extends MediaWikiUnitTestCase {
 		$user->method( 'isTemp' )->willReturn( $overrides['user']['isTemp'] ?? false );
 		RequestContext::getMain()->setUser( $user );
 
+		if ( $overrides['request'] ?? false ) {
+			RequestContext::getMain()->setRequest( $overrides['request'] );
+		}
+
 		$welcomeSurveyFactory = $this->createMock( WelcomeSurveyFactory::class );
 		$welcomeSurvey = $this->createMock( WelcomeSurvey::class );
 		$welcomeSurvey->method( 'getGroup' )->willReturn( 'control' );
@@ -278,6 +320,8 @@ class WelcomeSurveyHooksTest extends MediaWikiUnitTestCase {
 			[ 'Homepage', $homepageTitle ],
 			[ 'WelcomeSurvey', $welcomeSurveyTitle ],
 		] );
+		$featureManager = $this->createMock( FeatureManager::class );
+		$featureManager->method( 'isEarlyOnboardingExperimentTreatment' )->willReturn( false );
 
 		$campaignConfig = $this->createMock( CampaignConfig::class );
 		$campaignConfig->method( 'isGrowthCampaign' )->willReturn(
@@ -289,11 +333,13 @@ class WelcomeSurveyHooksTest extends MediaWikiUnitTestCase {
 		$campaignLoader = $this->createMock( CampaignLoader::class );
 		return new WelcomeSurveyHooks(
 			$config,
-			$titleFactory,
 			$specialPageFactory,
 			$welcomeSurveyFactory,
 			$campaignConfig,
 			$campaignLoader,
+			$featureManager,
+			new PostSignupOnboardingEligibility( $config, $titleFactory, $campaignConfig, $campaignLoader ),
+			null,
 		);
 	}
 }

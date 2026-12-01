@@ -6,6 +6,9 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\OAuth\Backend\Consumer;
 use MediaWiki\Extension\OAuth\Backend\Utils;
 use MediaWiki\Extension\OAuth\Control\ConsumerAccessControl;
+use MediaWiki\Extension\OAuth\Entity\ClientEntity;
+use MediaWiki\Extension\OAuth\OAuthServices;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Rest\LocalizedHttpException;
 use MediaWiki\Rest\ResponseInterface;
 use MediaWiki\Rest\SimpleHandler;
@@ -68,7 +71,7 @@ class ListClients extends SimpleHandler {
 	public function run(): ResponseInterface {
 		$user = $this->getAuthority()->getUser();
 
-		$centralId = Utils::getCentralIdFromUserName( $user->getName() );
+		$centralId = Utils::getCentralIdLookup()->centralIdFromName( $user->getName() );
 		$responseFactory = $this->getResponseFactory();
 
 		if ( !$centralId ) {
@@ -88,19 +91,31 @@ class ListClients extends SimpleHandler {
 				self::PARAM_SOURCE => 'query',
 				ParamValidator::PARAM_TYPE => 'integer',
 				ParamValidator::PARAM_REQUIRED => false,
-				ParamValidator::PARAM_DEFAULT => 25
+				ParamValidator::PARAM_DEFAULT => 25,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-limit' ),
 			],
 			'offset' => [
 				self::PARAM_SOURCE => 'query',
 				ParamValidator::PARAM_TYPE => 'integer',
 				ParamValidator::PARAM_REQUIRED => false,
-				ParamValidator::PARAM_DEFAULT => 0
+				ParamValidator::PARAM_DEFAULT => 0,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-offset' ),
 			],
 			'oauth_version' => [
 				self::PARAM_SOURCE => 'query',
 				ParamValidator::PARAM_TYPE => [ '1', '2' ],
 				ParamValidator::PARAM_REQUIRED => false,
-				ParamValidator::PARAM_DEFAULT => '2'
+				ParamValidator::PARAM_DEFAULT => '2',
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-oauth_version' ),
+			],
+			'grant_type' => [
+				self::PARAM_SOURCE => 'query',
+				ParamValidator::PARAM_TYPE => [
+					ClientEntity::GRANT_TYPE_CLIENT_CREDENTIALS,
+					ClientEntity::GRANT_TYPE_AUTHORIZATION_CODE,
+				],
+				ParamValidator::PARAM_REQUIRED => false,
+				self::PARAM_DESCRIPTION => new MessageValue( 'mwoauth-rest-param-desc-grant_type-list' ),
 			]
 		];
 	}
@@ -110,7 +125,7 @@ class ListClients extends SimpleHandler {
 	 * @return array the results
 	 */
 	private function getDbResults( int $centralId ) {
-		$dbr = $this->connProvider->getReplicaDatabase( 'virtual-oauth' );
+		$dbr = Utils::getOAuthDB( DB_REPLICA );
 
 		$params = $this->getValidatedParams();
 		$limit = $params['limit'];
@@ -120,6 +135,14 @@ class ListClients extends SimpleHandler {
 		$conds = [ 'oarc_user_id' => $centralId ];
 		if ( $oauthVersion !== null ) {
 			$conds['oarc_oauth_version'] = (int)$oauthVersion;
+		}
+		if ( isset( $params['grant_type'] ) ) {
+			$conds['oarc_oauth_version'] = Consumer::OAUTH_VERSION_2;
+			$conds[] = 'oarc_oauth2_allowed_grants ' . $dbr->buildLike(
+				$dbr->anyString(),
+				'"' . $params['grant_type'] . '"',
+				$dbr->anyString()
+			);
 		}
 
 		$res = $dbr->newSelectQueryBuilder()
@@ -153,15 +176,14 @@ class ListClients extends SimpleHandler {
 		$consumers = [];
 		$requestContext = RequestContext::getMain();
 		$user = $this->getAuthority()->getUser();
+		$consumerRepository = OAuthServices::wrap( MediaWikiServices::getInstance() )->getConsumerRepository();
 
 		foreach ( $res as $row ) {
 
 			$consumer = [];
 
-			$cmrAc = ConsumerAccessControl::wrap(
-				Consumer::newFromRow( Utils::getOAuthDB( DB_REPLICA ), $row ),
-				$requestContext
-			);
+			$cmr = $consumerRepository->newFromRow( $row );
+			$cmrAc = ConsumerAccessControl::wrap( $cmr, $requestContext );
 
 			if ( !$cmrAc ) {
 				continue;
@@ -184,10 +206,16 @@ class ListClients extends SimpleHandler {
 
 			if ( $consumer['oauth_version'] === Consumer::OAUTH_VERSION_2 ) {
 				$consumer['allowed_grants'] = $cmrAc->get( 'oauth2GrantTypes' );
+				$consumer['client_credentials_legacy'] = $cmr instanceof ClientEntity
+					&& $cmr->usesLegacyClientCredentialsBehavior();
 			}
 
 			$consumer['scopes'] = $cmrAc->getGrants();
 			$consumer['restrictions'] = $cmrAc->getRestrictions();
+
+			if ( $cmrAc->getDAO()->isConfigurationBased() ) {
+				$consumer['configuration_based'] = true;
+			}
 
 			foreach ( $consumer as $key => $value ) {
 				if ( is_object( $consumer[$key] ) ) {

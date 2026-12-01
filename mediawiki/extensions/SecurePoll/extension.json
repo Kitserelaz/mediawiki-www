@@ -10,7 +10,7 @@
 	"version": "3.0.0",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"AvailableRights": [
 		"securepoll-create-poll",
@@ -29,7 +29,6 @@
 		}
 	},
 	"JobClasses": {
-		"securePollPopulateVoterList": "\\MediaWiki\\Extension\\SecurePoll\\Jobs\\PopulateVoterListJob",
 		"securePollTallyElection": "\\MediaWiki\\Extension\\SecurePoll\\Jobs\\TallyElectionJob",
 		"securePollLogAdminAction": "\\MediaWiki\\Extension\\SecurePoll\\Jobs\\LogAdminActionJob",
 		"securePollArchiveElection": "\\MediaWiki\\Extension\\SecurePoll\\Jobs\\ArchiveElectionJob",
@@ -215,9 +214,6 @@
 		]
 	},
 	"config": {
-		"SecurePollTempDir": {
-			"value": "/tmp"
-		},
 		"SecurePollShowErrorDetail": {
 			"value": false
 		},

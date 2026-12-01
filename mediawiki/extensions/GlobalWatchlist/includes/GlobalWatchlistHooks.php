@@ -33,7 +33,7 @@ use MediaWiki\Skin\Skin;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Specials\Hook\LoginFormValidErrorMessagesHook;
 use MediaWiki\User\User;
-use Wikimedia\Stats\IBufferingStatsdDataFactory;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * @author DannyS712
@@ -47,7 +47,7 @@ class GlobalWatchlistHooks implements
 
 	public function __construct(
 		private readonly SpecialPageFactory $specialPageFactory,
-		private readonly IBufferingStatsdDataFactory $statsdDataFactory,
+		private readonly StatsFactory $statsFactory,
 	) {
 	}
 
@@ -59,7 +59,7 @@ class GlobalWatchlistHooks implements
 	 */
 	public function onApiOptions( $apiModule, $user, $changes, $resetKinds ) {
 		if ( array_key_exists( SettingsManager::PREFERENCE_NAME, $changes ) ) {
-			$this->statsdDataFactory->increment( 'globalwatchlist.settings.manualchange' );
+			$this->statsFactory->getCounter( 'globalwatchlist_settings_manual_change_total' )->increment();
 		}
 	}
 

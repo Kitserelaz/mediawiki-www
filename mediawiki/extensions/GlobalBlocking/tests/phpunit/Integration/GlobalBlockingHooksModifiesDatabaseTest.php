@@ -1,4 +1,5 @@
 <?php
+declare( strict_types=1 );
 
 namespace MediaWiki\Extension\GlobalBlocking\Test\Integration;
 
@@ -32,7 +33,8 @@ class GlobalBlockingHooksModifiesDatabaseTest extends MediaWikiIntegrationTestCa
 			$this->getServiceContainer()->getUserNameUtils(),
 			$globalBlockingServices->getGlobalBlockingUserVisibilityLookup(),
 			$globalBlockingServices->getGlobalBlockManager(),
-			$globalBlockingServices->getGlobalBlockingLinkBuilder()
+			$globalBlockingServices->getGlobalBlockingLinkBuilder(),
+			$this->getServiceContainer()->getConnectionProvider()
 		);
 	}
 

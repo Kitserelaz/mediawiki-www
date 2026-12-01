@@ -6,6 +6,7 @@ use GrowthExperiments\FeatureManager;
 use GrowthExperiments\HomepageModules\SuggestedEditsComponents\CardWrapper;
 use GrowthExperiments\HomepageModules\SuggestedEditsComponents\NavigationWidgetFactory;
 use GrowthExperiments\HomepageModules\SuggestedEditsComponents\TaskExplanationWidget;
+use GrowthExperiments\IExperimentManager;
 use GrowthExperiments\NewcomerTasks\CampaignConfig;
 use GrowthExperiments\NewcomerTasks\ConfigurationLoader\ConfigurationLoader;
 use GrowthExperiments\NewcomerTasks\ImageRecommendationFilter;
@@ -14,10 +15,10 @@ use GrowthExperiments\NewcomerTasks\NewcomerTasksUserOptionsLookup;
 use GrowthExperiments\NewcomerTasks\ProtectionFilter;
 use GrowthExperiments\NewcomerTasks\Task\TaskSet;
 use GrowthExperiments\NewcomerTasks\Task\TaskSetFilters;
+use GrowthExperiments\NewcomerTasks\Task\TaskSetFiltersFactory;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\SearchStrategy\SearchStrategy;
 use GrowthExperiments\NewcomerTasks\TaskSuggester\TaskSuggester;
 use GrowthExperiments\NewcomerTasks\TaskType\ImageRecommendationBaseTaskType;
-use GrowthExperiments\NewcomerTasks\TaskType\ReviseToneTaskTypeHandler;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\TaskTypeManager;
 use GrowthExperiments\NewcomerTasks\Topic\ITopicRegistry;
@@ -31,7 +32,7 @@ use MediaWiki\Html\Html;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\Message\Message;
 use MediaWiki\Registration\ExtensionRegistry;
-use MediaWiki\Status\Status;
+use MediaWiki\Status\StatusFormatter;
 use MediaWiki\Title\TitleFactory;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\Options\UserOptionsManager;
@@ -75,7 +76,14 @@ class SuggestedEdits extends BaseModule {
 	 *
 	 * Access this via self::getDefaultTaskTypes
 	 */
-	private const DEFAULT_TASK_TYPES = [ 'copyedit', 'links', 'link-recommendation' ];
+	private const DEFAULT_TASK_TYPES = [ 'copyedit', 'links', 'link-recommendation', 'revise-tone' ];
+
+	/**
+	 * Icon for the topic filter button when it selects interests instead of topics.
+	 *
+	 * Keep in sync with INTEREST_FILTER_ICON in FiltersButtonGroupWidget.js.
+	 */
+	private const INTEREST_FILTER_ICON = 'configure';
 
 	/**
 	 * Used to keep track of the state of user interactions with suggested edits per type per skin.
@@ -116,18 +124,6 @@ class SuggestedEdits extends BaseModule {
 	 */
 	public const ADD_SECTION_IMAGE_CAPTION_ONBOARDING_PREF = 'growthexperiments-addsectionimage-caption-onboarding';
 
-	private ?PageViewService $pageViewService;
-
-	private ConfigurationLoader $configurationLoader;
-
-	private NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup;
-
-	private TaskSuggester $taskSuggester;
-
-	private TitleFactory $titleFactory;
-
-	private ProtectionFilter $protectionFilter;
-
 	/** @var string[] cache key => HTML */
 	private array $htmlCache = [];
 
@@ -136,77 +132,35 @@ class SuggestedEdits extends BaseModule {
 
 	private ButtonGroupWidget $buttonGroupWidget;
 
-	private UserOptionsManager $userOptionsManager;
-
 	private ?NavigationWidgetFactory $navigationWidgetFactory = null;
 
-	private LinkRecommendationFilter $linkRecommendationFilter;
+	private ?string $experimentArm = null;
 
-	private ImageRecommendationFilter $imageRecommendationFilter;
-
-	private CampaignConfig $campaignConfig;
-
-	private StatsFactory $statsFactory;
-	private ITopicRegistry $topicRegistry;
-	private TaskTypeManager $taskTypeManager;
-
-	/**
-	 * @param IContextSource $context
-	 * @param Config $wikiConfig
-	 * @param CampaignConfig $campaignConfig
-	 * @param FeatureManager $featureManager
-	 * @param PageViewService|null $pageViewService
-	 * @param ConfigurationLoader $configurationLoader
-	 * @param NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup
-	 * @param TaskSuggester $taskSuggester
-	 * @param TitleFactory $titleFactory
-	 * @param ProtectionFilter $protectionFilter
-	 * @param UserOptionsManager $userOptionsManager
-	 * @param LinkRecommendationFilter $linkRecommendationFilter
-	 * @param ImageRecommendationFilter $imageRecommendationFilter
-	 * @param StatsFactory $statsFactory
-	 * @param ITopicRegistry $topicRegistry
-	 */
 	public function __construct(
 		IContextSource $context,
 		Config $wikiConfig,
-		CampaignConfig $campaignConfig,
-		private readonly FeatureManager $featureManager,
-		?PageViewService $pageViewService,
-		ConfigurationLoader $configurationLoader,
-		NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup,
-		TaskSuggester $taskSuggester,
-		TitleFactory $titleFactory,
-		ProtectionFilter $protectionFilter,
-		UserOptionsManager $userOptionsManager,
-		LinkRecommendationFilter $linkRecommendationFilter,
-		ImageRecommendationFilter $imageRecommendationFilter,
-		StatsFactory $statsFactory,
-		ITopicRegistry $topicRegistry,
-		TaskTypeManager $taskTypeManager
+		private CampaignConfig $campaignConfig,
+		private ?PageViewService $pageViewService,
+		private ConfigurationLoader $configurationLoader,
+		private NewcomerTasksUserOptionsLookup $newcomerTasksUserOptionsLookup,
+		private TaskSetFiltersFactory $taskSetFiltersFactory,
+		private TaskSuggester $taskSuggester,
+		private TitleFactory $titleFactory,
+		private ProtectionFilter $protectionFilter,
+		private UserOptionsManager $userOptionsManager,
+		private StatusFormatter $statusFormatter,
+		private LinkRecommendationFilter $linkRecommendationFilter,
+		private ImageRecommendationFilter $imageRecommendationFilter,
+		private StatsFactory $statsFactory,
+		private ITopicRegistry $topicRegistry,
+		private TaskTypeManager $taskTypeManager,
+		private FeatureManager $featureManager
 	) {
 		parent::__construct( 'suggested-edits', $context, $wikiConfig );
-		$this->pageViewService = $pageViewService;
-		$this->configurationLoader = $configurationLoader;
-		$this->newcomerTasksUserOptionsLookup = $newcomerTasksUserOptionsLookup;
-		$this->taskSuggester = $taskSuggester;
-		$this->titleFactory = $titleFactory;
-		$this->protectionFilter = $protectionFilter;
-		$this->userOptionsManager = $userOptionsManager;
-		$this->linkRecommendationFilter = $linkRecommendationFilter;
-		$this->imageRecommendationFilter = $imageRecommendationFilter;
-		$this->campaignConfig = $campaignConfig;
-		$this->statsFactory = $statsFactory;
-		$this->topicRegistry = $topicRegistry;
-		$this->taskTypeManager = $taskTypeManager;
 	}
 
-	public static function getDefaultTaskTypes( Config $mainConfig ): array {
-		$defaultTasks = self::DEFAULT_TASK_TYPES;
-		if ( $mainConfig->get( 'GEReviseToneSuggestedEditEnabled' ) ) {
-			$defaultTasks[] = ReviseToneTaskTypeHandler::TASK_TYPE_ID;
-		}
-		return $defaultTasks;
+	public static function getDefaultTaskTypes(): array {
+		return self::DEFAULT_TASK_TYPES;
 	}
 
 	/** @inheritDoc */
@@ -310,6 +264,31 @@ class SuggestedEdits extends BaseModule {
 	}
 
 	/**
+	 * Get the early-onboarding experiment group of the user.
+	 *
+	 * The two groups build the queue from different filters, so an empty queue can
+	 * have a different rate in each group.
+	 *
+	 * @return string one of ['treatment', 'control', 'none']
+	 */
+	private function getExperimentArmLabel(): string {
+		if ( $this->experimentArm ) {
+			return $this->experimentArm;
+		}
+
+		$user = $this->getContext()->getUser();
+		if ( $this->featureManager->isEarlyOnboardingExperimentTreatment( $user ) ) {
+			$this->experimentArm = IExperimentManager::VARIANT_TREATMENT;
+		} elseif ( $this->featureManager->isEarlyOnboardingExperimentControl( $user ) ) {
+			$this->experimentArm = IExperimentManager::VARIANT_CONTROL;
+		} else {
+			$this->experimentArm = 'none';
+		}
+
+		return $this->experimentArm;
+	}
+
+	/**
 	 * @param string $mode one of the self::RENDER_* constants
 	 * @param string $status one of ['ok', 'empty', 'error', 'total']
 	 * @return void
@@ -334,6 +313,7 @@ class SuggestedEdits extends BaseModule {
 			->setLabel( 'wiki', $wiki )
 			->setLabel( 'platform', $platform )
 			->setLabel( 'status', $status )
+			->setLabel( 'arm', $this->getExperimentArmLabel() )
 			->increment();
 	}
 
@@ -348,7 +328,7 @@ class SuggestedEdits extends BaseModule {
 			$this->trackQueueStatus( $mode, 'total' );
 			if ( $tasks instanceof StatusValue ) {
 				$data['task-preview'] = [
-					'error' => Status::wrap( $tasks )->getMessage( false, false, 'en' )->parse(),
+					'error' => $this->statusFormatter->getHTML( $tasks, [ 'lang' => 'en' ] ),
 				];
 				$this->trackQueueStatus( $mode, 'error' );
 			} elseif ( $tasks->count() === 0 ) {
@@ -414,13 +394,6 @@ class SuggestedEdits extends BaseModule {
 		return $userOptionsLookup->getBoolOption( $user, self::ACTIVATED_PREF );
 	}
 
-	/** @inheritDoc */
-	public function getState() {
-		return self::isActivated( $this->getContext()->getUser(), $this->userOptionsManager ) ?
-			self::MODULE_STATE_ACTIVATED :
-			self::MODULE_STATE_UNACTIVATED;
-	}
-
 	/**
 	 * Get a suggested task set, with in-process caching.
 	 * @return TaskSet|StatusValue
@@ -436,32 +409,7 @@ class SuggestedEdits extends BaseModule {
 			// TODO also reset cache in ImageRecommendationFilter
 		}
 		$taskTypes = $this->taskTypeManager->getTaskTypesForUser( $user );
-
-		if (
-			$this->featureManager->shouldShowReviseToneTasksForUser( $user ) &&
-			!$this->userOptionsManager->getOption( $user, 'growthexperiments-revise-tone-treatment-initiated' )
-		) {
-			// TODO: Remove after end of ReviseTone A/B test: T409466
-			$this->userOptionsManager->setOption(
-				$user,
-				'growthexperiments-revise-tone-treatment-initiated',
-				true,
-			);
-			$taskTypes = array_unique( [
-				...$taskTypes,
-				ReviseToneTaskTypeHandler::TASK_TYPE_ID,
-			] );
-			$this->userOptionsManager->setOption(
-				$user,
-				self::TASKTYPES_PREF,
-				json_encode( $taskTypes ),
-			);
-			$this->userOptionsManager->saveOptions( $user );
-		}
-
-		$topics = $this->newcomerTasksUserOptionsLookup->getTopics( $user );
-		$topicsMatchMode = $this->newcomerTasksUserOptionsLookup->getTopicsMatchMode( $user );
-		$taskSetFilters = new TaskSetFilters( $taskTypes, $topics, $topicsMatchMode );
+		$taskSetFilters = $this->taskSetFiltersFactory->newFromUser( $user, $taskTypes );
 		$tasks = $this->taskSuggester->suggest( $user, $taskSetFilters, null, null,
 			$suggesterOptions );
 		if ( $tasks instanceof TaskSet ) {
@@ -565,10 +513,18 @@ class SuggestedEdits extends BaseModule {
 		$showTaskPreview = $tasks instanceof TaskSet && $tasks->count() > 0;
 
 		if ( $showTaskPreview ) {
+			// Users who filter by interests but have not picked any are looking at the
+			// unfiltered pool, so the button offers to narrow it down instead of leading
+			// further into it. Keep in sync with TaskPreviewWidget.js, which rebuilds this
+			// button when the task queue changes.
+			$selectsInterests = $this->selectsInterests();
 			$button = new ButtonWidget( [
-				'label' => $this->getContext()->msg(
+				'label' => $this->getContext()->msg( $selectsInterests ?
+					'growthexperiments-homepage-suggestededits-mobilesummary-select-interests-button' :
 					'growthexperiments-homepage-suggestededits-mobilesummary-footer-button' )->text(),
-				'classes' => [ 'suggested-edits-preview-cta-button' ],
+				'classes' => $selectsInterests ?
+					[ 'suggested-edits-preview-cta-button', 'suggested-edits-preview-select-interests' ] :
+					[ 'suggested-edits-preview-cta-button' ],
 				'flags' => [ 'primary', 'progressive' ],
 				// Avoid nesting links, browsers will break markup
 				'button' => new Tag( 'span' ),
@@ -614,6 +570,58 @@ class SuggestedEdits extends BaseModule {
 	}
 
 	/**
+	 * Whether the module should offer to select interests rather than to see more suggestions.
+	 *
+	 * True for users who filter by interests but have not stored any, who are therefore being
+	 * shown the unfiltered pool of suggestions.
+	 *
+	 * @note Keep in sync with FiltersStore.prototype.selectsInterests
+	 */
+	private function selectsInterests(): bool {
+		$user = $this->getContext()->getUser();
+		return $this->taskSetFiltersFactory->usesInterestFilters( $user )
+			&& !$this->taskSetFiltersFactory->getInterestFilters( $user );
+	}
+
+	/**
+	 * Build the button that opens the interest selector, for users whose suggestions are
+	 * limited by their interests rather than by their topic preferences.
+	 *
+	 * This function should be kept in sync with the interest branch of
+	 * FiltersButtonGroupWidget.prototype.updateButtonLabelAndIcon
+	 *
+	 * TODO: The topic filter button carries a pulsating dot and the progressive flag until the
+	 * user has engaged with it, keyed on their topic preference being null rather than on the
+	 * current selection being empty (see getFiltersButtonGroupWidget()). There is no such
+	 * first-run nudge here, and adding one needs that same distinction, which the interests are
+	 * currently missing: SpecialHomepage exports wgGEInterestArticles as an empty array both for
+	 * users who never picked interests and for users who picked some and then removed them all.
+	 * Disambiguating it means reading growthexperiments-interest-articles-editing and telling an
+	 * unset preference from a stored empty list.
+	 */
+	private function getInterestFilterButtonWidget( UserIdentity $user ): ButtonWidget {
+		$interests = $this->taskSetFiltersFactory->getInterestFilters( $user );
+		if ( !$interests ) {
+			$label = $this->getContext()
+				->msg( 'growthexperiments-homepage-suggestededits-interest-filter-select-interests' )
+				->text();
+		} elseif ( count( $interests ) < 3 ) {
+			$label = implode( $this->getContext()->msg( 'comma-separator' )->text(), $interests );
+		} else {
+			$label = $this->getContext()
+				->msg( 'growthexperiments-homepage-suggestededits-interests-button-interest-count' )
+				->numParams( count( $interests ) )
+				->text();
+		}
+		return new ButtonWidget( [
+			'label' => $label,
+			'classes' => [ 'topic-matching', 'topic-filter-button', 'interest-filter-button' ],
+			'indicator' => $this->getMode() === self::RENDER_DESKTOP ? null : 'down',
+			'icon' => self::INTEREST_FILTER_ICON,
+		] );
+	}
+
+	/**
 	 * Generate a button group widget with task and topic filters.
 	 *
 	 * This function should be kept in sync with
@@ -622,7 +630,9 @@ class SuggestedEdits extends BaseModule {
 	private function getFiltersButtonGroupWidget(): ButtonGroupWidget {
 		$buttons = [];
 		$user = $this->getContext()->getUser();
-		if ( self::isTopicMatchingEnabled( $this->getContext(), $this->userOptionsManager ) ) {
+		if ( $this->taskSetFiltersFactory->usesInterestFilters( $user ) ) {
+			$buttons[] = $this->getInterestFilterButtonWidget( $user );
+		} elseif ( self::isTopicMatchingEnabled( $this->getContext(), $this->userOptionsManager ) ) {
 			// topicPreferences will be an empty array if the user had saved topics
 			// in the past, or null if they have never saved topics
 			$topicPreferences = $this->newcomerTasksUserOptionsLookup
@@ -887,26 +897,12 @@ class SuggestedEdits extends BaseModule {
 	protected function getActionData() {
 		$user = $this->getContext()->getUser();
 		$taskSet = $this->getTaskSet();
-		$topics = null;
-		if ( $taskSet instanceof TaskSet ) {
-			$topics = $taskSet->getFilters()->getTopicFilters();
-			$topicsMatchMode = $taskSet->getFilters()->getTopicFiltersMode();
-		}
 
-		// these will be updated on the client side as needed
 		$data = [
 			'taskTypes' => $this->taskTypeManager->getTaskTypesForUser( $user ),
 			'unavailableTaskTypes' => $this->taskTypeManager->getUnavailableTaskTypes( $user ),
 			'taskCount' => ( $taskSet instanceof TaskSet ) ? $taskSet->getTotalCount() : 0,
 		];
-		if ( self::isTopicMatchingEnabled( $this->getContext(), $this->userOptionsManager ) ) {
-			$data['topics'] = $topics ?? $this->newcomerTasksUserOptionsLookup->getTopics( $user );
-			if ( $this->isTopicMatchModeEnabled( $this->getContext(), $this->userOptionsManager ) ) {
-				$data['topicsMatchMode'] = $topicsMatchMode ??
-					$this->newcomerTasksUserOptionsLookup->getTopicsMatchMode( $user );
-			}
-
-		}
 		return array_merge( parent::getActionData(), $data );
 	}
 
@@ -919,6 +915,11 @@ class SuggestedEdits extends BaseModule {
 				$this->getContext(),
 				$this->userOptionsManager
 			),
+			// Whether to filter by the user's interests instead of by their topic preferences.
+			// Asking the factory rather than the experiment directly keeps the front end in
+			// step with the filters the suggestions were actually built from.
+			'GEHomepageSuggestedEditsEnableInterests' => $this->taskSetFiltersFactory
+				->usesInterestFilters( $this->getContext()->getUser() ),
 		];
 	}
 

@@ -7,6 +7,12 @@ $wgManageWikiCacheDirectory = $wgCreateWikiCacheDirectory;
 require_once "$IP/FarmSiteConfiguration.php";
 $wgManageWikiSiteConfiguration = new FarmManageWikiSiteConfiguration($wgConf);
 
+// Share the self-service creation limit across the farm, including privileged accounts.
+$wgRateLimits['createnewwiki'] = [
+        'user-global' => [ 3, 86400 ],
+        '&can-bypass' => false,
+];
+
 if ($wi->isExtensionActive('SocialProfile')) {
         require_once "$IP/extensions/SocialProfile/SocialProfile.php";
 

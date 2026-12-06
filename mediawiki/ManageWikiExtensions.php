@@ -8,6 +8,7 @@
  * linkPage: full url for an information page for the extension.
  * description: the plain text description, or a localised message key to be displayed.
  * help: additional help information for the extension.
+ * alwaysEnabled: the farm loads this component, so ManageWiki displays it as enabled and cannot toggle it.
  * conflicts: string of extensions that cause this extension to not work.
  * requires: an array. See below for available options.
  * install: an array. See below for available options.
@@ -3683,6 +3684,8 @@ $wgManageWikiExtensions = [
 	'citizen' => [
 		'name' => 'Citizen',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Skin:Citizen',
+		'help' => 'Citizen is always available on every wiki as the farm default skin.',
+		'alwaysEnabled' => true,
 		'conflicts' => false,
 		'requires' => [],
 		'section' => 'skins',

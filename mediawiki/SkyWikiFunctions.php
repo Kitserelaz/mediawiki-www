@@ -915,8 +915,7 @@ class MirahezeFunctions {
 
 		$included = [];
 		foreach ( $wgManageWikiExtensions as $key => $ext ) {
-			// Citizen is already loaded unconditionally in LocalSettings.php.
-			if ( $key === 'citizen' || isset( static::$disabledExtensions[$key] ) || !empty( $ext['conflicts'] ) ) {
+			if ( ( $ext['alwaysEnabled'] ?? false ) || isset( static::$disabledExtensions[$key] ) || !empty( $ext['conflicts'] ) ) {
 				continue;
 			}
 			$included[$key] = $ext;
@@ -990,9 +989,13 @@ class MirahezeFunctions {
 
 		global $wgManageWikiExtensions;
 
+		$wikiExtensions = array_filter(
+			$wgManageWikiExtensions,
+			static fn ( array $extension ): bool => !( $extension['alwaysEnabled'] ?? false )
+		);
 		$allExtensions = array_filter( array_combine(
-			array_column( $wgManageWikiExtensions, 'name' ),
-			array_keys( $wgManageWikiExtensions )
+			array_column( $wikiExtensions, 'name' ),
+			array_keys( $wikiExtensions )
 		) );
 
 		$enabledExtensions = array_keys(

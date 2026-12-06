@@ -466,7 +466,7 @@ class FormFactoryBuilder {
 					$extDisplayName ?? ( $namemsg ? $context->msg( $namemsg )->text() : $extname ) ?? $ext['name'],
 				],
 				'default' => $isEnabled,
-				'disabled' => $ceMW ? !$requirementsCheck : true,
+				'disabled' => ( $ext['alwaysEnabled'] ?? false ) || !$ceMW || !$requirementsCheck,
 				'disable-if' => $disableIf,
 				'help-raw' => nl2br( implode( ' ', $help ) ),
 				'section' => $ext['section'],

@@ -33,6 +33,7 @@ class ExtensionsModule implements IModule {
 	private array $changes = [];
 	private array $errors = [];
 	private array $logParams = [];
+	private readonly array $alwaysEnabledExtensions;
 	private array $liveExtensions = [];
 	private array $removedExtensions = [];
 	private array $scripts = [];
@@ -60,6 +61,10 @@ class ExtensionsModule implements IModule {
 
 		// Populate extension list with associated config to simplify cleanup
 		$config = $this->options->get( ConfigNames::Extensions );
+		$this->alwaysEnabledExtensions = array_filter(
+			$config,
+			static fn ( array $extension ): bool => $extension['alwaysEnabled'] ?? false
+		);
 		foreach ( json_decode( $extensions ?: '[]', true ) as $extension ) {
 			// Use config if available; otherwise, default to empty array
 			$this->liveExtensions[$extension] = $config[$extension] ?? [];
@@ -83,11 +88,11 @@ class ExtensionsModule implements IModule {
 	 * @suppress PhanPartialTypeMismatchReturn
 	 */
 	public function list(): array {
-		return array_keys( $this->liveExtensions );
+		return array_keys( $this->liveExtensions + $this->alwaysEnabledExtensions );
 	}
 
 	/**
-	 * Lists names of all currently enabled extensions.
+	 * Lists names of extensions saved in the wiki's configuration.
 	 * @return string[] Array of ExtensionRegistry names
 	 */
 	public function listNames(): array {
@@ -102,6 +107,9 @@ class ExtensionsModule implements IModule {
 		$config = $this->options->get( ConfigNames::Extensions );
 		// We will handle all processing in final stages
 		foreach ( $extensions as $ext ) {
+			if ( isset( $this->alwaysEnabledExtensions[$ext] ) ) {
+				continue;
+			}
 			$this->liveExtensions[$ext] = $config[$ext];
 			$this->changes[$ext] = [
 				'old' => 0,
@@ -117,7 +125,7 @@ class ExtensionsModule implements IModule {
 	public function remove( array $extensions ): void {
 		// We will handle all processing in final stages
 		foreach ( $extensions as $ext ) {
-			if ( !isset( $this->liveExtensions[$ext] ) ) {
+			if ( !isset( $this->liveExtensions[$ext] ) || isset( $this->alwaysEnabledExtensions[$ext] ) ) {
 				continue;
 			}
 
@@ -339,15 +347,16 @@ class ExtensionsModule implements IModule {
 		}
 
 		$dbw = $this->databaseUtils->getGlobalPrimaryDB();
+		$extensions = json_encode( array_keys( $this->liveExtensions ) );
 		$dbw->newInsertQueryBuilder()
 			->insertInto( 'mw_settings' )
 			->row( [
 				's_dbname' => $this->dbname,
-				's_extensions' => json_encode( $this->list() ),
+				's_extensions' => $extensions,
 			] )
 			->onDuplicateKeyUpdate()
 			->uniqueIndexFields( [ 's_dbname' ] )
-			->set( [ 's_extensions' => json_encode( $this->list() ) ] )
+			->set( [ 's_extensions' => $extensions ] )
 			->caller( __METHOD__ )
 			->execute();
 

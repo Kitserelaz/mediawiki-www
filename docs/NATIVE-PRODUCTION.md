@@ -85,7 +85,9 @@ Code-server stays available with a 768 MiB ceiling. Builds have a 768 MiB memory
 
 ## Wildcard certificate renewal
 
-`cloudwiki-wildcard-renew.timer` invokes the native oneshot twice daily. The native unit bind-mounts the existing ACME tree at `/etc/letsencrypt` inside its service namespace so Certbot can read the Docker-issued lineage's absolute paths. It uses the native DNS credential path. The unit allows certificate writes to `/etc/cloudwiki/tls` and `/etc/haproxy/certs` under `ProtectSystem=strict`. The Python helper updates Caddy and the HAProxy admin and Grafana certificates, validates HAProxy's configuration, and reloads both proxies. Cutover archives the Docker-era `admin-tls.conf` drop-in.
+`cloudwiki-wildcard-renew.timer` invokes the native oneshot twice daily. The native unit bind-mounts the existing ACME tree at `/etc/letsencrypt` inside its service namespace so Certbot can read the Docker-issued lineage's absolute paths. It uses the native DNS credential path. The unit allows certificate writes to `/etc/cloudwiki/tls` and `/etc/haproxy/certs` under `ProtectSystem=strict`. The helper checks accepted hashes for the TLS files it manages and for the HAProxy configuration before updating the primary certificate. It reloads Caddy's running configuration through its Unix socket, so pending on-disk Caddy edits stay pending.
+
+`cloudwiki-edge-renew@nozomi.wiki.timer` independently renews the Let's Encrypt certificate for `nozomi.wiki` and `*.nozomi.wiki` with the zone-scoped credential in `/var/lib/cloudwiki/wildcard/credentials/nozomi.wiki.ini`. The service installs renewed PEMs in `/etc/cloudwiki/tls/nozomi.wiki` and refreshes Caddy. HAProxy passes these TLS connections to Caddy. The native Caddyfile imports `nozomi-edge.caddy`, which temporarily forwards Nozomi URLs to their existing CloudWiki destinations while MediaWiki and service origins remain on the original addresses.
 
 The offline verification runs from the checkout.
 

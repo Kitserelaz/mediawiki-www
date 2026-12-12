@@ -41,10 +41,12 @@ class NativeRenewalTest(unittest.TestCase):
         patcher = patch.multiple(renewal, CERTBOT_CONFIG=acme_alias, HAPROXY_CONFIG=haproxy_config)
         patcher.start()
         self.addCleanup(patcher.stop)
-        self.controller = Mock(STATE=state, CONFIG=config, CONFIG_BASELINE='accepted-native-config.json')
+        self.controller = Mock(STATE=state, CONFIG=config, CONFIG_BASELINE='accepted-native-config.json',
+                               CADDY_ADMIN=root / 'caddy.sock')
         self.controller.lock.return_value = nullcontext()
         self.controller.environment.return_value = {'MW_DOMAIN': 'example.test'}
         self.controller.capture_config.return_value = {'unrelated': 'accepted'}
+        self.controller.run.return_value = b'{}'
         self.baseline = state / self.controller.CONFIG_BASELINE
         self.approved = {'files': self.controller.capture_config.return_value}
         self.baseline.write_text(json.dumps(self.approved))
@@ -77,7 +79,7 @@ class NativeRenewalTest(unittest.TestCase):
         self.controller.run.assert_not_called()
 
     def test_configuration_drift_blocks_certbot(self):
-        self.controller.capture_config.return_value = {'unrelated': 'unreviewed'}
+        self.controller.capture_config.return_value[str(renewal.HAPROXY_CONFIG)] = 'unreviewed'
         with self.assertRaisesRegex(RuntimeError, 'configuration drift'):
             renewal.renew(self.controller)
         self.controller.run.assert_not_called()
@@ -86,9 +88,13 @@ class NativeRenewalTest(unittest.TestCase):
     @patch.object(renewal.grp, 'getgrnam')
     def test_activation_writes_pems_and_updates_only_native_tls_hashes(self, group, chown):
         group.return_value.gr_gid = 42
+        self.controller.capture_config.return_value = {'unrelated': 'pending'}
         renewal.renew(self.controller)
         commands = [call.args[0][0] for call in self.controller.run.call_args_list]
-        self.assertEqual(commands, ['certbot', 'haproxy', 'systemctl'])
+        self.assertEqual(commands, ['certbot', 'curl', 'haproxy', 'curl', 'systemctl'])
+        caddy_reload = self.controller.run.call_args_list[3]
+        self.assertIn('Cache-Control: must-revalidate', caddy_reload.args[0])
+        self.assertEqual(caddy_reload.kwargs['data'], b'{}')
         for path in self.destinations:
             expected = {'fullchain.pem': b'fixture chain\n', 'privkey.pem': b'fixture key\n'}
             self.assertEqual(path.read_bytes(), expected.get(path.name, b'fixture chain\nfixture key\n'))
@@ -102,13 +108,34 @@ class NativeRenewalTest(unittest.TestCase):
     @patch.object(renewal.grp, 'getgrnam')
     def test_haproxy_validation_failure_restores_pems_without_reloading(self, group, chown):
         group.return_value.gr_gid = 42
-        self.controller.run.side_effect = [None, RuntimeError('haproxy failed')]
+        self.controller.run.side_effect = [None, b'{}', RuntimeError('haproxy failed')]
         with self.assertRaisesRegex(RuntimeError, 'haproxy failed'):
             renewal.renew(self.controller)
-        self.assertEqual(self.controller.run.call_count, 2)
+        self.assertEqual(self.controller.run.call_count, 3)
         self.controller.write_json.assert_not_called()
         self.assertTrue(all(path.read_bytes() == b'previous fixture\n' for path in self.destinations))
 
+    @patch.object(renewal.os, 'fchown')
+    @patch.object(renewal.grp, 'getgrnam')
+    def test_additional_domain_uses_its_own_dns_credentials_and_only_reloads_caddy(self, group, chown):
+        group.return_value.gr_gid = 42
+        domain = 'second.test'
+        live = renewal.CERTBOT_CONFIG / 'live' / domain
+        live.mkdir()
+        for name in ('fullchain.pem', 'privkey.pem'):
+            (live / name).write_bytes(b'second certificate fixture\n')
+        edge_tls = self.native_tls / domain
+        edge_tls.mkdir()
+        renewal.renew(self.controller, edge_domain=domain)
+        certbot, caddy_config, caddy_reload = self.controller.run.call_args_list
+        args = certbot.args[0]
+        self.assertEqual(args[args.index('--cert-name') + 1], domain)
+        self.assertEqual(args[args.index('--dns-cloudflare-credentials') + 1],
+                         self.controller.STATE / 'wildcard' / 'credentials' / f'{domain}.ini')
+        self.assertEqual(caddy_config.args[0][-1], 'http://localhost/config/')
+        self.assertEqual(caddy_reload.args[0][-1], 'http://localhost/load')
+        self.assertTrue(all(path.read_bytes() == b'previous fixture\n' for path in self.destinations))
+        self.assertEqual({path.name for path in edge_tls.iterdir()}, {'fullchain.pem', 'privkey.pem'})
     def test_native_unit_allows_the_certificate_writes_under_protect_system(self):
         unit = (ROOT / 'deploy/native/cloudwiki-wildcard-renew.service').read_text().splitlines()
         self.assertIn('ProtectSystem=strict', unit)

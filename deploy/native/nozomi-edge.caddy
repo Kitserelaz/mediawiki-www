@@ -1,0 +1,19 @@
+(nozomi_origin_tls) {
+    tls /etc/cloudwiki/tls/nozomi.wiki/fullchain.pem /etc/cloudwiki/tls/nozomi.wiki/privkey.pem
+}
+
+http://nozomi.wiki, http://*.nozomi.wiki {
+    redir https://{host}{uri} 308
+}
+
+https://nozomi.wiki, https://www.nozomi.wiki {
+    import nozomi_origin_tls
+    redir https://meta.cloudwiki.us{uri} 302
+}
+
+https://*.nozomi.wiki {
+    import nozomi_origin_tls
+    @alias host_regexp farm_alias ^([a-z0-9-]+)[.]nozomi[.]wiki$
+    redir @alias https://{re.farm_alias.1}.cloudwiki.us{uri} 302
+    respond 404
+}

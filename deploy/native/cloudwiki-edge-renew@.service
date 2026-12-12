@@ -1,0 +1,16 @@
+[Unit]
+Description=Renew native TLS for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/cloudwiki-native-renew.py --edge-domain %i
+TimeoutStartSec=600
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+BindPaths=/var/lib/cloudwiki/wildcard/acme:/etc/letsencrypt
+ReadWritePaths=/var/lib/cloudwiki /etc/letsencrypt /etc/cloudwiki/tls/%i

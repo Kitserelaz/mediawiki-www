@@ -8,8 +8,28 @@
     }
 }
 
-http://nozomi.wiki, http://*.nozomi.wiki {
-    redir https://{host}{uri} 308
+(nozomi_service_hosts) {
+    @services host admin.nozomi.wiki analytics.nozomi.wiki auth.nozomi.wiki code.nozomi.wiki count.nozomi.wiki counter.nozomi.wiki custom-domains.nozomi.wiki diff.nozomi.wiki fallback.nozomi.wiki grafana.nozomi.wiki
+}
+
+http://nozomi.wiki, http://www.nozomi.wiki {
+    route {
+        import nozomi_article_redirect meta.nozomi.wiki
+        redir https://{host}{uri} 308
+    }
+}
+
+http://*.nozomi.wiki {
+    import nozomi_service_hosts
+    handle @services {
+        redir https://{host}{uri} 308
+    }
+    handle {
+        route {
+            import nozomi_article_redirect {labels.2}.nozomi.wiki
+            redir https://{host}{uri} 308
+        }
+    }
 }
 
 https://nozomi.wiki, https://www.nozomi.wiki {
@@ -22,7 +42,7 @@ https://nozomi.wiki, https://www.nozomi.wiki {
 
 https://*.nozomi.wiki {
     import nozomi_origin_tls
-    @services host admin.nozomi.wiki analytics.nozomi.wiki auth.nozomi.wiki code.nozomi.wiki count.nozomi.wiki counter.nozomi.wiki custom-domains.nozomi.wiki diff.nozomi.wiki fallback.nozomi.wiki grafana.nozomi.wiki
+    import nozomi_service_hosts
     handle @services {
         redir https://{labels.2}.cloudwiki.us{uri} 302
     }
@@ -43,6 +63,17 @@ https://*.nozomi.wiki {
                 }
             }
         }
+    }
+}
+
+(nozomi_legacy_http) {
+    @services host admin.cloudwiki.us analytics.cloudwiki.us auth.cloudwiki.us autoconfig.cloudwiki.us autodiscover.cloudwiki.us code.cloudwiki.us count.cloudwiki.us counter.cloudwiki.us custom-domains.cloudwiki.us diff.cloudwiki.us fallback.cloudwiki.us grafana.cloudwiki.us
+    @beta expression `{http.request.host}.endsWith('--beta.cloudwiki.us')`
+    route {
+        redir @services https://{host}{uri} 308
+        redir @beta https://{host}{uri} 308
+        import nozomi_article_redirect {labels.2}.nozomi.wiki
+        redir https://{host}{uri} 308
     }
 }
 

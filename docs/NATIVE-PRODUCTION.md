@@ -91,7 +91,7 @@ Code-server stays available with a 768 MiB ceiling. Builds have a 768 MiB memory
 
 ### Wiki hostnames
 
-Production sets `MW_WIKI_DOMAIN=nozomi.wiki` for built-in wiki URLs and uses the registry's stored canonical URL for each wiki. `MW_DOMAIN=cloudwiki.us` supplies the infrastructure zone for shared login, the admin panel, monitoring, and the Cloudflare for SaaS integration. The native Caddyfile imports `nozomi-edge.caddy` before `wildcard.caddy`. The legacy wildcard uses the `nozomi_legacy_wiki` snippet for path-preserving permanent redirects after its beta route. Keep both certificate timers active. Customer-owned wiki hostnames continue through the existing custom-domain registry and SaaS tunnel.
+Production sets `MW_WIKI_DOMAIN=nozomi.wiki` for built-in wiki URLs and uses the registry's stored canonical URL for each wiki. `MW_DOMAIN=cloudwiki.us` supplies the infrastructure zone for shared login, the admin panel, monitoring, and the Cloudflare for SaaS integration. The native Caddyfile imports `nozomi-edge.caddy` before `wildcard.caddy`. The legacy HTTPS wildcard imports `nozomi_legacy_wiki` after its beta route, and the legacy HTTP wildcard imports `nozomi_legacy_http`. Both redirect legacy article links directly to HTTPS `/w/` URLs. The shared login path and public PHP entry points retain their original paths. Keep both certificate timers active. Customer-owned wiki hostnames continue through the existing custom-domain registry and SaaS tunnel.
 
 The offline verification runs from the checkout.
 

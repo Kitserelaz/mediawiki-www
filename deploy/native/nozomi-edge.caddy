@@ -13,7 +13,5 @@ https://nozomi.wiki, https://www.nozomi.wiki {
 
 https://*.nozomi.wiki {
     import nozomi_origin_tls
-    @alias host_regexp farm_alias ^([a-z0-9-]+)[.]nozomi[.]wiki$
-    redir @alias https://{re.farm_alias.1}.cloudwiki.us{uri} 302
-    respond 404
+    redir https://{labels.2}.cloudwiki.us{uri} 302
 }

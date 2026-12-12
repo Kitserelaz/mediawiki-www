@@ -2,39 +2,21 @@
     tls /etc/cloudwiki/tls/nozomi.wiki/fullchain.pem /etc/cloudwiki/tls/nozomi.wiki/privkey.pem
 }
 
+(nozomi_article_redirect) {
+    handle_path /wiki/* {
+        redir https://{args[0]}/w{uri} 308
+    }
+}
+
 http://nozomi.wiki, http://*.nozomi.wiki {
     redir https://{host}{uri} 308
 }
 
 https://nozomi.wiki, https://www.nozomi.wiki {
     import nozomi_origin_tls
-    redir https://meta.nozomi.wiki{uri} 308
-}
-
-(nozomi_test_article_redirect) {
-    handle_path /wiki/* {
-        header Cache-Control "no-store"
-        redir https://test.nozomi.wiki/w{uri} 307
-    }
-}
-
-https://test.nozomi.wiki {
-    import nozomi_origin_tls
     route {
-        import nozomi_test_article_redirect
-        handle {
-            route {
-                # CentralAuth can build a shared login URL from the local article path.
-                # Keep these special pages under the shared host's /wiki/ route.
-                header {
-                    defer
-                    Location ^(https://auth\.cloudwiki\.us/(?:testwiki|[0-9]+))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
-                }
-                @testArticle path /w/*
-                rewrite @testArticle /index.php
-                import wiki
-            }
-        }
+        import nozomi_article_redirect meta.nozomi.wiki
+        redir https://meta.nozomi.wiki{uri} 308
     }
 }
 
@@ -45,23 +27,34 @@ https://*.nozomi.wiki {
         redir https://{labels.2}.cloudwiki.us{uri} 302
     }
     handle {
-        import wiki
+        route {
+            import nozomi_article_redirect {labels.2}.nozomi.wiki
+            handle {
+                route {
+                    # CentralAuth sometimes builds these redirects from the public article path.
+                    # Keep shared special pages on /wiki/ and PHP entry points on /w/.
+                    header {
+                        defer
+                        Location ^(https://auth\.cloudwiki\.us/(?:[a-z0-9_]+wiki|[1-9][0-9]*))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
+                    }
+                    @article path /w/*
+                    rewrite @article /index.php
+                    import wiki
+                }
+            }
+        }
     }
 }
 
 (nozomi_legacy_wiki) {
-    @test host test.cloudwiki.us
-    handle @test {
-        route {
-            import nozomi_test_article_redirect
-            redir https://test.nozomi.wiki{uri} 308
-        }
-    }
     @services host analytics.cloudwiki.us autoconfig.cloudwiki.us autodiscover.cloudwiki.us count.cloudwiki.us custom-domains.cloudwiki.us fallback.cloudwiki.us
     handle @services {
         import wiki
     }
     handle {
-        redir https://{labels.2}.nozomi.wiki{uri} 308
+        route {
+            import nozomi_article_redirect {labels.2}.nozomi.wiki
+            redir https://{labels.2}.nozomi.wiki{uri} 308
+        }
     }
 }

@@ -15,7 +15,7 @@ function verifyXml( string $contents, string $root ): DOMDocument {
 	return $document;
 }
 
-function verifySitemap( string $stage, string $id, string $canonical ): array {
+function verifySitemap( string $stage, string $id, string $canonical, ?string $articlePrefix ): array {
 	$index = "sitemap-index-$id.xml";
 	$document = verifyXml( file_get_contents( "$stage/$index" ), 'sitemapindex' );
 	$files = [ $index ];
@@ -32,8 +32,10 @@ function verifySitemap( string $stage, string $id, string $canonical ): array {
 			throw new RuntimeException( 'Invalid sitemap gzip file.' );
 		}
 		foreach ( verifyXml( $contents, 'urlset' )->getElementsByTagName( 'loc' ) as $link ) {
-			if ( !str_starts_with( $link->textContent, "$canonical/" ) ) {
-				throw new RuntimeException( 'Page URL does not use the canonical host.' );
+			if ( !str_starts_with( $link->textContent, $canonical . ( $articlePrefix ?? '/' ) )
+				&& $link->textContent !== "$canonical/"
+			) {
+				throw new RuntimeException( 'Page URL does not use the canonical host and article path.' );
 			}
 		}
 		$files[] = $shard;
@@ -44,7 +46,7 @@ function verifySitemap( string $stage, string $id, string $canonical ): array {
 	return $files;
 }
 
-function sitemapFingerprint( PDO $db, string $wiki, string $canonical ): string {
+function sitemapFingerprint( PDO $db, string $wiki, string $canonical, ?string $articlePrefix ): string {
 	// The catalog validates database identifiers. Ignore page_touched because purges update it.
 	$rows = $db->query( "SELECT p.page_id, p.page_title, p.page_latest
 		FROM `$wiki`.page p LEFT JOIN `$wiki`.page_props props
@@ -53,6 +55,9 @@ function sitemapFingerprint( PDO $db, string $wiki, string $canonical ): string 
 		ORDER BY p.page_id" );
 	$hash = hash_init( 'sha256' );
 	hash_update( $hash, "v1\n$canonical\n" );
+	if ( $articlePrefix !== null ) {
+		hash_update( $hash, "$articlePrefix\n" );
+	}
 	while ( $row = $rows->fetch( PDO::FETCH_NUM ) ) {
 		hash_update( $hash, serialize( $row ) );
 	}
@@ -80,13 +85,15 @@ function storeManifest( string $directory, array $manifest ): void {
 function refreshSitemap( PDO $db, string $wiki, string $canonical, bool $reconcile, bool $rebuild ): string {
 	$directory = CLOUDWIKI_SITEMAPS . "/$wiki";
 	$manifest = sitemapManifest( $directory );
+	$articlePrefix = farmWikiUsesShortArticlePath( $canonical ) ? '/w/' : null;
 	$dirty = @file_get_contents( CLOUDWIKI_SITEMAPS . "/dirty/$wiki" ) ?: '';
 	if ( !$reconcile && ( $manifest['canonical'] ?? null ) === $canonical
+		&& ( $manifest['articlePrefix'] ?? null ) === $articlePrefix
 		&& ( $manifest['dirty'] ?? null ) === $dirty && ( $manifest['checked'] ?? 0 ) > time() - 7 * 86400
 	) {
 		return 'clean';
 	}
-	$digest = sitemapFingerprint( $db, $wiki, $canonical );
+	$digest = sitemapFingerprint( $db, $wiki, $canonical, $articlePrefix );
 	if ( !$rebuild && ( $manifest['fingerprint'] ?? null ) === $digest ) {
 		$manifest['dirty'] = $dirty;
 		$manifest['checked'] = time();
@@ -112,10 +119,10 @@ function refreshSitemap( PDO $db, string $wiki, string $canonical, bool $reconci
 		if ( !is_resource( $process ) || proc_close( $process ) !== 0 ) {
 			throw new RuntimeException( 'MediaWiki sitemap generation failed.' );
 		}
-		$files = verifySitemap( $stage, $id, $canonical );
+		$files = verifySitemap( $stage, $id, $canonical, $articlePrefix );
 		// If a save, deletion, move or private toggle raced the build, do not publish that snapshot.
 		if ( ( iterator_to_array( sitemapSites( $db, parse_url( $canonical, PHP_URL_HOST ) ) )[$wiki] ?? null ) !== $canonical
-			|| sitemapFingerprint( $db, $wiki, $canonical ) !== $digest
+			|| sitemapFingerprint( $db, $wiki, $canonical, $articlePrefix ) !== $digest
 		) {
 			return 'changed during build';
 		}
@@ -126,6 +133,7 @@ function refreshSitemap( PDO $db, string $wiki, string $canonical, bool $reconci
 		}
 		storeManifest( $directory, [
 			'canonical' => $canonical,
+			'articlePrefix' => $articlePrefix,
 			'index' => $files[0],
 			'files' => $files,
 			'fingerprint' => $digest,

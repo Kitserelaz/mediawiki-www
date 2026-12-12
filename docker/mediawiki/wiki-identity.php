@@ -1,5 +1,10 @@
 <?php
 
+function farmWikiUsesShortArticlePath(string $canonical): bool {
+    return getenv('MW_FARM_RUNTIME') === 'native'
+        && preg_match('~^https://[a-z0-9][a-z0-9-]{0,62}\.nozomi\.wiki/?$~D', $canonical) === 1;
+}
+
 function farmNumericIdsEnabled(): bool {
     return getenv('MW_NUMERIC_WIKI_IDS') === '1';
 }

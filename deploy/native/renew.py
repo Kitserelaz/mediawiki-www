@@ -136,6 +136,7 @@ def renew(c, dry_run=False, edge_domain=None):
 
         command = [
             'certbot', 'renew', '--non-interactive', '--cert-name', domain,
+            '--no-random-sleep-on-renew',
             '--config-dir', CERTBOT_CONFIG, '--work-dir', base / 'work', '--logs-dir', base / 'logs',
             '--dns-cloudflare', '--dns-cloudflare-credentials', credential,
             # The native helper owns activation. Override saved hooks and ignore hook directories.

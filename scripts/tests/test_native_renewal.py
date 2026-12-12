@@ -58,6 +58,7 @@ class NativeRenewalTest(unittest.TestCase):
         self.assertEqual(args[:2], ['certbot', 'renew'])
         self.assertEqual(args[args.index('--config-dir') + 1], renewal.CERTBOT_CONFIG)
         self.assertIn('--dry-run', args)
+        self.assertIn('--no-random-sleep-on-renew', args)
         self.assertIn('--no-directory-hooks', args)
         self.assertEqual(args[args.index('--server') + 1], renewal.STAGING_SERVER)
         for hook in ('--pre-hook', '--post-hook', '--deploy-hook'):

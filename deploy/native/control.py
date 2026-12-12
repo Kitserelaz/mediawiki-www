@@ -368,8 +368,11 @@ def probe():
                     ['php',str(active()/'docker/mediawiki/dispatch-health.php'),'provision']]:
         run([RUNUSER,'-u','www-data','--',*command], env=dict(os.environ,**environment()))
     # Probe through the actual HAProxy TLS entry point with verified public certificates.
-    for host in ['meta','auth','counter']:
-        domain=host+'.'+environment()['MW_DOMAIN']
+    settings = environment()
+    infrastructure_domain = settings['MW_DOMAIN']
+    wiki_domain = settings.get('MW_WIKI_DOMAIN') or infrastructure_domain
+    for host, base_domain in [('meta', wiki_domain), ('auth', infrastructure_domain), ('counter', infrastructure_domain)]:
+        domain = f'{host}.{base_domain}'
         run(['curl','--fail','--silent','--show-error','--max-time','30','--resolve',domain+':443:127.0.0.1',
              'https://'+domain+('/heart-beat' if host=='counter' else ('/metawiki/w/api.php' if host=='auth' else '/api.php')+'?action=query&meta=siteinfo&format=json')])
 

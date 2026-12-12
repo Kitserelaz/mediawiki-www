@@ -1,4 +1,5 @@
 <?php
+$farmWikiDomain = function_exists( 'farmWikiDomain' ) ? farmWikiDomain() : 'cloudwiki.us';
 $wgConf->settings += [
 	'wgSVGConverter' => [
 		'default' => 'ImageMagick',
@@ -970,13 +971,13 @@ $wgConf->settings += [
 			'skywiki' => [
 				/** SkyWiki */
 				'interwiki' => 'skywiki',
-				'url' => 'https://$2.cloudwiki.us/wiki/$1',
+				'url' => 'https://$2.' . $farmWikiDomain . '/wiki/$1',
 				'baseTransOnly' => true,
 			],
 			'cloudwiki' => [
 				/** Cloudwiki */
 				'interwiki' => 'cloudwiki',
-				'url' => 'https://$2.cloudwiki.us/wiki/$1',
+				'url' => 'https://$2.' . $farmWikiDomain . '/wiki/$1',
 				'baseTransOnly' => true,
 			],
 			'wikioasis' => [
@@ -1002,6 +1003,7 @@ $wgConf->settings += [
 			'fandom.com' => 'wikia',
 			'miraheze.org' => 'mh',
 			'cloudwiki.us' => 'cloudwiki',
+			$farmWikiDomain => 'cloudwiki',
 			'wikioasis.org' => 'wikioasis'
 		],
 	],
@@ -1052,8 +1054,8 @@ $wgConf->settings += [
               'default' => [
                   'skywiki' => [
                       'skywiki' => [
-                          'src' => 'https://meta.cloudwiki.us/images/metawiki/f/f8/Hosted_by_SkyWiki.svg',
-                          'url' => 'https://meta.cloudwiki.us/wiki/Main_Page',
+                          'src' => 'https://meta.' . $farmWikiDomain . '/images/metawiki/f/f8/Hosted_by_SkyWiki.svg',
+                          'url' => 'https://meta.' . $farmWikiDomain . '/wiki/Main_Page',
                           'alt' => 'Hosted by SkyWiki',
                       ],
                   ],

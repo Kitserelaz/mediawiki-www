@@ -349,7 +349,8 @@ $wgWebAuthnNewCredsDisabled = true;
 $wgCentralAuthSharedDomainCallback = static fn ( $dbname ) =>
         "https://{$wi->getSharedDomain()}/" . ( function_exists( 'farmWikiAuthSegment' ) ? farmWikiAuthSegment( $dbname ) : $dbname );
 
-if ( $_SERVER['HTTP_HOST'] === 'login.cloudwiki.us' ) {
+$farmLoginHost = function_exists( 'farmWikiHost' ) ? farmWikiHost( 'login' ) : 'login.cloudwiki.us';
+if ( ( $_SERVER['HTTP_HOST'] ?? '' ) === $farmLoginHost ) {
         $wgCentralAuthEnableSul3 = false;
         $wgCentralAuthLoginWiki = $wgDBname;
 

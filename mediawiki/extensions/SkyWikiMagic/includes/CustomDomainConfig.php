@@ -42,6 +42,7 @@ final class CustomDomainConfig {
 	public static function isReserved( string $host ): bool {
 		$zones = [
 			getenv( 'MW_DOMAIN' ) ?: 'cloudwiki.us',
+			getenv( 'MW_WIKI_DOMAIN' ) ?: ( getenv( 'MW_DOMAIN' ) ?: 'cloudwiki.us' ),
 			getenv( 'MW_BETA_DOMAIN' ) ?: 'beta.localhost',
 			'localhost', 'local', 'internal', 'home.arpa',
 		];
@@ -73,7 +74,7 @@ final class CustomDomainConfig {
 		$wiki = $slug . $suffix;
 		if ( function_exists( 'farmWikiHostId' ) ) {
 			$domain = $suffix === 'wikibeta' ? ( getenv( 'MW_BETA_DOMAIN' ) ?: 'beta.localhost' )
-				: ( getenv( 'MW_DOMAIN' ) ?: 'cloudwiki.us' );
+				: ( getenv( 'MW_WIKI_DOMAIN' ) ?: ( getenv( 'MW_DOMAIN' ) ?: 'cloudwiki.us' ) );
 			return farmWikiHostId( "$slug.$domain" ) ?? farmWikiId( $wiki );
 		}
 		return $wiki;

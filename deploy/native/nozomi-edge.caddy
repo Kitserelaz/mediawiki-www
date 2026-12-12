@@ -8,15 +8,26 @@ http://nozomi.wiki, http://*.nozomi.wiki {
 
 https://nozomi.wiki, https://www.nozomi.wiki {
     import nozomi_origin_tls
-    redir https://meta.cloudwiki.us{uri} 302
-}
-
-https://test.nozomi.wiki {
-    import nozomi_origin_tls
-    import wiki
+    redir https://meta.nozomi.wiki{uri} 308
 }
 
 https://*.nozomi.wiki {
     import nozomi_origin_tls
-    redir https://{labels.2}.cloudwiki.us{uri} 302
+    @services host admin.nozomi.wiki analytics.nozomi.wiki auth.nozomi.wiki code.nozomi.wiki count.nozomi.wiki counter.nozomi.wiki custom-domains.nozomi.wiki diff.nozomi.wiki fallback.nozomi.wiki grafana.nozomi.wiki
+    handle @services {
+        redir https://{labels.2}.cloudwiki.us{uri} 302
+    }
+    handle {
+        import wiki
+    }
+}
+
+(nozomi_legacy_wiki) {
+    @services host analytics.cloudwiki.us autoconfig.cloudwiki.us autodiscover.cloudwiki.us count.cloudwiki.us custom-domains.cloudwiki.us fallback.cloudwiki.us
+    handle @services {
+        import wiki
+    }
+    handle {
+        redir https://{labels.2}.nozomi.wiki{uri} 308
+    }
 }

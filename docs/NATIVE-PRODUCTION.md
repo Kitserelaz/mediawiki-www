@@ -87,7 +87,11 @@ Code-server stays available with a 768 MiB ceiling. Builds have a 768 MiB memory
 
 `cloudwiki-wildcard-renew.timer` invokes the native oneshot twice daily. The native unit bind-mounts the existing ACME tree at `/etc/letsencrypt` inside its service namespace so Certbot can read the Docker-issued lineage's absolute paths. It uses the native DNS credential path. The unit allows certificate writes to `/etc/cloudwiki/tls` and `/etc/haproxy/certs` under `ProtectSystem=strict`. The helper checks accepted hashes for the TLS files it manages and for the HAProxy configuration before updating the primary certificate. It reloads Caddy's running configuration through its Unix socket, so pending on-disk Caddy edits stay pending.
 
-`cloudwiki-edge-renew@nozomi.wiki.timer` independently renews the Let's Encrypt certificate for `nozomi.wiki` and `*.nozomi.wiki` with the zone-scoped credential in `/var/lib/cloudwiki/wildcard/credentials/nozomi.wiki.ini`. The service installs renewed PEMs in `/etc/cloudwiki/tls/nozomi.wiki` and refreshes Caddy. HAProxy passes these TLS connections to Caddy. The native Caddyfile imports `nozomi-edge.caddy`, which temporarily forwards Nozomi URLs to their existing CloudWiki destinations while MediaWiki and service origins remain on the original addresses.
+`cloudwiki-edge-renew@nozomi.wiki.timer` independently renews the Let's Encrypt certificate for `nozomi.wiki` and `*.nozomi.wiki` with the zone-scoped credential in `/var/lib/cloudwiki/wildcard/credentials/nozomi.wiki.ini`. The service installs renewed PEMs in `/etc/cloudwiki/tls/nozomi.wiki` and refreshes Caddy. HAProxy passes these TLS connections to Caddy.
+
+### Wiki hostnames
+
+Production sets `MW_WIKI_DOMAIN=nozomi.wiki` for built-in wiki URLs and uses the registry's stored canonical URL for each wiki. `MW_DOMAIN=cloudwiki.us` supplies the infrastructure zone for shared login, the admin panel, monitoring, and the Cloudflare for SaaS integration. The native Caddyfile imports `nozomi-edge.caddy` before `wildcard.caddy`. The legacy wildcard uses the `nozomi_legacy_wiki` snippet for path-preserving permanent redirects after its beta route. Keep both certificate timers active. Customer-owned wiki hostnames continue through the existing custom-domain registry and SaaS tunnel.
 
 The offline verification runs from the checkout.
 

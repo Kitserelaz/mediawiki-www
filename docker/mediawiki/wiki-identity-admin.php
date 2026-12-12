@@ -34,7 +34,7 @@ function farmPublishIdentityRegistry(PDO $db): void {
         }
         // Reserved wikis still pass through the ordinary missing/pending and privacy checks.
         $domain = $row['realm'] === 'beta'
-            ? farmEnv('MW_BETA_DOMAIN', 'beta.localhost') : farmEnv('MW_DOMAIN', 'localhost');
+            ? farmEnv('MW_BETA_DOMAIN', 'beta.localhost') : farmWikiDomain();
         $hosts = [$row['farm_host'], $row['hostname']];
         foreach ($hosts as $host) {
             // Custom hosts are authorized separately by the verified edge routing table.
@@ -71,7 +71,7 @@ function farmValidHostname(string $host): bool {
 }
 
 function farmIdentityInventory(PDO $db): array {
-    $domain = farmEnv('MW_DOMAIN', 'localhost');
+    $domain = farmWikiDomain();
     $beta = farmEnv('MW_BETA_DOMAIN', 'beta.localhost');
     $rows = $db->query('SELECT wiki_dbname, wiki_url FROM cw_wikis ORDER BY BINARY wiki_dbname')
         ->fetchAll(PDO::FETCH_ASSOC);
@@ -104,7 +104,7 @@ function farmIdentityInventory(PDO $db): array {
 }
 
 function farmAllocateWikiIdentity(PDO $db, string $host, ?int $requestId = null): string {
-    $domain = farmEnv('MW_DOMAIN', 'localhost');
+    $domain = farmWikiDomain();
     if (!farmValidHostname($host) || !str_ends_with($host, '.' . $domain)
         || substr_count($host, '.') !== substr_count($domain, '.') + 1) {
         throw new InvalidArgumentException('Expected a farm subdomain');
@@ -188,7 +188,7 @@ function farmFinishDirectWikiIdentity(PDO $db, string $wiki, bool $created): voi
 }
 
 function farmReserveWikiRequest(PDO $db, int $requestId): string {
-    $domain = farmEnv('MW_DOMAIN', 'localhost');
+    $domain = farmWikiDomain();
     if (farmEnv('MW_REALM', 'default') !== 'default') {
         throw new RuntimeException('Numeric reservation requires the primary farm');
     }
@@ -250,7 +250,7 @@ function farmWikiMigrationPlan(PDO $db): array {
             continue;
         }
         $domain = $wiki['realm'] === 'beta'
-            ? farmEnv('MW_BETA_DOMAIN', 'beta.localhost') : farmEnv('MW_DOMAIN', 'localhost');
+            ? farmEnv('MW_BETA_DOMAIN', 'beta.localhost') : farmWikiDomain();
         while (isset($occupied[$id . 'wiki']) || isset($hosts[$id . '.' . $domain])
             || in_array($id . 'wiki', $requested, true)) {
             $id++;

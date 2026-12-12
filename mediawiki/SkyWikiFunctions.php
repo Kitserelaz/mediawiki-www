@@ -363,6 +363,21 @@ class MirahezeFunctions {
 			return $database;
 		}
 
+		// During a farm domain transition, a registered wiki can be reached
+		// through either farm-owned suffix while its canonical URL is switched.
+		[ $label, $requestedDomain ] = array_pad( explode( '.', $hostname, 2 ), 2, '' );
+		if ( in_array( $requestedDomain, self::ALLOWED_DOMAINS['default'], true ) ) {
+			foreach ( self::ALLOWED_DOMAINS['default'] as $domain ) {
+				if ( $domain === $requestedDomain ) {
+					continue;
+				}
+				$database = self::readDbListFile( 'databases', true, "https://$label.$domain", true );
+				if ( $database ) {
+					return $database;
+				}
+			}
+		}
+
 		if ( getenv( 'MW_WIKI_HOST_SUFFIX' ) && function_exists( 'farmWikiHostSuffix' ) ) {
 			$hostSuffix = farmWikiHostSuffix();
 			if ( !str_ends_with( $hostname, $hostSuffix ) ) {

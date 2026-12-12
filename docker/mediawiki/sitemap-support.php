@@ -32,7 +32,7 @@ function sitemapSites( PDO $db, ?string $host = null ): Generator {
 		FROM cw_wikis w LEFT JOIN mw_settings s ON s.s_dbname = w.wiki_dbname
 		WHERE w.wiki_deleted = 0 AND w.wiki_private = 0";
 	$params = [];
-	$domain = getenv( 'MW_DOMAIN' ) ?: 'cloudwiki.us';
+	$domain = getenv( 'MW_WIKI_DOMAIN' ) ?: ( getenv( 'MW_DOMAIN' ) ?: 'cloudwiki.us' );
 	if ( $host !== null ) {
 		$legacy = str_ends_with( $host, ".$domain" ) ? substr( $host, 0, -strlen( ".$domain" ) ) . 'wiki' : '';
 		$query .= " AND (w.wiki_url IN (?, ?) OR

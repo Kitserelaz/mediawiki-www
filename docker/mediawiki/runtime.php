@@ -5,8 +5,11 @@ function farmEnv(string $key, string $default): string {
     $value = getenv($key);
     return $value === false || $value === '' ? $default : $value;
 }
+function farmWikiDomain(): string {
+    return farmEnv('MW_WIKI_DOMAIN', farmEnv('MW_DOMAIN', 'localhost'));
+}
 function farmWikiHostSuffix(?string $domain = null): string {
-    return farmEnv('MW_WIKI_HOST_SUFFIX', '') . '.' . ($domain ?? farmEnv('MW_DOMAIN', 'localhost'));
+    return farmEnv('MW_WIKI_HOST_SUFFIX', '') . '.' . ($domain ?? farmWikiDomain());
 }
 function farmWikiHost(string $label, ?string $domain = null): string {
     return $label . farmWikiHostSuffix($domain);
@@ -21,15 +24,20 @@ function farmDefaultLogo(): string|false {
     return farmUsesStockBranding() ? '/resources/assets/change-your-logo.svg' : false;
 }
 if (farmEnv('MW_ENV', 'development') === 'production' && str_ends_with(farmEnv('MW_DOMAIN', 'localhost'), 'localhost')) { throw new RuntimeException('Production requires a public MW_DOMAIN'); }
-$domain = farmEnv('MW_DOMAIN', 'localhost');
+$domain = farmWikiDomain();
+$infrastructureDomain = farmEnv('MW_DOMAIN', 'localhost');
 $beta = farmEnv('MW_BETA_DOMAIN', 'beta.localhost');
-defined('FARM_DOMAINS') || define('FARM_DOMAINS', ['default' => [$domain], 'beta' => [$beta]]);
+defined('FARM_DOMAINS') || define('FARM_DOMAINS', [
+    'default' => array_values(array_unique([$domain, $infrastructureDomain])), 'beta' => [$beta],
+]);
 defined('FARM_DEFAULT_SERVERS') || define('FARM_DEFAULT_SERVERS', ['default' => $domain, 'beta' => $beta]);
-defined('FARM_SHARED_DOMAINS') || define('FARM_SHARED_DOMAINS', ['default' => farmWikiHost('auth'), 'beta' => "auth.$beta"]);
+defined('FARM_SHARED_DOMAINS') || define('FARM_SHARED_DOMAINS', [
+    'default' => farmWikiHost('auth', $infrastructureDomain), 'beta' => "auth.$beta",
+]);
 
 function farmSiteConfiguration(): void {
     global $wgConf;
-    $domain = farmEnv('MW_DOMAIN', 'localhost');
+    $domain = farmWikiDomain();
     $settings = [
         'wgCreateWikiDatabase' => 'wikidb', 'wgCreateWikiGlobalWiki' => farmWikiId('metawiki'),
         'wgCreateWikiSubdomain' => $domain,
@@ -144,7 +152,12 @@ function farmRuntime(): void {
         $wgCaptchaTriggers = array_fill_keys(['edit', 'create', 'addurl', 'createaccount', 'badlogin', 'badloginperuser'], false);
     }
     if (farmEnv('MW_NOTIFICATIONS', '0') !== '1') { $wgDiscordIncomingWebhookUrl = ''; }
-    if (farmEnv('MW_CACHE_PURGE', '0') !== '1') {
+    $canonicalHost = parse_url($wgServer ?? '', PHP_URL_HOST) ?? '';
+    $separateWikiZone = farmWikiDomain() !== farmEnv('MW_DOMAIN', 'localhost')
+        && str_ends_with($canonicalHost, '.' . farmWikiDomain());
+    if (farmEnv('MW_CACHE_PURGE', '0') !== '1' || $separateWikiZone) {
+        // The existing purge credential serves infrastructure and custom domains.
+        // Wiki pages on a separate zone use that zone's default cache behavior.
         $wgCFCachePurgeApiToken = '';
     } elseif (farmEnv('MW_FARM_RUNTIME', '') === 'native-beta') {
         $GLOBALS['wgCFCachePurgeSocket'] = '/run/wiki-beta-cache-purge.sock';
@@ -261,7 +274,7 @@ function farmRuntime(): void {
     if (farmEnv('MW_SEARCH', '0') === '1') { $wgCirrusSearchServers = ['search']; $wgSearchType = 'CirrusSearch'; }
     else { $wgSearchType = 'SearchMySQL'; }
     $metaHost = farmWikiHost('meta');
-    $authHost = farmWikiHost('auth');
+    $authHost = FARM_SHARED_DOMAINS['default'];
     $GLOBALS['wmgUploadHostname'] = $metaHost;
     $GLOBALS['wgDiscordAuthCallbackUrl'] = "https://$authHost/metawiki/wiki/Special:DiscordCallback";
     $discordRestrictions = &$GLOBALS['wgCentralAuthSul3SharedDomainRestrictions'];
@@ -293,7 +306,7 @@ function farmRuntime(): void {
         $GLOBALS['wgOATHRequiredForGroups'] = [];
         // Local login/OAuth iteration must not lock out the developer after failed fixtures.
         $GLOBALS['wgPasswordAttemptThrottle'] = [];
-        $domain = farmEnv('MW_DOMAIN', 'localhost');
+        $domain = farmWikiDomain();
         // Retain deliberately configured local custom domains while translating
         // restored production hosts into the isolated development farm.
         $configuredHost = parse_url($wgServer, PHP_URL_HOST);

@@ -11,6 +11,11 @@ https://nozomi.wiki, https://www.nozomi.wiki {
     redir https://meta.cloudwiki.us{uri} 302
 }
 
+https://test.nozomi.wiki {
+    import nozomi_origin_tls
+    import wiki
+}
+
 https://*.nozomi.wiki {
     import nozomi_origin_tls
     redir https://{labels.2}.cloudwiki.us{uri} 302

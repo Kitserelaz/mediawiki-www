@@ -11,6 +11,33 @@ https://nozomi.wiki, https://www.nozomi.wiki {
     redir https://meta.nozomi.wiki{uri} 308
 }
 
+(nozomi_test_article_redirect) {
+    handle_path /wiki/* {
+        header Cache-Control "no-store"
+        redir https://test.nozomi.wiki/w{uri} 307
+    }
+}
+
+https://test.nozomi.wiki {
+    import nozomi_origin_tls
+    route {
+        import nozomi_test_article_redirect
+        handle {
+            route {
+                # CentralAuth can build a shared login URL from the local article path.
+                # Keep these special pages under the shared host's /wiki/ route.
+                header {
+                    defer
+                    Location ^(https://auth\.cloudwiki\.us/(?:testwiki|[0-9]+))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
+                }
+                @testArticle path /w/*
+                rewrite @testArticle /index.php
+                import wiki
+            }
+        }
+    }
+}
+
 https://*.nozomi.wiki {
     import nozomi_origin_tls
     @services host admin.nozomi.wiki analytics.nozomi.wiki auth.nozomi.wiki code.nozomi.wiki count.nozomi.wiki counter.nozomi.wiki custom-domains.nozomi.wiki diff.nozomi.wiki fallback.nozomi.wiki grafana.nozomi.wiki
@@ -23,6 +50,13 @@ https://*.nozomi.wiki {
 }
 
 (nozomi_legacy_wiki) {
+    @test host test.cloudwiki.us
+    handle @test {
+        route {
+            import nozomi_test_article_redirect
+            redir https://test.nozomi.wiki{uri} 308
+        }
+    }
     @services host analytics.cloudwiki.us autoconfig.cloudwiki.us autodiscover.cloudwiki.us count.cloudwiki.us custom-domains.cloudwiki.us fallback.cloudwiki.us
     handle @services {
         import wiki

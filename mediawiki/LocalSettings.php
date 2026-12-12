@@ -273,6 +273,13 @@ if ( $wmgSiteNoticeOptOut ) {
         // Only show important notices when optout
         $wgNoticeProject = 'optout';
 } 
+// Try the shorter article path on the production Test Wiki. The shared
+// authentication host continues to generate its existing /wiki/ URLs.
+if ( getenv( 'MW_FARM_RUNTIME' ) === 'native' && $wi->server === 'https://test.nozomi.wiki'
+	&& ( $_SERVER['HTTP_HOST'] ?? '' ) !== $wi->getSharedDomain()
+) {
+	$wgArticlePath = '/w/$1';
+}
 require_once "$IP/GlobalSettings.php";
 require_once "$IP/LocalWiki.php";
 

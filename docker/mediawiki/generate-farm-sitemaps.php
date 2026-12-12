@@ -77,7 +77,7 @@ function storeManifest( string $directory, array $manifest ): void {
 	}
 }
 
-function refreshSitemap( PDO $db, string $wiki, string $canonical, bool $reconcile ): string {
+function refreshSitemap( PDO $db, string $wiki, string $canonical, bool $reconcile, bool $rebuild ): string {
 	$directory = CLOUDWIKI_SITEMAPS . "/$wiki";
 	$manifest = sitemapManifest( $directory );
 	$dirty = @file_get_contents( CLOUDWIKI_SITEMAPS . "/dirty/$wiki" ) ?: '';
@@ -87,7 +87,7 @@ function refreshSitemap( PDO $db, string $wiki, string $canonical, bool $reconci
 		return 'clean';
 	}
 	$digest = sitemapFingerprint( $db, $wiki, $canonical );
-	if ( ( $manifest['fingerprint'] ?? null ) === $digest ) {
+	if ( !$rebuild && ( $manifest['fingerprint'] ?? null ) === $digest ) {
 		$manifest['dirty'] = $dirty;
 		$manifest['checked'] = time();
 		storeManifest( $directory, $manifest );
@@ -146,8 +146,13 @@ function refreshSitemap( PDO $db, string $wiki, string $canonical, bool $reconci
 	}
 }
 
-$options = getopt( '', [ 'wiki:', 'reconcile' ] );
+$options = getopt( '', [ 'wiki:', 'reconcile', 'rebuild' ] );
 $only = $options['wiki'] ?? null;
+$rebuild = isset( $options['rebuild'] );
+if ( $rebuild && ( !is_string( $only ) || $only === '' ) ) {
+	fwrite( STDERR, "Pass --wiki to rebuild one wiki's sitemap.\n" );
+	exit( 1 );
+}
 $lock = fopen( CLOUDWIKI_SITEMAPS . '/build.lock', 'c' );
 if ( !$lock || !flock( $lock, LOCK_EX | LOCK_NB ) ) {
 	fwrite( STDERR, "Another sitemap job holds the lock.\n" );
@@ -160,7 +165,7 @@ foreach ( sitemapSites( $db ) as $wiki => $canonical ) {
 		continue;
 	}
 	try {
-		$result = refreshSitemap( $db, $wiki, $canonical, isset( $options['reconcile'] ) );
+		$result = refreshSitemap( $db, $wiki, $canonical, $rebuild || isset( $options['reconcile'] ), $rebuild );
 	} catch ( Throwable $error ) {
 		$result = 'failed';
 		fwrite( STDERR, "$wiki: " . $error->getMessage() . "\n" );

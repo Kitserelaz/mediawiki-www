@@ -279,6 +279,7 @@ if ( getenv( 'MW_FARM_RUNTIME' ) === 'native' && $wi->server === 'https://test.n
 	&& ( $_SERVER['HTTP_HOST'] ?? '' ) !== $wi->getSharedDomain()
 ) {
 	$wgArticlePath = '/w/$1';
+	$wgEnableCanonicalServerLink = true;
 }
 require_once "$IP/GlobalSettings.php";
 require_once "$IP/LocalWiki.php";

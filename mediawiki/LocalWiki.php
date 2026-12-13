@@ -8,15 +8,20 @@ use MediaWiki\SpecialPage\DisabledSpecialPage;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 
+// Use the registry's canonical built-in host, including newly provisioned wikis.
+// Shared authentication, compact aliases, and customer domains stay out of this flow.
+if ( function_exists( 'farmWikiUsesShortArticlePath' ) && !$wi->missing
+    && farmWikiUsesShortArticlePath( $wi->server )
+    && ( $_SERVER['HTTP_HOST'] ?? '' ) === parse_url( $wi->server, PHP_URL_HOST )
+) {
+    require __DIR__ . '/WikiAutoLogin.php';
+}
+
 // Per-wiki settings that are incompatible with LocalSettings.php
 switch ( $wi->dbname ) {
     case 'metawiki':
     case 'loginwiki':
     case 'testwiki':
-        if ( $wi->dbname === 'testwiki' && ( $_SERVER['HTTP_HOST'] ?? '' ) === 'test.nozomi.wiki' ) {
-            require __DIR__ . '/TestWikiAutoLogin.php';
-        }
-
         if ( $wi->dbname === 'metawiki' ) {
             wfLoadExtension( 'MoeCounter' );
         }

@@ -1,16 +1,19 @@
 <?php
 
+use MediaWiki\Exception\ErrorPageError;
 use MediaWiki\Extension\CentralAuth\CentralAuthServices;
 use MediaWiki\Extension\CentralAuth\CentralDomainUtils;
 use MediaWiki\WikiMap\WikiMap;
 
-// Test-only pilot. Let CentralAuth check the existing session in a first-party
-// navigation before the skin renders. No credentials are shared across sites.
-$wgHooks['MediaWikiPerformAction'][] = static function ( $out, $article, $title, $user, $request, $entry ) {
+// Run before ActionEntryPoint checks read access. A private wiki should check
+// for a session before displaying its access notice, then enforce the normal
+// read checks on return. Never infer a private page title for the return URL.
+$wgHooks['BeforeInitialize'][] = static function ( $title, $unused, $out, $user, $request, $entry ) use ( $wi ) {
     if ( $request->getMethod() !== 'GET' || $request->getHeader( 'Sec-Fetch-Dest' ) !== 'document'
         || $request->getHeader( 'Sec-Fetch-Mode' ) !== 'navigate'
         || $request->getHeader( 'Sec-Purpose' ) || $request->getHeader( 'Purpose' )
-        || $entry->getAction() !== 'view' || $title->isSpecialPage()
+        || !$title || $title->isSpecialPage() || $title->isExternal()
+        || $entry->getAction() !== 'view'
         || $request->getCheck( 'veaction' ) || $request->getCheck( 'diff' )
         || $request->getHeader( 'Authorization' )
     ) {
@@ -24,7 +27,25 @@ $wgHooks['MediaWikiPerformAction'][] = static function ( $out, $article, $title,
         return true;
     }
 
-    $origin = 'https://test.nozomi.wiki';
+    // ActionEntryPoint ignores BeforeInitialize's return value. Use its staged
+    // redirect path (as UserNotLoggedIn does) so normal request shutdown runs.
+    $redirect = static function ( string $url ) use ( $out ): never {
+        throw new class( $out, $url ) extends ErrorPageError {
+            public function __construct( private $out, private string $url ) {
+                parent::__construct( 'login', 'login' );
+            }
+
+            public function report( $action = self::SEND_OUTPUT ) {
+                $this->out->disableClientCache();
+                $this->out->redirect( $this->url );
+                if ( $action === self::SEND_OUTPUT ) {
+                    $this->out->output();
+                }
+            }
+        };
+    };
+
+    $origin = rtrim( $wi->server, '/' );
     $cookie = '__Host-NozomiLoginChecked';
     $checkedAt = (int)$request->getCookie( $cookie, '' );
     // CentralAuth appends centralAuthError on both success and failure. Strip
@@ -34,9 +55,7 @@ $wgHooks['MediaWikiPerformAction'][] = static function ( $out, $article, $title,
         if ( !$checkedAt ) {
             return true;
         }
-        $out->disableClientCache();
-        $out->redirect( $origin . substr( $uri, 0, -strlen( $match[0] ) ) );
-        return false;
+        $redirect( $origin . substr( $uri, 0, -strlen( $match[0] ) ) );
     }
 
     // An arrival from a sibling wiki or a fresh address-bar visit may follow a
@@ -67,7 +86,5 @@ $wgHooks['MediaWikiPerformAction'][] = static function ( $out, $article, $title,
         'prefix' => '', 'path' => '/', 'domain' => '', 'secure' => true,
         'httpOnly' => true, 'sameSite' => 'Lax',
     ] );
-    $out->disableClientCache();
-    $out->redirect( $url );
-    return false;
+    $redirect( $url );
 };

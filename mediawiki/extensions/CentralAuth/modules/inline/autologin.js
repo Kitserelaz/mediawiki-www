@@ -16,9 +16,6 @@
 
 		$.getJSON( login.toString() )
 			.then( ( data ) => {
-				if ( data.toolslist || data.notify ) {
-					mw.hook( 'centralauth.nozomiSessionReady' ).fire();
-				}
 				if ( data.toolslist ) {
 					// eslint-disable-next-line no-jquery/no-global-selector
 					$( '#p-personal ul' ).html( data.toolslist );

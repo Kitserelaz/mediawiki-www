@@ -6,23 +6,23 @@ const vm = require('node:vm');
 
 const source = name => fs.readFileSync(path.join(__dirname, '../../mediawiki/extensions/CentralAuth/modules', name), 'utf8');
 
-function run({ named = false, hint = true, edited = false, data = {}, recent = false }) {
-  const config = { wgUserName: named ? 'Example' : null, wgNozomiAutoLogin: hint, wgArticlePath: '/w/$1' };
-  const hooks = new Map();
+// Old HTML can outlive a deploy. Even with the previous "hinted" flag,
+// CentralAuth must not force a client-side page refresh.
+function run({ named = false, cachedAnon = false, data = {} }) {
+  const config = { wgUserName: named ? 'Example' : null, wgNozomiAutoLogin: true, wgArticlePath: '/w/$1' };
   const calls = [];
   const jq = () => ({ html() {}, addClass() {} });
   jq.getJSON = () => ({ then: cb => cb(data) });
   const sandbox = {
     mw: {
       config: { get: key => config[key] ?? null },
-      hook: key => ({ add: cb => hooks.set(key, cb), fire: () => hooks.get(key)?.() }),
-      loader: { load: url => calls.push(url.split('&_=')[0]), using: (_, cb) => cb() },
+      hook: key => ({ fire: () => calls.push(key) }),
+      loader: { load: url => calls.push(url), using: (_, cb) => cb() },
     },
     require: () => ({ startURL: '/w/Special:CentralAutoLogin/start?type=script&usesul3=1' }),
-    localStorage: { getItem: () => Date.now() + 86400000 },
-    sessionStorage: { getItem: () => recent ? Date.now() + 10000 : null, setItem() {} },
-    location: { href: 'https://test.nozomi.wiki/', reload: () => calls.push('refresh') },
-    document: { addEventListener: (_, cb) => { if (edited) cb(); }, querySelector: () => null },
+    localStorage: { getItem: () => cachedAnon ? Date.now() + 86400000 : null },
+    location: { href: 'https://test.nozomi.wiki/', reload: () => assert.fail('unexpected refresh') },
+    document: { cookie: '' },
     URL, $: jq,
   };
   vm.runInNewContext(source('ext.centralauth.centralautologin.js'), sandbox);
@@ -30,15 +30,12 @@ function run({ named = false, hint = true, edited = false, data = {}, recent = f
   return calls;
 }
 
-test('named users skip checks and the stock anonymous cache still works outside Nozomi', () => {
+test('stock CentralAuth skips signed-in and cached anonymous sessions', () => {
   assert.deepEqual(run({ named: true }), []);
-  assert.deepEqual(run({ hint: null }), []);
+  assert.deepEqual(run({ cachedAnon: true }), []);
 });
-test('a fresh hint overrides the anonymous cache and refreshes only on local success', () => {
-  const start = '/w/Special:CentralAutoLogin/start?type=script&usesul3=1';
-  const data = { toolslist: 'Example' };
-  assert.deepEqual(run({}), [start]);
-  assert.deepEqual(run({ data }), [start, 'refresh']);
-  assert.deepEqual(run({ data, edited: true }), [start]);
-  assert.deepEqual(run({ data, recent: true }), [start]);
+test('old HTML cannot trigger a Nozomi refresh on a background login', () => {
+  assert.deepEqual(run({ data: { toolslist: 'Example' } }), [
+    '/w/Special:CentralAutoLogin/start?type=script&usesul3=1', 'centralauth-p-personal-reset',
+  ]);
 });

@@ -13,6 +13,10 @@ switch ( $wi->dbname ) {
     case 'metawiki':
     case 'loginwiki':
     case 'testwiki':
+        if ( $wi->dbname === 'testwiki' && ( $_SERVER['HTTP_HOST'] ?? '' ) === 'test.nozomi.wiki' ) {
+            require __DIR__ . '/TestWikiAutoLogin.php';
+        }
+
         if ( $wi->dbname === 'metawiki' ) {
             wfLoadExtension( 'MoeCounter' );
         }

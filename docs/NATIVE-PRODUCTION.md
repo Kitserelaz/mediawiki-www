@@ -95,6 +95,10 @@ Production sets `MW_WIKI_DOMAIN=nozomi.wiki` for built-in wiki URLs and uses the
 
 Built-in Nozomi wikis default to `/` for the Main Page and `/w/$1` for other articles. New wikis inherit the root setting without a ManageWiki settings row. An explicit ManageWiki value takes precedence.
 
+The Nozomi creation form accepts single internal hyphens. For example, `example-url.nozomi.wiki` uses `exampleurlwiki` and reserves every spelling that maps to that database. The stored `wiki_url` retains the chosen spelling. CreateWiki publishes `cw_cache/alias-<database>.php` markers with the database lists. Caddy checks for these markers on both farm domains and forwards only matching requests to `docker/mediawiki/wiki-alias.php`. The handler rechecks `databases.php` before issuing a 308, so a stale marker cannot redirect to a deleted wiki or customer domain. Only the spelling without hyphens redirects to the chosen spelling.
+
+When installing these routes, deploy the PHP changes first, refresh the CreateWiki database lists with `CreateWikiDataStore::resetDatabaseLists(true, true)` in the farm runtime, and validate and reload the native edge configuration. Future creations publish markers during normal provisioning. To test validation with fixture names, run `require "/var/www/docker/tests/wiki-subdomains.php";` in the Meta maintenance eval console.
+
 Private wikis require read access to their Main Page on every domain. To publish a landing page, add its exact title to **ManageWiki → Additional settings → Permissions → Whitelist Read**. This also makes its history public. Review regular expression exceptions as well when making a page private again. The home page URL setting controls link generation independently of these permissions.
 
 The offline verification runs from the checkout.

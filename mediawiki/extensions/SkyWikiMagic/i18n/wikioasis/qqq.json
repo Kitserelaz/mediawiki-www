@@ -1,4 +1,5 @@
 {
+	"createnewwiki-subdomain-help-hyphen": "Help text explaining that the spelling without hyphens redirects to the chosen subdomain.",
 	"skywiki-private-title": "Page heading shown when a private wiki denies read access.",
 	"skywiki-private-login": "Shown above the login button to visitors who are signed out.",
 	"skywiki-private-denied": "Shown to signed-in users who do not have permission to read a private wiki.",

@@ -19,7 +19,12 @@ final class SubdomainValidator {
 	}
 
 	public function allowsHyphens(): bool {
-		return function_exists( 'farmNumericIdsEnabled' ) && \farmNumericIdsEnabled();
+		return $this->domain === 'nozomi.wiki' ||
+			( function_exists( 'farmNumericIdsEnabled' ) && \farmNumericIdsEnabled() );
+	}
+
+	public static function databaseLabel( string $label ): string {
+		return str_replace( '-', '', $label );
 	}
 
 	public function validate( ?string $subdomain ): bool|Message {
@@ -27,7 +32,8 @@ final class SubdomainValidator {
 		if ( str_starts_with( $label, 'xn--' ) ) {
 			return Message::newFromKey( 'createnewwiki-subdomain-reserved-prefix' );
 		}
-		if ( ctype_digit( $label ) ) {
+		$compact = self::databaseLabel( $label );
+		if ( ctype_digit( $compact ) ) {
 			return Message::newFromKey( 'createnewwiki-subdomain-numeric' );
 		}
 		$length = strlen( $label );
@@ -38,7 +44,7 @@ final class SubdomainValidator {
 		}
 
 		if ( $this->allowsHyphens() && str_contains( $label, '-' ) ) {
-			if ( !preg_match( '/^[a-z0-9][a-z0-9-]*[a-z0-9]$/D', $label ) ) {
+			if ( !preg_match( '/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $label ) ) {
 				return Message::newFromKey( 'createnewwiki-subdomain-invalid-hyphen' );
 			}
 			$disallowed = CreateWikiRegexConstraint::regexFromArray(
@@ -47,11 +53,14 @@ final class SubdomainValidator {
 			if ( $disallowed !== '' && preg_match( $disallowed, $label ) ) {
 				return Message::newFromKey( 'createwiki-error-disallowed' );
 			}
-		} else {
-			$result = $this->validator->validateSubdomain( $subdomain, [] );
-			if ( $result !== true ) {
-				return $result;
-			}
+		} elseif ( !preg_match( '/^[a-z0-9]+$/D', $label ) ) {
+			return Message::newFromKey( 'createnewwiki-subdomain-invalid' );
+		}
+
+		// Reuse CreateWiki's database and reserved-name checks for every spelling.
+		$result = $this->validator->validateSubdomain( $compact, [] );
+		if ( $result !== true ) {
+			return $result;
 		}
 
 		$host = $label . '.' . $this->domain;

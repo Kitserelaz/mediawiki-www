@@ -2,6 +2,24 @@
     tls /etc/cloudwiki/tls/nozomi.wiki/fullchain.pem /etc/cloudwiki/tls/nozomi.wiki/privkey.pem
 }
 
+# A stale marker is harmless. A 204 from the lookup continues normal routing.
+(nozomi_wiki_alias) {
+    @wikiAlias file {
+        root /srv/cloudwiki/current/mediawiki/cw_cache
+        try_files /alias-{labels.2}wiki.php
+    }
+    forward_auth @wikiAlias unix//run/cloudwiki-php/wiki.sock {
+        uri /wiki-alias
+        header_up -Cookie
+        header_up -Authorization
+        transport fastcgi {
+            env SCRIPT_FILENAME /srv/cloudwiki/current/docker/mediawiki/wiki-alias.php
+            env CLOUDWIKI_ALIAS_HOST {http.request.host}
+            env CLOUDWIKI_ALIAS_URI {http.request.orig_uri}
+        }
+    }
+}
+
 (nozomi_article_redirect) {
     handle_path /wiki/* {
         redir https://{args[0]}/w{uri} 308
@@ -26,6 +44,7 @@ http://*.nozomi.wiki {
     }
     handle {
         route {
+            import nozomi_wiki_alias
             import nozomi_article_redirect {labels.2}.nozomi.wiki
             redir https://{host}{uri} 308
         }
@@ -48,6 +67,7 @@ https://*.nozomi.wiki {
     }
     handle {
         route {
+            import nozomi_wiki_alias
             import nozomi_article_redirect {labels.2}.nozomi.wiki
             handle {
                 route {
@@ -72,6 +92,7 @@ https://*.nozomi.wiki {
     route {
         redir @services https://{host}{uri} 308
         redir @beta https://{host}{uri} 308
+        import nozomi_wiki_alias
         import nozomi_article_redirect {labels.2}.nozomi.wiki
         redir https://{host}{uri} 308
     }
@@ -84,6 +105,7 @@ https://*.nozomi.wiki {
     }
     handle {
         route {
+            import nozomi_wiki_alias
             import nozomi_article_redirect {labels.2}.nozomi.wiki
             redir https://{labels.2}.nozomi.wiki{uri} 308
         }

@@ -184,7 +184,8 @@ class WikiManagerFactory {
 		string $requester,
 		string $actor,
 		string $reason,
-		array $extra
+		array $extra,
+		?string $canonicalUrl = null
 	): ?string {
 		if ( $this->exists() ) {
 			throw new FatalError( "Wiki '{$this->dbname}' already exists." );
@@ -225,6 +226,7 @@ class WikiManagerFactory {
 			->insertInto( 'cw_wikis' )
 			->row( [
 				'wiki_dbname' => $this->dbname,
+				'wiki_url' => $canonicalUrl,
 				'wiki_dbcluster' => $this->cluster,
 				'wiki_sitename' => $sitename,
 				'wiki_language' => $language,
@@ -242,7 +244,8 @@ class WikiManagerFactory {
 			$requester,
 			$actor,
 			$reason,
-			$extra
+			$extra,
+			$canonicalUrl
 		);
 
 		$timer->stop();
@@ -255,7 +258,8 @@ class WikiManagerFactory {
 		string $requester,
 		string $actor,
 		string $reason,
-		array $extra
+		array $extra,
+		?string $canonicalUrl
 	): void {
 		foreach ( $this->options->get( ConfigNames::SQLFiles ) as $sqlfile ) {
 			$this->dbw->sourceFile( $sqlfile, fname: __METHOD__ );
@@ -317,7 +321,7 @@ class WikiManagerFactory {
 			$notificationData = [
 				'type' => 'wiki-creation',
 				'extra' => [
-					'wiki-url' => $this->validator->getValidUrl( $this->dbname ),
+					'wiki-url' => $canonicalUrl ?? $this->validator->getValidUrl( $this->dbname ),
 					'sitename' => $sitename,
 				],
 				'subject' => $this->messageLocalizer->msg(

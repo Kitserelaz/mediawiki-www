@@ -17,7 +17,6 @@ use Miraheze\CreateWiki\Services\WikiManagerFactory;
 use Miraheze\CreateWiki\Services\CreateWikiValidator;
 use OOUI;
 use Throwable;
-use Wikimedia\ScopedCallback;
 
 class SpecialCreateNewWiki extends FormSpecialPage {
 
@@ -99,7 +98,8 @@ class SpecialCreateNewWiki extends FormSpecialPage {
 			],
 			'dbname' => [
 				'label-message' => 'createnewwiki-label-subdomain',
-				'help-message' => 'createwiki-help-subdomain',
+				'help-message' => $this->getSubdomainValidator()->allowsHyphens()
+					? 'createnewwiki-subdomain-help-hyphen' : 'createwiki-help-subdomain',
 				'section' => 'placeholder-subdomain',
 				#'label' => "." . $this->getConfig()->get( 'CreateWikiSubdomain' ),
 				'cssclass' => 'subdomain',
@@ -201,9 +201,9 @@ class SpecialCreateNewWiki extends FormSpecialPage {
                         throw new ErrorPageError( 'createnewwiki', 'createnewwiki-too-many-creations' );
                 }
 
-		$wiki = $this->validator->getValidSubdomain( $formData['dbname'] ) .
-			$this->getConfig()->get( ConfigNames::DatabaseSuffix );
-		$url = $this->validator->getValidUrl( $wiki );
+		$label = $this->validator->getValidSubdomain( $formData['dbname'] );
+		$wiki = SubdomainValidator::databaseLabel( $label ) . $this->getConfig()->get( ConfigNames::DatabaseSuffix );
+		$url = 'https://' . $this->validator->getHostname( $label );
 		$identityDb = null;
 		$reservedWiki = null;
 		$created = false;
@@ -250,34 +250,21 @@ class SpecialCreateNewWiki extends FormSpecialPage {
 
 	private function createWikiWithUrl( string $wiki, string $url, array $formData ): ?string {
 		$wikiManager = $this->wikiManagerFactory->newInstance( $wiki );
-		// Set the URL once the wiki is registered, before provisioning publishes its metadata.
-		$domainHook = $this->getHookContainer()->scopedRegister(
-			'CreateWikiCreation',
-			function ( string $createdWiki ) use ( $wiki, $url ): void {
-				if ( $createdWiki === $wiki ) {
-					$this->databaseUtils->getGlobalPrimaryDB()->newUpdateQueryBuilder()
-						->update( 'cw_wikis' )
-						->set( [ 'wiki_url' => $url ] )
-						->where( [ 'wiki_dbname' => $wiki, 'wiki_url' => null ] )
-						->caller( __METHOD__ )
-						->execute();
-				}
-			}
-		);
-		try {
-			return $wikiManager->create(
-				sitename: $formData['sitename'],
-				language: $formData['language'],
-				private: $formData['private'] ?? false,
-				category: $formData['category'] ?? 'uncategorised',
-				requester: $this->getContext()->getUser()->getName(),
-				actor: $this->getContext()->getUser()->getName(),
-				reason: $this->msg( 'createnewwiki-creation-reason' )->inContentLanguage()->text(),
-				extra: []
-			);
-		} finally {
-			ScopedCallback::consume( $domainHook );
+		// The database may have been registered since the availability check.
+		if ( $wikiManager->exists() ) {
+			return $this->msg( 'createwiki-error-subdomaintaken' )->escaped();
 		}
+		return $wikiManager->create(
+			sitename: $formData['sitename'],
+			language: $formData['language'],
+			private: $formData['private'] ?? false,
+			category: $formData['category'] ?? 'uncategorised',
+			requester: $this->getContext()->getUser()->getName(),
+			actor: $this->getContext()->getUser()->getName(),
+			reason: $this->msg( 'createnewwiki-creation-reason' )->inContentLanguage()->text(),
+			extra: [],
+			canonicalUrl: $url
+		);
 	}
 
 	private function getProgressUrl( string $wiki, string $url, string $siteName, bool $private ): ?string {
@@ -351,18 +338,7 @@ class SpecialCreateNewWiki extends FormSpecialPage {
 			return $this->msg( 'htmlform-required' );
 		}
 
-		$wikiManager = $this->wikiManagerFactory->newInstance( $dbname . 'wiki' );
-		$check = $this->validator->validateDatabaseName(
-			dbname: $dbname . 'wiki',
-			exists: false
-		);
-
-		if ( $check ) {
-			// Will return a string — the error it received
-			return $check;
-		}
-
-		return true;
+		return $this->isAllowedSubdomain( $dbname );
 	}
 
 	public function isAllowedSubdomain( ?string $subdomain ): bool|Message {

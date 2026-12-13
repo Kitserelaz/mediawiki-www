@@ -1272,6 +1272,16 @@ class MirahezeFunctions {
 			'private' => $databases['private'],
 		];
 
+		// Let Caddy skip PHP on ordinary hosts. CreateWiki writes these markers
+		// atomically, and the redirect handler rechecks the current registry.
+		if ( getenv( 'MW_FARM_RUNTIME' ) === 'native' && !$isBeta ) {
+			foreach ( $databases['databases'] as $wiki => $entry ) {
+				if ( farmWikiAliasTarget( $wiki, $entry['u'] ?? '' ) !== null ) {
+					$databaseLists['alias-' . $wiki] = [];
+				}
+			}
+		}
+
 		foreach ( self::MEDIAWIKI_VERSIONS as $name => $version ) {
 			$databaseLists += [
 				$name . '-wikis' => $databases['versions'][$version],

@@ -319,6 +319,8 @@ $wgConf->settings += [
 			'admin',
 			'fallback',
 			'custom-domains',
+			'customdomains',
+			'autoconfig',
                         '(.*)skywiki(.*)',
 			'subdomain',
 			'example',

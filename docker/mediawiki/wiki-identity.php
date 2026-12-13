@@ -5,6 +5,17 @@ function farmWikiUsesShortArticlePath(string $canonical): bool {
         && preg_match('~^https://[a-z0-9][a-z0-9-]{0,62}\.nozomi\.wiki/?$~D', $canonical) === 1;
 }
 
+// An alias is the exact database stem of a hyphenated built-in wiki.
+// Never derive the redirect target from a request header or a customer domain.
+function farmWikiAliasTarget(string $wiki, string $url): ?string {
+    if (!preg_match('~^https://([a-z0-9]+(?:-[a-z0-9]+)+)\.nozomi\.wiki/?$~D', $url, $match)
+        || strlen($match[1]) > 63 || str_replace('-', '', $match[1]) . 'wiki' !== $wiki
+    ) {
+        return null;
+    }
+    return rtrim($url, '/');
+}
+
 function farmNumericIdsEnabled(): bool {
     return getenv('MW_NUMERIC_WIKI_IDS') === '1';
 }

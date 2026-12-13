@@ -16,6 +16,29 @@ function farmWikiAliasTarget(string $wiki, string $url): ?string {
     return rtrim($url, '/');
 }
 
+function farmPublishAliasMarker(string $directory, string $wiki): void {
+    if (!preg_match('/^[a-z0-9]{1,60}wiki$/D', $wiki)) {
+        throw new InvalidArgumentException('Invalid wiki alias identifier');
+    }
+    $marker = "$directory/.alias-$wiki";
+    if (is_file($marker)) {
+        return;
+    }
+    $temp = tempnam($directory, '.new-alias-');
+    if ($temp === false) {
+        throw new RuntimeException('Could not allocate a wiki alias marker');
+    }
+    try {
+        if (!chmod($temp, 0644) || !rename($temp, $marker)) {
+            throw new RuntimeException('Could not publish a wiki alias marker');
+        }
+    } finally {
+        if (is_file($temp)) {
+            unlink($temp);
+        }
+    }
+}
+
 function farmNumericIdsEnabled(): bool {
     return getenv('MW_NUMERIC_WIKI_IDS') === '1';
 }

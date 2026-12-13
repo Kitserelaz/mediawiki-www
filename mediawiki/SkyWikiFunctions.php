@@ -1272,12 +1272,12 @@ class MirahezeFunctions {
 			'private' => $databases['private'],
 		];
 
-		// Let Caddy skip PHP on ordinary hosts. CreateWiki writes these markers
-		// atomically, and the redirect handler rechecks the current registry.
+		// Caddy opens the marker to test existence. Publish an empty, readable
+		// file separately so the PHP database lists remain owner-only.
 		if ( getenv( 'MW_FARM_RUNTIME' ) === 'native' && !$isBeta ) {
 			foreach ( $databases['databases'] as $wiki => $entry ) {
 				if ( farmWikiAliasTarget( $wiki, $entry['u'] ?? '' ) !== null ) {
-					$databaseLists['alias-' . $wiki] = [];
+					farmPublishAliasMarker( self::cacheDirectory(), $wiki );
 				}
 			}
 		}

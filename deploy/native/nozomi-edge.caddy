@@ -6,7 +6,7 @@
 (nozomi_wiki_alias) {
     @wikiAlias file {
         root /srv/cloudwiki/current/mediawiki/cw_cache
-        try_files /alias-{labels.2}wiki.php
+        try_files /.alias-{labels.2}wiki
     }
     forward_auth @wikiAlias unix//run/cloudwiki-php/wiki.sock {
         uri /wiki-alias

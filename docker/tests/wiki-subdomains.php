@@ -61,4 +61,22 @@ foreach ( [ 'https://exampleurl.nozomi.wiki', 'https://example-url.example.org',
 		throw new RuntimeException( "Invalid redirect target: $url" );
 	}
 }
+// Caddy runs as a different user and must be able to open only the empty marker.
+$directory = sys_get_temp_dir() . '/alias-test-' . bin2hex( random_bytes( 8 ) );
+mkdir( $directory, 0700 );
+$marker = "$directory/.alias-$database";
+$mask = umask( 0077 );
+try {
+	farmPublishAliasMarker( $directory, $database );
+	farmPublishAliasMarker( $directory, $database );
+	if ( filesize( $marker ) !== 0 || ( fileperms( $marker ) & 0777 ) !== 0644 ) {
+		throw new RuntimeException( 'Expected an empty marker readable by Caddy' );
+	}
+} finally {
+	umask( $mask );
+	if ( is_file( $marker ) ) {
+		unlink( $marker );
+	}
+	rmdir( $directory );
+}
 echo "Subdomain checks passed.\n";

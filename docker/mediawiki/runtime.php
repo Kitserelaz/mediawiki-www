@@ -31,8 +31,10 @@ defined('FARM_DOMAINS') || define('FARM_DOMAINS', [
     'default' => array_values(array_unique([$domain, $infrastructureDomain])), 'beta' => [$beta],
 ]);
 defined('FARM_DEFAULT_SERVERS') || define('FARM_DEFAULT_SERVERS', ['default' => $domain, 'beta' => $beta]);
+$authDomain = farmEnv('MW_FARM_RUNTIME', '') === 'native' && $domain === 'nozomi.wiki'
+    ? $domain : $infrastructureDomain;
 defined('FARM_SHARED_DOMAINS') || define('FARM_SHARED_DOMAINS', [
-    'default' => farmWikiHost('auth', $infrastructureDomain), 'beta' => "auth.$beta",
+    'default' => farmWikiHost('auth', $authDomain), 'beta' => "auth.$beta",
 ]);
 
 function farmSiteConfiguration(): void {
@@ -277,6 +279,16 @@ function farmRuntime(): void {
     $authHost = FARM_SHARED_DOMAINS['default'];
     $GLOBALS['wmgUploadHostname'] = $metaHost;
     $GLOBALS['wgDiscordAuthCallbackUrl'] = "https://$authHost/metawiki/wiki/Special:DiscordCallback";
+    if ($authHost === 'auth.nozomi.wiki') {
+        // Discord's registered redirect URI forwards to the host holding the OAuth binding cookie.
+        $GLOBALS['wgDiscordAuthRegisteredRedirectUri'] = 'https://auth.cloudwiki.us/metawiki/wiki/Special:DiscordCallback';
+        if (($_SERVER['HTTP_HOST'] ?? '') === $authHost) {
+            $GLOBALS['wgCookiePrefix'] = '__Host-auth';
+            $GLOBALS['wgSessionName'] = '__Host-authSession';
+            $GLOBALS['wgCentralAuthCookiePrefix'] = '__Host-centralauth_';
+            $GLOBALS['wgCookieSecure'] = true;
+        }
+    }
     $discordRestrictions = &$GLOBALS['wgCentralAuthSul3SharedDomainRestrictions'];
     $discordRestrictions['allowedSpecialPages'] = array_values(array_unique(array_merge(
         $discordRestrictions['allowedSpecialPages'] ?? [], ['DiscordCallback', 'DiscordLogin', 'DiscordSignup']

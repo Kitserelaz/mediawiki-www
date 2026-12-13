@@ -16,6 +16,7 @@ class DiscordClientTest extends MediaWikiUnitTestCase {
 	private function config(): HashConfig {
 		return new HashConfig( [ 'DiscordAuthClientId' => 'test-client',
 			'DiscordAuthClientSecret' => 'test-secret',
+			'DiscordAuthRegisteredRedirectUri' => '',
 			'DiscordAuthCallbackUrl' => 'https://auth.example.org/wiki/Special:DiscordCallback' ] );
 	}
 
@@ -27,6 +28,7 @@ class DiscordClientTest extends MediaWikiUnitTestCase {
 		$this->assertSame( 'state', $query['state'] );
 		$this->assertArrayNotHasKey( 'client_secret', $query );
 		$this->assertSame( 'code', $query['response_type'] );
+		$this->assertSame( $client->callbackUrl(), $query['redirect_uri'] );
 	}
 
 	public function testMissingCredentialsDisableSignIn(): void {
@@ -51,6 +53,7 @@ class DiscordClientTest extends MediaWikiUnitTestCase {
 				parse_str( $options['postData'], $data );
 				$this->assertSame( 'test-secret', $data['client_secret'] );
 				$this->assertSame( 'test-code', $data['code'] );
+				$this->assertSame( 'https://legacy.example.org/callback', $data['redirect_uri'] );
 				return $tokenRequest;
 			}
 			$this->assertSame( 'https://discord.com/api/v10/users/@me', $url );
@@ -59,7 +62,13 @@ class DiscordClientTest extends MediaWikiUnitTestCase {
 		if ( !$valid ) {
 			$this->expectException( RuntimeException::class );
 		}
-		$identity = ( new DiscordClient( $this->config(), $http ) )->identify( 'test-code' );
+		$config = $this->config();
+		$config->set( 'DiscordAuthRegisteredRedirectUri', 'https://legacy.example.org/callback' );
+		$client = new DiscordClient( $config, $http );
+		parse_str( parse_url( $client->authorizationUrl( 'state' ), PHP_URL_QUERY ), $query );
+		$this->assertSame( 'https://legacy.example.org/callback', $query['redirect_uri'] );
+		$this->assertSame( 'https://auth.example.org/wiki/Special:DiscordCallback', $client->callbackUrl() );
+		$identity = $client->identify( 'test-code' );
 		$this->assertSame( [ 'id' => '123456789012345678', 'label' => 'example',
 			'email' => $email, 'emailVerified' => $verified ], $identity );
 	}

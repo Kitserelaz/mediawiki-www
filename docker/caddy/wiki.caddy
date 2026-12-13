@@ -54,8 +54,17 @@
             file_server
         }
         # Shared-auth URLs start with a numeric ID or a legacy wiki database name.
-        @auth host auth.{$MW_DOMAIN:localhost}
+        @auth host auth.{$MW_DOMAIN:localhost} auth.nozomi.wiki
         handle @auth {
+            @legacyAuth host auth.cloudwiki.us
+            header @legacyAuth {
+                Cache-Control "private, no-store"
+                Referrer-Policy "no-referrer"
+            }
+            redir @legacyAuth https://auth.nozomi.wiki{uri} 302
+            # Never cache a previous visitor's CentralAuth session check.
+            @authDynamic not path */w/load.php
+            header @authDynamic >Cache-Control "private, no-store"
             @authArticle path_regexp authArticle ^/(?:[1-9][0-9]*|[a-z0-9_]+wiki)/wiki/(.*)$
             handle @authArticle {
                 rewrite * /index.php?title={re.authArticle.1}&{query}

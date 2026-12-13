@@ -85,6 +85,9 @@
 		},
 		"DiscordAuthCallbackUrl": {
 			"value": ""
+		},
+		"DiscordAuthRegisteredRedirectUri": {
+			"value": ""
 		}
 	},
 	"manifest_version": 2,

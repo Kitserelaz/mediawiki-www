@@ -23,10 +23,16 @@ class DiscordClient {
 		return $this->config->get( 'DiscordAuthCallbackUrl' );
 	}
 
+	// Keep the provider-facing URI identical for authorization and exchange.
+	// All local continuation and state checks still use the actual callback origin.
+	private function registeredRedirectUri(): string {
+		return $this->config->get( 'DiscordAuthRegisteredRedirectUri' ) ?: $this->callbackUrl();
+	}
+
 	public function authorizationUrl( string $state ): string {
 		return 'https://discord.com/oauth2/authorize?' . http_build_query( [
 			'client_id' => $this->config->get( 'DiscordAuthClientId' ),
-			'redirect_uri' => $this->callbackUrl(),
+			'redirect_uri' => $this->registeredRedirectUri(),
 			'response_type' => 'code',
 			'scope' => 'identify email',
 			'state' => $state,
@@ -46,7 +52,7 @@ class DiscordClient {
 				'client_secret' => $this->config->get( 'DiscordAuthClientSecret' ),
 				'grant_type' => 'authorization_code',
 				'code' => $code,
-				'redirect_uri' => $this->callbackUrl(),
+				'redirect_uri' => $this->registeredRedirectUri(),
 			], '', '&', PHP_QUERY_RFC3986 ),
 		], [ 'Content-Type' => 'application/x-www-form-urlencoded' ] );
 		if ( !is_string( $token['access_token'] ?? null ) || $token['access_token'] === ''

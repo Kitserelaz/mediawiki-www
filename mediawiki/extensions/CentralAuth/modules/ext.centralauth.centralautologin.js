@@ -11,6 +11,38 @@
 		return;
 	}
 
+	// A recent login on a sibling wiki supersedes the per-wiki anonymous cache.
+	// Keep the normal CentralAuth script handshake, including its session proof.
+	if ( mw.config.get( 'wgNozomiAutoLogin' ) === true ) {
+		const start = require( './data.json' ).startURL;
+		if ( start ) {
+			const original = location.href;
+			let edited = false;
+			document.addEventListener( 'input', () => {
+				edited = true;
+			}, { once: true } );
+			mw.hook( 'centralauth.nozomiSessionReady' ).add( () => {
+				if ( edited || location.href !== original || document.querySelector( '[contenteditable=true]:focus' ) ) {
+					return;
+				}
+				// Reload once after the local account is verified. Citizen and
+				// private access notices cannot be updated via #p-personal.
+				try {
+					const key = 'nozomiLoginReload';
+					if ( +sessionStorage.getItem( key ) > Date.now() ) {
+						return;
+					}
+					sessionStorage.setItem( key, Date.now() + 15000 );
+				} catch ( e ) {
+					return;
+				}
+				location.reload();
+			} );
+			mw.loader.load( start + '&_=' + Date.now() );
+		}
+		return;
+	}
+
 	// Do we already know we're logged out centrally?
 	try {
 		if ( +localStorage.getItem( 'CentralAuthAnon' ) > Date.now() ) {

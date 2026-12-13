@@ -9,10 +9,11 @@ use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 
 // Use the registry's canonical built-in host, including newly provisioned wikis.
-// Shared authentication, compact aliases, and customer domains stay out of this flow.
+// Only the shared auth host and these sites participate in the Nozomi hint.
 if ( function_exists( 'farmWikiUsesShortArticlePath' ) && !$wi->missing
-    && farmWikiUsesShortArticlePath( $wi->server )
-    && ( $_SERVER['HTTP_HOST'] ?? '' ) === parse_url( $wi->server, PHP_URL_HOST )
+    && ( ( ( $_SERVER['HTTP_HOST'] ?? '' ) === 'auth.nozomi.wiki' && $wi->getSharedDomain() === 'auth.nozomi.wiki' )
+        || ( farmWikiUsesShortArticlePath( $wi->server )
+            && ( $_SERVER['HTTP_HOST'] ?? '' ) === parse_url( $wi->server, PHP_URL_HOST ) ) )
 ) {
     require __DIR__ . '/WikiAutoLogin.php';
 }

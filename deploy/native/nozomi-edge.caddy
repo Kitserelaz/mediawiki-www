@@ -27,7 +27,7 @@
 }
 
 (nozomi_service_hosts) {
-    @services host admin.nozomi.wiki analytics.nozomi.wiki auth.nozomi.wiki code.nozomi.wiki count.nozomi.wiki counter.nozomi.wiki custom-domains.nozomi.wiki diff.nozomi.wiki fallback.nozomi.wiki grafana.nozomi.wiki
+    @services host admin.nozomi.wiki analytics.nozomi.wiki code.nozomi.wiki count.nozomi.wiki counter.nozomi.wiki custom-domains.nozomi.wiki diff.nozomi.wiki fallback.nozomi.wiki grafana.nozomi.wiki
 }
 
 http://nozomi.wiki, http://www.nozomi.wiki {
@@ -39,6 +39,10 @@ http://nozomi.wiki, http://www.nozomi.wiki {
 
 http://*.nozomi.wiki {
     import nozomi_service_hosts
+    @sharedAuth host auth.nozomi.wiki
+    handle @sharedAuth {
+        redir https://auth.nozomi.wiki{uri} 308
+    }
     handle @services {
         redir https://{host}{uri} 308
     }
@@ -62,6 +66,10 @@ https://nozomi.wiki, https://www.nozomi.wiki {
 https://*.nozomi.wiki {
     import nozomi_origin_tls
     import nozomi_service_hosts
+    @sharedAuth host auth.nozomi.wiki
+    handle @sharedAuth {
+        import wiki
+    }
     handle @services {
         redir https://{labels.2}.cloudwiki.us{uri} 302
     }
@@ -75,7 +83,7 @@ https://*.nozomi.wiki {
                     # Keep shared special pages on /wiki/ and PHP entry points on /w/.
                     header {
                         defer
-                        Location ^(https://auth\.cloudwiki\.us/(?:[a-z0-9_]+wiki|[1-9][0-9]*))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
+                        Location ^(https://auth\.(?:nozomi\.wiki|cloudwiki\.us)/(?:[a-z0-9_]+wiki|[1-9][0-9]*))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
                     }
                     @article path /w/*
                     rewrite @article /index.php

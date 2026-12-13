@@ -58,6 +58,11 @@ class PageDisplayHookHandler implements BeforePageDisplayHook {
 		}
 
 		if ( !$out->getUser()->isRegistered() ) {
+			// Nozomi's built-in wikis skip both the script and the no-JS pixel
+			// for guests without a login hint. Other domains use stock SUL3.
+			if ( ( $out->getJsConfigVars()['wgNozomiAutoLogin'] ?? null ) === false ) {
+				return;
+			}
 			if ( $this->centralDomainUtils->centralDomainExists( $out->getRequest() ) &&
 				!$this->centralDomainUtils->isCentralDomain( $out->getRequest() )
 			) {

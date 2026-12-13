@@ -1,8 +1,5 @@
 <?php
-// Run via maintenance/run.php eval --wiki=testwiki. Uses CentralAuth's real
-// short-lived return URL store, without creating accounts or signing anyone in.
-use MediaWiki\Exception\ErrorPageError;
-use MediaWiki\Extension\CentralAuth\CentralAuthServices;
+// Run via maintenance/run.php eval --wiki=testwiki with the native Nozomi configuration.
 use MediaWiki\Request\FauxRequest;
 
 if ( PHP_SAPI !== 'cli' || $GLOBALS['wgDBname'] !== 'testwiki' ) {
@@ -15,91 +12,97 @@ $check = static function ( $result, $message ) {
     }
 };
 $load = static function ( $db, $host, $canonical, $missing = false ) {
-    $wi = (object)[ 'dbname' => $db, 'server' => $canonical, 'missing' => $missing ];
+    $wi = new class {
+        public string $dbname;
+        public string $server;
+        public bool $missing;
+        public function getSharedDomain() { return 'auth.nozomi.wiki'; }
+    };
+    $wi->dbname = $db;
+    $wi->server = $canonical;
+    $wi->missing = $missing;
     $wgHooks = [];
     $originalHost = $_SERVER['HTTP_HOST'] ?? null;
     $_SERVER['HTTP_HOST'] = $host;
     try {
         require dirname( __DIR__, 2 ) . '/mediawiki/LocalWiki.php';
-        return $wgHooks['BeforeInitialize'][0] ?? null;
+        return $wgHooks;
     } finally {
         $_SERVER['HTTP_HOST'] = $originalHost;
     }
 };
 $test = 'https://test.nozomi.wiki';
-$check( !$load( 'loginwiki', 'test.nozomi.wiki', 'https://login.nozomi.wiki' ), 'Wrong wiki' );
-$check( !$load( 'testwiki', 'auth.cloudwiki.us', $test ), 'Shared auth host' );
-$check( !$load( 'testwiki', 'test.cloudwiki.us', $test ), 'Legacy domain' );
-$check( !$load( 'customwiki', 'wiki.example.org', 'https://wiki.example.org' ), 'Custom domain' );
-$check( !$load( 'newwiki', 'new.nozomi.wiki', 'https://new.nozomi.wiki', true ), 'Missing wiki' );
-$check( is_callable( $load( 'testwiki', 'test.nozomi.wiki', $test ) ), 'Existing wiki' );
-$check( is_callable( $load( 'newwiki', 'new.nozomi.wiki', 'https://new.nozomi.wiki' ) ), 'New wiki' );
-$origin = 'https://brand-new.nozomi.wiki';
-$check( !$load( 'brandnewwiki', 'brandnew.nozomi.wiki', $origin ), 'Compact alias' );
-$hook = $load( 'brandnewwiki', 'brand-new.nozomi.wiki', $origin . '/' );
+foreach ( [
+    [ 'loginwiki', 'test.nozomi.wiki', 'https://login.nozomi.wiki' ],
+    [ 'testwiki', 'auth.cloudwiki.us', $test ],
+    [ 'testwiki', 'test.cloudwiki.us', $test ],
+    [ 'customwiki', 'wiki.example.org', 'https://wiki.example.org' ],
+    [ 'newwiki', 'new.nozomi.wiki', 'https://new.nozomi.wiki', true ],
+    [ 'brandnewwiki', 'brandnew.nozomi.wiki', 'https://brand-new.nozomi.wiki' ],
+] as $args ) {
+    $hooks = $load( ...$args );
+    $check( !isset( $hooks['BeforeInitialize'] ) && !isset( $hooks['UserLoginComplete'] ), 'Host exclusion' );
+}
+$check( isset( $load( 'testwiki', 'test.nozomi.wiki', $test )['BeforeInitialize'] ), 'Existing wiki' );
+$check( isset( $load( 'newwiki', 'new.nozomi.wiki', 'https://new.nozomi.wiki' )['BeforeInitialize'] ), 'New wiki' );
+$wiki = $load( 'brandnewwiki', 'brand-new.nozomi.wiki', 'https://brand-new.nozomi.wiki/' );
+$auth = $load( 'testwiki', 'auth.nozomi.wiki', $test );
+$check( !isset( $auth['BeforeInitialize'] ), 'No recursion on the auth domain' );
 $context = new class {
-    public bool $anon = true;
+    public FauxRequest $request;
+    public bool $named = false;
     public bool $special = false;
     public string $action = 'view';
-    public ?string $url = null;
+    public bool $enabled = false;
     public bool $private = false;
-    public function isAnon() { return $this->anon; }
+    public function getName() { return 'CentralAutoLogin'; }
+    public function getUser() { return $this; }
+    public function getRequest() { return $this->request; }
+    public function isNamed() { return $this->named; }
+    public function isAnon() { return !$this->named; }
     public function isExternal() { return false; }
     public function isSpecialPage() { return $this->special; }
     public function getAction() { return $this->action; }
     public function disableClientCache() { $this->private = true; }
-    public function redirect( $url ) { $this->url = $url; }
-};
-$uri = '/w/Main_Page?uselang=en&x=a%2Bb%26c';
-$request = new FauxRequest();
-$request->setRequestURL( $uri );
-$request->setHeader( 'Sec-Fetch-Dest', 'document' );
-$request->setHeader( 'Sec-Fetch-Mode', 'navigate' );
-$request->setHeader( 'Sec-Fetch-Site', 'none' );
-$run = static function () use ( $hook, $context, $request ) {
-    $context->url = null;
-    $context->private = false;
-    try {
-        return $hook( $context, null, $context, $context, $request, $context );
-    } catch ( ErrorPageError $redirect ) {
-        $redirect->report( ErrorPageError::STAGE_OUTPUT );
-        return false;
+    public function addJsConfigVars( $key, $value ) {
+        if ( $key === 'wgNozomiAutoLogin' ) {
+            $this->enabled = $value;
+        }
     }
 };
-$check( !$run() && $context->private, 'Missing private redirect' );
-parse_str( parse_url( $context->url, PHP_URL_QUERY ), $params );
-$check( $params['type'] === 'redirect' && $params['wikiid'] === 'testwiki' &&
-    str_contains( $context->url, 'Special:CentralAutoLogin/checkLoggedIn?' ), 'Expected CentralAuth' );
-$target = CentralAuthServices::getTokenManager()->detokenizeAndDelete(
-    $params['returnUrlToken'], 'centralautologin-returnurl'
-);
-$check( $target === "$origin$uri&nozomiLoginCheck=1", 'Return URL' );
-$cookie = '__Host-NozomiLoginChecked';
-$request->setRequestURL( $uri . '&nozomiLoginCheck=1&centralAuthError=Not+centrally+logged+in' );
-$check( $run(), 'Cookies blocked' );
-$request->setCookie( $cookie, (string)time(), '' );
-$check( !$run() && $context->url === "$origin$uri", 'Anonymous return' );
-$context->anon = false;
-$request->setRequestURL( $uri . '&nozomiLoginCheck=1&centralAuthError=success' );
-$check( !$run() && $context->url === "$origin$uri", 'Signed-in return' );
-$request->setRequestURL( '/' );
-$request->setCookie( $cookie, '', '' );
-$check( $run(), 'Signed-in view' );
-$context->anon = true;
-$request->setCookie( $cookie, (string)time(), '' );
-$check( $run(), 'Cooldown' );
-$request->setCookie( $cookie, (string)( time() - 30 ), '' );
-$request->setHeader( 'Sec-Fetch-Site', 'same-origin' );
-$check( $run(), 'Repeated local navigation' );
-$request->setHeader( 'Sec-Fetch-Site', 'same-site' );
-$check( !$run(), 'New arrival from a sibling' );
-$request->setCookie( $cookie, '', '' );
+$request = $context->request = new FauxRequest();
+$request->setHeader( 'Sec-Fetch-Dest', 'document' );
+$request->setHeader( 'Sec-Fetch-Mode', 'navigate' );
+$run = static function () use ( $wiki, $context, $request ) {
+    $context->enabled = $context->private = false;
+    $wiki['BeforeInitialize'][0]( $context, null, $context, $context, $request, $context );
+    return $context->enabled;
+};
+$check( !$run() && !$context->private && !$request->response()->hasCookies(), 'Guest first visit' );
+$cookie = 'NozomiLoggedIn';
+$context->named = true;
+$auth['UserLoginComplete'][0]( $context );
+$data = $request->response()->getCookieData( $cookie );
+$check( $data['value'] === '1' && $data['domain'] === 'nozomi.wiki' && $data['path'] === '/'
+    && $data['secure'] && $data['httpOnly'] && $data['expire'] > time(), 'Only share a hint' );
+$request->setCookie( $cookie, '1', '' );
+$check( !$run(), 'Existing local session' );
+$context->named = false;
+$check( $run() && $context->private && $context->isAnon(), 'Background check only' );
+$wiki['UserLogoutComplete'][0]( $context );
+$check( $request->response()->getCookieData( $cookie )['expire'] < time(), 'Global logout' );
+$context->named = true;
+$auth['UserLoginComplete'][0]( $context );
+$context->named = false;
+$check( $request->response()->getCookie( $cookie ) === '1', 'New login' );
+$auth['SpecialPageBeforeExecute'][0]( $context, 'checkLoggedIn' );
+$check( $request->response()->getCookieData( $cookie )['expire'] < time(), 'Expired session' );
 $context->action = 'edit';
-$check( $run(), 'Editing' );
+$check( !$run(), 'Editing' );
 $context->action = 'view';
 $context->special = true;
-$check( $run(), 'Special page' );
+$check( !$run(), 'Special page' );
 $context->special = false;
 $request->setHeader( 'Sec-Fetch-Dest', 'iframe' );
-$check( $run(), 'Embedded document' );
+$check( !$run(), 'Embedded document' );
 echo "Built-in wiki automatic login checks passed.\n";

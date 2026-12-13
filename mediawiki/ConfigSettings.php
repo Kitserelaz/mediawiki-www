@@ -537,6 +537,9 @@ $wgConf->settings += [
 	'wgArticlePath' => [
 		'default' => '/wiki/$1',
 	],
+	'wgMainPageIsDomainRoot' => [
+		'default' => function_exists( 'farmWikiUsesShortArticlePath' ) && farmWikiUsesShortArticlePath( $wi->server ),
+	],
 	'wgScriptPath' => [
 		'default' => '',
 	],

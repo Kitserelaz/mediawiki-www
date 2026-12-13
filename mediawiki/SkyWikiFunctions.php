@@ -508,6 +508,12 @@ class MirahezeFunctions {
 		return self::getServers( self::$currentDatabase ?: 'default' );
 	}
 
+	// ManageWiki can edit a different wiki, so use the target's canonical server.
+	public static function mainPageRootDefault( string $dbname ): bool {
+		return function_exists( 'farmWikiUsesShortArticlePath' )
+			&& farmWikiUsesShortArticlePath( self::getServers( $dbname ) );
+	}
+
 	public static function getCustomDomainRoute(): ?array {
 		if ( !(getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) || getenv( 'MW_CUSTOM_DOMAINS_ROUTING' ) !== '1' ) {
 			return null;
@@ -1323,7 +1329,7 @@ class MirahezeFunctions {
 		$formDescriptor['mainpage-is-domain-root'] = [
 			'label-message' => 'miraheze-label-managewiki-mainpage-is-domain-root',
 			'type' => 'check',
-			'default' => $setList['wgMainPageIsDomainRoot'] ?? false,
+			'default' => $setList['wgMainPageIsDomainRoot'] ?? self::mainPageRootDefault( $dbname ),
 			'disabled' => !$context->getAuthority()->isAllowed( 'managewiki-restricted' ),
 			'cssclass' => 'ext-managewiki-infuse',
 			'section' => 'main',
@@ -1392,9 +1398,10 @@ class MirahezeFunctions {
 			);
 		}
 
-		$mainPageIsDomainRoot = $mwSettings->list( 'wgMainPageIsDomainRoot' ) ?? false;
+		$rootDefault = self::mainPageRootDefault( $dbname );
+		$mainPageIsDomainRoot = $mwSettings->list( 'wgMainPageIsDomainRoot' ) ?? $rootDefault;
 		if ( $formData['mainpage-is-domain-root'] !== $mainPageIsDomainRoot ) {
-			$mwSettings->modify( [ 'wgMainPageIsDomainRoot' => $formData['mainpage-is-domain-root'] ], default: false );
+			$mwSettings->modify( [ 'wgMainPageIsDomainRoot' => $formData['mainpage-is-domain-root'] ], default: $rootDefault );
 			$mwSettings->commit();
 
 			$mwCore->trackChange( 'mainpage-is-domain-root',

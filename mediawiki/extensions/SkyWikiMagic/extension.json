@@ -82,6 +82,9 @@
 		}
 	},
 	"ResourceModules": {
+		"ext.skywiki.privateWiki.styles": {
+			"styles": [ "resources/privateWiki.css" ]
+		},
 		"ext.skywiki.creationProgress": {
 			"scripts": [
 				"resources/creationProgress.js"
@@ -152,9 +155,7 @@
 		"AuthChangeFormFields": {
 			"handler": "RegistrationHeader"
 		},
-		"BeforePageDisplay": {
-			"handler": "RegistrationHeader"
-		},
+		"BeforePageDisplay": [ "RegistrationHeader", "PrivateWikiNotice" ],
 		"AbuseFilterShouldFilterAction": {
 			"handler": "Main"
 		},
@@ -196,6 +197,9 @@
 		}
 	},
 	"HookHandlers": {
+		"PrivateWikiNotice": {
+			"class": "WikiOasis\\WikiOasisMagic\\HookHandlers\\PrivateWikiNotice"
+		},
 		"SitemapDirty": {
 			"class": "WikiOasis\\WikiOasisMagic\\HookHandlers\\SitemapDirty",
 			"services": [ "MainConfig", "DBLoadBalancerFactory" ]

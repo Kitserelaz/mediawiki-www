@@ -268,11 +268,8 @@ class Main implements
 	}
 
 	public function onTitleReadWhitelist( $title, $user, &$whitelisted ) {
-		if ( $title->equals( Title::newMainPage() ) ) {
-			$whitelisted = true;
-			return;
-		}
-
+		// Ordinary pages, including the home page, follow MediaWiki's read
+		// permissions and any public exceptions explicitly set in ManageWiki.
 		$specialsArray = [
 			'CentralAutoLogin',
 			'CentralLogin',

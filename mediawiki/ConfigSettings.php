@@ -794,7 +794,6 @@ $wgConf->settings += [
 			'Special:UserLogin',
 			'Special:UserLogout',
 			'Special:CreateAccount',
-			'Main Page',
 		],
 	],
 	'wgWhitelistReadRegexp' => [

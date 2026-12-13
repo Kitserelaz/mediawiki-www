@@ -4,6 +4,9 @@
 			"SkyWikiMagic translators"
 		]
 	},
+	"skywiki-private-title": "非公開ウィキ",
+	"skywiki-private-login": "このウィキを閲覧できるアカウントでログインしてください。",
+	"skywiki-private-denied": "このアカウントには閲覧権限がありません。権限を申請するには、ウィキの管理者にお問い合わせください。",
 	"skywikimagic-extensionname": "SkywikiMagic",
 	"skywikimagic-description": "SkyWiki 専用の拡張機能",
 	"extensions-antispam": "スパム対策",

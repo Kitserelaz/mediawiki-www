@@ -11,6 +11,9 @@
 			"Waki285"
 		]
 	},
+	"skywiki-private-title": "Private wiki",
+	"skywiki-private-login": "Log in with an account that has access to this wiki.",
+	"skywiki-private-denied": "Your account does not have access to this wiki. Contact a wiki administrator to request access.",
 	"skywikimagic-extensionname": "SkywikiMagic",
 	"skywikimagic-description": "SkyWiki dedicated extension",
 	"extensions-antispam": "Spam prevention",

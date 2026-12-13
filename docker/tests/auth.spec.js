@@ -101,6 +101,16 @@ test('new public and private wikis finish provisioning and private files stay pr
   }, {timeout:60000}).toBe(true);
   const privateApi = await page.request.get(`https://${prefix}private.localhost/api.php?action=query&meta=siteinfo&format=json`);
   expect((await privateApi.json()).error?.code).toBe('readapidenied');
+  const privateHost = `https://${prefix}private.localhost`;
+  for (const path of ['/', '/wiki/Main_Page', '/wiki/Main_Page?action=history', '/index.php?title=Main_Page']) {
+    const response = await page.request.get(privateHost + path);
+    expect(response.status(), path).toBe(403);
+    expect(response.headers()['cache-control']).toMatch(/private|no-store/);
+    expect(await response.text()).toContain('class="skywiki-private-login"');
+  }
+  await page.goto(privateHost + '/', {waitUntil:'domcontentloaded'});
+  await page.locator('.skywiki-private-login').click();
+  await expect(page.locator('[name=wpName]')).toBeVisible();
   for (const url of [
     `https://${prefix}private.localhost/img_auth.php/docker-access-test.txt`,
     `https://${prefix}private.localhost/images/${prefix}privatewiki/docker-access-test.txt`,

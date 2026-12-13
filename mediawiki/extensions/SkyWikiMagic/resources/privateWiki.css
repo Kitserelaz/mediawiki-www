@@ -1,0 +1,63 @@
+.skywiki-private {
+	max-inline-size: 28rem;
+	margin: clamp( 1rem, 6vh, 4rem ) auto;
+	padding: clamp( 1.25rem, 5vw, 2.5rem );
+	background: var( --background-color-neutral-subtle, #f8f9fa );
+	color: var( --color-base, #202122 );
+	border: 1px solid var( --border-color-subtle, #dadde3 );
+	border-radius: 1rem;
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+
+.skywiki-private-lock {
+	position: relative;
+	display: block;
+	inline-size: 1.65rem;
+	block-size: 1.25rem;
+	margin: 0.9rem auto 1.25rem;
+	border-radius: 0.3rem;
+	background: currentColor;
+	color: var( --color-progressive, #36c );
+}
+
+.skywiki-private-lock::before {
+	content: '';
+	position: absolute;
+	inset-block-start: -0.8rem;
+	inset-inline: 0.25rem;
+	block-size: 0.8rem;
+	border: 0.2rem solid currentColor;
+	border-block-end: 0;
+	border-radius: 1rem 1rem 0 0;
+}
+
+.skywiki-private strong {
+	font-size: 1.25rem;
+	line-height: 1.35;
+}
+
+.skywiki-private p {
+	margin: 0.75rem 0 0;
+	line-height: 1.6;
+}
+
+.skywiki-private a.skywiki-private-login {
+	display: inline-block;
+	margin-block-start: 1.25rem;
+	padding: 0.75rem 2rem;
+	background: var( --background-color-progressive, #36c );
+	color: var( --color-inverted-fixed, #fff );
+	border-radius: 0.5rem;
+	font-weight: bold;
+	line-height: 1.4;
+}
+
+.skywiki-private a.skywiki-private-login:hover {
+	background: var( --background-color-progressive--hover, #3056a9 );
+}
+
+.skywiki-private a.skywiki-private-login:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: -4px;
+}

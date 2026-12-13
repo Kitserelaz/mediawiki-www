@@ -95,6 +95,8 @@ Production sets `MW_WIKI_DOMAIN=nozomi.wiki` for built-in wiki URLs and uses the
 
 Built-in Nozomi wikis default to `/` for the Main Page and `/w/$1` for other articles. New wikis inherit the root setting without a ManageWiki settings row. An explicit ManageWiki value takes precedence.
 
+Private wikis require read access to their Main Page on every domain. To publish a landing page, add its exact title to **ManageWiki → Additional settings → Permissions → Whitelist Read**. This also makes its history public. Review regular expression exceptions as well when making a page private again. The home page URL setting controls link generation independently of these permissions.
+
 The offline verification runs from the checkout.
 
 ```sh

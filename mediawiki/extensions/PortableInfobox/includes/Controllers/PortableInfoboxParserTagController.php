@@ -72,7 +72,7 @@ class PortableInfoboxParserTagController {
 	}
 
 	/** Share theme, colour and layout handling between both parsers. */
-	public function renderData( array $data, PPFrame $frame, array $params, bool $parsoid = false ): string {
+	public function renderData( array $data, PPFrame $frame, array $params ): string {
 		$themeList = $this->getThemes( $params, $frame );
 		$layout = $this->getLayout( $params );
 		$accentColor = $this->getColor( self::ACCENT_COLOR, $params, $frame );
@@ -80,8 +80,7 @@ class PortableInfoboxParserTagController {
 		$type = $this->getType( $params );
 		$itemName = $this->getItemName( $params );
 
-		// Heading tags inside infoboxes would create article sections in Parsoid.
-		$renderService = new PortableInfoboxRenderService( $parsoid ? false : null );
+		$renderService = new PortableInfoboxRenderService();
 		return $renderService->renderInfobox(
 			$data, implode( ' ', $themeList ), $layout, $accentColor, $accentColorText, $type, $itemName
 		);

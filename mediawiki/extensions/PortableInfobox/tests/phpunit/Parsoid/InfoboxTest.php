@@ -11,6 +11,8 @@ use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
 use PortableInfobox\Services\PortableInfoboxDataService;
 use Wikimedia\FileBackend\FSFileBackend;
+use Wikimedia\Parsoid\Core\DOMCompat;
+use Wikimedia\Parsoid\Ext\DOMUtils;
 use Wikimedia\Parsoid\Parsoid;
 
 /**
@@ -37,7 +39,7 @@ class InfoboxTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testMultipleAndWrappedTransclusions(): void {
-		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', true );
+		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', false );
 		$this->insertPage( 'Template:Hero', self::INFOBOX );
 		$this->insertPage( 'Template:Wrapped', '<div>' . self::INFOBOX . '</div>' );
 		$output = $this->parse(
@@ -52,6 +54,8 @@ class InfoboxTest extends MediaWikiIntegrationTestCase {
 		$this->assertStringContainsString( '>0</div>', $html );
 		$this->assertStringContainsString( '>12 km/h</div>', $html );
 		$this->assertStringContainsString( '>Grace</div>', $html );
+		$this->assertStringContainsString( '>Details</div>', $html );
+		$this->assertStringContainsString( '>Score</div>', $html );
 		$this->assertSame( 1, substr_count( $html, '<h2' ) );
 		$this->assertStringNotContainsString( '<h3', $html );
 		$this->assertStringContainsString( '>Story</h2>', $html );
@@ -64,21 +68,77 @@ class InfoboxTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( 'Grace', $entries[1]['data'][0]['data']['value'] );
 	}
 
+	public function testInfoboxHeadingsLeaveArticleSectionsAndAnchorsIntact(): void {
+		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', true );
+		$this->insertPage( 'Template:Hero', self::INFOBOX );
+		$box = '{{Hero|name=Story|score=5}}';
+		$output = $this->parse( "$box\n$box\n__TOC__\n== Story ==\n=== Score ===\n== Details ==" );
+		$doc = DOMUtils::parseHTML( $output->getContentHolderText() );
+		$ids = [];
+		$expected = [ 'h2.pi-title' => 'Story', 'h2.pi-header' => 'Details', 'h3.pi-data-label' => 'Score' ];
+		foreach ( $expected as $selector => $text ) {
+			foreach ( DOMCompat::querySelectorAll( $doc, "aside $selector" ) as $heading ) {
+				$this->assertSame( $text, $heading->textContent );
+				$ids[] = $heading->getAttribute( 'id' );
+			}
+		}
+		$this->assertCount( 6, array_unique( $ids ) );
+		$this->assertNull( DOMCompat::querySelector( $doc, 'aside [data-mw-section-id]' ) );
+		$sections = $output->getTOCData()->getSections();
+		$this->assertSame( [ 'Story', 'Score', 'Details' ], array_column( $sections, 'anchor' ) );
+		$this->assertSame( [ '1', '2', '3' ], array_column( $sections, 'index' ) );
+	}
+
+	public static function provideHeadingModes(): array {
+		return [
+			'headings' => [ true, 'h2', 'h3' ],
+			'divs' => [ false, 'div', 'div' ],
+		];
+	}
+
+	/** @dataProvider provideHeadingModes */
+	public function testHeadingMarkupIsSanitized( bool $enabled, string $titleTag, string $labelTag ): void {
+		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', $enabled );
+		$this->insertPage( 'Template:Headings',
+			'<infobox><title source="name"/><group><header>{{{header}}}</header>'
+			. '<data source="value"><label>{{{label}}}</label></data></group>'
+			. '<group row-items="2"><data source="value"><label>{{{label}}}</label></data></group></infobox>'
+		);
+		$input = '<span onclick="">A &amp; B</span> <script type="text/plain">inert</script> [[Example]]';
+		$output = $this->parse( '{{Headings|name=' . $input . '|header=' . $input . '|label=' . $input . '|value=1}}' );
+		$doc = DOMUtils::parseHTML( $output->getContentHolderText() );
+		$this->assertNull( DOMCompat::querySelector( $doc, 'script, [onclick]' ) );
+		$selectors = [
+			"$titleTag.pi-title", "$titleTag.pi-header", "$labelTag.pi-data-label", "$labelTag.pi-smart-data-label",
+		];
+		foreach ( $selectors as $selector ) {
+			$heading = DOMCompat::querySelector( $doc, $selector );
+			$this->assertNotNull( $heading );
+			if ( $enabled ) {
+				$this->assertMatchesRegularExpression( '/^pi-heading-[a-zA-Z0-9_-]+$/D', $heading->getAttribute( 'id' ) );
+			}
+			$this->assertStringContainsString( 'A & B', $heading->textContent );
+			$this->assertNotNull( DOMCompat::querySelector( $heading, 'a' ) );
+		}
+	}
+
 	public function testStandaloneAndInvalidMarkup(): void {
+		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', true );
 		$html = $this->parse( self::INFOBOX . "\n<infobox><data></infobox>\n" . self::INFOBOX )
 			->getContentHolderText();
-		$this->assertSame( 2, substr_count( $html, '>Unnamed</div>' ) );
+		$this->assertSame( 2, substr_count( $html, '>Unnamed</h2>' ) );
 		$this->assertStringContainsString( 'class="error"', $html );
 	}
 
 	public function testTwoBoxesInOneTransclusion(): void {
+		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', true );
 		$this->insertPage( 'Template:Pair',
 			'<span>Introduction</span><infobox><title source="first"/></infobox>'
 			. '<infobox><title source="second"/></infobox>'
 		);
 		$html = $this->parse( '{{Pair|first=Left|second=Right}}' )->getContentHolderText();
-		$this->assertStringContainsString( '>Left</div>', $html );
-		$this->assertStringContainsString( '>Right</div>', $html );
+		$this->assertStringContainsString( '>Left</h2>', $html );
+		$this->assertStringContainsString( '>Right</h2>', $html );
 	}
 
 	public function testReferencesInParameters(): void {
@@ -118,11 +178,15 @@ class InfoboxTest extends MediaWikiIntegrationTestCase {
 			$this->markTestSkipped( 'PageImages required' );
 		}
 		$this->overrideConfigValue( 'PageImagesLeadSectionOnly', true );
+		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', true );
 		$this->setupImageTemplate( 'Article.png', 'Box.png' );
+		$this->insertPage( 'Template:Hero', self::INFOBOX );
 		$article = '[[File:Article.png|135px]]';
 		$box = '{{Images|image=Box.png}}';
 		$preferred = '[[File:Article.png|135px|class=pageimage]]';
 
+		$lead = $this->parse( "{{Hero|name=Story|score=1}}\n$article\n== Story ==\nText" );
+		$this->assertSame( 'Article.png', $lead->getPageProperty( 'page_image_free' ) );
 		$output = $this->parse( "$box\n$article" );
 		$this->assertSame(
 			[ 'Box.png', 'Article.png' ],
@@ -156,6 +220,7 @@ class InfoboxTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testEditorRoundTrip(): void {
+		$this->overrideConfigValue( 'PortableInfoboxUseHeadings', true );
 		$this->insertPage( 'Template:Hero', self::INFOBOX );
 		$text = "{{Hero|name=Ada|score=1}}\n\nOriginal paragraph.";
 		$page = $this->insertPage( 'Round trip', $text );
@@ -165,7 +230,7 @@ class InfoboxTest extends MediaWikiIntegrationTestCase {
 		$options->setUseParsoid();
 		$config = $services->getParsoidPageConfigFactory()->createFromParserOptions( $options, $page['title'] );
 		$html = $parsoid->wikitext2html( $config );
-		$this->assertStringContainsString( '>Ada</div>', $html );
+		$this->assertStringContainsString( '>Ada</h2>', $html );
 		$edited = str_replace( 'Original paragraph.', 'Edited paragraph.', $html );
 		$this->assertSame( "{{Hero|name=Ada|score=1}}\n\nEdited paragraph.", $parsoid->html2wikitext( $config, $edited ) );
 	}

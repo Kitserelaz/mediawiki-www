@@ -16,16 +16,18 @@
   },
   "local_changes": [
     "Use Parsoid temporary node data and per-field source frames. Leave the core section processor intact.",
-    "Reuse the existing templates, validation, infobox page properties and theme handling. Render headings as divs for Parsoid only.",
+    "Reuse the existing templates, validation, infobox page properties and theme handling. Honor PortableInfoboxUseHeadings in both parsers. Mark generated Parsoid headings as literal HTML and assign IDs from the document counter independently of field text.",
     "Load PortableInfobox before Cite and PageImages on enabled wikis and the local Test Wiki. Preserve the wiki's parser selection.",
     "Attach PageImages candidates to each infobox as temporary Parsoid node data for scoring alongside article images. Scope gallery tab IDs to each collection in both parsers."
   ],
   "verification": {
     "environment": "Isolated MediaWiki 1.47.0, PHP 8.4.28, SQLite",
     "command": "php vendor/bin/phpunit extensions/PortableInfobox/tests/phpunit",
-    "tests": 449,
-    "assertions": 533,
+    "tests": 452,
+    "assertions": 576,
     "additional_checks": [
+      "Both heading modes on Vector, UTVector, Cosmos, action=parse, REST HTML and VisualEditor parse. Repeated infobox headings preserve article anchors, section edit links, table of contents entries and the PageImages lead image.",
+      "DOM checks for event attribute and script removal in titles, group headers and regular and smart group labels, with wiki links preserved",
       "Parsoid integration tests with PageImages disabled, skipping the test requiring PageImages",
       "Both image orders, explicit pageimage class, lead section filtering and __NOEDITSECTION__ with PageImages enabled",
       "Default parser with the PortableInfobox registration block enabled, disabled and in development Test Wiki mode",

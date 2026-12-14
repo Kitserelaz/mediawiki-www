@@ -53,7 +53,7 @@ class PortableInfoboxDOMProcessor extends DOMProcessor {
 				$node->setExternalParser( $fields );
 				$entry = PortableInfoboxParserTagController::pagePropertyEntry( $node );
 				$html = PortableInfoboxParserTagController::getInstance()->renderData(
-					$entry['data'], $frame, $attrs, true
+					$entry['data'], $frame, $attrs
 				);
 				$entries[] = $entry;
 			} catch ( XmlMarkupParseErrorException | InvalidInfoboxParamsException | UnimplementedNodeException $e ) {
@@ -69,6 +69,7 @@ class PortableInfoboxDOMProcessor extends DOMProcessor {
 
 			if ( $html !== '' ) {
 				$rendered = $api->htmlToDom( $html )->firstChild;
+				$this->prepareHeadings( $api, $rendered );
 				foreach ( [ 'class', 'data-item-name' ] as $attr ) {
 					if ( $rendered->hasAttribute( $attr ) ) {
 						$aside->setAttribute( $attr, $rendered->getAttribute( $attr ) );
@@ -87,6 +88,16 @@ class PortableInfoboxDOMProcessor extends DOMProcessor {
 			$api->getMetadata()->setUnsortedPageProperty(
 				PortableInfoboxDataService::INFOBOXES_PROPERTY_NAME, json_encode( $entries )
 			);
+		}
+	}
+
+	/** Keep infobox headings out of article sections and PageImages' lead section detection. */
+	private function prepareHeadings( ParsoidExtensionAPI $api, Element $rendered ): void {
+		$selector = 'h2.pi-title, h2.pi-header, h3.pi-data-label';
+		foreach ( DOMCompat::querySelectorAll( $rendered, $selector ) as $heading ) {
+			DOMDataUtils::getDataParsoid( $heading )->stx = 'html';
+			// Parsoid still generates anchors for literal headings. Reserve the text-based IDs for the article.
+			$heading->setAttribute( 'id', 'pi-heading-' . ltrim( $api->newAboutId(), '#' ) );
 		}
 	}
 

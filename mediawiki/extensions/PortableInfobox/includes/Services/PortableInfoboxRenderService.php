@@ -12,8 +12,8 @@ class PortableInfoboxRenderService {
 	protected $templateEngine;
 	protected $inlineStyles;
 
-	public function __construct( ?bool $useHeadings = null ) {
-		$this->templateEngine = new PortableInfoboxTemplateEngine( $useHeadings );
+	public function __construct() {
+		$this->templateEngine = new PortableInfoboxTemplateEngine();
 	}
 
 	/**

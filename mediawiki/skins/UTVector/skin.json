@@ -78,6 +78,7 @@
 					"styles": [
 						"skins.utvector.search.codex.styles",
 						"skins.utvector.styles",
+						"skins.utvector.theme",
 						"skins.utvector.icons"
 					],
 					"messages": [
@@ -207,6 +208,11 @@
 				"parentheses-end",
 				"brackets-start",
 				"brackets-end"
+			]
+		},
+		"skins.utvector.theme": {
+			"styles": [
+				"resources/skins.utvector.styles/theme.less"
 			]
 		},
 		"skins.utvector.icons.js": {

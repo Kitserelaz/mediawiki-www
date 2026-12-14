@@ -124,6 +124,59 @@ sidebar unless `MediaWiki:Wiki-navigation` defines a menu. Use one star per leve
 ** Special:RecentChanges|Recent changes
 ```
 
+### Per-wiki appearance
+
+UTVector loads `skins.utvector.theme` on screen, using the skin's light and dark
+palettes by default. No background artwork or Gadgets configuration is required.
+Edit **MediaWiki:Utvector.css** on the individual wiki to override these defaults.
+For example, after uploading the two images, use their file URLs in the rules below.
+
+```css
+body.skin-utvector {
+    --background-image: url("/w/Special:FilePath/Day.webp");
+    --background-size: cover;
+    --color-progressive: light-dark(#613597, #d3baff);
+    --color-progressive--hover: light-dark(#451775, #eadfff);
+    --background-color-progressive: #63309a;
+    --background-color-progressive--hover: #50257d;
+    --utvector-on-accent: white;
+}
+
+html.skin-theme-clientpref-night body.skin-utvector {
+    --background-image: url("/w/Special:FilePath/Night.webp");
+}
+
+@media (prefers-color-scheme: dark) {
+    html.skin-theme-clientpref-os body.skin-utvector {
+        --background-image: url("/w/Special:FilePath/Night.webp");
+    }
+}
+```
+
+Use the wiki's actual article path if it differs from `/w/`. The image defaults to
+its natural size, centered horizontally, 4px from the top, fixed and non-repeating.
+Override `--background-position`, `--background-attachment` and
+`--background-repeat` as needed. Set `--background-color-body` for the outer
+background and `--background-color-base` for the article surface.
+`--color-base` controls regular text. Check contrast in both modes, especially
+for links, buttons and column headers. The latter two share the same fill and
+`--utvector-on-accent` text color.
+
+Wide mobile wikitables scroll horizontally. Standard list markers, Cite
+numbering and article order are preserved. To limit a long reference list,
+wrap `<references />` in `<div class="utvector-scroll-references">` and close the
+div. Set `--utvector-references-max-height` to change the default `30rem` limit.
+
+Use `[[File:Example.png|class=bg-on-dark outline-on-dark]]` for an image that
+needs a backing color and an outline in dark mode. Use `bg-on-light` and
+`outline-on-light` in light mode. PortableInfobox supports the same classes
+prefixed with `pi-theme-` on the infobox. Gallery thumbnail colors use
+`--file-bg` and `--file-bg-hover`. The backing color utilities also use `--file-bg`.
+
+### Verification
+
 Run `node docker/tests/utvector.cjs https://test.nozomi.wiki` with Playwright
 Chromium and UTVector enabled on Test Wiki. The test switches skins using
-`useskin` and changes only the disposable browser's preferences.
+`useskin` and checks the shared stylesheet, appearance preferences, per-wiki
+overrides and mobile layout. Sample content and styles exist only in the test
+browser. The test does not publish edits.

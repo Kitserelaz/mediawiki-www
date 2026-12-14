@@ -1,0 +1,133 @@
+// Site overrides live in MediaWiki:Utvector.css. The existing Codex palette
+// provides day, night and automatic defaults, including the article surface.
+@import 'mediawiki.skin.variables.less';
+
+@media screen {
+	body.skin-utvector {
+		background-color: var( --background-color-body, @background-color-neutral-subtle );
+		background-image: var( --background-image, none );
+		background-position: var( --background-position, center 4px );
+		background-size: var( --background-size, auto );
+		background-attachment: var( --background-attachment, fixed );
+		background-repeat: var( --background-repeat, no-repeat );
+	}
+
+	// Keep quiet, destructive, disabled and icon-only controls in their native states.
+	.skin-utvector {
+		.vector-search-box .cdx-search-input__end-button:enabled,
+		.cdx-button--action-progressive.cdx-button--weight-primary:is( :enabled, .cdx-button--fake-button--enabled ):not( .cdx-button--icon-only, [aria-disabled='true'] ),
+		.mw-ui-button.mw-ui-progressive:not( :disabled, .mw-ui-quiet, .mw-ui-disabled, [aria-disabled='true'] ),
+		.oo-ui-flaggedElement-primary.oo-ui-flaggedElement-progressive.oo-ui-widget-enabled > .oo-ui-buttonElement-button {
+			background-color: @background-color-progressive;
+			border-color: @background-color-progressive;
+			color: var( --utvector-on-accent, @color-inverted-fixed );
+
+			&:hover,
+			&:active {
+				background-color: @background-color-progressive--hover;
+				border-color: @background-color-progressive--hover;
+			}
+		}
+	}
+
+	.skin-utvector .mw-parser-output {
+		.wikitable {
+			box-sizing: border-box;
+			max-width: 100%;
+			overflow-wrap: break-word;
+			word-break: normal;
+
+			> * > tr > th:not( [scope='row'] ) {
+				background-color: @background-color-progressive;
+				color: var( --utvector-on-accent, @color-inverted-fixed );
+				text-align: start;
+
+				> a:not( .new, .mw-ui-button, .cdx-button ) {
+					color: inherit;
+					text-decoration: underline;
+				}
+			}
+
+			> tbody > tr:target > td {
+				background-color: @background-color-progressive-subtle;
+			}
+		}
+
+		// Keep the desktop table layout and respect MediaWiki's noresize opt-out.
+		@media ( max-width: 720px ) {
+			table.wikitable:not( .noresize, .noresize table ) {
+				display: block;
+				width: fit-content;
+				overflow-x: auto;
+			}
+
+			.wikitable img,
+			.wikitable video {
+				height: auto;
+				max-width: 100%;
+			}
+
+			.wikitable audio {
+				max-width: 100%;
+			}
+		}
+
+		.gallerybox .thumb img {
+			background-color: var( --file-bg, @background-color-neutral-subtle );
+
+			&:hover {
+				background-color: var( --file-bg-hover, @background-color-progressive-subtle );
+			}
+		}
+
+		ol.references {
+			border-inline-start: 1px solid @border-color-base;
+			margin-inline-start: 0;
+			padding-inline-start: 3em;
+			overflow-wrap: anywhere;
+		}
+
+		// Opt in per list. Leave Cite's default columns and numbering alone.
+		.utvector-scroll-references {
+			max-height: var( --utvector-references-max-height, 30rem );
+			overflow: auto;
+		}
+	}
+}
+
+// Only apply a backing color or outline to files that request one for this mode.
+.file-contrast( @mode, @outline ) {
+	.skin-utvector .mw-parser-output {
+		.bg-on-@{mode} img,
+		.pi-theme-bg-on-@{mode} .pi-image {
+			background-color: var( --file-bg, @background-color-progressive-subtle );
+		}
+
+		.outline-on-@{mode} img,
+		.pi-theme-outline-on-@{mode} .pi-image img {
+			filter: drop-shadow( 0 0 1px @outline ) drop-shadow( 0 0 1px @outline );
+		}
+	}
+}
+
+@media screen {
+	html.skin-theme-clientpref-night {
+		.file-contrast( dark, white );
+	}
+
+	html.skin-theme-clientpref-day {
+		.file-contrast( light, black );
+	}
+}
+
+@media screen and ( prefers-color-scheme: dark ) {
+	html.skin-theme-clientpref-os {
+		.file-contrast( dark, white );
+	}
+}
+
+@media screen and ( prefers-color-scheme: light ) {
+	html.skin-theme-clientpref-os {
+		.file-contrast( light, black );
+	}
+}

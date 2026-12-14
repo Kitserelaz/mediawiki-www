@@ -219,6 +219,17 @@ $globals = MirahezeFunctions::getConfigGlobals();
 // phpcs:ignore MediaWiki.Usage.ForbiddenFunctions.extract
 extract($globals);
 $wgHooks['SpecialPage_initList'][] = 'MirahezeFunctions::onSpecialPage_initList';
+// Render infobox fields before Cite and PageImages collect references and images. The local Test Wiki
+// also needs PortableInfobox for imported templates, independently of ManageWiki.
+if ( $wi->isExtensionActive( 'PortableInfobox' ) || (
+    ( getenv( 'MW_FARM_RUNTIME' ) || getenv( 'MW_DOCKER' ) ) && getenv( 'MW_ENV' ) === 'development'
+    && ( getenv( 'MW_DOMAIN' ) ?: 'localhost' ) === 'localhost'
+    && $wi->dbname === farmWikiId( 'testwiki' )
+) ) {
+    $portableInfoboxManifest = "$wgExtensionDirectory/PortableInfobox/extension.json";
+    wfLoadExtension( 'PortableInfobox', realpath( $portableInfoboxManifest ) ?: $portableInfoboxManifest );
+    unset( $portableInfoboxManifest );
+}
 #if ($wgDBname != "topicalballswiki") {
 	$wi->loadExtensions();
 #}
@@ -384,24 +395,6 @@ $wgGroupPermissions['bureaucrat']['managewiki-core'] = true;
 
 if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) ) { farmRuntime(); }
 require __DIR__ . '/S3Settings.php';
-
-// Support imported infoboxes on the local development Test Wiki.
-if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) && getenv( 'MW_ENV' ) === 'development'
-    && ( getenv( 'MW_DOMAIN' ) ?: 'localhost' ) === 'localhost'
-    && $wi->dbname === farmWikiId( 'testwiki' )
-) {
-    wfLoadExtension( 'PortableInfobox' );
-}
-
-// PortableInfobox needs the legacy parser to read its enclosing template's arguments.
-$portableInfoboxManifest = "$wgExtensionDirectory/PortableInfobox/extension.json";
-$extensionQueue = \MediaWiki\Registration\ExtensionRegistry::getInstance()->getQueue();
-if ( isset( $extensionQueue[$portableInfoboxManifest] ) ||
-    isset( $extensionQueue[realpath( $portableInfoboxManifest )] )
-) {
-    $wgUseParsoidParser = false;
-}
-unset( $extensionQueue, $portableInfoboxManifest );
 
 
 

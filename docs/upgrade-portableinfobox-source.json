@@ -1,0 +1,36 @@
+{
+  "component": "mediawiki/extensions/PortableInfobox",
+  "upstream": "https://github.com/Universal-Omega/PortableInfobox",
+  "baseline": "a63e0a542c3f40b62af65eb16e34bd2b056d92bf",
+  "target": "9ba48642d0cf0e36b5200351194480a1886ab0ef",
+  "preserved_changes": [],
+  "dependency_status": "No dependency or lockfile changes",
+  "adapted_from": {
+    "repository": "https://github.com/utdrwiki/PortableInfobox",
+    "branch": "REL1_45",
+    "commit": "ace63217dd84e506d34e519230f676b94a598f2c",
+    "features": [
+      "Render transcluded and standalone infoboxes in a Parsoid extension DOM processor.",
+      "Parse field wikitext and media collections, including distinct tab IDs on pages with multiple infoboxes."
+    ]
+  },
+  "local_changes": [
+    "Use Parsoid temporary node data and per-field source frames. Leave the core section processor intact.",
+    "Reuse the existing templates, validation, infobox page properties and theme handling. Render headings as divs for Parsoid only.",
+    "Load PortableInfobox before Cite and PageImages on enabled wikis and the local Test Wiki. Preserve the wiki's parser selection.",
+    "Attach PageImages candidates to each infobox as temporary Parsoid node data for scoring alongside article images. Scope gallery tab IDs to each collection in both parsers."
+  ],
+  "verification": {
+    "environment": "Isolated MediaWiki 1.47.0, PHP 8.4.28, SQLite",
+    "command": "php vendor/bin/phpunit extensions/PortableInfobox/tests/phpunit",
+    "tests": 449,
+    "assertions": 533,
+    "additional_checks": [
+      "Parsoid integration tests with PageImages disabled, skipping the test requiring PageImages",
+      "Both image orders, explicit pageimage class, lead section filtering and __NOEDITSECTION__ with PageImages enabled",
+      "Default parser with the PortableInfobox registration block enabled, disabled and in development Test Wiki mode",
+      "HTTP markup for UTVector, Cosmos, Special:InfoboxBuilder, REST HTML, action=parse and VisualEditor parse",
+      "Lead and non-lead infobox images, multiple galleries in both parsers and TabberNeue in Parsoid"
+    ]
+  }
+}

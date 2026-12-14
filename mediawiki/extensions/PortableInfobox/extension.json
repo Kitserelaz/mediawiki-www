@@ -126,5 +126,17 @@
 	"APIListModules": {
 		"allinfoboxes": "PortableInfobox\\Controllers\\ApiQueryAllInfoboxes"
 	},
+	"ParsoidModules": [
+		{
+			"name": "PortableInfobox",
+			"tags": [
+				{
+					"name": "infobox",
+					"handler": "PortableInfobox\\Parsoid\\InfoboxTag"
+				}
+			],
+			"domProcessors": [ "PortableInfobox\\Parsoid\\PortableInfoboxDOMProcessor" ]
+		}
+	],
 	"manifest_version": 2
 }

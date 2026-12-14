@@ -68,7 +68,11 @@ class PortableInfoboxParserTagController {
 	 */
 	public function render( $markup, Parser $parser, PPFrame $frame, $params = null ) {
 		$data = $this->prepareInfobox( $markup, $parser, $frame, $params );
+		return $this->renderData( $data, $frame, $params ?? [] );
+	}
 
+	/** Share theme, colour and layout handling between both parsers. */
+	public function renderData( array $data, PPFrame $frame, array $params, bool $parsoid = false ): string {
 		$themeList = $this->getThemes( $params, $frame );
 		$layout = $this->getLayout( $params );
 		$accentColor = $this->getColor( self::ACCENT_COLOR, $params, $frame );
@@ -76,7 +80,8 @@ class PortableInfoboxParserTagController {
 		$type = $this->getType( $params );
 		$itemName = $this->getItemName( $params );
 
-		$renderService = new PortableInfoboxRenderService();
+		// Heading tags inside infoboxes would create article sections in Parsoid.
+		$renderService = new PortableInfoboxRenderService( $parsoid ? false : null );
 		return $renderService->renderInfobox(
 			$data, implode( ' ', $themeList ), $layout, $accentColor, $accentColorText, $type, $itemName
 		);
@@ -162,19 +167,22 @@ class PortableInfoboxParserTagController {
 			true
 		);
 
-		// When you modify this structure, remember to bump the version
-		// Version is checked in PortableInfoboxDataService::load()
-		$infoboxes[] = [
-			'parser_tag_version' => self::PARSER_TAG_VERSION,
-			'data' => $raw->getRenderData(),
-			'metadata' => $raw->getMetadata()
-		];
+		$infoboxes[] = self::pagePropertyEntry( $raw );
 
 		self::parserOutputSetPageProperty(
 			$parserOutput,
 			PortableInfoboxDataService::INFOBOXES_PROPERTY_NAME,
 			json_encode( $infoboxes )
 		);
+	}
+
+	/** Bump PARSER_TAG_VERSION if this structure changes. See PortableInfoboxDataService::load(). */
+	public static function pagePropertyEntry( NodeInfobox $raw ): array {
+		return [
+			'parser_tag_version' => self::PARSER_TAG_VERSION,
+			'data' => $raw->getRenderData(),
+			'metadata' => $raw->getMetadata()
+		];
 	}
 
 	private static function parserOutputGetPageProperty( ParserOutput $parserOutput, string $name ) {

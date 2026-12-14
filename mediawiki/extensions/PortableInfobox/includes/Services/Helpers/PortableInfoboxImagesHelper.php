@@ -70,15 +70,16 @@ class PortableInfoboxImagesHelper {
 
 	/**
 	 * @param array $images
+	 * @param string $collectionId
 	 * @return array
 	 */
-	public function extendImageCollectionData( $images ) {
+	public function extendImageCollectionData( $images, string $collectionId ) {
 		$images = array_map(
-			static function ( $image, $index ) {
-				$image['ref'] = $index + 1;
+			static function ( $image, $index ) use ( $collectionId ) {
+				$image['ref'] = $collectionId . '-' . ( $index + 1 );
 
 				if ( empty( $image['caption'] ) ) {
-					$image['caption'] = $image['name'];
+					$image['caption'] = htmlspecialchars( $image['name'] );
 				}
 
 				return $image;

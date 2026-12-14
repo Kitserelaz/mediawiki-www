@@ -84,6 +84,13 @@ class MediaWikiParserService implements ExternalParser {
 		return $marksstripped;
 	}
 
+	public function newMediaCollectionId(): string {
+		$output = $this->parser->getOutput();
+		$id = ( $output->getExtensionData( 'PortableInfobox-collection' ) ?? 0 ) + 1;
+		$output->setExtensionData( 'PortableInfobox-collection', $id );
+		return (string)$id;
+	}
+
 	public function replaceVariables( $wikitext ) {
 		$output = $this->parser->replaceVariables( $wikitext, $this->frame );
 
@@ -109,18 +116,25 @@ class MediaWikiParserService implements ExternalParser {
 
 		// Pass PI images to PageImages extension if available (Popups and og:image). Since 1.38, this produces an HTML
 		// comment that must be present in the rendered HTML for the image to qualify for selection.
-		if ( method_exists(
+		if ( $file && method_exists(
 			ParserFileProcessingHookHandlers::class, 'onParserModifyImageHTML'
 		) ) {
-			$handler = new ParserFileProcessingHookHandlers(
-				$services->getMainConfig(),
-				$repoGroup,
-				$services->getMainWANObjectCache(),
-				$services->getHttpRequestFactory(),
-				$services->getConnectionProvider(),
-				$services->getTitleFactory(),
-				$services->getLinksMigration()
-			);
+			// Available since MW 1.47
+			if ( $services->hasService( 'PageImages.PageImageCandidateProcessor' ) ) {
+				$handler = new ParserFileProcessingHookHandlers(
+					$services->getService( 'PageImages.PageImageCandidateProcessor' )
+				);
+			} else {
+				$handler = new ParserFileProcessingHookHandlers(
+					$services->getMainConfig(),
+					$repoGroup,
+					$services->getMainWANObjectCache(),
+					$services->getHttpRequestFactory(),
+					$services->getConnectionProvider(),
+					$services->getTitleFactory(),
+					$services->getLinksMigration()
+				);
+			}
 
 			$params = [
 				'handler' => $sizeParams,

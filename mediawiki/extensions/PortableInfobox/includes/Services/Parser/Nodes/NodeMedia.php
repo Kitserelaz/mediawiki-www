@@ -8,6 +8,7 @@ use File;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Title\Title;
+use PortableInfobox\Parsoid\ParsoidMediaWikiParser;
 use PortableInfobox\Services\Helpers\FileNamespaceSanitizeHelper;
 use PortableInfobox\Services\Helpers\PortableInfoboxDataBag;
 use PortableInfobox\Services\Helpers\PortableInfoboxImagesHelper;
@@ -76,8 +77,13 @@ class NodeMedia extends Node {
 
 			// value passed to source parameter (or default)
 			$value = $this->getRawValueWithDefault( $this->xmlNode );
-			if ( $this->containsTabberOrGallery( $value ) ) {
-				$this->data = $this->getImagesData( $value );
+			$parser = $this->getExternalParser();
+			if ( $parser instanceof ParsoidMediaWikiParser && preg_match( '/<(?:gallery|tabber)\b/i', $value ?? '' ) ) {
+				$this->data = $this->getImagesData( $parser->extractMediaItems( $value ) );
+			} elseif ( $this->containsTabberOrGallery( $value ) ) {
+				$this->data = $this->getImagesData( array_merge(
+					$this->getGalleryItems( $value ), $this->getTabberItems( $value )
+				) );
 			} else {
 				$this->data = [ $this->getImageData(
 					$value,
@@ -99,17 +105,18 @@ class NodeMedia extends Node {
 			self::getMarkers( $str, self::GALLERY );
 	}
 
-	private function getImagesData( $value ) {
+	private function getImagesData( array $items ) {
 		$helper = $this->getImageHelper();
 		$data = [];
-		$items = array_merge( $this->getGalleryItems( $value ), $this->getTabberItems( $value ) );
 		foreach ( $items as $item ) {
-			$mediaItem = $this->getImageData( $item['title'], $item['label'], $item['label'] );
+			$mediaItem = $this->getImageData( $item['title'], $item['alt'] ?? $item['label'], $item['label'] );
 			if ( (bool)$mediaItem ) {
 				$data[] = $mediaItem;
 			}
 		}
-		return count( $data ) > 1 ? $helper->extendImageCollectionData( $data ) : $data;
+		return count( $data ) > 1
+			? $helper->extendImageCollectionData( $data, $this->getExternalParser()->newMediaCollectionId() )
+			: $data;
 	}
 
 	private function getGalleryItems( $value ) {

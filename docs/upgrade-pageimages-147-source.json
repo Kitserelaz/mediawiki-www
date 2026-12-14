@@ -1,0 +1,34 @@
+{
+  "component": "mediawiki/extensions/PageImages",
+  "upstream": "https://github.com/wikimedia/mediawiki-extensions-PageImages",
+  "branch": "REL1_47",
+  "baseline": "97f46eac3fdd941426aa5ba44c9b1bb52e85c91d",
+  "target": "55ade9115c1b3ca31844b331373e1ec1d3011c63",
+  "parsoid_support": "beb806f8607c7f129707269a16d6cded24f2c827",
+  "preserved_changes": [
+    {
+      "path": "package-lock.json",
+      "change": "local-source-edit"
+    }
+  ],
+  "dependency_status": "Preserved local npm resolutions with upstream cross-spawn 7.1.2. Offline lockfile regeneration with npm --package-lock-only --ignore-scripts --lockfile-version=2 produced the same lockfile.",
+  "local_changes": [
+    "The Parsoid DOM processor reads temporary portableInfoboxImages candidates in document order. PageImages applies its normal lead section, ranking and licensing rules to the combined list.",
+    "Use the requested image dimensions in Parsoid's option list when available. Omit the upstream pageImagesParserTests-knownFailures.json exception for explicitly sized framed images because the original fixture now passes."
+  ],
+  "verification": {
+    "environment": "Isolated MediaWiki 1.47.0, PHP 8.4.28, SQLite",
+    "phpunit": [
+      "extensions/PageImages/tests/phpunit passed 95 tests and 172 assertions",
+      "tests/phpunit/gen/ParserTest_PageImages_1_pageImagesParserTests_Test.php passed 19 tests and 19 assertions",
+      "Both suites also passed without PortableInfobox"
+    ],
+    "additional_checks": [
+      "All 9 Parsoid wt2html fixtures passed with --knownFailures false",
+      "Legacy and Parsoid selected the same image in 11 cases including both article and infobox image orders",
+      "Legacy and Parsoid agreed on the scoring width and selected image in 19 size and caption cases",
+      "Five saved articles returned the expected page properties, API thumbnails and Open Graph images",
+      "php maintenance/run.php PageImages:initImageData --namespaces=0 restored a missing page property and API thumbnail for an existing article"
+    ]
+  }
+}

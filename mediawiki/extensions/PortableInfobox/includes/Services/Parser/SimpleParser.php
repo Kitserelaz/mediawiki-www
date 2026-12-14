@@ -6,6 +6,12 @@ use MediaWiki\Title\Title;
 
 class SimpleParser implements ExternalParser {
 
+	private int $collectionId = 0;
+
+	public function newMediaCollectionId(): string {
+		return (string)++$this->collectionId;
+	}
+
 	public function parseRecursive( $text ) {
 		return $text;
 	}

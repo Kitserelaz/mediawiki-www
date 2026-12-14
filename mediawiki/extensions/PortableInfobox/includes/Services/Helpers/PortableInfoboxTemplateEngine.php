@@ -32,7 +32,7 @@ class PortableInfoboxTemplateEngine {
 		'xml-parse-error' => 'PortableInfoboxMarkupDebug.hbs',
 	];
 
-	public function __construct() {
+	public function __construct( private readonly ?bool $useHeadings = null ) {
 		self::$lightncandy ??= LightnCandy::class;
 		self::$compileFlags ??= self::$lightncandy::FLAG_BESTPERFORMANCE | self::$lightncandy::FLAG_PARENT | self::$lightncandy::FLAG_HANDLEBARS;
 		self::$memcache ??= MediaWikiServices::getInstance()->getMainWANObjectCache();
@@ -48,7 +48,7 @@ class PortableInfoboxTemplateEngine {
 
 	public function render( $type, array $data ) {
 		global $wgPortableInfoboxUseHeadings;
-		$data['useHeadings'] = $wgPortableInfoboxUseHeadings;
+		$data['useHeadings'] = $this->useHeadings ?? $wgPortableInfoboxUseHeadings;
 
 		$renderer = $this->getRenderer( $type );
 		return $renderer( $data );

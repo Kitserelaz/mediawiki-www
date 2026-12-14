@@ -9,4 +9,7 @@ interface ExternalParser {
 	public function replaceVariables( $text );
 
 	public function addImage( $title, array $sizeParams ): ?string;
+
+	/** Unique within the rendered page, even for several galleries in one infobox. */
+	public function newMediaCollectionId(): string;
 }

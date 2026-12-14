@@ -1521,7 +1521,7 @@ $wgManageWikiSettings = [
 		'type' => 'check',
 		'overridedefault' => true,
 		'section' => 'parserfunctions',
-		'help' => 'Whether or not to use heading tags for infobox titles and group headers (may cause incompatibilities with some extensions).',
+		'help' => 'Use heading tags for infobox titles and group headers with the legacy parser. Parsoid uses div elements to keep infoboxes out of article sections.',
 		'requires' => [],
 	],
 	'wgShortDescriptionEnableTagline' => [

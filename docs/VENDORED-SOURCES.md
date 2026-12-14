@@ -126,6 +126,10 @@ sidebar unless `MediaWiki:Wiki-navigation` defines a menu. Use one star per leve
 
 ### Per-wiki appearance
 
+See [UTVector style references](UTVECTOR-STYLE-REFERENCES.md) for the exact
+revisions and verified SHA-256 and SHA-1 hashes of the CommonStyles definition
+and nine stylesheets from each of the Undertale and Deltarune wikis.
+
 UTVector loads `skins.utvector.theme` on screen, using the skin's light and dark
 palettes by default. No background artwork or Gadgets configuration is required.
 Edit **MediaWiki:Utvector.css** on the individual wiki to override these defaults.

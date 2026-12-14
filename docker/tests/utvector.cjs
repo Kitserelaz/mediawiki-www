@@ -18,20 +18,21 @@ async function testSkin( browser, base ) {
 	const result = await context.request.get( new URL( '/api.php', base ).href, {
 		params: { action: 'query', meta: 'siteinfo', siprop: 'general|skins', format: 'json' }
 	} );
+	assert.ok( result.ok(), 'siteinfo returned ' + result.status() );
 	const { general, skins } = ( await result.json() ).query;
 	for ( const key of [ 'utvector', 'vector', 'vector-2022', 'citizen' ] ) {
 		assert.ok( skins.some( skin => skin.code === key ), 'Missing skin ' + key );
 	}
 	const defaultSkin = skins.find( skin => 'default' in skin ).code;
-	const article = new URL( general.mainpageisdomainroot ? '/' : general.base, base );
-	async function visit( key ) {
-		const url = new URL( article );
+	const article = new URL( general.base, base );
+	async function visit( key, path ) {
+		const url = new URL( path || article, base );
 		if ( key ) {
 			url.searchParams.set( 'useskin', key );
 		}
 		const response = await page.goto( url.href, { waitUntil: 'domcontentloaded' } );
 		assert.equal( response.status(), 200 );
-		await page.waitForFunction( () => window.mw && mw.config && mw.loader );
+		await page.waitForFunction( () => window.mw && mw.config && mw.config.get( 'skin' ) && mw.loader );
 		const skin = key || defaultSkin;
 		assert.equal( await page.evaluate( () => mw.config.get( 'skin' ) ), skin );
 		await page.locator( 'body.skin-' + skin + ' #mw-content-text' ).waitFor( { state: 'attached' } );
@@ -39,6 +40,9 @@ async function testSkin( browser, base ) {
 			await page.waitForFunction( () => mw.loader.getState( 'skins.utvector.js' ) === 'ready' );
 			await page.locator( '#vector-appearance input[type=radio]' ).first().waitFor( { state: 'attached' } );
 			assert.equal( await page.locator( 'body.skin-vector' ).count(), 0 );
+			const heading = page.locator( '.mw-header .mw-portlet-navigation .vector-menu-heading' ).first();
+			assert.ok( ( await heading.textContent() ).trim(), 'Navigation heading is empty' );
+			assert.ok( await page.locator( '[id="p-cactions"]' ).count() <= 1, 'Duplicate actions menu' );
 		} else {
 			assert.equal( await page.locator( '.utw-navbar-menu, .vector-primary-action-nav' ).count(), 0 );
 			assert.notEqual( await page.evaluate( () => mw.loader.getState( 'skins.utvector.js' ) ), 'ready' );
@@ -52,7 +56,8 @@ async function testSkin( browser, base ) {
 		Array.from( document.documentElement.classList ).filter( name => /^(skin-theme|vector-feature-.*)-clientpref-/.test( name ) ).sort()
 	);
 	const original = await vectorAppearance();
-	await visit( 'utvector' );
+	// The fork intentionally hides page tools on the main page.
+	await visit( 'utvector', '/w/Special:Version' );
 	assert.ok( await page.locator( '.mw-header .utw-navbar-menu a[href]' ).count() > 0 );
 	await page.locator( '.sidebar-toggle' ).first().click();
 	const isCollapsed = () => page.evaluate( () => mw.user.clientPrefs.get( 'utvector-feature-page-tools-pinned' ) === '0' );
@@ -65,6 +70,9 @@ async function testSkin( browser, base ) {
 	await visit( 'utvector' );
 	assert.ok( await isCollapsed() );
 	assert.equal( await page.evaluate( () => mw.user.clientPrefs.get( 'skin-theme' ) ), nextTheme );
+	await page.locator( '#p-cactions-checkbox' ).click();
+	await page.locator( '#p-cactions .vector-menu-content a' ).first().waitFor( { state: 'visible' } );
+	await page.locator( '#p-cactions-checkbox' ).click();
 	await page.setViewportSize( { width: 390, height: 844 } );
 	await page.locator( '.mw-header .mobile-navigation-show-toggle' ).click();
 	const menu = page.locator( '.vector-header-container:not(.vector-sticky-header-container) .mobile-navigation' );

@@ -11,11 +11,22 @@
 	padding-bottom: 8px;
 	gap: @spacing-100;
 
-	/* UTW change: this makes the header too wide
 	.vector-header-start {
-		gap: 20px;
+		gap: 12px;
+		min-width: 0;
+
+		.vector-menu.mw-portlet-navigation .vector-menu-heading {
+			color: @color-base;
+
+			a, a:visited, a:hover, span {
+				color: inherit;
+			}
+
+			&::after {
+				background-color: currentColor;
+			}
+		}
 	}
-	*/
 
 	.vector-header-start,
 	.vector-header-end {

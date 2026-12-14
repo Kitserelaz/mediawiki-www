@@ -1,6 +1,6 @@
 {{#data-primary}}{{>Link}}{{/data-primary}}
 {{#data-dropdown}}
-{{>Dropdown/Open}}
-    {{>Menu}}
-{{>Dropdown/Close}}
+	{{>Dropdown/Open}}
+		<div class="vector-menu">{{>MenuContents}}</div>
+	{{>Dropdown/Close}}
 {{/data-dropdown}}

@@ -1,5 +1,5 @@
 <li class="mw-list-item utw-navbar-subitem {{ #hasItems }}utw-navbar-parent{{ /hasItems }}">
-	<a class="utw-navbar-subitem-link" {{#href}}href="{{.}}"{{/href}}{{^href}}tabindex="0"{{/href}}{{#rel}} rel="{{.}}"{{/rel}}{{#target}} target="{{.}}"{{/target}}>
+	<a class="utw-navbar-subitem-link" {{#hasLink}}href="{{href}}"{{/hasLink}}{{^hasLink}}tabindex="0"{{/hasLink}}{{#rel}} rel="{{.}}"{{/rel}}{{#target}} target="{{.}}"{{/target}}>
 		<span>{{text}}</span>
 		{{ #hasItems }} <span class="vector-icon mw-ui-icon-next mw-ui-icon-wikimedia-next"></span> {{ /hasItems }}
 	</a>

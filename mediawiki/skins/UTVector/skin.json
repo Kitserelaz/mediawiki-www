@@ -163,7 +163,6 @@
 		},
 		"skins.utvector.search": {
 			"dependencies": [
-				"web2017-polyfills",
 				"mediawiki.util",
 				"mediawiki.skinning.typeaheadSearch"
 			],
@@ -371,8 +370,7 @@
 				"mediawiki.experiments",
 				"skins.utvector.icons.js",
 				"mediawiki.util",
-				"mediawiki.jqueryMsg",
-				"web2017-polyfills"
+				"mediawiki.jqueryMsg"
 			],
 			"messages": [
 				"vector-toc-beginning",

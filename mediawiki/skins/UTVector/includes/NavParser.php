@@ -40,7 +40,7 @@ final class NavParser {
 		$msg = $this->skin->msg( $label );
 		return [
 			'text' => $msg->exists() ? $msg->text() : $label,
-			'href' => '', 'target' => '', 'rel' => '',
+			'hasLink' => false, 'href' => '', 'target' => false, 'rel' => false,
 			'items' => $items, 'hasItems' => (bool)$items,
 		];
 	}
@@ -48,8 +48,8 @@ final class NavParser {
 	/** Supply missing fields explicitly so Mustache can't inherit a parent link. */
 	private function item( array $link ): array {
 		return [
-			'text' => $link['text'], 'href' => $link['href'],
-			'target' => $link['target'] ?? '', 'rel' => $link['rel'] ?? '',
+			'text' => $link['text'], 'hasLink' => true, 'href' => $link['href'],
+			'target' => $link['target'] ?? false, 'rel' => $link['rel'] ?? false,
 			'items' => [], 'hasItems' => false,
 		];
 	}

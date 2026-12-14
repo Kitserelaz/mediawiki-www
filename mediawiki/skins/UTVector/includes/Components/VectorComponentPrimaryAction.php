@@ -30,19 +30,18 @@ class VectorComponentPrimaryAction implements VectorComponent {
 		if ( $this->primaryAction === null ) {
 			return [];
 		}
-        $this->primaryAction['array-attributes'] = [
-            [
-                'key' => 'href',
-                'value' => $this->primaryAction['href'],
-            ],
-        ];
-        if ( isset( $this->primaryAction['single-id'] ) ) {
-            $this->primaryAction['array-attributes'][] = [
-                'key' => 'id',
-                'value' => $this->primaryAction['single-id'],
-            ];
-        }
-        $this->dropdownActions['label'] = '';
+		$this->primaryAction['array-attributes'] = [
+			[
+				'key' => 'href',
+				'value' => $this->primaryAction['href'],
+			],
+		];
+		if ( isset( $this->primaryAction['single-id'] ) ) {
+			$this->primaryAction['array-attributes'][] = [
+				'key' => 'id',
+				'value' => $this->primaryAction['single-id'],
+			];
+		}
 		return [
 			'data-primary' => $this->primaryAction,
 			'data-dropdown' => $this->dropdownActions,

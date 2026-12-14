@@ -1,7 +1,7 @@
 <div class="vector-menu mw-portlet mw-portlet-navigation{{#hasItems}} utvector-has-children{{/hasItems}}">
 	<div class="vector-menu-heading">
-		{{#href}}<a href="{{.}}"{{#rel}} rel="{{.}}"{{/rel}}{{#target}} target="{{.}}"{{/target}}>{{text}}</a>{{/href}}
-		{{^href}}<span tabindex="0">{{text}}</span>{{/href}}
+		{{#hasLink}}<a href="{{href}}"{{#rel}} rel="{{.}}"{{/rel}}{{#target}} target="{{.}}"{{/target}}>{{text}}</a>{{/hasLink}}
+		{{^hasLink}}<span tabindex="0">{{text}}</span>{{/hasLink}}
 	</div>
 	{{#hasItems}}
 	<div class="vector-menu-content">

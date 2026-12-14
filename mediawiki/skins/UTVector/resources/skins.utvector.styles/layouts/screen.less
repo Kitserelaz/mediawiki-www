@@ -209,6 +209,24 @@ body {
 
 .vector-header-container .mw-header {
 	.mixin-vector-page-container-sizing();
+
+	@media ( max-width: @max-width-breakpoint-tablet ) {
+		min-width: 0;
+		padding-inline: 0.75rem;
+		gap: 0.25rem;
+
+		.mw-logo, .mw-logo-container {
+			min-width: 0;
+		}
+
+		strong.mw-logo-wordmark {
+			white-space: nowrap;
+			text-overflow: ellipsis;
+			overflow: hidden;
+			width: auto !important;
+			height: auto !important;
+		}
+	}
 }
 
 @media ( max-width: @max-width-breakpoint-tablet ) {

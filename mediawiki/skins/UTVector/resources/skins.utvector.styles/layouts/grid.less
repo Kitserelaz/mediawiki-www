@@ -1,0 +1,152 @@
+//
+// Grid layout
+//
+
+@media ( min-width: @min-width-breakpoint-desktop ) {
+	.mw-page-container-inner {
+		display: grid;
+		column-gap: @grid-column-gap;
+		grid-template: ~'min-content 1fr min-content / @{grid-template-column-desktop}';
+		// stylelint-disable-next-line @stylistic/declaration-colon-space-after
+		grid-template-areas:
+			'siteNotice siteNotice'
+			'columnStart pageContent'
+			'footer footer';
+	}
+
+	.vector-sitenotice-container {
+		grid-area: siteNotice;
+	}
+
+	.vector-column-start {
+		grid-area: columnStart;
+		overflow-anchor: none; // T330108
+	}
+
+	.mw-content-container {
+		grid-area: pageContent;
+	}
+
+	.mw-footer-container {
+		grid-area: footer;
+	}
+
+	/* UTW change: this client preference has been repurposed for sidebar hiding
+	.utvector-feature-page-tools-pinned-enabled .vector-column-end,
+	*/
+	.utvector-feature-page-tools-pinned-clientpref-1 .vector-column-end,
+	.utvector-feature-appearance-pinned-clientpref-1 .vector-column-end {
+		box-sizing: border-box;
+		width: @width-column-desktop;
+	}
+
+	// Align the pinnable header bottom border with the bottom-border of the
+	// toolbar (below the page title) by pushing down the sidebar content
+	/* UTW change: the toolbar does not need padding at the top
+	.vector-column-start,
+	.vector-column-end {
+		margin-top: 2.8rem;
+		border-top: 1px solid transparent;
+	}
+	*/
+}
+
+@media ( min-width: @min-width-breakpoint-desktop-wide ) {
+	.mw-page-container-inner {
+		grid-template-columns: @grid-template-column-desktop-wide;
+	}
+
+	/* UTW change: we rearrange how the header looks like
+	.mw-header {
+		display: grid;
+		column-gap: @grid-column-gap;
+		grid-template: ~'auto / @{grid-template-column-desktop-wide}';
+		grid-template-areas: 'headerStart headerEnd';
+
+		.vector-header-start {
+			grid-area: headerStart;
+		}
+
+		.vector-header-end {
+			grid-area: headerEnd;
+		}
+	}
+
+	.utvector-feature-page-tools-pinned-enabled .vector-column-end,
+	.utvector-feature-appearance-pinned-clientpref-1 .vector-column-end {
+		width: @width-column-desktop-wide;
+	}
+	*/
+}
+
+// Single column grid when column start is empty (i.e. no pinned ToC or pinned main menu)
+.utvector-feature-main-menu-pinned-disabled.vector-toc-not-available .mw-page-container-inner,
+.utvector-feature-main-menu-pinned-disabled.utvector-feature-toc-pinned-clientpref-0 .mw-page-container-inner {
+	grid-template-columns: @width-page-content;
+	// stylelint-disable-next-line @stylistic/declaration-colon-space-after
+	grid-template-areas:
+		'siteNotice'
+		'pageContent'
+		'columnStart'
+		'footer';
+
+	// Horizontally center content when single column
+	.mw-body {
+		justify-content: center;
+	}
+}
+
+@media ( min-width: @min-width-breakpoint-desktop ) {
+	.mw-body {
+		display: grid;
+		/* UTW change: page content should not be centered when the sidebar is hidden
+		grid-template: ~'min-content min-content min-content 1fr / minmax(0, @{max-width-content-container}) min-content';
+		*/
+		grid-template-columns: 1fr auto;
+		grid-template-rows: min-content min-content min-content 1fr;
+		/**
+		 * NOTE: T327715 - 'titlebar-cx' grid area is a temporary workaround to accommodate
+		 * the Content Translation extension and should not be used beyond that.
+		 * FIXME: This can be removed when T322740 is resolved.
+		 */
+		// stylelint-disable-next-line @stylistic/declaration-colon-space-after
+		grid-template-areas:
+			'titlebar-cx .'
+			/* UTW change: swapping the toolbar and titlebar
+			'titlebar columnEnd'
+			*/
+			'toolbar columnEnd'
+			'titlebar columnEnd'
+			'content columnEnd';
+
+		.vector-page-titlebar {
+			grid-area: titlebar;
+		}
+
+		.vector-page-toolbar {
+			grid-area: toolbar;
+		}
+
+		#bodyContent {
+			grid-area: content;
+			min-width: 0;
+		}
+
+		.vector-column-end {
+			grid-area: columnEnd;
+			overflow-anchor: none;
+		}
+	}
+
+	/* UTW change: page already has inner padding
+	.utvector-feature-page-tools-pinned-enabled .mw-body,
+	.utvector-feature-appearance-pinned-clientpref-1 .mw-body {
+		column-gap: @grid-column-gap;
+	}
+	*/
+
+	.utvector-feature-limited-width-clientpref-0 .mw-body,
+	.utvector-feature-limited-width-content-disabled .mw-body {
+		grid-template-columns: ~'minmax(0, 1fr) min-content';
+	}
+}

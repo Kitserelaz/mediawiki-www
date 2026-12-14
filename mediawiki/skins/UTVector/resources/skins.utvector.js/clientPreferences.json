@@ -1,0 +1,13 @@
+{
+	"utvector-feature-limited-width": {
+		"options": [ "1", "0" ],
+		"preferenceKey": "utvector-limited-width"
+	},
+	"skin-theme": {
+		"options": [ "os", "day", "night" ],
+		"preferenceKey": "utvector-theme",
+		"betaMessage": "vector-night-mode-beta-tag",
+		"linkLabelMessage": "vector-night-mode-issue-reporting-link-label",
+		"linkLabelUrl": "vector-night-mode-issue-reporting-notice-url"
+	}
+}

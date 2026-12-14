@@ -1,0 +1,13 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"skinname-utvector": "UTVector",
+	"utvector-skin-desc": "A responsive skin based on Vector 2022 with dropdown navigation, a sticky header and page tools.",
+	"utvector-back-to-page": "Back to page",
+	"utvector-header-categories-in": "in:",
+	"utvector-sidebar-hide": "hide sidebar",
+	"utvector-sidebar-show": "show sidebar",
+	"utvector-discussions-button": "Discussions",
+	"utvector-talk-page": "Talk"
+}

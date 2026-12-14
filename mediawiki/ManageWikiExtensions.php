@@ -3866,6 +3866,14 @@ $wgManageWikiExtensions = [
 		'requires' => [],
 		'section' => 'skins',
 	],
+	'utvector' => [
+		'name' => 'UTVector',
+		'linkPage' => 'https://github.com/utdrwiki/skin',
+		'help' => 'A responsive Vector 2022 variant with dropdown navigation, a floating header and categories above the title. Customize the menu at MediaWiki:Wiki-navigation or use the existing sidebar.',
+		'conflicts' => false,
+		'requires' => [],
+		'section' => 'skins',
+	],
 	'wmau' => [
 		'name' => 'WMAU',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Skin:WMAU',

@@ -97,3 +97,33 @@ removed so the lockfile is included in clean checkouts.
 
 Run `scripts/farm refresh` after deploying these catalog changes so the
 extension index and per-wiki metadata use the restored manifests and their names.
+
+## UTVector
+
+The optional ManageWiki skin in `mediawiki/skins/UTVector` is a port of
+[utdrwiki/skin at 3fd42579612d](https://github.com/utdrwiki/skin/tree/3fd42579612dcc62cea24f2fae845159f828cf1c)
+from `REL1_45_utdr`. Its Vector baseline is `1db65d2f3277040f8ca911e6a2edc41b5f33b01c`.
+Keep the GPL license, original credits and the Rubik font license with the runtime files.
+
+The farm always loads Vector. UTVector reads shared Vector messages and supplies
+only its own translations. It registers one skin, `utvector`, with separate PHP
+namespaces, services, configuration, preferences and ResourceLoader modules.
+The common Vector markup classes are retained inside the skin. Preserve the
+farm's CentralAuth and Echo behavior when importing upstream changes. Omit the
+upstream login and analytics scripts, legacy skin, global font preloads, alert
+suppression and new-account skin override.
+
+After refreshing the farm catalog, enable UTVector under ManageWiki's Skins
+section. The wiki's default stays unchanged. The header uses the existing
+sidebar unless `MediaWiki:Wiki-navigation` defines a menu. Use one star per level
+(up to six), with `-|Label` for a non-link heading.
+
+```text
+* -|Explore
+** Main Page|Home
+** Special:RecentChanges|Recent changes
+```
+
+Run `node docker/tests/utvector.cjs https://test.nozomi.wiki` with Playwright
+Chromium and UTVector enabled on Test Wiki. The test switches skins using
+`useskin` and changes only the disposable browser's preferences.

@@ -3845,16 +3845,6 @@
     },
     {
       "type": "skins",
-      "name": "Mijovia",
-      "manifest": "mediawiki/skins/Mijovia/skin.json",
-      "version": "1.0.0",
-      "sha256": "9c3cf7a952c35cfc664746d2711c17e3731ff857e4e527354b0bd87fbe5d7392",
-      "requires": {
-        "MediaWiki": ">= 1.46"
-      }
-    },
-    {
-      "type": "skins",
       "name": "MinervaNeue",
       "manifest": "mediawiki/skins/MinervaNeue/skin.json",
       "version": null,

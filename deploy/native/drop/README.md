@@ -44,3 +44,29 @@ and contents. A sync error fails the unit before publishing new local files.
 Inspect both Cloudflare and the service journal after a failed operation since
 an accepted asynchronous change may complete after a timeout. The token cannot
 monitor zone rule status. Keep the rule active while the exemption is enabled.
+
+## Rolling page limit
+
+Run `sudo bash deploy/native/drop/install-rate.sh` on an existing native DROP
+installation. Record only the verified rate units in the native baseline.
+The refresh generator includes rate.caddy when present. To disable, move
+rate.caddy outside /var/lib/cloudwiki-drop and start cloudwiki-drop-refresh.
+Verify the live routes before stopping any rate services.
+
+Caddy counts requests reaching the shared wiki handler for /, /wiki/*,
+and index.php (including rewritten /w/ pages and Special pages). It excludes
+shared auth hosts, API, REST, ResourceLoader, media, static files and probes.
+Edge cache hits never reach this handler. DROP clients keep their existing
+challenge instead. Neither client headers nor cookies choose the counter key.
+
+The counter uses one hashed canonical IP across hosts. The newest 1,001
+timestamps are sufficient for an exact trailing hour. The separate local
+Redis instance expires idle keys after an hour. Its 48 MiB LRU cap can evict
+counters under pressure and restarting it clears counters. Redis errors allow
+traffic and are logged. Counter connection failures fall back to the DROP
+checker. Check cloudwiki-rate-{redis,counter,anubis} and their journals.
+
+Over-limit requests use a separate Anubis cookie (difficulty 4, one hour,
+host-only, IP-bound). The counter continues during clearance. Changing hosts
+may require a fresh challenge. A browser cannot replay a POST automatically.
+Restarting rate Anubis invalidates existing clearances.

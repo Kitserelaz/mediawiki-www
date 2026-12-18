@@ -1,0 +1,98 @@
+#!/bin/bash
+# Standalone native integration test, run unprivileged with Caddy and Anubis installed.
+set -eu
+cd "$(dirname "$0")"
+stage=$(mktemp -d)
+cp rate.caddy rate.yaml rate.py refresh.py "$stage/"
+cd "$stage"
+for port in 16382 18923 18924 18925 18926 18927 18928; do
+    if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
+done
+python3 -B -c 'import refresh as r;r.ROOT=r.Path.cwd();p,c=r.render(["1.10.16.0/20","2001:678:254::/48"],["127.0.0.1/32"]);open("policy.yaml","w").write(p);open("check.caddy","w").write(c)'
+export XDG_CONFIG_HOME=$PWD/conf XDG_DATA_HOME=$PWD/data
+cat >Caddyfile <<'EOF'
+{
+ admin off
+ auto_https off
+ servers {
+  trusted_proxies static 127.0.0.1/32
+  client_ip_headers CF-Connecting-IP
+ }
+}
+http://:18925 {
+ bind 127.0.0.1
+ route {
+  import check.caddy
+  respond 204
+ }
+}
+EOF
+/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18923 -metrics-bind 127.0.0.1:18924 -target= -cookie-prefix cw-anubis -dynamic-cookie-suffix=false -policy-fname "$PWD/policy.yaml" -slog-level WARN >log 2>&1 &
+a=$!
+sed -i s/:8923/:18923/ check.caddy
+sed -i "s|/var/lib/cloudwiki-drop/|$PWD/|g" check.caddy
+sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy
+redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
+rd=$!
+python3 -c 'import rate; rate.web.run_app(rate.application(16382),host="127.0.0.1",port=18928,access_log=None)' >pylog 2>&1 &
+py=$!
+/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18926 -metrics-bind 127.0.0.1:18927 -target= -cookie-prefix cw-rate -cookie-expiration-time 1h -dynamic-cookie-suffix=false -policy-fname "$PWD/rate.yaml" -slog-level WARN >rlog 2>&1 &
+ra=$!
+caddy run --config Caddyfile >clog 2>&1 &
+b=$!
+trap 'kill $a $b $rd $py $ra 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
+sleep 2
+ python3 - <<'PY'
+import hashlib,http.client,json,re,urllib.parse,http.cookies
+cookies={}
+def get(path,ip="192.0.2.10",host="example.test"):
+ c=http.client.HTTPConnection("127.0.0.1",18925,timeout=5)
+ c.request("GET",path,headers={"Host":host,"CF-Connecting-IP":ip,"User-Agent":"TestBrowser","Cookie":"; ".join(f"{k}={v}" for k,v in cookies.items())})
+ r=c.getresponse()
+ for key,v in r.getheaders():
+  if key.lower()=="set-cookie":
+   name,val=v.split(";")[0].split("=",1)
+   cookies[name]=val
+ if r.status!=204:print(path.split("?")[0],r.status,r.getheader("Location"),r.getheader("Cache-Control"),list(cookies))
+ return r.status,r.read(),r.getheader("Location")
+import redis,rate
+db=redis.Redis(port=16382)
+k=rate.client_key("192.0.2.10")
+for url in ['/api.php','/rest.php/a','/load.php','/images/example.jpg','/skins/a.js']:
+ assert get(url)[0]==204
+assert not db.exists(k)
+assert get('/wiki/Page','1.10.16.0','foo.nozomi.wiki')[0]==204
+assert get('/wiki/Page','1.10.16.0')[0]==401
+cookies.clear()
+assert get('/wiki/A',host='foo.nozomi.wiki')[0]==204
+assert db.zcard(k)==1,db.zcard(k)
+for n in range(999):assert get('/index.php',host='bar.nozomi.wiki')[0]==204,n
+print("first 1000 pass",db.zcard(k))
+code,body,_=get('/wiki/Test?a=1&b=2')
+assert code==401
+data=json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]
+assert get('/.within.website/x/cmd/anubis/static/js/main.mjs')[0]==200
+for i in range(2000000):
+ digest=hashlib.sha256((data["randomData"]+str(i)).encode()).hexdigest()
+ if digest.startswith('0000'):break
+target="https://example.test/wiki/Test?a=1&b=2"
+params=dict(redir=target,id=data["id"],nonce=i,response=digest,elapsedTime=500)
+status,_,dest=get('/.within.website/x/cmd/anubis/api/pass-challenge?'+urllib.parse.urlencode(params))
+assert status==302 and dest==target
+assert get('/wiki/Test?a=1&b=2')[0]==204
+import base64
+claims=json.loads(base64.urlsafe_b64decode(cookies["cw-rate-auth"].split(".")[1]+"==="))
+assert data["difficulty"] == 4
+assert 3590<claims['exp']-db.time()[0]<=3600
+assert db.zcard(k)==1001
+assert get('/wiki/Test','2001:db8::1')[0]==204
+assert rate.client_key('::ffff:192.0.2.10')==k
+db.zadd(k,{m:1 for m in db.zrange(k,0,1)})
+cookies.clear()
+assert get('/wiki/Test')[0]==204
+assert db.zcard(k)==1000
+print('window expiry ok')
+PY
+kill "$py"; wait "$py" || true
+test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.2' http://127.0.0.1:18925/wiki/Failover)" = 204
+echo 'Fallback OK'

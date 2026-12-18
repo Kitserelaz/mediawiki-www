@@ -1,0 +1,41 @@
+# Only reached for non-DROP clients. Serve the challenge resources even if
+# a request ages out of the rolling window while a visitor solves the puzzle.
+reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8926 {
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up User-Agent {http.request.header.User-Agent}
+    header_up Cookie "cw-rate-auth={http.request.cookie.cw-rate-auth}; cw-rate-cookie-verification={http.request.cookie.cw-rate-cookie-verification}"
+    header_down Cache-Control "private, no-store"
+    header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
+}
+@ratePage {
+    path / /wiki/* /index.php /index.php/*
+    not host auth.nozomi.wiki auth.cloudwiki.us
+}
+route @ratePage {
+    request_header -X-CW-Over
+    # On counter connection failure the existing DROP checker allows
+    # these non-DROP clients, so ordinary page reads remain available.
+    forward_auth 127.0.0.1:8925 127.0.0.1:8923 {
+        uri /.within.website/x/cmd/anubis/api/check?
+        lb_policy first
+        fail_duration 2s
+        lb_try_duration 500ms
+        lb_try_interval 25ms
+        header_up -*
+        header_up X-Real-IP {client_ip}
+        copy_headers X-CW-Over
+    }
+    @rateExceeded header X-CW-Over yes
+    forward_auth @rateExceeded 127.0.0.1:8926 {
+        uri /check?
+        header_up -*
+        header_up Host {host}
+        header_up X-Real-IP {client_ip}
+        header_up User-Agent {http.request.header.User-Agent}
+        header_up Cookie "cw-rate-auth={http.request.cookie.cw-rate-auth}; cw-rate-cookie-verification={http.request.cookie.cw-rate-cookie-verification}"
+        header_down Cache-Control "private, no-store"
+    }
+    request_header -X-CW-Over
+}

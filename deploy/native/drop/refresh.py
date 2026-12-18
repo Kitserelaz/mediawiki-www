@@ -128,8 +128,10 @@ def render(nets, peers=()):
         remote_ip %s
         header CF-Connecting-IP *
     }""" % ' '.join(map(str, peers)) if peers else ''
-    config = """@dropCandidate {
-    client_ip %s%s
+    config = """@dropRange client_ip %s
+vars @dropRange cwDrop true
+@dropCandidate {
+    vars cwDrop true%s
 }
 route @dropCandidate {
     reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8923 {
@@ -142,6 +144,12 @@ route @dropCandidate {
     }
 }
 """ % (' '.join(ranges), exempt, headers, headers)
+    if (ROOT / 'rate.caddy').is_file():
+        config += """@rateEligible not vars cwDrop true
+route @rateEligible {
+    import /var/lib/cloudwiki-drop/rate.caddy
+}
+"""
     return json.dumps(policy, indent=2), config
 
 

@@ -13,7 +13,7 @@ install -m755 "$work/anubis" /usr/local/libexec/cloudwiki-anubis
 install -m644 refresh.py /usr/local/libexec/cloudwiki-drop.py
 install -m644 cloudwiki-*.service cloudwiki-*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl start cloudwiki-drop-refresh.service
+bash install-rate.sh
 systemctl enable --now cloudwiki-anubis.service cloudwiki-drop-refresh.timer
 wiki=/etc/cloudwiki/caddy/wiki.caddy
 if ! grep -qF 'import /var/lib/cloudwiki-drop/check.caddy' "$wiki"; then

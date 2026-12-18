@@ -1,0 +1,21 @@
+[Unit]
+Description=CloudWiki hourly counter
+Wants=cloudwiki-rate-redis.service
+After=network.target cloudwiki-rate-redis.service
+Before=cloudwiki-caddy.service
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/cloudwiki-rate.py
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

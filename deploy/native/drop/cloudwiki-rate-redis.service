@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudWiki isolated rolling window store
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/redis-server --bind 127.0.0.1 --port 16381 --save "" --appendonly no --maxmemory 48mb --maxmemory-policy allkeys-lru
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

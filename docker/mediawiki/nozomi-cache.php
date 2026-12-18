@@ -1,0 +1,72 @@
+<?php
+
+use MediaWiki\Extension\CFCachePurge\CachePurger;
+use MediaWiki\MediaWikiServices;
+
+function farmNozomiArticleHost(string $host): bool {
+    return preg_match('/^[a-z0-9][a-z0-9-]{0,62}\.nozomi\.wiki$/D', $host) === 1
+        && !in_array(explode('.', $host, 2)[0], [
+            'admin', 'analytics', 'auth', 'code', 'count', 'counter', 'custom-domains',
+            'diff', 'fallback', 'grafana', 'login', 'www',
+        ], true);
+}
+
+function farmNozomiPurgeCredentials(): array {
+    if (getenv('MW_FARM_RUNTIME') !== 'native' || getenv('MW_CACHE_PURGE') !== '1'
+        || farmWikiDomain() !== 'nozomi.wiki'
+    ) {
+        return ['', ''];
+    }
+    $file = rtrim(farmEnv('MW_SECRETS_DIRECTORY', '/etc/cloudwiki/secrets'), '/')
+        . '/nozomi-cache-purge-token';
+    $token = is_readable($file) ? trim((string)file_get_contents($file)) : '';
+    return $token !== '' && !preg_match('/\s/', $token)
+        ? ['9321a6c537ad8e058a02aa2e9f1c3fdd', $token] : ['', ''];
+}
+
+// Recheck the authoritative registry on cache fills, independent of the local wiki metadata.
+function farmNozomiPublicArticle(string $host, string $database): bool {
+    try {
+        $db = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase('virtual-createwiki');
+        $url = $db->newSelectQueryBuilder()->select('wiki_url')->from('cw_wikis')
+            ->where(['wiki_dbname' => $database, 'wiki_private' => 0, 'wiki_deleted' => 0])
+            ->caller(__METHOD__)->fetchField();
+        return is_string($url) && rtrim($url, '/') === 'https://' . $host;
+    } catch (Throwable $e) {
+        error_log('Nozomi cache eligibility lookup failed');
+        return false;
+    }
+}
+
+// A change can originate on Meta or a customer domain. Always use the Nozomi
+// credential and the affected registry URL, never the operator's request host.
+function farmNozomiInvalidateRegistryChange($db, ?string ...$urls): void {
+    if (getenv('MW_FARM_RUNTIME') !== 'native' || getenv('MW_CACHE_PURGE') !== '1') {
+        return;
+    }
+    $hosts = [];
+    foreach ($urls as $url) {
+        if ($url && farmWikiUsesShortArticlePath($url)) {
+            $host = parse_url($url, PHP_URL_HOST);
+            if (farmNozomiArticleHost($host)) {
+                $hosts[$host] = true;
+            }
+        }
+    }
+    if (!$hosts) {
+        return;
+    }
+    $db->onTransactionCommitOrIdle(static function () use ($hosts): void {
+        [$zone, $token] = farmNozomiPurgeCredentials();
+        foreach (array_keys($hosts) as $host) {
+            try {
+                if (!$token) {
+                    throw new RuntimeException('Missing purge credential');
+                }
+                (new CachePurger($zone, $token))->purgeHost($host);
+            } catch (Throwable $e) {
+                error_log("Nozomi registry cache purge failed for $host");
+            }
+        }
+    }, __FUNCTION__);
+}

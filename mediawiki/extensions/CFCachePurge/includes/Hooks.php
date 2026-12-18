@@ -41,7 +41,7 @@ final class Hooks {
 	public static function onArticlePurge( $wikiPage ): void {
 		// Public action=purge must never trigger a whole-host invalidation.
 		$title = $wikiPage->getTitle();
-		if ( $title->inNamespace( NS_MAIN ) && self::hostOf( $title ) === 'meta.nozomi.wiki' ) {
+		if ( $title->inNamespace( NS_MAIN ) && self::articleHost( $title ) !== null ) {
 			self::queue( $title );
 		}
 	}
@@ -105,8 +105,9 @@ final class Hooks {
 
 		// URL purges left cached Vary variants on Meta. Target the /w/ prefix
 		// explicitly, including for the main page whose generated URL may be "/".
-		if ( $title->inNamespace( NS_MAIN ) && self::hostOf( $title ) === 'meta.nozomi.wiki' ) {
-			$prefix = 'meta.nozomi.wiki/w/' . $title->getPrefixedURL();
+		$articleHost = self::articleHost( $title );
+		if ( $title->inNamespace( NS_MAIN ) && $articleHost !== null ) {
+			$prefix = $articleHost . '/w/' . $title->getPrefixedURL();
 			DeferredUpdates::addCallableUpdate( static function () use ( $config, $prefix ): void {
 				try {
 					CachePurger::fromConfig( $config )?->purgePrefix( $prefix );
@@ -117,6 +118,12 @@ final class Hooks {
 			return;
 		}
 		self::queueUrls( $config, [ $title->getFullURL() ] );
+	}
+
+	private static function articleHost( Title $title ): ?string {
+		$host = self::hostOf( $title );
+		return $host && function_exists( 'farmNozomiArticleHost' ) && farmNozomiArticleHost( $host )
+			? $host : null;
 	}
 
 	private static function queueUrls( Config $config, array $urls ): void {

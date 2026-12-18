@@ -50,6 +50,7 @@ class RemoteWiki {
 	private string $category;
 	private string $creation;
 	private ?string $url;
+	private ?string $originalUrl;
 
 	private bool $deleted;
 	private bool $locked;
@@ -97,6 +98,7 @@ class RemoteWiki {
 		$this->language = $row->wiki_language;
 		$this->creation = $row->wiki_creation;
 		$this->url = $row->wiki_url;
+		$this->originalUrl = $this->url;
 		$this->dbcluster = $row->wiki_dbcluster ?? 'c1';
 		$this->category = $row->wiki_category;
 
@@ -506,6 +508,13 @@ class RemoteWiki {
 					->where( [ 'wiki_dbname' => $this->dbname ] )
 					->caller( __METHOD__ )
 					->execute();
+				if ( function_exists( 'farmNozomiInvalidateRegistryChange' ) &&
+					( isset( $this->newRows['wiki_private'] ) || isset( $this->newRows['wiki_deleted'] )
+						|| array_key_exists( 'wiki_url', $this->newRows ) )
+				) {
+					farmNozomiInvalidateRegistryChange( $dbw, $this->originalUrl, $this->url );
+					$this->originalUrl = $this->url;
+				}
 			}
 
 			foreach ( $this->hooks as $hook ) {

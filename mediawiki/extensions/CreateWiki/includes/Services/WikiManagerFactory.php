@@ -388,6 +388,9 @@ class WikiManagerFactory {
 		}
 
 		$this->dataStore->resetDatabaseLists( isNewChanges: true );
+		if ( function_exists( 'farmNozomiInvalidateRegistryChange' ) ) {
+			farmNozomiInvalidateRegistryChange( $this->cwdb, $row->wiki_url );
+		}
 		$this->hookRunner->onCreateWikiDeletion( $this->cwdb, $this->dbname );
 		return null;
 	}

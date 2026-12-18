@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudWiki Spamhaus DROP authorization
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:8923 -metrics-bind 127.0.0.1:8924 -target= -policy-fname /var/lib/cloudwiki-drop/policy.yaml -slog-level WARN
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

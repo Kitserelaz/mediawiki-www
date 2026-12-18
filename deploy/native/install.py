@@ -131,6 +131,9 @@ http://*.{$MW_DOMAIN} {
     wiki=(source/'docker/caddy/wiki.caddy').read_text()
     wiki=wiki.replace('/var/www/mediawiki','/srv/cloudwiki/current/mediawiki').replace('php:9000','unix//run/cloudwiki-php/wiki.sock').replace('creation-events:8080','127.0.0.1:8091')
     wiki=wiki.replace('    route {','    route {\n        import /var/lib/cloudwiki/native-maintenance.caddy',1)
+    if Path('/var/lib/cloudwiki-drop/check.caddy').is_file():
+        wiki=wiki.replace('        import /var/lib/cloudwiki/native-maintenance.caddy',
+                          '        import /var/lib/cloudwiki/native-maintenance.caddy\n        import /var/lib/cloudwiki-drop/check.caddy',1)
     write(destination/'wiki.caddy',wiki)
     custom=(source/'docker/caddy/custom-domains.caddy').read_text().replace('php:9001','unix//run/cloudwiki-php/custom-domains.sock').replace('/opt/farm/custom-domain-lookup.php','/srv/cloudwiki/current/docker/mediawiki/custom-domain-lookup.php')
     write(destination/'custom-domains.caddy',custom)

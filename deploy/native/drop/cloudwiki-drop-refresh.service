@@ -1,0 +1,8 @@
+[Unit]
+Description=Update Spamhaus DROP and DROPv6 for CloudWiki
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/cloudwiki-drop.py
+TimeoutStartSec=180

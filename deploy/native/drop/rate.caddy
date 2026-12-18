@@ -28,7 +28,11 @@ route @ratePage {
         header_up X-Real-IP {client_ip}
         copy_headers X-CW-Over X-CW-Retry
     }
-    @rateExceeded header X-CW-Over yes
+    # Count every method above. A challenge cannot replay a submitted form.
+    @rateExceeded {
+        method GET HEAD
+        header X-CW-Over yes
+    }
     forward_auth @rateExceeded 127.0.0.1:8926 {
         uri /check?
         @hourlyChallenge status 429

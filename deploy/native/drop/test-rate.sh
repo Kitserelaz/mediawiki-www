@@ -23,6 +23,8 @@ http://:18925 {
  bind 127.0.0.1
  route {
   import check.caddy
+  @submission method POST
+  respond @submission "{http.request.body}" 200
   respond 204
  }
 }
@@ -45,9 +47,9 @@ sleep 2
  python3 - <<'PY'
 import hashlib,http.client,json,re,urllib.parse,http.cookies
 cookies={}
-def get(path,ip="192.0.2.10",host="example.test"):
+def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None):
  c=http.client.HTTPConnection("127.0.0.1",18925,timeout=5)
- c.request("GET",path,headers={"Host":host,"X-CW-Retry":"99999","X-CW-Over":"yes","CF-Connecting-IP":ip,"User-Agent":"TestBrowser","Cookie":"; ".join(f"{k}={v}" for k,v in cookies.items())})
+ c.request(method,path,body=body,headers={"Host":host,"X-CW-Retry":"99999","X-CW-Over":"yes","CF-Connecting-IP":ip,"User-Agent":"TestBrowser","Cookie":"; ".join(f"{k}={v}" for k,v in cookies.items())})
  r=c.getresponse()
  if r.status==429:
   assert r.getheader("Cache-Control")=="private, no-store"
@@ -106,7 +108,12 @@ assert get('/wiki/Test')[0]==204
 assert db.zcard(k)==1000
 print('window expiry ok')
 expected=3600
+payload=b'wpTextbox1=preserve+this+edit'
+assert get('/index.php?action=submit',method='POST',body=payload)[:2]==(200,payload)
+assert db.zcard(k)==1001
+assert get('/wiki/Test',method='HEAD')[:2]==(429,b'')
 assert get('/wiki/Test')[0]==429
+print('over-limit POST counted and preserved; HEAD and GET challenged')
 PY
 kill "$py"; wait "$py" || true
 test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.2' http://127.0.0.1:18925/wiki/Failover)" = 204

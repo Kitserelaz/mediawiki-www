@@ -25,6 +25,15 @@ class Installer implements LoadExtensionSchemaUpdatesHook {
 			true,
 		] );
 
+		$updater->addExtensionUpdateOnVirtualDomain( [
+			RequestManager::VIRTUAL_DOMAIN,
+			'addField',
+			'import_requests',
+			'request_history',
+			"$dir/$dbType/patches/patch-import_requests-add-request_history.sql",
+			true,
+		] );
+
 		$updater->addPostDatabaseUpdateMaintenance( MigrateLogParams::class );
 		$updater->addPostDatabaseUpdateMaintenance( MigrateLogTypes::class );
 		$updater->addPostDatabaseUpdateMaintenance( MigrateEchoTypes::class );

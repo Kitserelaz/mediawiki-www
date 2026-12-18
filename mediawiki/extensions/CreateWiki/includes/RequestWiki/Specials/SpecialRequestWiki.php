@@ -2,6 +2,9 @@
 
 namespace Miraheze\CreateWiki\RequestWiki\Specials;
 
+use MediaWiki\Extension\ConfirmEdit\CaptchaTriggers;
+use MediaWiki\Extension\ConfirmEdit\Services\CaptchaFactory;
+use MediaWiki\Extension\ConfirmEdit\SimpleCaptcha\SimpleCaptcha;
 use MediaWiki\Exception\ErrorPageError;
 use MediaWiki\Exception\UserBlockedError;
 use MediaWiki\SpecialPage\FormSpecialPage;
@@ -26,6 +29,7 @@ class SpecialRequestWiki extends FormSpecialPage {
 		private readonly CreateWikiDatabaseUtils $databaseUtils,
 		private readonly CreateWikiHookRunner $hookRunner,
 		private readonly CreateWikiValidator $validator,
+		private readonly CaptchaFactory $captchaFactory,
 		private readonly StatsFactory $statsFactory,
 		private readonly WikiRequestManager $wikiRequestManager,
 	) {
@@ -161,6 +165,16 @@ class SpecialRequestWiki extends FormSpecialPage {
 			];
 		}
 
+		$captcha = $this->getCaptcha();
+		if ( !$captcha->canSkipCaptcha( $this->getUser() ) ) {
+			$formDescriptor['captcha'] = [
+				'type' => 'info',
+				'raw' => true,
+				'label' => '',
+				'default' => fn (): string => $this->renderCaptchaField( $captcha ),
+			];
+		}
+
 		// We store the original formDescriptor here so we
 		// can find any extra fields added via hook. We do this
 		// so we can store to the extraFields property and differentiate
@@ -190,6 +204,14 @@ class SpecialRequestWiki extends FormSpecialPage {
 			return Status::newFatal( 'sessionfailure' );
 		}
 
+		$captcha = $this->getCaptcha();
+		if (
+			!$captcha->canSkipCaptcha( $this->getUser() ) &&
+			!$captcha->passCaptchaLimitedFromRequest( $this->getRequest(), $this->getUser() )
+		) {
+			return Status::newFatal( 'requestwiki-error-captcha' );
+		}
+
 		if ( $this->getUser()->pingLimiter( 'requestwiki' ) ) {
 			$this->statsFactory->getCounter( 'requestwiki_throttled_total' )->increment();
 			return Status::newFatal( 'actionthrottledtext' );
@@ -216,6 +238,25 @@ class SpecialRequestWiki extends FormSpecialPage {
 
 		$this->statsFactory->getCounter( 'requestwiki_requests_total' )->increment();
 		return Status::newGood();
+	}
+
+	private function getCaptcha(): SimpleCaptcha {
+		$captcha = $this->captchaFactory->getGlobalInstance( CaptchaTriggers::CREATE_ACCOUNT );
+		$captcha->setAction( CaptchaTriggers::CREATE_ACCOUNT );
+		return $captcha;
+	}
+
+	private function renderCaptchaField( SimpleCaptcha $captcha ): string {
+		$out = $this->getOutput();
+		$formInformation = $captcha->getFormInformation( 1, $out );
+		$formMetainfo = $formInformation;
+		unset( $formMetainfo['html'] );
+		$captcha->addFormInformationToOutput( $out, $formMetainfo );
+
+		return '<div class="captcha">' .
+			$this->msg( 'requestwiki-captcha-prompt' )->parseAsBlock() .
+			$formInformation['html'] .
+			"</div>\n";
 	}
 
 	/** @throws UserBlockedError */

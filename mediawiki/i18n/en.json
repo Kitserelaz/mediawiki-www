@@ -1,0 +1,8 @@
+{
+	"@metadata": {
+		"authors": []
+	},
+	"right-enable-checkuser-locally": "Enable local bureaucrats to use CheckUser on this wiki",
+	"right-non-blockable": "Exempt this account from blocks across the wiki farm",
+	"block-non-blockable": "This account has a global permission that prevents it from being blocked."
+}

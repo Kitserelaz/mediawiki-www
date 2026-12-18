@@ -37,6 +37,7 @@ class SpecialRequestWikiTest extends SpecialPageTestBase {
 			$services->get( 'CreateWikiDatabaseUtils' ),
 			$services->get( 'CreateWikiHookRunner' ),
 			$services->get( 'CreateWikiValidator' ),
+			$services->get( 'ConfirmEditCaptchaFactory' ),
 			$services->getStatsFactory(),
 			$services->get( 'WikiRequestManager' )
 		);
@@ -77,6 +78,7 @@ class SpecialRequestWikiTest extends SpecialPageTestBase {
 		$performer = $this->getTestUserAuthorityWithConfirmedEmail();
 		[ $html, ] = $this->executeSpecialPage( '', null, 'qqx', $performer );
 		$this->assertStringContainsString( '(requestwiki-text)', $html );
+		$this->assertStringContainsString( 'class="captcha"', $html );
 	}
 
 	/**
@@ -149,6 +151,9 @@ class SpecialRequestWikiTest extends SpecialPageTestBase {
 		$this->overrideConfigValue(
 			ConfigNames::Subdomain, 'example.org'
 		);
+		$this->overrideConfigValue( MainConfigNames::GroupPermissions, [
+			'user' => [ 'skipcaptcha' => true ],
+		] );
 
 		$status = $specialRequestWiki->onSubmit( $formData );
 		$this->assertInstanceOf( Status::class, $status );
@@ -163,6 +168,30 @@ class SpecialRequestWikiTest extends SpecialPageTestBase {
 			$this->assertInstanceOf( Status::class, $status );
 			$this->assertStatusError( 'requestwiki-error-patient', $status );
 		}
+	}
+
+	/**
+	 * @covers ::onSubmit
+	 */
+	public function testOnSubmitRequiresCaptcha(): void {
+		$context = new DerivativeContext( $this->specialRequestWiki->getContext() );
+		$context->setUser( $this->getMutableTestUser()->getUser() );
+		$context->setRequest( new FauxRequest( [
+			'wpEditToken' => $context->getCsrfTokenSet()->getToken()->toString(),
+		], true ) );
+
+		$specialRequestWiki = TestingAccessWrapper::newFromObject( $this->specialRequestWiki );
+		$specialRequestWiki->setContext( $context );
+
+		$status = $specialRequestWiki->onSubmit( [
+			'reason' => 'Test CAPTCHA requirement',
+			'subdomain' => 'captcha-example',
+			'sitename' => 'CAPTCHA Example Wiki',
+			'language' => 'en',
+			'category' => 'test',
+		] );
+
+		$this->assertStatusError( 'requestwiki-error-captcha', $status );
 	}
 
 	public static function onSubmitDataProvider(): Generator {

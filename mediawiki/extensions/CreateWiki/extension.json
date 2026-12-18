@@ -157,6 +157,7 @@
 			"services": [
 				"CreateWikiDatabaseUtils",
 				"CreateWikiValidator",
+				"ConfirmEditCaptchaFactory",
 				"WikiManagerFactory"
 			]
 		},
@@ -166,6 +167,7 @@
 				"CreateWikiDatabaseUtils",
 				"CreateWikiHookRunner",
 				"CreateWikiValidator",
+				"ConfirmEditCaptchaFactory",
 				"StatsFactory",
 				"WikiRequestManager"
 			]

@@ -42,7 +42,6 @@ $farmExtensions = [
     //'MobileDetect',
     //'MultiPurge',
     'NativeSvgHandler',
-    'Nuke',
     'OATHAuth',
     'OAuth',
     'ParserFunctions',

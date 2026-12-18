@@ -15,6 +15,9 @@
     "LocalFilePurgeThumbnails": "MediaWiki\\Extension\\CFCachePurge\\Hooks::onLocalFilePurgeThumbnails",
     "PageSaveComplete": "MediaWiki\\Extension\\CFCachePurge\\Hooks::onPageSaveComplete",
     "ArticleDeleteComplete": "MediaWiki\\Extension\\CFCachePurge\\Hooks::onArticleDeleteComplete",
+    "ArticleRevisionVisibilitySet": "MediaWiki\\Extension\\CFCachePurge\\Hooks::onArticleRevisionVisibilitySet",
+    "PageUndeleteComplete": "MediaWiki\\Extension\\CFCachePurge\\Hooks::onPageUndeleteComplete",
+    "ArticlePurge": "MediaWiki\\Extension\\CFCachePurge\\Hooks::onArticlePurge",
     "PageMoveComplete": "MediaWiki\\Extension\\CFCachePurge\\Hooks::onPageMoveComplete"
   },
   "AvailableRights": [

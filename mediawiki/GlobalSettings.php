@@ -73,6 +73,27 @@ $wgDiscordNotificationWikiUrlEndingEditArticle = '?action=edit';
 $wgDiscordNotificationWikiUrlEndingHistory = '?action=history';
 $wgDiscordNotificationWikiUrlEndingUserRights = 'Special:UserRights?user=';
 
+// The Meta edge rule only admits anonymous, query-free /w/ requests. Bound
+// the lifetime at the origin and reject aliases that a canonical URL purge misses.
+if ( ( $_SERVER['HTTP_HOST'] ?? '' ) === 'meta.nozomi.wiki' ) {
+    $wgHooks['BeforePageDisplay'][] = static function ( $out ) use ( $cwPrivate ): void {
+        $title = $out->getTitle();
+        $request = $out->getRequest();
+        $config = $out->getConfig();
+        if ( $cwPrivate || !$out->isArticle() || !$title->inNamespace( NS_MAIN )
+            || !$out->getUser()->isAnon() || $request->getMethod() !== 'GET'
+            || isset( $_SERVER['HTTP_COOKIE'] ) || isset( $_SERVER['HTTP_AUTHORIZATION'] )
+            || ( $_SERVER['REQUEST_URI'] ?? '' ) !== '/w/' . $title->getPrefixedURL()
+            || !class_exists( \MediaWiki\Extension\CFCachePurge\CachePurger::class )
+            || !\MediaWiki\Extension\CFCachePurge\CachePurger::fromConfig( $config )
+        ) {
+            $out->lowerCdnMaxage( 0 );
+            return;
+        }
+        $out->lowerCdnMaxage( 60 );
+    };
+}
+
 if ( !$cwPrivate ) {
         // Public wikis only. Private wikis must never be edge-cached.
         // Matches MediaWiki's default; edits rely on purge-on-save to stay fresh.

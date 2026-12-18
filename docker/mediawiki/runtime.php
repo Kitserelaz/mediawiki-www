@@ -157,10 +157,22 @@ function farmRuntime(): void {
     $canonicalHost = parse_url($wgServer ?? '', PHP_URL_HOST) ?? '';
     $separateWikiZone = farmWikiDomain() !== farmEnv('MW_DOMAIN', 'localhost')
         && str_ends_with($canonicalHost, '.' . farmWikiDomain());
-    if (farmEnv('MW_CACHE_PURGE', '0') !== '1' || $separateWikiZone) {
-        // The existing purge credential serves infrastructure and custom domains.
-        // Wiki pages on a separate zone use that zone's default cache behavior.
+    if (farmEnv('MW_CACHE_PURGE', '0') !== '1') {
         $wgCFCachePurgeApiToken = '';
+    } elseif ($separateWikiZone) {
+        // farmRuntime runs twice. Never reuse infrastructure credentials on a wiki zone.
+        $wgCFCachePurgeApiToken = '';
+        $GLOBALS['wgCFCachePurgeZoneId'] = '';
+        $GLOBALS['wgCFCachePurgeSocket'] = '';
+        if (farmWikiDomain() === 'nozomi.wiki' && getenv('MW_FARM_RUNTIME') === 'native') {
+            $file = rtrim(farmEnv('MW_SECRETS_DIRECTORY', '/etc/cloudwiki/secrets'), '/')
+                . '/nozomi-cache-purge-token';
+            $token = is_readable($file) ? trim((string)file_get_contents($file)) : '';
+            if ($token !== '' && !preg_match('/\s/', $token)) {
+                $GLOBALS['wgCFCachePurgeZoneId'] = '9321a6c537ad8e058a02aa2e9f1c3fdd';
+                $wgCFCachePurgeApiToken = $token;
+            }
+        }
     } elseif (farmEnv('MW_FARM_RUNTIME', '') === 'native-beta') {
         $GLOBALS['wgCFCachePurgeSocket'] = '/run/wiki-beta-cache-purge.sock';
     } else {

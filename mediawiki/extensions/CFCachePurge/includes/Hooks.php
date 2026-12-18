@@ -30,6 +30,18 @@ final class Hooks {
 		return true;
 	}
 
+	public static function onArticleRevisionVisibilitySet( $title, ...$unused ): void {
+		self::queue( $title );
+	}
+
+	public static function onPageUndeleteComplete( $page, ...$unused ): void {
+		self::queue( Title::newFromPageIdentity( $page ) );
+	}
+
+	public static function onArticlePurge( $wikiPage ): void {
+		self::queue( $wikiPage->getTitle() );
+	}
+
 	public static function onPageMoveComplete( $old, $new, ...$unused ): bool {
 		self::queue( Title::newFromLinkTarget( $old ) );
 		self::queue( Title::newFromLinkTarget( $new ) );
@@ -64,7 +76,10 @@ final class Hooks {
 			return;
 		}
 
-		if ( $title->getNamespace() === NS_MEDIAWIKI ) {
+		// Templates and Lua modules can affect many different article URLs.
+		if ( in_array( $title->getNamespace(), [ NS_MEDIAWIKI, NS_TEMPLATE ], true )
+			|| ( defined( 'NS_MODULE' ) && $title->inNamespace( NS_MODULE ) )
+		) {
 			$host = self::hostOf( $title );
 			if ( $host === null ) {
 				return;
@@ -84,7 +99,12 @@ final class Hooks {
 			return;
 		}
 
-		self::queueUrls( $config, [ $title->getFullURL() ] );
+		$urls = [ $title->getFullURL() ];
+		// The main page can generate "/" even when requested via its /w/ URL.
+		if ( self::hostOf( $title ) === 'meta.nozomi.wiki' ) {
+			$urls[] = 'https://meta.nozomi.wiki/w/' . $title->getPrefixedURL();
+		}
+		self::queueUrls( $config, $urls );
 	}
 
 	private static function queueUrls( Config $config, array $urls ): void {

@@ -7,7 +7,13 @@ and non-wiki services keep their existing routing.
 
 Caddy selects candidate client IPs using the trusted proxy configuration.
 Only these requests go to the loopback Anubis authorization service. Anubis
-denies listed networks with HTTP 403. No other bot policies are imported.
+serves listed clients an HTTP 401 proof-of-work page (fast, difficulty 4).
+The non-success status keeps Caddy from admitting an unsolved request.
+The browser needs JavaScript and cookies. After verification it returns to
+the wiki URL with a host-only cookie bound to the client IP. Direct API clients
+and non-browser bots on listed networks cannot automatically complete this flow.
+A challenge cannot replay an interrupted POST. No other bot policies are imported.
+The cookie names in the systemd unit and generated filter must stay in sync.
 The twice-daily systemd timer fetches both [Spamhaus DROP feeds](https://www.spamhaus.org/drop/),
 copyright The Spamhaus Project SLU, subject to [their terms](https://www.spamhaus.org/drop/terms/).
 Inspect `journalctl -u cloudwiki-drop-refresh` for failures. Fetch and validation

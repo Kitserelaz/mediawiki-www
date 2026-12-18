@@ -30,20 +30,31 @@ def parse(data, version):
 def render(nets):
     ranges = [str(n) for n in nets]
     policy = {'bots': [
-        {'name': 'spamhaus-drop', 'remote_addresses': ranges, 'action': 'DENY'},
+        {'name': 'spamhaus-drop', 'remote_addresses': ranges, 'action': 'CHALLENGE',
+         'challenge': {'algorithm': 'fast', 'difficulty': 4}},
         {'name': 'otherwise', 'path_regex': '^/', 'action': 'ALLOW'}],
-        'status_codes': {'DENY': 403, 'CHALLENGE': 403}}
-    # Only listed candidates depend on Anubis. Never forward browser credentials.
+        'status_codes': {'DENY': 403, 'CHALLENGE': 401}}
+    # An inline non-2xx page keeps the original URL and prevents forward_auth
+    # from treating an unsolved challenge as success. Never send wiki cookies.
+    headers = """        header_up -*
+        header_up Host {host}
+        header_up X-Real-IP {client_ip}
+        header_up User-Agent {http.request.header.User-Agent}
+        header_up Cookie "cw-anubis-auth={http.request.cookie.cw-anubis-auth}; cw-anubis-cookie-verification={http.request.cookie.cw-anubis-cookie-verification}"
+        header_down Cache-Control "private, no-store"\
+"""
     config = """@dropCandidate client_ip %s
-forward_auth @dropCandidate 127.0.0.1:8923 {
-    uri /check?
-    header_up -*
-    header_up Host localhost
-    header_up X-Real-IP {client_ip}
-    header_up User-Agent CloudWiki-DROP
-    header_down Cache-Control "private, no-store"
+route @dropCandidate {
+    reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8923 {
+%s
+        header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
+    }
+    forward_auth 127.0.0.1:8923 {
+        uri /check?
+%s
+    }
 }
-""" % ' '.join(ranges)
+""" % (' '.join(ranges), headers, headers)
     return json.dumps(policy, indent=2), config
 
 
@@ -55,16 +66,18 @@ def write(path, text):
 
 
 def check(nets):
-    for ip, expected in [(str(n.network_address), 403) for n in nets] + [
+    for ip, expected in [(str(n.network_address), 401) for n in nets] + [
             ('192.0.2.1', 200), ('2001:db8::1', 200)]:
         for attempt in range(40):
-            result = subprocess.run(['curl', '-s', '--max-time', '2', '-o', '/dev/null',
+            result = subprocess.run(['curl', '-s', '--max-time', '2', '--compressed',
                                      '-w', '%{http_code}', '-H', 'X-Real-IP: ' + ip,
                                      'http://127.0.0.1:8923/check'], capture_output=True)
             if result.returncode == 0:
                 break
             time.sleep(.25)
-        code = int(result.stdout or 0)
+        code = int(result.stdout[-3:] or 0)
+        if expected == 401 and b'id="anubis_challenge"' not in result.stdout:
+            raise RuntimeError("Missing Anubis challenge page")
         if code != expected and not (expected == 200 and 200 <= code < 300):
             raise RuntimeError(f'Anubis expected {expected}, got {code}')
 

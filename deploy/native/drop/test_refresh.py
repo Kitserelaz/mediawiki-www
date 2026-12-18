@@ -20,7 +20,11 @@ class TestDrop(unittest.TestCase):
         ranges = ['8.8.8.0/24', '2600:1::/32']
         policy, config = refresh.render(ranges)
         rules = json.loads(policy)['bots']
-        self.assertEqual([r['action'] for r in rules], ['DENY', 'ALLOW'])
+        self.assertEqual([r['action'] for r in rules], ['CHALLENGE', 'ALLOW'])
+        self.assertEqual(json.loads(policy)['status_codes']['CHALLENGE'], 401)
+        self.assertEqual(rules[0]['challenge'], {'algorithm': 'fast', 'difficulty': 4})
+        self.assertIn('reverse_proxy /.within.website/x/cmd/anubis/*', config)
+        self.assertIn('{http.request.cookie.cw-anubis-auth}', config)
         self.assertEqual(rules[0]['remote_addresses'], ranges)
         self.assertIn('client_ip ' + ' '.join(ranges), config)
         self.assertIn('header_up X-Real-IP {client_ip}', config)

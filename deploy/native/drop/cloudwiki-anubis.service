@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 DynamicUser=yes
-ExecStart=/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:8923 -metrics-bind 127.0.0.1:8924 -target= -policy-fname /var/lib/cloudwiki-drop/policy.yaml -slog-level WARN
+ExecStart=/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:8923 -metrics-bind 127.0.0.1:8924 -target= -cookie-prefix cw-anubis -dynamic-cookie-suffix=false -policy-fname /var/lib/cloudwiki-drop/policy.yaml -slog-level WARN
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

@@ -14,7 +14,7 @@
 	"vector-action-move": "Move",
 	"vector-action-protect": "Protege",
 	"vector-view-create": "Crea",
-	"vector-view-edit": "Hace edit",
+	"vector-view-edit": "Man edit",
 	"vector-view-history": "Mira con el historia",
 	"vector-view-view": "Lee",
 	"vector-more-actions": "Tiene pa",
@@ -33,11 +33,11 @@
 	"skin-theme-exclusion-notice": "Este pagina firme na modo arde.",
 	"vector-toc-label": "Contenido",
 	"vector-toc-beginning": "Principio",
-	"vector-anon-user-menu-pages": "Maga pagina de maga editor  que ya man log out",
 	"vector-main-menu-label": "Primero menu",
 	"vector-feature-custom-font-size-exclusion-notice": "Este pagina ta usa firme diutay grandor de font",
 	"vector-page-tools-label": "Herramientas",
 	"vector-page-tools-general-label": "General",
 	"vector-page-tools-actions-label": "Maga accion",
-	"vector-unpin-element-label": "esconde"
+	"vector-unpin-element-label": "esconde",
+	"vector-anon-user-menu-pages": "Maga pagina de maga editor  que ya man log out"
 }

@@ -195,7 +195,7 @@ this stack's internal Redis; it has no farm secrets, database credentials or upl
 The pinned upstream subset and license are in `docker/mediawiki/jobrunner`;
 `SOURCE.json` separately records the local atomic stream-notification patch.
 `SOURCE.json` records commit `09f30782077b6101871fa95715f7181391d20486` and file hashes,
-checked by `scripts/verify-checkout.py`. The adapter uses `wikimedia/ip-utils` 6.0.1
+checked by `scripts/verify-checkout.py`. The adapter uses `wikimedia/ip-utils` 6.0.3
 from the existing MediaWiki Composer lock. No dependencies are resolved at startup.
 
 The baked policy is `docker/mediawiki/jobchron-policy.json`: three total attempts,

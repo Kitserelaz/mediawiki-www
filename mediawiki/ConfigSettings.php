@@ -927,10 +927,6 @@ $wgConf->settings += [
 	'wgEnableScaryTranscluding' => [
 		'default' => true,
 	],
-	'wgInterwikiCentralDB' => [
-		'default' => 'metawiki',
-		'beta' => 'metawikibeta',
-	],
 	'wgExtraInterlanguageLinkPrefixes' => [
 		'default' => [
 			'simple',
@@ -1183,6 +1179,9 @@ $wgConf->settings += [
                         'virtual-centralnotice' => [
                                 'db' => 'metawiki',
                         ],
+                        'virtual-interwiki' => [
+                                'db' => 'metawiki',
+                        ],
                         'virtual-globalblocking' => [
                                 'db' => 'centralauth',
                         ],
@@ -1213,6 +1212,9 @@ $wgConf->settings += [
                 ],
                 '+beta' => [
                         'virtual-centralnotice' => [
+                                'db' => 'metawikibeta',
+                        ],
+                        'virtual-interwiki' => [
                                 'db' => 'metawikibeta',
                         ],
                 ],

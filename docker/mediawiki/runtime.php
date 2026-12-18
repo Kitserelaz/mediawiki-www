@@ -88,7 +88,7 @@ function farmSiteConfiguration(): void {
         foreach (['wgAbuseFilterCentralDB', 'wgCreateWikiGlobalWiki', 'wgCentralAuthLoginWiki',
             'wgGlobalUserPageDBname', 'wgCentralAuthAutoCreateWikis', 'wgCentralAuthAutoLoginWikis',
             'wgCentralAuthOldNameAntiSpoofWiki', 'wmgCentralAuthAutoLoginWikis', 'wgCentralDBname',
-            'wgMWOAuthCentralWiki', 'wgInterwikiCentralDB', 'wgVirtualDomainsMapping', 'wmgSharedUploadDBname'] as $setting) {
+            'wgMWOAuthCentralWiki', 'wgVirtualDomainsMapping', 'wmgSharedUploadDBname'] as $setting) {
             if (isset($wgConf->settings[$setting])) {
                 array_walk_recursive($wgConf->settings[$setting], static function (&$value): void {
                     if (is_string($value)) {
@@ -250,6 +250,7 @@ function farmRuntime(): void {
     $wgVirtualDomainsMapping['virtual-managewiki-central'] = ['db' => farmWikiId('metawiki')];
     $wgVirtualDomainsMapping['virtual-centralauth'] = ['db' => 'centralauth'];
     $wgVirtualDomainsMapping['virtual-centralnotice'] ??= ['db' => farmWikiId('metawiki')];
+    $wgVirtualDomainsMapping['virtual-interwiki'] ??= ['db' => farmWikiId('metawiki')];
     $wgVirtualDomainsMapping['virtual-botpasswords'] = ['db' => 'centralauth'];
     $wgVirtualDomainsMapping['virtual-globalblocking'] = ['db' => 'centralauth'];
     $wgVirtualDomainsMapping['virtual-oathauth'] = ['db' => 'centralauth'];

@@ -10,6 +10,7 @@ class VerifyFarmVirtualDomains extends MediaWiki\Maintenance\Maintenance {
             'virtual-managewiki' => 'wikidb',
             'virtual-centralauth' => 'centralauth',
             'virtual-centralnotice' => 'metawiki',
+            'virtual-interwiki' => 'metawiki',
             'virtual-botpasswords' => 'centralauth',
             'virtual-globalblocking' => 'centralauth',
             'virtual-oathauth' => 'centralauth',

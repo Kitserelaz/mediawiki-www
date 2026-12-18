@@ -1,6 +1,6 @@
 {
   "core": {
-    "version": "1.47.0",
+    "version": "1.47.1",
     "bundled_extensions": [
       "AbuseFilter",
       "CategoryTree",
@@ -37,8 +37,8 @@
       "VisualEditor",
       "WikiEditor"
     ],
-    "archive_url": "https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.0.tar.gz",
-    "sha256": "28b4b22324e3104bf066debcd59ca81c7d486644c9aa88e746936a7509722879"
+    "archive_url": "https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.1.tar.gz",
+    "sha256": "70c5d1f877da8da38d7726e120918a8acef7cbb96cd3c314cc9ff5e98eb5ea6e"
   },
   "php": {
     "version": "8.4.28",
@@ -111,12 +111,6 @@
       "branch": "REL1_46",
       "commit": "d735182577a4777ccfe31438586dbf64ab911f0d",
       "source_port_report": "docs/upgrade-globalblocking-source.json"
-    },
-    "WebAuthn": {
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-WebAuthn",
-      "branch": "REL1_46",
-      "commit": "30ad1784843cead7b2d25e3f576e99066a9a85b2",
-      "source_port_report": "docs/upgrade-webauthn-source.json"
     },
     "SemanticMediaWiki": {
       "repository": "https://github.com/SemanticMediaWiki/SemanticMediaWiki.git",
@@ -1229,12 +1223,6 @@
       "repository": "https://github.com/wikimedia/mediawiki-extensions-PipeEscape",
       "branch": "REL1_47",
       "commit": "700f63f681f1ba6583298fea8883816bdc35eed9",
-      "source_port_report": "docs/upgrade-beta-extension-ports.json"
-    },
-    "TwitterTag": {
-      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwitterTag",
-      "branch": "REL1_47",
-      "commit": "6917fd658cee88b15207b5824082c5ab7e7a8151",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "ArticlePlaceholder": {

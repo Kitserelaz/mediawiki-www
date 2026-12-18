@@ -30,7 +30,8 @@
 			"زكريا",
 			"عبد الإله صديقي",
 			"علاء",
-			"محمد أحمد عبد الفتاح"
+			"محمد أحمد عبد الفتاح",
+			"Micharalo"
 		]
 	},
 	"skinname-vector": "فكتور القديم (2010)",
@@ -83,9 +84,6 @@
 	"vector-toc-label": "المحتويات",
 	"vector-toc-beginning": "المقدمة",
 	"vector-toc-toggle-button-label": "ثبِّت القسم الفرعي $1",
-	"vector-anon-user-menu-pages": "صفحات للمحررين الذين سجَّلوا خروجهم",
-	"vector-anon-user-menu-pages-learn": "تعلَّم المزيد",
-	"vector-anon-user-menu-pages-label": "تعلَّم المزيد بخصوص التحرير",
 	"vector-main-menu-tooltip": "القائمة الرئيسة",
 	"vector-toc-menu-tooltip": "جدول المحتويات",
 	"vector-toc-collapsible-button-label": "تبديل عرض جدول المحتويات",
@@ -108,13 +106,16 @@
 	"vector-page-tools-unpinned-popup": "نُقلت قائمة الأدوات إلى هنا.",
 	"vector-main-menu-unpinned-popup": "نُقلت القائمة الرئيسة إلى هنا.",
 	"vector-appearance-unpinned-popup": "نُقلت قائمة المظهر هنا.",
-	"vector-2022-beta-preview-label": "ميزة القراءة المتاحة (فيكتور 2022)",
-	"vector-2022-beta-preview-description": "احصل على وصولٍ مبكر إلى ميزات إمكانية الوصول الجديدة للقراءة، مثل تحسينات الطباعة والوضع المظلم",
 	"vector-night-mode-gadget-warning": "أنت تستخدم أداة ذات وضع داكن يتداخل مع هذه الميزة. [[Special:Preferences#mw-prefsection-gadgets|عطّل الأداة]] لاستخدام الوضع الداكن.",
 	"vector-night-mode-issue-reporting-notice-tooltip": "أبلغ عن الحالات التي تؤثر فيها ألوان الوضع الداكن على الأشياء وتجعلها صعبة القراءة.",
 	"vector-night-mode-issue-reporting-link-label": "الإبلاغ عن مشكلة في الوضع الداكن",
 	"vector-night-mode-issue-reporting-link-notification": "اُستلم التقرير!",
 	"vector-night-mode-issue-reporting-preload-title": "$1 خطأ في الوضع الداكن",
 	"vector-night-mode-issue-reporting-preload-content": "<!--\nتعليمات\nفضلًا، أوصِف كيف تؤّثر ألوان الوضع الداكن على قراءة ويكيبيديا وتجعلها صعبة.\nيُرجى تضمين قسم المقالة الذي وجدت فيه المشكلة.\n-->\n'''وصف المشكلة'''",
-	"vector-night-mode-beta-tag": "(تجريبية)"
+	"vector-night-mode-beta-tag": "(تجريبية)",
+	"vector-anon-user-menu-pages": "صفحات للمحررين الذين سجَّلوا خروجهم",
+	"vector-anon-user-menu-pages-label": "تعلَّم المزيد بخصوص التحرير",
+	"vector-2022-beta-preview-label": "ميزة القراءة المتاحة (فيكتور 2022)",
+	"vector-anon-user-menu-pages-learn": "تعلَّم المزيد",
+	"vector-2022-beta-preview-description": "احصل على وصولٍ مبكر إلى ميزات إمكانية الوصول الجديدة للقراءة، مثل تحسينات الطباعة والوضع المظلم"
 }

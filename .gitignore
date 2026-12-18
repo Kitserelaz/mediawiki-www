@@ -72,6 +72,7 @@ pnpm-debug.log*
 
 # Generated test reports.
 coverage/
+!mediawiki/vendor/brianium/paratest/src/Coverage/
 /docker/tests/test-results/
 /docker/tests/playwright-report/
 

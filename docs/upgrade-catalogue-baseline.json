@@ -1,8 +1,12 @@
 {
   "schema_version": 1,
   "retired_components": [
+    "mediawiki/extensions/CleanChanges",
+    "mediawiki/extensions/Interwiki",
     "mediawiki/extensions/PWA",
-    "mediawiki/extensions/RelatedArticles"
+    "mediawiki/extensions/RelatedArticles",
+    "mediawiki/extensions/TwitterTag",
+    "mediawiki/extensions/WebAuthn"
   ],
   "components": [
     {

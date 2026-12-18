@@ -26,6 +26,7 @@
 			"LittlePaw365",
 			"Liuxinyu970226",
 			"Shizhao",
+			"Srapoj",
 			"Stang",
 			"StarrySky",
 			"Sunny00217",
@@ -42,9 +43,9 @@
 			"Yining Chen",
 			"沈澄心",
 			"落花有意12138",
-			"魔琴",
 			"郭佳昌",
-			"Srapoj"
+			"魔琴",
+			"Libamidi"
 		]
 	},
 	"skinname-vector": "旧版Vector（2010）",
@@ -126,8 +127,8 @@
 	"vector-night-mode-issue-reporting-preload-content": "<!--\n说明\n请描述深色模式的颜色出现何种问题，导致维基百科难以阅读。\n请附上您发现问题的条目章节。\n-->\n'''问题描述'''",
 	"vector-night-mode-beta-tag": "（测试版）",
 	"vector-anon-user-menu-pages": "未登录编辑者的页面",
-	"vector-anon-user-menu-pages-learn": "了解详情",
 	"vector-anon-user-menu-pages-label": "了解有关编辑的更多信息",
 	"vector-2022-beta-preview-label": "无障碍阅读（Vector 2022）",
+	"vector-anon-user-menu-pages-learn": "了解详情",
 	"vector-2022-beta-preview-description": "抢先使用新的阅读无障碍功能，例如排版改进和深色模式。"
 }

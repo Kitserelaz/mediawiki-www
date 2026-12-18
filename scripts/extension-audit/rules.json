@@ -95,11 +95,6 @@
       "notes": "Requires the optional Elasticsearch profile. Coordinate with Elastica.",
       "evidence": "https://www.mediawiki.org/wiki/Extension:CirrusSearch"
     },
-    "mediawiki/extensions/CleanChanges": {
-      "channel": "default",
-      "blocked": "Upstream archived the extension.",
-      "evidence": "https://www.mediawiki.org/wiki/Extension:CleanChanges"
-    },
     "mediawiki/extensions/CommentStreams": {
       "channel": "tags",
       "composerScope": "root",
@@ -207,10 +202,6 @@
     "mediawiki/extensions/IncidentReporting": {
       "channel": "default",
       "evidence": "https://www.mediawiki.org/wiki/Extension:IncidentReporting"
-    },
-    "mediawiki/extensions/Interwiki": {
-      "blocked": "The bundled legacy extension is superseded by core Interwiki.",
-      "evidence": "https://www.mediawiki.org/wiki/Extension:Interwiki"
     },
     "mediawiki/extensions/InterwikiDispatcher": {
       "repository": "https://github.com/Markus-Rost/InterwikiDispatcher",
@@ -406,10 +397,6 @@
       "channel": "default",
       "evidence": "https://www.mediawiki.org/wiki/Extension:Translate"
     },
-    "mediawiki/extensions/TwitterTag": {
-      "blocked": "Upstream archived the extension.",
-      "evidence": "https://www.mediawiki.org/wiki/Extension:TwitterTag"
-    },
     "mediawiki/extensions/UniversalLanguageSelector": {
       "channel": "default",
       "evidence": "https://www.mediawiki.org/wiki/Extension:UniversalLanguageSelector"
@@ -437,10 +424,6 @@
     "mediawiki/extensions/VoteNY": {
       "channel": "default",
       "evidence": "https://www.mediawiki.org/wiki/Extension:VoteNY"
-    },
-    "mediawiki/extensions/WebAuthn": {
-      "blocked": "Upstream archived the extension.",
-      "evidence": "https://www.mediawiki.org/wiki/Extension:WebAuthn"
     },
     "mediawiki/extensions/WikiCategoryTagCloud": {
       "channel": "default",

@@ -6,5 +6,5 @@ bots:
       algorithm: fast
       difficulty: 4
 status_codes:
-  CHALLENGE: 401
+  CHALLENGE: 429
   DENY: 403

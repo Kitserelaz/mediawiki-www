@@ -96,11 +96,11 @@ def probe(port, networks):
     for name, ranges in networks.items():
         ip = str(ipaddress.ip_network(ranges[0]).network_address)
         agent = 'Mozilla/5.0 (compatible; ' + name + '/1.0; +https://example.org)'
-        if status(ip, agent) != 200 or status('192.0.2.1', agent) != 401:
+        if status(ip, agent) != 200 or status('192.0.2.1', agent) != 429:
             raise RuntimeError('Crawler verification failed for ' + name)
         excluded = {'OAI-SearchBot': 'GPTBot', 'Claude-SearchBot': 'ClaudeBot',
                     'meta-webindexer': 'meta-externalagent'}.get(name, 'Browser')
-        if status(ip, excluded + '/1.0') != 401:
+        if status(ip, excluded + '/1.0') != 429:
             raise RuntimeError('Wrong agent allowed for ' + name)
 
 

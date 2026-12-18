@@ -66,6 +66,12 @@ counters under pressure and restarting it clears counters. Redis errors allow
 traffic and are logged. Counter connection failures fall back to the DROP
 checker. Check cloudwiki-rate-{redis,counter,anubis} and their journals.
 
+The hourly challenge responds with HTTP 429 and a non-cacheable HTML page.
+Caddy adds Retry-After only to that challenge. The delay is rounded up to whole
+seconds until at most 999 earlier events remain, leaving room for the retry.
+Further requests from the same IP can extend the wait. Completing the challenge
+grants immediate clearance without waiting. The separate DROP challenge stays 401.
+
 Over-limit requests use a separate Anubis cookie (difficulty 4, one hour,
 host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge. A browser cannot replay a POST automatically.

@@ -15,6 +15,7 @@ reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8926 {
 }
 route @ratePage {
     request_header -X-CW-Over
+    request_header -X-CW-Retry
     # On counter connection failure the existing DROP checker allows
     # these non-DROP clients, so ordinary page reads remain available.
     forward_auth 127.0.0.1:8925 127.0.0.1:8923 {
@@ -25,11 +26,16 @@ route @ratePage {
         lb_try_interval 25ms
         header_up -*
         header_up X-Real-IP {client_ip}
-        copy_headers X-CW-Over
+        copy_headers X-CW-Over X-CW-Retry
     }
     @rateExceeded header X-CW-Over yes
     forward_auth @rateExceeded 127.0.0.1:8926 {
         uri /check?
+        @hourlyChallenge status 429
+        handle_response @hourlyChallenge {
+            header Retry-After {http.request.header.X-CW-Retry}
+            copy_response
+        }
         header_up -*
         header_up Host {host}
         header_up X-Real-IP {client_ip}
@@ -38,4 +44,5 @@ route @ratePage {
         header_down Cache-Control "private, no-store"
     }
     request_header -X-CW-Over
+    request_header -X-CW-Retry
 }

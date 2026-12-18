@@ -19,7 +19,11 @@ redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - 3600000000)
 redis.call('ZADD', KEYS[1], now, ARGV[1])
 redis.call('ZREMRANGEBYRANK', KEYS[1], 0, -1002)
 redis.call('EXPIRE', KEYS[1], 3600)
-return redis.call('ZCARD', KEYS[1])
+if redis.call('ZCARD', KEYS[1]) <= 1000 then return 0 end
+-- The next attempt also counts. Wait until only 999 prior events remain:
+-- the second oldest of the 1001 retained events must expire.
+local cutoff = redis.call('ZRANGE', KEYS[1], 1, 1, 'WITHSCORES')
+return math.ceil((tonumber(cutoff[2]) + 3600000000 - now) / 1000000)
 """
 
 
@@ -43,13 +47,14 @@ def application(port=16381):
         except (ValueError, KeyError):
             raise web.HTTPBadRequest()
         try:
-            total = await asyncio.wait_for(record(keys=[key], args=[secrets.token_hex(10)]), .4)
+            retry = await asyncio.wait_for(record(keys=[key], args=[secrets.token_hex(10)]), .4)
         except (RedisError, asyncio.TimeoutError):
             if time.monotonic() - last_error > 30:
                 logging.error('Rate Redis unavailable, allowing requests')
                 last_error = time.monotonic()
             return web.Response(status=204)
-        return web.Response(status=204, headers={'X-CW-Over': 'yes'} if total > 1000 else {})
+        headers = {'X-CW-Over': 'yes', 'X-CW-Retry': str(retry)} if retry else {}
+        return web.Response(status=204, headers=headers)
 
     async def cleanup(app):
         await db.aclose()

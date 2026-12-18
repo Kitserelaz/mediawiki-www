@@ -13,7 +13,11 @@ systemctl restart cloudwiki-rate-{anubis,counter}.service
 curl -fsS --retry 5 --retry-connrefused -o /dev/null -H 'X-Real-IP: 192.0.2.1' \
     http://127.0.0.1:8925/.within.website/x/cmd/anubis/api/check
 test "$(curl --compressed --retry 5 --retry-connrefused -sS -o /dev/null -w '%{http_code}' \
-    -H 'X-Real-IP: 192.0.2.1' http://127.0.0.1:8926/check)" = 401
+    -H 'X-Real-IP: 192.0.2.1' http://127.0.0.1:8926/check)" = 429
 install -m644 refresh.py /usr/local/libexec/cloudwiki-drop.py
 systemctl start cloudwiki-drop-refresh.service
 bash install-crawlers.sh
+# The generated DROP snippet may be identical even when its rate import changes.
+if grep -qF 'import /var/lib/cloudwiki-drop/check.caddy' /etc/cloudwiki/caddy/wiki.caddy; then
+    systemctl reload cloudwiki-caddy
+fi

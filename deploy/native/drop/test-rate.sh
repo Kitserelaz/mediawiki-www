@@ -47,8 +47,15 @@ import hashlib,http.client,json,re,urllib.parse,http.cookies
 cookies={}
 def get(path,ip="192.0.2.10",host="example.test"):
  c=http.client.HTTPConnection("127.0.0.1",18925,timeout=5)
- c.request("GET",path,headers={"Host":host,"CF-Connecting-IP":ip,"User-Agent":"TestBrowser","Cookie":"; ".join(f"{k}={v}" for k,v in cookies.items())})
+ c.request("GET",path,headers={"Host":host,"X-CW-Retry":"99999","X-CW-Over":"yes","CF-Connecting-IP":ip,"User-Agent":"TestBrowser","Cookie":"; ".join(f"{k}={v}" for k,v in cookies.items())})
  r=c.getresponse()
+ if r.status==429:
+  assert r.getheader("Cache-Control")=="private, no-store"
+  assert 1 <= int(r.getheader("Retry-After")) <= 3600
+  assert expected-3 <= int(r.getheader("Retry-After")) <= expected
+  print("Retry-After",r.getheader("Retry-After"))
+ else:
+  assert r.getheader("Retry-After") is None
  for key,v in r.getheaders():
   if key.lower()=="set-cookie":
    name,val=v.split(";")[0].split("=",1)
@@ -68,8 +75,14 @@ assert get('/wiki/A',host='foo.nozomi.wiki')[0]==204
 assert db.zcard(k)==1,db.zcard(k)
 for n in range(999):assert get('/index.php',host='bar.nozomi.wiki')[0]==204,n
 print("first 1000 pass",db.zcard(k))
+# Stagger the two oldest requests. The next attempt needs both to expire.
+s,us=db.time()
+now=s*1000000+us
+expected=120
+first,second=db.zrange(k,0,1)
+db.zadd(k,{first:now-3580000000, second:now-3480000000})
 code,body,_=get('/wiki/Test?a=1&b=2')
-assert code==401
+assert code==429
 data=json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]
 assert get('/.within.website/x/cmd/anubis/static/js/main.mjs')[0]==200
 for i in range(2000000):
@@ -92,6 +105,8 @@ cookies.clear()
 assert get('/wiki/Test')[0]==204
 assert db.zcard(k)==1000
 print('window expiry ok')
+expected=3600
+assert get('/wiki/Test')[0]==429
 PY
 kill "$py"; wait "$py" || true
 test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.2' http://127.0.0.1:18925/wiki/Failover)" = 204

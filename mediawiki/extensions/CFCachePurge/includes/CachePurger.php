@@ -49,6 +49,10 @@ final class CachePurger {
 		}
 	}
 
+	public function purgePrefix( string $prefix ): void {
+		$this->request( [ 'prefixes' => [ $prefix ] ] );
+	}
+
 	public function purgeHost( string $host ): void {
 		if ( $host !== '' ) {
 			$this->request( [ 'hosts' => [ $host ] ] );

@@ -1,0 +1,13 @@
+[Unit]
+Description=Refresh verified Anubis crawler networks for the hourly challenge
+After=network-online.target cloudwiki-rate-anubis.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/cloudwiki-crawlers.py
+TimeoutStartSec=180
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cloudwiki-drop
+ProtectHome=yes

@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh verified crawler networks twice daily
+
+[Timer]
+OnCalendar=*-*-* 00,12:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -70,3 +70,20 @@ Over-limit requests use a separate Anubis cookie (difficulty 4, one hour,
 host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge. A browser cannot replay a POST automatically.
 Restarting rate Anubis invalidates existing clearances.
+
+## Verified crawlers
+
+Run `sudo bash deploy/native/drop/install-crawlers.sh` after installing the rate
+services. The timer rebuilds the hourly Anubis policy at 00:30 and 12:30 UTC.
+Every exemption requires both the crawler token and a matching network. The
+counter continues to measure requests. No exemption applies to Spamhaus.
+The provider feeds and current Meta AS32934 announcements are in crawlers.py.
+Internet Archive and Wikimedia use the pinned Anubis ranges, which should
+be reviewed on upgrades. User-agent matching cannot distinguish different
+downstream uses of data collected by the same verified crawler.
+
+On feed errors the previous policy stays installed. Check
+`journalctl -u cloudwiki-crawlers`. A changed policy restarts rate Anubis
+and invalidates its ephemeral clearances. Failed probes restore the previous
+policy. To revert, stop and disable cloudwiki-crawlers.timer, restore rate.yaml
+from rate-base.yaml and restart cloudwiki-rate-anubis.

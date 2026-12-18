@@ -16,3 +16,4 @@ test "$(curl --compressed --retry 5 --retry-connrefused -sS -o /dev/null -w '%{h
     -H 'X-Real-IP: 192.0.2.1' http://127.0.0.1:8926/check)" = 401
 install -m644 refresh.py /usr/local/libexec/cloudwiki-drop.py
 systemctl start cloudwiki-drop-refresh.service
+bash install-crawlers.sh

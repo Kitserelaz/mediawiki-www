@@ -1,4 +1,7 @@
 """Generate both filters from the same Spamhaus DROP snapshot."""
+import http.client
+import re
+import urllib.parse
 import ipaddress
 import json
 import os
@@ -11,6 +14,80 @@ import urllib.request
 ROOT = Path('/var/lib/cloudwiki-drop')
 POLICY = ROOT / 'policy.yaml'
 FILTER = ROOT / 'check.caddy'
+
+
+EDGE = ROOT / 'edge.json'
+TOKEN = Path('/etc/cloudwiki/secrets/cloudwiki-drop-token')
+
+
+def api(path, payload=None):
+    # Never follow redirects or put the token in arguments, logs or URLs.
+    conn = http.client.HTTPSConnection('api.cloudflare.com', timeout=12)
+    try:
+        conn.request('GET' if payload is None else 'PUT', '/client/v4/accounts/' + path,
+                     None if payload is None else json.dumps(payload),
+                     {'Authorization': 'Bearer ' + TOKEN.read_text().strip(),
+                      'Content-Type': 'application/json'})
+        response = conn.getresponse()
+        data = json.load(response)
+        if response.status >= 300 or not data.get('success'):
+            codes = [e.get('code') for e in data.get('errors', [])]
+            raise RuntimeError(f'Cloudflare HTTP {response.status}, errors {codes}')
+        return data
+    finally:
+        conn.close()
+
+
+def items(path):
+    result = set()
+    cursor = ''
+    for _ in range(110):
+        data = api(path + '?per_page=500' + cursor)
+        result.update(ipaddress.ip_network(item['ip']) for item in data['result'])
+        after = data.get('result_info', {}).get('cursors', {}).get('after')
+        if not after:
+            return result
+        cursor = '&cursor=' + urllib.parse.quote(after, safe='')
+    raise RuntimeError('Unexpected Cloudflare list pagination')
+
+
+def sync(nets, settings):
+    account, list_id = settings['account'], settings['list']
+    if not all(re.fullmatch('[0-9a-f]{32}', v) for v in (account, list_id)):
+        raise ValueError('Invalid Cloudflare identifier')
+    base = account + '/rules/lists/'
+    target = base + list_id
+    meta = api(target)['result']
+    desired = set(nets)
+    if meta['name'] != 'spamhaus_drop' or meta['kind'] != 'ip' or not 1 <= len(desired) <= 10000:
+        raise ValueError('Unexpected Cloudflare list or size')
+    path = target + '/items'
+    if items(path) != desired:
+        payload = [{'ip': v} for v in sorted(map(str, desired))]
+        op = api(path, payload)['result']['operation_id']
+        for _ in range(30):
+            time.sleep(2)
+            status = api(base + 'bulk_operations/' + op)['result']['status']
+            if status == 'completed':
+                break
+            if status not in ('pending', 'running'):
+                raise RuntimeError('Cloudflare list replacement failed')
+        else:
+            raise RuntimeError('Cloudflare list operation timed out')
+        if items(path) != desired:
+            raise RuntimeError('Cloudflare list verification failed')
+    print('Verified Cloudflare spamhaus_drop entries:', len(desired))
+
+
+def edge_peers():
+    # Use exactly the published peer networks already trusted on the TLS listener.
+    source = Path('/etc/cloudwiki/caddy/Caddyfile').read_text()
+    tls = source.split('servers 127.0.0.1:18443 {', 1)[1].split('\n    }', 1)[0]
+    line = next(line for line in tls.splitlines() if line.strip().startswith('trusted_proxies static '))
+    peers = [ipaddress.ip_network(v) for v in line.split()[2:]]
+    if not peers or any(not p.is_global or p.prefixlen < 8 for p in peers):
+        raise ValueError('Invalid edge proxy configuration')
+    return peers
 
 
 def parse(data, version):
@@ -27,7 +104,7 @@ def parse(data, version):
     return nets
 
 
-def render(nets):
+def render(nets, peers=()):
     ranges = [str(n) for n in nets]
     policy = {'bots': [
         {'name': 'spamhaus-drop', 'remote_addresses': ranges, 'action': 'CHALLENGE',
@@ -43,7 +120,17 @@ def render(nets):
         header_up Cookie "cw-anubis-auth={http.request.cookie.cw-anubis-auth}; cw-anubis-cookie-verification={http.request.cookie.cw-anubis-cookie-verification}"
         header_down Cache-Control "private, no-store"\
 """
-    config = """@dropCandidate client_ip %s
+    # A claimed CF header alone must never exempt a direct client. HAProxy
+    # passes the real TCP peer to Caddy via PROXY v2 on the TLS listener.
+    exempt = """
+    not {
+        host nozomi.wiki *.nozomi.wiki
+        remote_ip %s
+        header CF-Connecting-IP *
+    }""" % ' '.join(map(str, peers)) if peers else ''
+    config = """@dropCandidate {
+    client_ip %s%s
+}
 route @dropCandidate {
     reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8923 {
 %s
@@ -54,7 +141,7 @@ route @dropCandidate {
 %s
     }
 }
-""" % (' '.join(ranges), headers, headers)
+""" % (' '.join(ranges), exempt, headers, headers)
     return json.dumps(policy, indent=2), config
 
 
@@ -90,7 +177,14 @@ def main():
         with urllib.request.urlopen(url, timeout=20) as response:
             lists.append(parse(response.read(4000000), version))
     print('DROP / DROPv6 counts:', *map(len, lists))
-    policy, config = render(lists[0] + lists[1])
+    nets = lists[0] + lists[1]
+    peers = []
+    if EDGE.exists():
+        settings = json.loads(EDGE.read_text())
+        if settings['enabled'] is True:
+            peers = edge_peers()
+        sync(nets, settings)
+    policy, config = render(nets, peers)
     old = {p: p.read_text() if p.exists() else None for p in (POLICY, FILTER)}
     if old[POLICY] == policy and old[FILTER] == config:
         check([group[0] for group in lists])

@@ -28,3 +28,33 @@ class TestDrop(unittest.TestCase):
         self.assertEqual(rules[0]['remote_addresses'], ranges)
         self.assertIn('client_ip ' + ' '.join(ranges), config)
         self.assertIn('header_up X-Real-IP {client_ip}', config)
+
+    def test_trusted_zone_only(self):
+        _, origin = refresh.render(['8.8.8.0/24'])
+        self.assertNotIn('remote_ip', origin)
+        _, edge = refresh.render(['8.8.8.0/24'], ['173.245.48.0/20'])
+        self.assertIn('not {\n        host nozomi.wiki *.nozomi.wiki\n'
+                      '        remote_ip 173.245.48.0/20\n'
+                      '        header CF-Connecting-IP *\n    }', edge)
+
+    def test_sync(self):
+        from unittest.mock import patch
+        import ipaddress
+        settings = {'account': 'a' * 32, 'list': 'b' * 32}
+        nets = [ipaddress.ip_network(s) for s in ['8.8.8.0/24', '2600::/32']]
+        meta = {'result': {'name': 'spamhaus_drop', 'kind': 'ip'}}
+        page = {'result': [{'ip': str(nets[0])}], 'result_info': {'cursors': {'after': 'next'}}}
+        last = {'result': [{'ip': str(nets[1])}]}
+        with patch.object(refresh, 'api', side_effect=[meta, page, last]) as api:
+            refresh.sync(nets, settings)
+            self.assertEqual(api.call_count, 3)
+            self.assertIn('cursor=next', api.call_args.args[0])
+        with patch.object(refresh.time, 'sleep'), patch.object(refresh, 'api', side_effect=[
+                meta, last, {'result': {'operation_id': 'test'}},
+                {'result': {'status': 'completed'}}, page, last]) as api:
+            refresh.sync(nets + nets, settings)
+            self.assertEqual(len(api.call_args_list[2].args[1]), 2)
+        with patch.object(refresh, 'api', return_value=meta) as api:
+            with self.assertRaises(ValueError):
+                refresh.sync([], settings)
+            self.assertEqual(api.call_count, 1)

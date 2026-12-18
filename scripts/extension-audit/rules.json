@@ -137,6 +137,9 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:DiscordNotifications",
       "branch": "main"
     },
+    "mediawiki/extensions/DomainAgeFilter": {
+      "localOnly": "Farm-maintained source has no independent release channel."
+    },
     "mediawiki/extensions/DummyFandoomMainpageTags": {
       "repository": "https://github.com/ciencia/mediawiki-extensions-DummyFandoomMainpageTags",
       "evidence": "https://www.mediawiki.org/wiki/Extension:DummyFandoomMainpageTags",

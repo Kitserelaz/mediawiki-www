@@ -7,6 +7,9 @@ $wgManageWikiCacheDirectory = $wgCreateWikiCacheDirectory;
 require_once "$IP/FarmSiteConfiguration.php";
 $wgManageWikiSiteConfiguration = new FarmManageWikiSiteConfiguration($wgConf);
 
+$wgDomainAgeFilterEnabled = true;
+$wgDomainAgeFilterMinimumAgeDays = 365;
+
 // Share the self-service creation limit across the farm, including privileged accounts.
 $wgRateLimits['createnewwiki'] = [
         'user-global' => [ 3, 86400 ],

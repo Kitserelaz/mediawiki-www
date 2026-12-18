@@ -1,0 +1,27 @@
+{
+	"name": "DomainAgeFilter",
+	"version": "1.0.0",
+	"author": "CloudWiki",
+	"descriptionmsg": "domainagefilter-desc",
+	"license-name": "GPL-2.0-or-later",
+	"type": "antispam",
+	"requires": { "MediaWiki": ">= 1.47.0", "platform": { "ext-curl": "*", "ext-intl": "*" } },
+	"AutoloadNamespaces": { "CloudWiki\\DomainAgeFilter\\": "includes/" },
+	"MessagesDirs": { "DomainAgeFilter": [ "i18n" ] },
+	"AvailableRights": [ "domainagefilter-bypass" ],
+	"Hooks": { "EditFilterMergedContent": "CloudWiki\\DomainAgeFilter\\Hooks::onEdit" },
+	"config": {
+		"DomainAgeFilterEnabled": { "value": false },
+		"DomainAgeFilterMinimumAgeDays": { "value": 365 },
+		"DomainAgeFilterLogOnly": { "value": false },
+		"DomainAgeFilterFailOpen": { "value": true },
+		"DomainAgeFilterLookupTimeout": { "value": 2 },
+		"DomainAgeFilterBlockIPAddresses": { "value": true },
+		"DomainAgeFilterBlockShorteners": { "value": true },
+		"DomainAgeFilterExcludeFarmDomains": { "value": true },
+		"DomainAgeFilterExcludeCustomDomains": { "value": true },
+		"DomainAgeFilterRequireVerifiedEmail": { "value": true },
+		"DomainAgeFilterLogBlockedEdits": { "value": true }
+	},
+	"manifest_version": 2
+}

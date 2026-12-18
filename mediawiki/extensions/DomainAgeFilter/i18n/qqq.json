@@ -1,0 +1,9 @@
+{
+	"@metadata": { "authors": [ "CloudWiki" ] },
+	"domainagefilter-desc": "{{desc|name=DomainAgeFilter}}",
+	"right-domainagefilter-bypass": "{{doc-right|domainagefilter-bypass}}",
+	"action-domainagefilter-bypass": "{{doc-action|domainagefilter-bypass}}",
+	"domainagefilter-young": "Edit rejection. $1 is a normalized domain. $2 is the minimum age in days.",
+	"domainagefilter-restricted": "Edit rejection. $1 is an IP address, URL shortener or unregistered domain.",
+	"domainagefilter-retry": "Temporary failure. $1 is the domain being checked."
+}

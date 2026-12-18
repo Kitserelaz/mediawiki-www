@@ -53,6 +53,7 @@ $farmExtensions = [
     // 'SecureLinkFixer',
     'SkyWikiMagic',
     'SpamBlacklist',
+    'DomainAgeFilter',
     // 'StopForumSpam',
     'TitleBlacklist',
     'TorBlock',

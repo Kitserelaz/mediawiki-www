@@ -1,0 +1,9 @@
+{
+	"@metadata": { "authors": [ "CloudWiki" ] },
+	"domainagefilter-desc": "Checks newly added external links against domain registration dates.",
+	"right-domainagefilter-bypass": "Bypass the domain age filter",
+	"action-domainagefilter-bypass": "bypass the domain age filter",
+	"domainagefilter-young": "The domain $1 was registered less than $2 {{PLURAL:$2|day|days}} ago. Please [[Special:ConfirmEmail|verify your email address]] or remove the new link before saving.",
+	"domainagefilter-restricted": "You need a [[Special:ConfirmEmail|verified email address]] to add a link to $1. You can also remove the new link and save again.",
+	"domainagefilter-retry": "The registration date for $1 could not be checked. Please try again shortly or [[Special:ConfirmEmail|verify your email address]]."
+}

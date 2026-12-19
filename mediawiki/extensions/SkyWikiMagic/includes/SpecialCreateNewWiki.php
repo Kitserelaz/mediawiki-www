@@ -300,21 +300,56 @@ class SpecialCreateNewWiki extends FormSpecialPage {
 		$this->getRequest()->response()->header( 'Referrer-Policy: no-referrer' );
 		$ticket = null;
 		if ( $this->getUser()->isRegistered() && preg_match( '/^[a-f0-9]{64}$/D', $token ) ) {
-			$ticket = json_decode( FarmDispatch::connect()->get( FarmDispatch::creationTicketKey( $token ) ) ?: 'null', true );
+			$redis = FarmDispatch::connect();
+			$ticket = json_decode( $redis->get( FarmDispatch::creationTicketKey( $token ) ) ?: 'null', true );
+			if ( $ticket && $ticket['owner'] === $this->getUser()->getId() ) {
+				$statusKey = FarmDispatch::statusKey( $ticket['wiki'] );
+				$status = $redis->hMGet( $statusKey, [ 'event', 'state', 'web_ready', 'queued_ms' ] );
+			}
 		}
-		if ( !$ticket || $ticket['owner'] !== $this->getUser()->getId() ) {
+		if ( !isset( $status['event'] ) || $status['event'] !== $ticket['event'] ) {
 			$output->setStatusCode( 404 );
 			$output->addWikiMsg( 'createnewwiki-progress-unavailable' );
 			return;
 		}
 
+		$destination = 'https://' . $ticket['host'];
+		if ( $status['state'] === 'complete' &&
+			( $status['web_ready'] === $ticket['event'] || $this->isWikiReachable( $ticket ) ) &&
+			$redis->hGet( $statusKey, 'event' ) === $ticket['event']
+		) {
+			$output->redirect( $destination, '302' );
+			return;
+		}
+
+		$delayed = $status['queued_ms'] && microtime( true ) * 1000 - (int)$status['queued_ms'] >= 30000;
+		$output->addHeadItem( 'skywiki-creation-refresh',
+			Html::rawElement( 'noscript', [], Html::element( 'meta', [ 'http-equiv' => 'refresh', 'content' => '5' ] ) )
+		);
 		$output->setPageTitleMsg( $this->msg( 'createnewwiki-progress-title' )->plaintextParams( $ticket['siteName'] ) );
 		$output->addHTML( Html::element( 'p', [ 'id' => 'skywiki-creation-status', 'role' => 'status' ],
-			$this->msg( 'createnewwiki-progress-wait' )->text() ) );
-		$output->addHTML( Html::element( 'a', [ 'id' => 'skywiki-creation-link',
-			'href' => 'https://' . $ticket['host'] ], $this->msg( 'createnewwiki-progress-open' )->text() ) );
+			$this->msg( $delayed ? 'createnewwiki-progress-delayed' : 'createnewwiki-progress-wait' )->text() ) );
+		$output->addJsConfigVars( 'wgSkyWikiCreationDestination', $destination );
 		$output->addJsConfigVars( 'wgSkyWikiCreationEvents', '/wiki-creation/events?ticket=' . $token );
 		$output->addModules( 'ext.skywiki.creationProgress' );
+	}
+
+	// Without an SSE subscriber, creation-events.py never probes the new wiki.
+	private function isWikiReachable( array $ticket ): bool {
+		$probe = curl_init( getenv( 'MW_CREATION_PROBE_URL' ) ?: 'http://web:8083/wiki-creation/probe' );
+		curl_setopt_array( $probe, [
+			CURLOPT_HTTPHEADER => [ 'Host: ' . $ticket['host'] ],
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_TIMEOUT_MS => 2000,
+		] );
+		$body = curl_exec( $probe );
+		if ( !$body || curl_getinfo( $probe, CURLINFO_RESPONSE_CODE ) !== 200 ) {
+			return false;
+		}
+		$data = json_decode( $body, true );
+		return $ticket['private']
+			? ( $data['error']['code'] ?? null ) === 'readapidenied'
+			: ( $data['query']['general']['wikiid'] ?? null ) === $ticket['wiki'];
 	}
 
 	private function continueWithName( string $sitename ): ?Message {

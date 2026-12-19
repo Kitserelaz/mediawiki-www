@@ -155,7 +155,7 @@ $wgDiff3 = '/usr/bin/diff3';
 
 ## Default skin: you can change the default skin. Use the internal symbolic
 ## names, e.g. 'vector' or 'monobook':
-$wgDefaultSkin = 'citizen';
+$wgDefaultSkin = 'vector-2022';
 wfLoadSkin( 'Citizen' );
 
 $wgConf->suffixes = [ 'wiki' ];

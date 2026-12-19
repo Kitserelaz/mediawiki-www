@@ -1143,7 +1143,7 @@ $wgConf->settings += [
 	],
 
 	'wgDefaultSkin' => [
-		'default' => 'citizen',
+		'default' => 'vector-2022',
 	],
 	'wgFallbackSkin' => [
 		'default' => 'vector-2022',

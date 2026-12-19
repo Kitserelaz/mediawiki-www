@@ -329,10 +329,6 @@ $wgGroupPermissions['bureaucrat']['globalblock-whitelist'] = false;
 $wgLocalisationCacheConf['storeClass'] = LCStoreStaticArray::class;
 $wgLocalisationCacheConf['storeDirectory'] = (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cache/').$wgDBname;
 $wgLocalisationCacheConf['manualRecache'] = false;
-$wgGroupPermissions['checkuser-admin']['checkuser'] = true;
-$wgGroupPermissions['checkuser-admin']['checkuser-log'] = true;
-$wgGroupPermissions['checkuser-admin']['investigate'] = true;
-$wgGroupPermissions['checkuser-admin']['checkuser-temporary-account'] = true;
 $wgAvailableRights[] = 'enable-checkuser-locally';
 $wgAvailableRights[] = 'non-blockable';
 $wgMessagesDirs['CloudWiki'] = __DIR__ . '/i18n';
@@ -420,44 +416,101 @@ if ( $wmgSharedDomainPathPrefix ) {
         $wgCheckUserAlwaysSetClientHintHeaders = true;
 }
 
+$wgGroupPermissions['bureaucrat']['userrights-limited'] = true;
 
-
-
-
-
-$wgGroupPermissions['bureaucrat']['userrights'] = true;
-
-$wgGroupPermissions['bureaucrat']['managewiki-namespaces'] = true;
-
-$wgGroupPermissions['bureaucrat']['managewiki-permissions'] = true;
-
-
-$wgGroupPermissions['bureaucrat']['managewiki-extensions'] = true;
 
 $wgGroupPermissions['bureaucrat']['managewiki-settings'] = true;
-
-
-$wgGroupPermissions['bureaucrat']['managewiki-core'] = true;
-
-
-
-
-
-
-
-
 
 
 
 if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) ) { farmRuntime(); }
 require __DIR__ . '/S3Settings.php';
 
-
-
-
-
-
-
-
 # wfLoadExtension( 'Wiki2ban' );
 # $wgW2BLogFilePath = "/var/log/mediawiki/wiki2ban.log";
+
+// Keep sensitive rights and groups unavailable through local ManageWiki settings.
+$wgGroupPermissions['bureaucrat']['userrights'] = false;
+$wgGroupPermissions['checkuser-admin']['checkuser'] = false;
+$wgGroupPermissions['checkuser-admin']['checkuser-log'] = false;
+$wgGroupPermissions['checkuser-admin']['investigate'] = false;
+foreach ( array_keys( $wgGroupPermissions['checkuser-admin'] ?? [] ) as $right ) {
+    if ( str_starts_with( $right, 'checkuser-temporary-account' ) ) {
+        $wgGroupPermissions['checkuser-admin'][$right] = false;
+    }
+}
+
+$wgManageWikiPermissionsDisallowedRights['any'] = array_merge(
+    $wgManageWikiPermissionsDisallowedRights['any'] ?? [],
+    [
+        'userrights',
+        'enable-checkuser-locally',
+        'checkuser',
+        'checkuser-log',
+        'checkuser-temporary-account',
+        'checkuser-temporary-account-no-preference',
+        'checkuser-temporary-account-log',
+        'suppressrevision',
+        'suppressionlog',
+        'viewsuppressed',
+        'deleterevision',
+        'deletelogentry',
+    ]
+);
+
+$wgManageWikiPermissionsDisallowedGroups = array_values( array_unique( array_merge(
+    $wgManageWikiPermissionsDisallowedGroups ?? [],
+    [
+        'checkuser',
+        'checkuser-admin',
+        'suppress',
+        'moderator',
+        'temporary-account-viewer',
+        'push-subscription-manager',
+    ]
+) ) );
+
+$wgHooks['SetupAfterCache'][] = static function () {
+    global $wgAddGroups, $wgRemoveGroups;
+
+    $restrictedGroups = [
+        '*',
+        'user',
+        'autoconfirmed',
+        'checkuser',
+        'checkuser-admin',
+        'suppress',
+        'moderator',
+        'temporary-account-viewer',
+        'push-subscription-manager',
+    ];
+    $allGroups = MediaWiki\MediaWikiServices::getInstance()->getUserGroupManager()->listAllGroups();
+    $bureaucratGroups = array_values( array_diff( $allGroups, $restrictedGroups ) );
+
+    $wgAddGroups['bureaucrat'] = $bureaucratGroups;
+    $wgRemoveGroups['bureaucrat'] = $bureaucratGroups;
+
+    return true;
+};
+$wgHooks['UserGetRightsRemove'][] = static function ( $user, &$rights ) {
+    $centralUser = MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $user );
+    if ( !$centralUser->hasGlobalPermission( 'userrights' ) ) {
+        $rights = array_values( array_diff( $rights, [ 'userrights' ] ) );
+    }
+
+    return true;
+};
+
+// Keep these access-control hooks after all farm configuration.
+
+
+$wgGroupPermissions['moderator']['block'] = true;
+$wgGroupPermissions['moderator']['globalblock'] = true;
+$wgGroupPermissions['moderator']['delete'] = true;
+$wgGroupPermissions['moderator']['viewglobalblocks'] = true;
+
+$wgGroupPermissions['checkuser-admin']['checkuser'] = true;
+$wgGroupPermissions['checkuser-admin']['checkuser-log'] = true;
+$wgGroupPermissions['checkuser-admin']['checkuser-temporary-account'] = true;
+$wgGroupPermissions['checkuser-admin']['checkuser-temporary-account-no-preference'] = true;
+$wgGroupPermissions['checkuser-admin']['checkuser-temporary-account-log'] = true;

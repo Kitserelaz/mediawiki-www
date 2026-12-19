@@ -8,6 +8,7 @@ require_once "$IP/FarmSiteConfiguration.php";
 $wgManageWikiSiteConfiguration = new FarmManageWikiSiteConfiguration($wgConf);
 
 $wgDomainAgeFilterEnabled = true;
+$wgDomainAgeFilterJournal = getenv( 'MW_FARM_RUNTIME' ) === 'native';
 $wgDomainAgeFilterMinimumAgeDays = 365;
 
 // Share the self-service creation limit across the farm, including privileged accounts.

@@ -13,6 +13,7 @@
 	"config": {
 		"DomainAgeFilterEnabled": { "value": false },
 		"DomainAgeFilterMinimumAgeDays": { "value": 365 },
+		"DomainAgeFilterJournal": { "value": false },
 		"DomainAgeFilterLogOnly": { "value": false },
 		"DomainAgeFilterFailOpen": { "value": true },
 		"DomainAgeFilterLookupTimeout": { "value": 2 },

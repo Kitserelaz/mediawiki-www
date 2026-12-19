@@ -47,17 +47,25 @@ final class Hooks {
 			$services->getObjectCacheFactory()->getLocalClusterInstance(),
 			microtime( true ) + $config->get( 'DomainAgeFilterLookupTimeout' )
 		);
+		$now = time();
+		$activity = new Activity();
 		$decision = $policy->check(
 			$links, $previous, $roots,
 			static fn ( $hosts ) => $config->get( 'DomainAgeFilterExcludeCustomDomains' )
 				? self::activeHosts( $services, $hosts ) : [],
-			$registry->lookup(...), time()
+			static fn ( $domain ) => $activity->record( $domain, $registry->lookup( $domain ) ), $now
 		);
+		$logOnly = $config->get( 'DomainAgeFilterLogOnly' );
+		if ( $config->get( 'DomainAgeFilterJournal' ) &&
+			( !$decision || $config->get( 'DomainAgeFilterLogBlockedEdits' ) )
+		) {
+			$activity->publish( $decision, $logOnly, $now, $config->get( 'DBname' ),
+				$config->get( 'DomainAgeFilterMinimumAgeDays' ) );
+		}
 		if ( !$decision ) {
 			return true;
 		}
 		[ $reason, $host ] = $decision;
-		$logOnly = $config->get( 'DomainAgeFilterLogOnly' );
 		if ( $config->get( 'DomainAgeFilterLogBlockedEdits' ) ) {
 			LoggerFactory::getInstance( 'DomainAgeFilter' )->notice(
 				'DomainAgeFilter {mode} {reason} for {domain}',

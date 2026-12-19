@@ -15,6 +15,25 @@ final class DomainAgeFilterTest extends \MediaWikiUnitTestCase {
 			array_map( static fn ( $v ) => $v['value'], $config ) ) );
 	}
 
+	public function testActivity(): void {
+		$activity = new Activity();
+		$this->assertNull( $activity->event( null, false, self::NOW ) );
+		$ip = $activity->event( [ 'restricted', '192.0.2.1' ], false, self::NOW );
+		$this->assertNull( $ip['domain'] );
+		$this->assertSame( 'ip', $ip['reason'] );
+		$activity->record( 'example.org', self::LIMIT );
+		$this->assertSame( 365, $activity->event( null, false, self::NOW )['age'] );
+		$activity->record( 'example.net', null );
+		$this->assertSame( 'unavailable', $activity->event( null, false, self::NOW )['reason'] );
+		$activity->record( 'example.com', self::NOW - 86400 );
+		$decision = [ 'young', 'example.com' ];
+		$this->assertSame( [
+			'outcome' => 'blocked', 'reason' => 'young', 'domain' => 'example.com',
+			'age' => 1, 'lookups' => 3, 'unknown' => 1,
+		], $activity->event( $decision, false, self::NOW ) );
+		$this->assertSame( 'observed', $activity->event( $decision, true, self::NOW )['outcome'] );
+	}
+
 	public function testUsers(): void {
 		$p = $this->policy();
 		$this->assertTrue( $p->applies( false, false ) );

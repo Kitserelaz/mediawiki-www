@@ -40,3 +40,13 @@ curl -fsSL https://publicsuffix.org/list/public_suffix_list.dat -o "$tmp/psl"
 curl -fsSL https://data.iana.org/rdap/dns.json -o "$tmp/dns.json"
 php data/build.php "$tmp/psl" "$tmp/dns.json"
 ```
+
+## Admin panel activity
+
+Native production sets `$wgDomainAgeFilterJournal`. The cloudwiki-domain-age
+journal identifier receives one record per filter evaluation with a decision
+or a domain lookup. Verified, bypassed and exempt edits do not count. A block
+reports its triggering domain. An allow reports the first unavailable date or
+the youngest checked domain. The record omits IP literals, full URLs, page
+titles and editor identifiers. Counts include cached checks and repeated edit
+attempts. The admin agent reads only events from the PHP service.

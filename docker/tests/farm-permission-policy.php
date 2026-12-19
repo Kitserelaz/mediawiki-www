@@ -4,10 +4,14 @@ require_once dirname( __DIR__, 2 ) . '/mediawiki/FarmPermissionPolicy.php';
 $permissions = [
 	'sysop' => [ 'edit' => true, 'oathauth-recover-for-user' => true, 'deleterevision' => true ],
 	'custom' => [ 'checkuser-temporary-account' => true, 'read' => true ],
-	'checkuser-admin' => [ 'checkuser' => true ],
+	'checkuser-admin' => [ 'checkuser-temporary-account-auto-reveal' => true ],
+	'checkuser' => [ 'checkuser' => true, 'checkuser-temporary-account-auto-reveal' => true ],
+	'moderator' => [ 'moderation' => true ],
+	'staff' => [ 'globalblock' => true ],
 ];
 $additional = [ 'user' => [ 'createnewwiki' => true ] ];
-FarmPermissionPolicy::apply( $permissions, [ 'checkuser-admin' ], $additional );
+$protected = [ 'checkuser', 'checkuser-admin', 'moderator', 'staff' ];
+FarmPermissionPolicy::apply( $permissions, $protected, $additional );
 foreach ( [ 'sysop', 'custom', 'bureaucrat', 'bot', '*', 'user' ] as $group ) {
 	foreach ( FarmPermissionPolicy::RESERVED as $right ) {
 		if ( ( $permissions[$group][$right] ?? null ) !== ( $additional[$group][$right] ?? false ) ) {
@@ -16,8 +20,42 @@ foreach ( [ 'sysop', 'custom', 'bureaucrat', 'bot', '*', 'user' ] as $group ) {
 	}
 }
 if ( !$permissions['sysop']['edit'] || !$permissions['sysop']['deleterevision']
-	|| !$permissions['custom']['read'] || $permissions['checkuser-admin'] !== [ 'checkuser' => true ]
+	|| !$permissions['custom']['read'] || $permissions['staff'] !== [ 'globalblock' => true ]
 ) {
 	throw new RuntimeException( 'Unrelated or protected rights changed' );
+}
+$expected = [
+	'checkuser-admin' => [ 'checkuser', 'checkuser-log', 'checkuser-temporary-account',
+		'checkuser-temporary-account-no-preference', 'checkuser-temporary-account-log' ],
+	'checkuser' => [ 'checkuser-temporary-account-auto-reveal' ],
+	'moderator' => [ 'moderation', 'block', 'globalblock', 'delete', 'viewglobalblocks' ],
+	'bureaucrat' => [ 'userrights-limited', 'managewiki-settings' ],
+];
+foreach ( $expected as $group => $rights ) {
+	$actual = array_keys( array_filter( $permissions[$group] ) );
+	sort( $rights );
+	sort( $actual );
+	if ( $actual !== $rights ) {
+		throw new RuntimeException( "Unexpected effective permissions for $group" );
+	}
+}
+$matrix = [
+	'bureaucrat' => [ 'editor', 'staff', 'reviewer' ],
+	'sysop' => [ 'moderator' ],
+	'custom' => [ 'checkuser', 'editor', 'checkuser-admin' ],
+];
+$filtered = FarmPermissionPolicy::filterAssignments( $matrix, $protected );
+if ( $filtered !== [ 'bureaucrat' => [ 'editor', 'reviewer' ], 'sysop' => [], 'custom' => [ 'editor' ] ]
+	|| FarmPermissionPolicy::filterAssignments( $filtered, $protected ) !== $filtered
+) {
+	throw new RuntimeException( 'Protected group assignment filter failed' );
+}
+define( 'MEDIAWIKI', true );
+$wgHooks = $wgAvailableRights = [];
+require dirname( __DIR__, 2 ) . '/mediawiki/FarmPermissionHooks.php';
+foreach ( [ 'BlockIp', 'GetUserBlock', 'UserGetRights', 'UserGetRightsRemove' ] as $hook ) {
+	if ( count( $wgHooks[$hook] ?? [] ) !== 1 || !is_callable( $wgHooks[$hook][0] ) ) {
+		throw new RuntimeException( "Missing or duplicate hook: $hook" );
+	}
 }
 echo "Farm permission policy passed\n";

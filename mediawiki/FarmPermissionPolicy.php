@@ -6,6 +6,40 @@
  * ordinary rights such as read, writeapi and personal account settings.
  */
 final class FarmPermissionPolicy {
+	// Override only the specified rights. Other extension grants (including
+	// Moderation's local moderator tools) must continue to merge normally.
+	private const GROUP_OVERRIDES = [
+		'bureaucrat' => [
+			'userrights-limited' => true,
+			'managewiki-settings' => true,
+		],
+		'checkuser' => [
+			'checkuser' => false,
+			'checkuser-log' => false,
+			'investigate' => false,
+			'checkuser-temporary-account' => false,
+			'checkuser-temporary-account-no-preference' => false,
+			'checkuser-temporary-account-log' => false,
+			'abusefilter-privatedetails' => false,
+			'abusefilter-privatedetails-log' => false,
+		],
+		'checkuser-admin' => [
+			'checkuser' => true,
+			'checkuser-log' => true,
+			'investigate' => false,
+			'checkuser-temporary-account' => true,
+			'checkuser-temporary-account-no-preference' => true,
+			'checkuser-temporary-account-log' => true,
+			'checkuser-temporary-account-auto-reveal' => false,
+		],
+		'moderator' => [
+			'block' => true,
+			'globalblock' => true,
+			'delete' => true,
+			'viewglobalblocks' => true,
+		],
+	];
+
 	public const RESERVED = [
 		'abusefilter-access-protected-vars', 'abusefilter-protected-vars-log',
 		'abusefilter-privatedetails', 'abusefilter-privatedetails-log',
@@ -40,5 +74,18 @@ final class FarmPermissionPolicy {
 				$permissions[$group][$right] = $additional[$group][$right] ?? false;
 			}
 		}
+		foreach ( self::GROUP_OVERRIDES as $group => $overrides ) {
+			$permissions[$group] = $overrides + ( $permissions[$group] ?? [] );
+		}
+	}
+
+	/** Filter ManageWiki's explicit target lists before UserGroupManager reads them. */
+	public static function filterAssignments( array $matrix, array $protectedGroups ): array {
+		foreach ( $matrix as $actor => $targets ) {
+			if ( is_array( $targets ) ) {
+				$matrix[$actor] = array_values( array_diff( $targets, $protectedGroups ) );
+			}
+		}
+		return $matrix;
 	}
 }

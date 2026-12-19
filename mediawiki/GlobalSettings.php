@@ -145,19 +145,27 @@ $wgDiscordExperimentalCVTSendAllIPEdits = true;
 $wgDiscordExperimentalCVTSendAllNewUsers = true;
 $wgDiscordExperimentalCVTSendAllUserBlocks = true;
 
+require_once __DIR__ . '/FarmPermissionPolicy.php';
+// CentralNotice assigns its admin group dynamically after manifest loading.
+$wgCentralNoticeAdminGroup = false;
+FarmPermissionPolicy::apply(
+	$wgGroupPermissions,
+	$wgManageWikiPermissionsDisallowedGroups,
+	$wgManageWikiPermissionsAdditionalRights
+);
+
 if ($cwClosed) {
-        $wgRevokePermissions = [
-                '*' => [
-                        'block' => true,
-                        'createaccount' => true,
-                        'delete' => true,
-                        'edit' => true,
-                        'protect' => true,
-                        'import' => true,
-                        'upload' => true,
-                        'undelete' => true,
-                ],
-        ];
+        // Closure restrictions must not replace farm-wide revocations.
+        $wgRevokePermissions['*'] = array_replace( $wgRevokePermissions['*'] ?? [], [
+                'block' => true,
+                'createaccount' => true,
+                'delete' => true,
+                'edit' => true,
+                'protect' => true,
+                'import' => true,
+                'upload' => true,
+                'undelete' => true,
+        ] );
 
         if ($wi->isExtensionActive('Comments')) {
                 $wgRevokePermissions['*']['comment'] = true;

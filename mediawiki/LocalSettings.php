@@ -309,82 +309,10 @@ $wgDebugLogGroups['ImportDump'] = "/var/log/mediawiki/id.log";
 $wgDebugLogGroups['SkywikiMagic'] = "/var/log/mediawiki/wom.log";
 //wfLoadExtension( 'GlobalUserPage' );
 
-$wgGroupPermissions['checkuser']['checkuser'] = false;
-$wgGroupPermissions['checkuser']['checkuser-log'] = false;
-$wgGroupPermissions['checkuser']['investigate'] = false;
-$wgGroupPermissions['checkuser']['checkuser-temporary-account'] = false;
-$wgGroupPermissions['checkuser']['checkuser-temporary-account-no-preference'] = false;
-$wgGroupPermissions['checkuser']['abusefilter-privatedetails'] = false;
-$wgGroupPermissions['checkuser']['checkuser-log'] = false;
-$wgGroupPermissions['checkuser']['checkuser-temporary-account-log'] = false;
-$wgGroupPermissions['checkuser']['abusefilter-privatedetails-log'] = false;
-   unset( $wgGroupPermissions['userrights'] );
-$wgExtensionFunctions[] = function() use ( &$wgGroupPermissions ) {
-    unset( $wgGroupPermissions['userrights'] );
-};
-
-$wgGroupPermissions['sysop']['globalblock-whitelist'] = false;
-$wgGroupPermissions['bureaucrat']['globalblock-whitelist'] = false;
-
 $wgLocalisationCacheConf['storeClass'] = LCStoreStaticArray::class;
 $wgLocalisationCacheConf['storeDirectory'] = (rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cache/').$wgDBname;
 $wgLocalisationCacheConf['manualRecache'] = false;
-$wgAvailableRights[] = 'enable-checkuser-locally';
-$wgAvailableRights[] = 'non-blockable';
 $wgMessagesDirs['CloudWiki'] = __DIR__ . '/i18n';
-$wgHooks['UserGetRights'][] = static function ( $user, &$rights ) {
-    $centralUser = MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $user );
-    $localGroups = MediaWiki\MediaWikiServices::getInstance()
-        ->getUserGroupManager()->getUserEffectiveGroups( $user );
-    if ( $centralUser->hasGlobalPermission( 'non-blockable' ) ) {
-        $rights[] = 'ipblock-exempt';
-    }
-
-    if ( in_array( 'bureaucrat', $localGroups, true )
-        && $centralUser->hasGlobalPermission( 'enable-checkuser-locally' )
-    ) {
-        foreach ( $GLOBALS['wgGroupPermissions']['checkuser-admin'] ?? [] as $right => $allowed ) {
-            if ( $allowed ) {
-                $rights[] = $right;
-            }
-        }
-    }
-
-    $rights = array_values( array_unique( $rights ) );
-    return true;
-};
-$wgHooks['BlockIp'][] = static function ( $block, $performer, &$reason ) {
-    $target = $block->getTargetUserIdentity();
-    if ( $target && MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $target )
-        ->hasGlobalPermission( 'non-blockable' )
-    ) {
-        $reason[] = 'block-non-blockable';
-        return false;
-    }
-
-    return true;
-};
-$wgHooks['GetUserBlock'][] = static function ( $user, $ip, &$block ) {
-    if ( !MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $user )
-        ->hasGlobalPermission( 'non-blockable' ) || !$block
-    ) {
-        return true;
-    }
-
-    if ( $block instanceof MediaWiki\Block\CompositeBlock ) {
-        $hiddenBlocks = array_filter(
-            $block->getOriginalBlocks(),
-            static fn ( $originalBlock ) => $originalBlock->getHideName()
-        );
-        $block = $hiddenBlocks
-            ? MediaWiki\Block\CompositeBlock::createFromBlocks( ...$hiddenBlocks )
-            : null;
-    } elseif ( !$block->getHideName() ) {
-        $block = null;
-    }
-
-    return true;
-};
 $wgDebugLogFile = "/var/log/mediawiki/debug-{$wgDBname}.log";
 $wgScribuntoEngineConf['luastandalone']['luaPath'] = '/usr/bin/lua5.1';
 
@@ -416,101 +344,9 @@ if ( $wmgSharedDomainPathPrefix ) {
         $wgCheckUserAlwaysSetClientHintHeaders = true;
 }
 
-$wgGroupPermissions['bureaucrat']['userrights-limited'] = true;
-
-
-$wgGroupPermissions['bureaucrat']['managewiki-settings'] = true;
-
-
-
 if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) ) { farmRuntime(); }
 require __DIR__ . '/S3Settings.php';
+require_once __DIR__ . '/FarmPermissionHooks.php';
 
 # wfLoadExtension( 'Wiki2ban' );
 # $wgW2BLogFilePath = "/var/log/mediawiki/wiki2ban.log";
-
-// Keep sensitive rights and groups unavailable through local ManageWiki settings.
-$wgGroupPermissions['bureaucrat']['userrights'] = false;
-$wgGroupPermissions['checkuser-admin']['checkuser'] = false;
-$wgGroupPermissions['checkuser-admin']['checkuser-log'] = false;
-$wgGroupPermissions['checkuser-admin']['investigate'] = false;
-foreach ( array_keys( $wgGroupPermissions['checkuser-admin'] ?? [] ) as $right ) {
-    if ( str_starts_with( $right, 'checkuser-temporary-account' ) ) {
-        $wgGroupPermissions['checkuser-admin'][$right] = false;
-    }
-}
-
-$wgManageWikiPermissionsDisallowedRights['any'] = array_merge(
-    $wgManageWikiPermissionsDisallowedRights['any'] ?? [],
-    [
-        'userrights',
-        'enable-checkuser-locally',
-        'checkuser',
-        'checkuser-log',
-        'checkuser-temporary-account',
-        'checkuser-temporary-account-no-preference',
-        'checkuser-temporary-account-log',
-        'suppressrevision',
-        'suppressionlog',
-        'viewsuppressed',
-        'deleterevision',
-        'deletelogentry',
-    ]
-);
-
-$wgManageWikiPermissionsDisallowedGroups = array_values( array_unique( array_merge(
-    $wgManageWikiPermissionsDisallowedGroups ?? [],
-    [
-        'checkuser',
-        'checkuser-admin',
-        'suppress',
-        'moderator',
-        'temporary-account-viewer',
-        'push-subscription-manager',
-    ]
-) ) );
-
-$wgHooks['SetupAfterCache'][] = static function () {
-    global $wgAddGroups, $wgRemoveGroups;
-
-    $restrictedGroups = [
-        '*',
-        'user',
-        'autoconfirmed',
-        'checkuser',
-        'checkuser-admin',
-        'suppress',
-        'moderator',
-        'temporary-account-viewer',
-        'push-subscription-manager',
-    ];
-    $allGroups = MediaWiki\MediaWikiServices::getInstance()->getUserGroupManager()->listAllGroups();
-    $bureaucratGroups = array_values( array_diff( $allGroups, $restrictedGroups ) );
-
-    $wgAddGroups['bureaucrat'] = $bureaucratGroups;
-    $wgRemoveGroups['bureaucrat'] = $bureaucratGroups;
-
-    return true;
-};
-$wgHooks['UserGetRightsRemove'][] = static function ( $user, &$rights ) {
-    $centralUser = MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $user );
-    if ( !$centralUser->hasGlobalPermission( 'userrights' ) ) {
-        $rights = array_values( array_diff( $rights, [ 'userrights' ] ) );
-    }
-
-    return true;
-};
-
-// Keep these access-control hooks after all farm configuration.
-
-
-$wgGroupPermissions['moderator']['block'] = true;
-$wgGroupPermissions['moderator']['globalblock'] = true;
-$wgGroupPermissions['moderator']['delete'] = true;
-$wgGroupPermissions['moderator']['viewglobalblocks'] = true;
-
-$wgGroupPermissions['checkuser-admin']['checkuser'] = true;
-$wgGroupPermissions['checkuser-admin']['checkuser-log'] = true;
-$wgGroupPermissions['checkuser-admin']['checkuser-temporary-account'] = true;
-$wgGroupPermissions['checkuser-admin']['checkuser-temporary-account-no-preference'] = true;
-$wgGroupPermissions['checkuser-admin']['checkuser-temporary-account-log'] = true;

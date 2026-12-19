@@ -153,6 +153,12 @@ FarmPermissionPolicy::apply(
 	$wgManageWikiPermissionsDisallowedGroups,
 	$wgManageWikiPermissionsAdditionalRights
 );
+foreach ( [ 'wgAddGroups', 'wgRemoveGroups', 'wgGroupsAddToSelf', 'wgGroupsRemoveFromSelf' ] as $matrixName ) {
+	$GLOBALS[$matrixName] = FarmPermissionPolicy::filterAssignments(
+		$GLOBALS[$matrixName] ?? [], $wgManageWikiPermissionsDisallowedGroups
+	);
+}
+unset( $matrixName );
 
 if ($cwClosed) {
         // Closure restrictions must not replace farm-wide revocations.

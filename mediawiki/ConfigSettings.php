@@ -585,13 +585,7 @@ $wgConf->settings += [
 				'writeapi' => true,
 			],
 			'checkuser' => [
-				'checkuser' => true,
-				'checkuser-log' => true,
-				'checkuser-temporary-account-no-preference' => true,
 				'checkuser-temporary-account-auto-reveal' => true,
-				'checkuser-temporary-account-log' => true,
-				'abusefilter-privatedetails' => true,
-				'abusefilter-privatedetails-log' => true,
 			],
 			'suppress' => [
 				'abusefilter-hidden-log' => true,
@@ -662,6 +656,8 @@ $wgConf->settings += [
 				'createwiki-permanentlydelete',
 				'createwiki-suppressionlog',
 				'createwiki-suppressrequest',
+				'deletelogentry',
+				'deleterevision',
 				'disable-account',
 				'domainagefilter-bypass',
 				'editincidents',
@@ -872,12 +868,6 @@ $wgConf->settings += [
 
 	'+wgGroupPermissions' => [
 		'default' => [
-			'checkuser' => [
-				'abusefilter-privatedetails-log' => false,
-			],
-			'sysop' => [
-				'globalblock-whitelist' => false,
-			],
 			'createwiki-blocked' => [
 				'createnewwiki' => false,
 			],

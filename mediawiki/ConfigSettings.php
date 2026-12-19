@@ -652,6 +652,7 @@ $wgConf->settings += [
 				'createwiki-permanentlydelete',
 				'createwiki-suppressionlog',
 				'createwiki-suppressrequest',
+				'domainagefilter-bypass',
 				'editincidents',
 				'editothersprofiles-private',
 				'flow-suppress',

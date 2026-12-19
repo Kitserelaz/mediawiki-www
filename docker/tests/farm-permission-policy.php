@@ -7,28 +7,35 @@ $permissions = [
 	'checkuser-admin' => [ 'checkuser-temporary-account-auto-reveal' => true ],
 	'checkuser' => [ 'checkuser' => true, 'checkuser-temporary-account-auto-reveal' => true ],
 	'moderator' => [ 'moderation' => true ],
-	'staff' => [ 'globalblock' => true ],
+	'staff' => [ 'globalblock' => true, 'editothersprofiles-private' => true, 'giftadmin' => true ],
+	'suppress' => [ 'hideuser' => true, 'deleterevision' => true, 'viewsuppressed' => true ],
 ];
-$additional = [ 'user' => [ 'createnewwiki' => true ] ];
-$protected = [ 'checkuser', 'checkuser-admin', 'moderator', 'staff' ];
+$additional = [
+	'user' => [ 'createnewwiki' => true ],
+	'checkuser' => [ 'checkuser-temporary-account-auto-reveal' => true ],
+];
+$protected = [
+	'checkuser', 'checkuser-admin', 'moderator', 'staff', 'suppress',
+	'temporary-account-viewer', 'push-subscription-manager',
+];
 FarmPermissionPolicy::apply( $permissions, $protected, $additional );
-foreach ( [ 'sysop', 'custom', 'bureaucrat', 'bot', '*', 'user' ] as $group ) {
+foreach ( [ 'sysop', 'custom', 'bureaucrat', 'bot', '*', 'user', ...$protected ] as $group ) {
 	foreach ( FarmPermissionPolicy::RESERVED as $right ) {
-		if ( ( $permissions[$group][$right] ?? null ) !== ( $additional[$group][$right] ?? false ) ) {
+		if ( ( $permissions[$group][$right] ?? null ) !== ( $group === 'user' && $right === 'createnewwiki' ) ) {
 			throw new RuntimeException( "Unexpected grant: $group $right" );
 		}
 	}
 }
 if ( !$permissions['sysop']['edit'] || !$permissions['sysop']['deleterevision']
-	|| !$permissions['custom']['read'] || $permissions['staff'] !== [ 'globalblock' => true ]
+	|| !$permissions['custom']['read'] || !$permissions['staff']['giftadmin']
 ) {
 	throw new RuntimeException( 'Unrelated or protected rights changed' );
 }
 $expected = [
-	'checkuser-admin' => [ 'checkuser', 'checkuser-log', 'checkuser-temporary-account',
-		'checkuser-temporary-account-no-preference', 'checkuser-temporary-account-log' ],
-	'checkuser' => [ 'checkuser-temporary-account-auto-reveal' ],
-	'moderator' => [ 'moderation', 'block', 'globalblock', 'delete', 'viewglobalblocks' ],
+	'checkuser-admin' => [],
+	'checkuser' => [],
+	'suppress' => [ 'deleterevision' ],
+	'moderator' => [ 'moderation', 'block', 'delete' ],
 	'bureaucrat' => [ 'userrights-limited', 'managewiki-settings' ],
 ];
 foreach ( $expected as $group => $rights ) {

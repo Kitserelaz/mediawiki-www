@@ -13,43 +13,29 @@ final class FarmPermissionPolicy {
 			'userrights-limited' => true,
 			'managewiki-settings' => true,
 		],
-		'checkuser' => [
-			'checkuser' => false,
-			'checkuser-log' => false,
-			'investigate' => false,
-			'checkuser-temporary-account' => false,
-			'checkuser-temporary-account-no-preference' => false,
-			'checkuser-temporary-account-log' => false,
-			'abusefilter-privatedetails' => false,
-			'abusefilter-privatedetails-log' => false,
-		],
-		'checkuser-admin' => [
-			'checkuser' => true,
-			'checkuser-log' => true,
-			'investigate' => false,
-			'checkuser-temporary-account' => true,
-			'checkuser-temporary-account-no-preference' => true,
-			'checkuser-temporary-account-log' => true,
-			'checkuser-temporary-account-auto-reveal' => false,
-		],
 		'moderator' => [
 			'block' => true,
-			'globalblock' => true,
 			'delete' => true,
-			'viewglobalblocks' => true,
 		],
+	];
+
+	// Only granted via CentralAuth's enable-checkuser-locally + local bureaucrat.
+	// Never derive these rights from a local group or an extension's defaults.
+	public const DELEGATED_CHECKUSER = [
+		'checkuser', 'checkuser-log', 'checkuser-temporary-account',
+		'checkuser-temporary-account-no-preference', 'checkuser-temporary-account-log',
 	];
 
 	public const RESERVED = [
 		'abusefilter-access-protected-vars', 'abusefilter-protected-vars-log',
+		'abusefilter-hidden-log', 'abusefilter-hide-log',
 		'abusefilter-privatedetails', 'abusefilter-privatedetails-log',
 		'abusefilter-bypass-blocked-external-domains', 'abusefilter-globalblock',
 		'bypasstoscheck', 'centralauth-createlocal', 'centralauth-lock',
 		'centralauth-rename', 'centralauth-suppress', 'centralauth-unmerge',
-		'centralnotice-admin', 'checkuser', 'checkuser-log', 'checkuser-shared-device',
-		'checkuser-suggested-investigations', 'checkuser-temporary-account',
-		'checkuser-temporary-account-auto-reveal', 'checkuser-temporary-account-log',
-		'checkuser-temporary-account-no-preference', 'close-account',
+		'centralnotice-admin', ...self::DELEGATED_CHECKUSER, 'checkuser-shared-device',
+		'checkuser-suggested-investigations', 'checkuser-temporary-account-auto-reveal',
+		'close-account', 'editothersprofiles-private', 'flow-suppress', 'hideuser',
 		'createnewwiki', 'createpreviouslyrenamedaccount', 'disable-account',
 		'domainagefilter-bypass', 'enable-checkuser-locally', 'globalblock',
 		'globalblock-exempt', 'globalblock-whitelist', 'globalgroupmembership',
@@ -60,18 +46,24 @@ final class FarmPermissionPolicy {
 		'oathauth-disable-for-user', 'oathauth-recover-for-user', 'oathauth-verify-user',
 		'oathauth-view-log', 'override-antispoof', 'renameuser', 'renameuser-global',
 		'request-custom-domain', 'sboverride', 'sfsblock-bypass', 'tboverride-account',
+		'suppressionlog', 'suppressrevision', 'viewsuppressed',
 		'upgrade-mediawiki', 'userrights', 'userrights-interwiki',
 		'viewanalytics', 'viewglobalblocks', 'viewincidents',
 	];
 
 	public static function apply( array &$permissions, array $protectedGroups, array $additional ): void {
-		// Explicit false entries take precedence over extension manifest defaults.
-		// Also handle stale ManageWiki caches and custom groups during migration.
-		$groups = array_unique( array_merge( [ '*', 'user', 'sysop', 'bureaucrat', 'bot' ], array_keys( $permissions ) ) );
-		foreach ( array_diff( $groups, $protectedGroups ) as $group ) {
+		// Include roles introduced by extensions after this file runs. Do not
+		// materialize unrelated protected names (e.g. staff) on every wiki.
+		$groups = array_unique( array_merge( [
+			'*', 'user', 'sysop', 'bureaucrat', 'bot', 'moderator', 'suppress',
+			'checkuser', 'checkuser-admin', 'temporary-account-viewer', 'push-subscription-manager',
+		], array_keys( $permissions ) ) );
+		foreach ( $groups as $group ) {
+			// Protected names constrain assignment. They do not authorize local
+			// access, even when old ManageWiki caches still contain grants.
+			$protected = in_array( $group, $protectedGroups, true );
 			foreach ( self::RESERVED as $right ) {
-				// Retain centrally configured grants, including Meta wiki creation.
-				$permissions[$group][$right] = $additional[$group][$right] ?? false;
+				$permissions[$group][$right] = !$protected && ( $additional[$group][$right] ?? false );
 			}
 		}
 		foreach ( self::GROUP_OVERRIDES as $group => $overrides ) {

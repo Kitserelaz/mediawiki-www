@@ -18,11 +18,7 @@ $wgHooks['UserGetRights'][] = static function ( $user, &$rights ) {
     if ( in_array( 'bureaucrat', $localGroups, true )
         && $centralUser->hasGlobalPermission( 'enable-checkuser-locally' )
     ) {
-        foreach ( $GLOBALS['wgGroupPermissions']['checkuser-admin'] ?? [] as $right => $allowed ) {
-            if ( $allowed ) {
-                $rights[] = $right;
-            }
-        }
+        array_push( $rights, ...FarmPermissionPolicy::DELEGATED_CHECKUSER );
     }
 
     $rights = array_values( array_unique( $rights ) );

@@ -584,21 +584,12 @@ $wgConf->settings += [
 				'editmywatchlist' => true,
 				'writeapi' => true,
 			],
-			'checkuser' => [
-				'checkuser-temporary-account-auto-reveal' => true,
-			],
 			'suppress' => [
-				'abusefilter-hidden-log' => true,
-				'abusefilter-hide-log' => true,
 				'browsearchive' => true,
 				'deletedhistory' => true,
 				'deletedtext' => true,
 				'deletelogentry' => true,
 				'deleterevision' => true,
-				'hideuser' => true,
-				'suppressionlog' => true,
-				'suppressrevision' => true,
-				'viewsuppressed' => true,
 			],
 			'user' => [
 				'mwoauthmanagemygrants' => true,

@@ -19,6 +19,7 @@ use MediaWiki\Extension\OATHAuth\Key\RecoveryCode;
 use MediaWiki\Extension\OATHAuth\Key\RecoveryCodeKeys;
 use MediaWiki\Extension\OATHAuth\Module\IModule;
 use MediaWiki\Extension\OATHAuth\Module\RecoveryCodes;
+use MediaWiki\Extension\OATHAuth\Module\WebAuthn;
 use MediaWiki\Extension\OATHAuth\OATHAuthModuleRegistry;
 use MediaWiki\Extension\OATHAuth\OATHUser;
 use MediaWiki\Extension\OATHAuth\OATHUserRepository;
@@ -745,10 +746,14 @@ class OATHManage extends SpecialPage {
 	 * the page should contain only the form for that action.
 	 */
 	private function clearPage(): void {
-		$displayName = $this->requestedModule->getDisplayName();
-		$this->getOutput()->setPageTitleMsg(
-			$this->msg( 'oathauth-enable-page-title', $displayName )
-		);
+		if ( $this->requestedModule instanceof WebAuthn && $this->action === self::ACTION_ENABLE ) {
+			$title = $this->getRequest()->getBool( 'passkeyMode' )
+				? $this->msg( 'oathauth-passkeys-add' )
+				: $this->msg( 'oathauth-webauthn-enable-security-key' );
+		} else {
+			$title = $this->msg( 'oathauth-enable-page-title', $this->requestedModule->getDisplayName() );
+		}
+		$this->getOutput()->setPageTitleMsg( $title );
 
 		$this->getOutput()->clearHTML();
 		$this->getOutput()->addBacklinkSubtitle( $this->getOutput()->getTitle() );

@@ -18,6 +18,8 @@ class WebAuthnAddKeyForm extends OATHAuthOOUIHTMLForm {
 	use KeySessionStorageTrait;
 	use RecoveryCodesTrait;
 
+	private readonly bool $passkeyMode;
+
 	/** @inheritDoc */
 	public function __construct(
 		OATHUser $oathUser,
@@ -26,6 +28,8 @@ class WebAuthnAddKeyForm extends OATHAuthOOUIHTMLForm {
 		IContextSource $context,
 		OATHAuthModuleRegistry $registry
 	) {
+		// The parent builds the field descriptors during construction.
+		$this->passkeyMode = $context->getRequest()->getBool( 'passkeyMode' );
 		parent::__construct( $oathUser, $oathRepo, $module, $context, $registry );
 
 		$this->setId( 'webauthn-add-key-form' );
@@ -72,16 +76,18 @@ class WebAuthnAddKeyForm extends OATHAuthOOUIHTMLForm {
 	}
 
 	protected function getDescriptors(): array {
+		$section = $this->passkeyMode ? 'webauthn-add-passkey-section-name' : 'webauthn-add-key-section-name';
 		return [
 			'nojs' => [
 				'class' => NoJsInfoField::class,
-				'section' => 'webauthn-add-key-section-name',
+				'section' => $section,
 			],
 			'name-layout' => [
 				'label-message' => 'oathauth-webauthn-ui-key-register-help',
 				'class' => AddKeyLayout::class,
+				'passkeyMode' => $this->passkeyMode,
 				'raw' => true,
-				'section' => 'webauthn-add-key-section-name'
+				'section' => $section
 			],
 		];
 	}

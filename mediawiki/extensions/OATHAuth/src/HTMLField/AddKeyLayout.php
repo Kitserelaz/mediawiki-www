@@ -40,7 +40,9 @@ class AddKeyLayout extends HTMLFormField {
 		// with the form, until the client-side script is loaded and ready
 		return new ButtonWidget( [
 			'flags' => [ 'primary', 'progressive' ],
-			'label' => wfMessage( 'oathauth-webauthn-ui-add-key' )->plain(),
+			'label' => ( $this->mParams['passkeyMode'] ?? false )
+				? $this->msg( 'oathauth-webauthn-ui-add-passkey' )->plain()
+				: $this->msg( 'oathauth-webauthn-ui-add-key' )->plain(),
 			'disabled' => true,
 			'id' => 'button_add_key',
 			'infusable' => true,

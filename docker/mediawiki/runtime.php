@@ -100,6 +100,9 @@ function farmSiteConfiguration(): void {
         $settings['wgCreateWikiAIThreshold'] = -1;
     }
     if (farmEnv('MW_ENV', 'development') !== 'production') {
+        // Keep local fixtures usable, including remote lookups through SiteConfiguration.
+        $settings['wgRestrictedGroups'] = [];
+        $settings['wgFarmTwoFactorRights'] = ['lookupuser'];
         $settings['wgCentralAuthLoginWiki'] = farmWikiId('loginwiki');
         $settings['wgCentralAuthAutoCreateWikis'] = [farmWikiId('metawiki'), farmWikiId('loginwiki')];
         $settings['wgCentralAuthCookieDomain'] = '';
@@ -326,7 +329,6 @@ function farmRuntime(): void {
             ? 'https://' . $authHost : $wgServer;
     }
     if (farmEnv('MW_ENV', 'development') !== 'production') {
-        $GLOBALS['wgOATHRequiredForGroups'] = [];
         // Local login/OAuth iteration must not lock out the developer after failed fixtures.
         $GLOBALS['wgPasswordAttemptThrottle'] = [];
         $domain = farmWikiDomain();

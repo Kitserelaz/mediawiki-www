@@ -842,8 +842,9 @@ $wgConf->settings += [
 		],
 	],
 
-	// OATHAuth
-	'wgOATHExclusiveRights' => [
+	// These grants can also come from global groups or delegated permissions.
+	// UserGetRightsRemove enforces them without disabling an entire unrelated role.
+	'wgFarmTwoFactorRights' => [
 		'default' => [
 			'abusefilter-privatedetails',
 			'abusefilter-privatedetails-log',
@@ -867,25 +868,21 @@ $wgConf->settings += [
 			'editsitejs',
 		],
 	],
-	'wgOATHRequiredForGroups' => [
-		'default' => [
-			'checkuser',
-			'suppress',
-		],
-		'+metawiki' => [
-			'electionadmin',
-			'global-admin',
-			'interface-admin',
-			'techteam',
-			'trustandsafety'
-		],
-		// metawikibeta should mirror metawiki
-		'+metawikibeta' => [
-			'global-admin',
-			'interface-admin',
-			'techteam',
-			'trustandsafety'
-		],
+	// OATHAuth defines APCOND_OATH_HAS2FA after site configuration is loaded.
+	// Keep memberships intact while MediaWiki suspends groups missing 2FA.
+	'wgRestrictedGroups' => [
+		'default' => array_fill_keys(
+			[ 'checkuser', 'suppress' ],
+			[ 'memberConditions' => [ 'oath.has_2fa' ] ]
+		),
+		'+metawiki' => array_fill_keys(
+			[ 'electionadmin', 'global-admin', 'interface-admin', 'techteam', 'trustandsafety' ],
+			[ 'memberConditions' => [ 'oath.has_2fa' ] ]
+		),
+		'+metawikibeta' => array_fill_keys(
+			[ 'global-admin', 'interface-admin', 'techteam', 'trustandsafety' ],
+			[ 'memberConditions' => [ 'oath.has_2fa' ] ]
+		),
 	],
 	// OAuth
 	'wgMWOAuthCentralWiki' => [

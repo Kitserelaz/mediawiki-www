@@ -66,13 +66,14 @@ $wgHooks['UserGetRightsRemove'][] = static function ( $user, &$rights ) {
         }
     }
 
-    // OATHAuth 1.47 does not enforce the legacy OATHExclusiveRights setting.
-    if ( in_array( 'lookupuser', $rights, true ) ) {
+    // Group membership rules alone cannot cover individual or delegated grants.
+    $protected = $GLOBALS['wgFarmTwoFactorRights'] ?? [ 'lookupuser' ];
+    if ( array_intersect( $rights, $protected ) ) {
         $services = MediaWiki\MediaWikiServices::getInstance();
         if ( !$services->hasService( 'OATHAuth.UserRepository' ) ||
             !$services->getService( 'OATHAuth.UserRepository' )->userHas2FAEnabled( $user )
         ) {
-            $rights = array_values( array_diff( $rights, [ 'lookupuser' ] ) );
+            $rights = array_values( array_diff( $rights, $protected ) );
         }
     }
 

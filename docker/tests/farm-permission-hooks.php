@@ -45,6 +45,7 @@ class FarmHookTestServices {
 class_alias( FarmHookTestServices::class, MediaWiki\MediaWikiServices::class );
 class_alias( FarmHookTestServices::class, MediaWiki\Extension\CentralAuth\User\CentralAuthUser::class );
 
+$wgFarmTwoFactorRights = [ 'lookupuser', 'userrights', 'globalblock', 'checkuser', 'checkuser-log' ];
 $user = new FarmHookTestServices();
 $wgGroupPermissions['checkuser-admin'] = [ 'investigate' => true, 'globalblock' => true ];
 foreach ( [ false, true ] as $bureaucrat ) {
@@ -66,11 +67,24 @@ foreach ( [ false, true ] as $bureaucrat ) {
 	}
 }
 $user->global = [ 'userrights', 'globalblock', 'checkuser' ];
-$rights = $user->global;
-$wgHooks['UserGetRightsRemove'][0]( $user, $rights );
-if ( $rights !== $user->global ) {
-	throw new RuntimeException( 'Global rights changed' );
+foreach ( [ false, true ] as $enabled ) {
+	$user->enrolled = $enabled;
+	$rights = [ 'edit', ...$user->global ];
+	$wgHooks['UserGetRightsRemove'][0]( $user, $rights );
+	if ( $rights !== ( $enabled ? [ 'edit', ...$user->global ] : [ 'edit' ] ) ) {
+		throw new RuntimeException( 'Global two-factor restriction failed' );
+	}
 }
+$user->global = [ 'enable-checkuser-locally' ];
+$user->groups = [ 'bureaucrat' ];
+$user->enrolled = false;
+$rights = [ 'read' ];
+$wgHooks['UserGetRights'][0]( $user, $rights );
+$wgHooks['UserGetRightsRemove'][0]( $user, $rights );
+if ( array_intersect( $rights, $wgFarmTwoFactorRights ) || !in_array( 'read', $rights, true ) ) {
+	throw new RuntimeException( 'Delegated rights bypassed the two-factor restriction' );
+}
+
 foreach ( [ false, true ] as $global ) {
 	foreach ( [ false, true ] as $enabled ) {
 		foreach ( [ false, true ] as $available ) {

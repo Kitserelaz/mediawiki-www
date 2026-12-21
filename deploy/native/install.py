@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install native configuration and disabled services; never migrate or activate data."""
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -15,9 +16,14 @@ HERE=Path(__file__).resolve().parent
 spec=importlib.util.spec_from_file_location('native', HERE/'control.py')
 c=importlib.util.module_from_spec(spec); spec.loader.exec_module(c)
 
-PACKAGES=['php8.5-fpm','php8.5-cli','php8.5-intl','php8.5-mysql','php8.5-mbstring','php8.5-xml','php8.5-curl',
-          'php8.5-gd','php8.5-zip','php8.5-gmp','php8.5-bcmath','php8.5-ldap','php8.5-redis','php8.5-memcached',
-          'php8.5-apcu','redis-server','memcached','nodejs','npm','python3-aiohttp','python3-redis',
+SURY_KEY_SHA256 = 'b486fd5488185c4c46467960fa69c53d5085fec492cf76b9eaf3db33561c9d7c'
+PHP_PACKAGES = ['php8.5-' + ext for ext in (
+    'apcu bcmath cli common curl fpm gd gmp igbinary intl ldap mbstring memcached '
+    'msgpack mysql readline redis xml zip'
+).split()]
+# Allow existing metapackages and the Apache module to track the same ABI on upgrades.
+SURY_PACKAGES = ['php8.5', *PHP_PACKAGES, 'libapache2-mod-php8.5', 'libpcre2-8-0', 'php-common']
+PACKAGES=[*PHP_PACKAGES,'unattended-upgrades','redis-server','memcached','nodejs','npm','python3-aiohttp','python3-redis',
           'imagemagick','ffmpeg','lua5.1','zip','unzip','diffutils','fonts-freefont-ttf','librsvg2-bin',
           'ghostscript','graphviz','ploticus','curl','ca-certificates','mariadb-client','kakasi','poppler-utils',
           'djvulibre-bin','libtiff-tools','python3-pygments','7zip','zstd','rsync','acl','gnupg','certbot','python3-certbot-dns-cloudflare','make','g++']
@@ -78,6 +84,58 @@ WantedBy=multi-user.target
     write('/etc/systemd/system/cloudwiki-'+name+'.service',text)
 
 
+def sury_repository():
+    if 'VERSION_CODENAME=resolute' not in Path('/etc/os-release').read_text().splitlines():
+        raise RuntimeError('Native PHP packages require Ubuntu 26.04 (resolute)')
+    key = c.run(['curl', '-fsSL', '--proto', '=https', 'https://packages.sury.org/php/apt.gpg'])
+    if hashlib.sha256(key).hexdigest() != SURY_KEY_SHA256:
+        raise RuntimeError('Sury archive key changed; verify the signing key before updating its checksum')
+    keyring = Path('/etc/apt/keyrings/cloudwiki-sury.gpg')
+    keyring.parent.mkdir(parents=True, exist_ok=True)
+    keyring.write_bytes(key)
+    keyring.chmod(0o644)
+    write('/etc/apt/preferences.d/cloudwiki-php', f'''Package: {' '.join(SURY_PACKAGES)}
+Pin: origin packages.sury.org
+Pin-Priority: 700
+
+Package: *
+Pin: origin packages.sury.org
+Pin-Priority: -1
+''')
+    write('/etc/apt/sources.list.d/cloudwiki-php.sources', f'''Types: deb
+URIs: https://packages.sury.org/php/
+Suites: resolute
+Components: main
+Signed-By: {keyring}
+''')
+
+
+def check_php_candidates():
+    import apt  # Ubuntu python3-apt, installed in the bootstrap transaction
+    cache = apt.Cache()
+    for name in PHP_PACKAGES:
+        candidate = cache[name].candidate
+        if not candidate or not any(o.trusted and o.site == 'packages.sury.org'
+                                    and o.origin == 'deb.sury.org' and o.codename == 'resolute'
+                                    for o in candidate.origins):
+            raise RuntimeError(f'No trusted Sury candidate for {name}')
+        if candidate.source_name == 'php8.5' and not candidate.version.startswith('8.5.'):
+            raise RuntimeError(f'Unexpected PHP version for {name}: {candidate.version}')
+
+
+def php_updates():
+    helper = '/usr/local/sbin/cloudwiki-php-refresh'
+    write(helper, (HERE/'cloudwiki-php-refresh').read_text(), 0o755)
+    Path('/var/lib/cloudwiki-php-refresh').mkdir(mode=0o700, parents=True, exist_ok=True)
+    c.run([helper, '--initialize'])
+    write('/etc/systemd/system/apt-daily-upgrade.service.d/cloudwiki-php.conf',
+          f'[Service]\nExecStartPost={helper}\n')
+    write('/etc/apt/apt.conf.d/52cloudwiki-php', (HERE/'52cloudwiki-php').read_text())
+    c.run(['systemctl', 'daemon-reload'])
+    c.run(['systemctl', 'enable', '--now', 'apt-daily.timer', 'apt-daily-upgrade.timer',
+           'unattended-upgrades.service'])
+
+
 def packages():
     # Suppress package auto-start without changing the running host database.
     policy=Path('/usr/sbin/policy-rc.d'); previous=policy.read_bytes() if policy.exists() else None
@@ -85,7 +143,13 @@ def packages():
     try:
         write(policy,'#!/bin/sh\nexit 101\n',0o755)
         c.run(['apt-get','update'],capture=False)
-        c.run(['apt-get','install','-y','--no-install-recommends',*PACKAGES],env=dict(os.environ,DEBIAN_FRONTEND='noninteractive'),capture=False,timeout=1800)
+        install = ['apt-get', 'install', '-y', '--no-install-recommends', '--no-remove']
+        env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
+        c.run([*install, 'ca-certificates', 'curl', 'python3-apt'], env=env, capture=False)
+        sury_repository()
+        c.run(['apt-get', '-o', 'APT::Update::Error-Mode=any', 'update'], capture=False)
+        check_php_candidates()
+        c.run([*install, *PACKAGES], env=env, capture=False, timeout=1800)
     finally:
         if previous is None:policy.unlink(missing_ok=True)
         else:policy.write_bytes(previous);policy.chmod(mode)
@@ -106,6 +170,7 @@ def packages():
     c.run(['systemctl','disable','caddy'])
     if not Path('/usr/local/bin/pnpm').exists():
         c.run(['npm','install','--global','pnpm@10.11.0'],capture=False)
+    php_updates()
 
 
 def proxy(env,source):

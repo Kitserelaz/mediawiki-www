@@ -1,0 +1,9 @@
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+Unattended-Upgrade::Origins-Pattern {
+    "origin=deb.sury.org,site=packages.sury.org,codename=resolute,component=main";
+};
+Unattended-Upgrade::Package-Blacklist {
+    "^php(?!8[.]5(-|$))[0-9]+[.][0-9]+";
+    "^libapache2-mod-php(?!8[.]5$)[0-9]+[.][0-9]+";
+};

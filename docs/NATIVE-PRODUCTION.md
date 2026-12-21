@@ -2,7 +2,29 @@
 
 Production uses the runtime inventory in `/etc/cloudwiki/runtime.json`. The complete farm, counter, editor, tunnel, and monitoring stack runs as `cloudwiki-*.service` systemd units. Development continues through `scripts/farm` and Docker Compose.
 
-The native runtime uses Ubuntu 26.04 PHP 8.5, MariaDB 11.8, Redis 8, and Node 22 packages. Caddy comes from its signed upstream apt repository. Installed package versions are recorded in `/etc/cloudwiki/package-versions.json`. Runtime package updates are deliberate infrastructure operations, separate from application deployments.
+Ubuntu 26.04 supplies MariaDB 11.8, Redis 8 and Node 22. PHP 8.5 comes from [Sury’s signed APT repository](https://packages.sury.org/php/) and Caddy uses its own upstream repository. `/etc/cloudwiki/package-versions.json` records installation-time versions. Use `dpkg-query` for current versions.
+
+## PHP 8.5 updates
+
+On a rebuild, run the [migration procedure](#migration) with `--packages` using Ubuntu’s system Python. The installer bootstraps CA certificates, curl and python3-apt, configures Sury before installing PHP and checks every requested PHP candidate. The full installer also configures the Docker migration. Do not rerun it on a live farm just to refresh PHP.
+
+- The installer verifies the downloaded key against `SURY_KEY_SHA256` and scopes it to `/etc/apt/sources.list.d/cloudwiki-php.sources` with `Signed-By`. If the key changes, verify the new key independently before changing the checksum. The current primary fingerprint is `15058500A0235D97F5D10063B188E2B695BD4743`.
+- `/etc/apt/preferences.d/cloudwiki-php` gives priority 700 to the 19 versioned PHP packages, the PHP 8.5 metapackage and Apache module for existing installations, and the required `php-common` and `libpcre2-8-0` dependencies. Other Sury packages have priority −1. Add new extensions deliberately to `PHP_PACKAGES` in `deploy/native/install.py`.
+- `/etc/apt/apt.conf.d/52cloudwiki-php` adds the Sury Resolute origin to Ubuntu’s existing unattended upgrades and excludes other versioned PHP branches. Daily APT timers pick up eligible patch and extension updates independently of application deployments. Sury updates include regular bug fixes as well as security fixes.
+- The `apt-daily-upgrade.service` drop-in runs `/usr/local/sbin/cloudwiki-php-refresh`. It compares package versions with `/var/lib/cloudwiki-php-refresh/applied`, tests active FPM configurations, restarts active PHP services on the shared beta and production host and checks the production MediaWiki API. Stopped services stay stopped. A failed check leaves the old snapshot for retry. There is no separate PHP timer.
+
+Verify after provisioning with the following commands.
+
+```sh
+apt-cache policy php8.5-fpm php8.5-cli php8.6-cli
+dpkg-query -W php8.5-fpm php8.5-cli
+systemctl is-enabled apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service
+systemctl list-timers apt-daily.timer apt-daily-upgrade.timer
+systemctl show apt-daily-upgrade.service -p ExecStartPost
+sudo unattended-upgrade --dry-run --debug
+```
+
+Expect Sury 8.5.x candidates for FPM and CLI, no Sury candidate for 8.6, and both Ubuntu security and Sury in the allowed origins. A fully updated host can report no eligible upgrades. For failures, check `journalctl -u apt-daily-upgrade.service` and `/var/log/unattended-upgrades/`. After a manual PHP upgrade, run `sudo /usr/local/sbin/cloudwiki-php-refresh` to refresh active services immediately.
 
 ## Deployment
 
@@ -33,7 +55,7 @@ The initial migration is explicit and has three phases:
 
 ```sh
 sudo python3 deploy/native/migrate.py cleanup
-sudo python3 deploy/native/install.py --packages --source /var/www
+sudo /usr/bin/python3 deploy/native/install.py --packages --source /var/www
 sudo python3 deploy/native/migrate.py stage --commit EXACT_MAIN_COMMIT
 sudo python3 deploy/native/migrate.py cutover
 ```

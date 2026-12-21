@@ -131,6 +131,16 @@ class OATHManageTest extends SpecialPageTestBase {
 		$this->executeSpecialPage( '', $request, null, $user->getUser() );
 	}
 
+	public function testPasskeyCanBeFirstMethod(): void {
+		$this->overrideConfigValue( 'WebAuthnNewCredsDisabled', false );
+		$user = $this->getTestUser()->getUser();
+		RequestContext::getMain()->getRequest()->getSession()->setUser( $user );
+		RequestContext::getMain()->setLanguage( 'qqx' );
+		[ $output ] = $this->executeSpecialPage( '', null, null, $user );
+		$this->assertStringContainsString( '(oathauth-passkeys-add)', $output );
+		$this->assertStringNotContainsString( '(oathauth-passkeys-no2fa)', $output );
+	}
+
 	public function testPasskeysSectionAllowsAddingPasskeysWhenUserHas2fa() {
 		// Setup user + existing TOTP key
 		$user = $this->getTestUser()->getUser();

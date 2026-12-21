@@ -195,15 +195,8 @@ class OATHManage extends SpecialPage {
 		if ( !$this->groupsRequiring2FA ) {
 			return true;
 		}
-		$numKeys = 0;
-		foreach ( $this->oathUser->getNonSpecialKeys() as $key ) {
-			if ( !$key->supportsPasswordlessLogin() ) {
-				$numKeys++;
-			}
-		}
-		// If there's exactly one proper key (non-special and non-passwordless), it cannot be removed, because
-		// then whole 2FA would be disabled for the user.
-		return $numKeys !== 1;
+		// A dual-use passkey is a full second factor. Recovery codes alone are not.
+		return count( $this->oathUser->getNonSpecialKeys() ) > 1;
 	}
 
 	/**
@@ -525,7 +518,7 @@ class OATHManage extends SpecialPage {
 
 			$keyAccordions .= $this->buildKeyAccordion( $key, $irremovableKeyNotice, $canRemoveKeys );
 		}
-		if ( $keyAccordions === '' ) {
+		if ( !$this->oathUser->getNonSpecialKeys() ) {
 			// User has no keys, display the placeholder message instead
 			$keyPlaceholder = Html::element( 'p',
 				[ 'class' => 'mw-special-OATHManage-authmethods__placeholder' ],
@@ -577,24 +570,17 @@ class OATHManage extends SpecialPage {
 				// Regular 2FA keys are displayed in the 2FA section below
 				continue;
 			}
-			$passkeyAccordions .= $this->buildKeyAccordion( $key );
+			$passkeyAccordions .= $this->buildKeyAccordion( $key, $irremovableKeyNotice, $canRemoveKeys );
 		}
 		if ( $passkeyAccordions === '' ) {
 			$passkeyPlaceholder = Html::element( 'p',
 				[ 'class' => 'mw-special-OATHManage-passkeys__placeholder' ],
 				$this->msg( 'oathauth-passkeys-placeholder' )->text()
 			);
-			// Display an additional message if the user can't add passkeys
-			if ( $keyAccordions === '' ) {
-				$passkeyPlaceholder .= Html::element( 'p',
-					[ 'class' => 'mw-special-OATHManage-passkeys__placeholder' ],
-					 $this->msg( 'oathauth-passkeys-no2fa' )->text()
-				);
-			}
 			$passkeyClasses[] = 'mw-special-OATHManage-passkeys--no-keys';
 		}
 		// Only display the "Add passkey" button if the user can add passkeys
-		$passkeyAddButton = $keyAccordions === '' || $newCredsDisabled ? '' : $codex->button()
+		$passkeyAddButton = $newCredsDisabled ? '' : $codex->button()
 			->setLabel( $this->msg( 'oathauth-passkeys-add' )->text() )
 			->setAttributes( [ 'class' => 'mw-special-OATHManage-passkeys__addbutton' ] )
 			->build()
@@ -612,10 +598,7 @@ class OATHManage extends SpecialPage {
 		);
 
 		$output->addHTML( Html::rawElement( 'div', [ 'class' => 'mw-special-OATHManage-vue-container' ],
-			// If 2FA is enabled then put passkeys first, otherwise put 2FA first
-			$keyAccordions === '' ?
-				$authMethodsSection . $passkeySection :
-				$passkeySection . $authMethodsSection
+			$passkeySection . $authMethodsSection
 		) );
 	}
 
@@ -798,7 +781,7 @@ class OATHManage extends SpecialPage {
 			);
 		}
 
-		if ( !$keyToDelete->supportsPasswordlessLogin() && !$this->canRemoveKeys() ) {
+		if ( !$this->canRemoveKeys() ) {
 			throw new ErrorPageError(
 				'oathauth-disable',
 				'oathauth-remove-lastkey-required'
@@ -808,7 +791,7 @@ class OATHManage extends SpecialPage {
 		$keyName = $this->getKeyNameAndDescription( $keyToDelete )['name'];
 		$remainingKeys = array_filter(
 			$this->oathUser->getNonSpecialKeys(),
-			static fn ( $key ) => $key->getId() !== $keyId && !$key->supportsPasswordlessLogin()
+			static fn ( $key ) => $key->getId() !== $keyId
 		);
 		$lastKey = count( $remainingKeys ) === 0;
 

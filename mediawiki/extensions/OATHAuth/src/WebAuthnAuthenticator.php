@@ -25,7 +25,7 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Throwable;
 use Webauthn\AuthenticatorAssertionResponse;
-use Webauthn\AuthenticatorSelectionCriteria;
+use Webauthn\AuthenticatorSelectionCriteria as Selection;
 use Webauthn\PublicKeyCredential;
 use Webauthn\PublicKeyCredentialCreationOptions;
 use Webauthn\PublicKeyCredentialDescriptor;
@@ -253,7 +253,12 @@ class WebAuthnAuthenticator {
 			PublicKeyCredentialCreationOptions::class,
 			$this->getChallengeFromCredential( $credential )
 		);
-		if ( $registerInfo === null ) {
+		// Only a challenge issued for discoverable, verified enrollment can create a passkey.
+		$selection = $registerInfo?->authenticatorSelection;
+		if ( !$selection || $passkeyMode !== (
+			$selection->residentKey === Selection::RESIDENT_KEY_REQUIREMENT_REQUIRED &&
+			$selection->userVerification === Selection::USER_VERIFICATION_REQUIREMENT_REQUIRED
+		) ) {
 			return Status::newFatal( 'oathauth-webauthn-error-registration-failed' );
 		}
 
@@ -455,14 +460,14 @@ class WebAuthnAuthenticator {
 		];
 
 		if ( $passkeyMode ) {
-			$authSelectorCriteria = AuthenticatorSelectionCriteria::create(
-				userVerification: AuthenticatorSelectionCriteria::USER_VERIFICATION_REQUIREMENT_REQUIRED,
-				residentKey: AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_REQUIRED,
+			$authSelectorCriteria = Selection::create(
+				userVerification: Selection::USER_VERIFICATION_REQUIREMENT_REQUIRED,
+				residentKey: Selection::RESIDENT_KEY_REQUIREMENT_REQUIRED,
 			);
 		} else {
-			$authSelectorCriteria = AuthenticatorSelectionCriteria::create(
+			$authSelectorCriteria = Selection::create(
 				// Allow device passkeys as second factors while retaining non-resident security keys.
-				residentKey: AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_PREFERRED,
+				residentKey: Selection::RESIDENT_KEY_REQUIREMENT_PREFERRED,
 			);
 		}
 

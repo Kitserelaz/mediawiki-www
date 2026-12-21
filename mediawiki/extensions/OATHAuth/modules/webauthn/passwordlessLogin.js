@@ -2,6 +2,10 @@
 
 mw.ext.webauthn.initPasswordlessLogin = function ( $root ) {
 	$root = $root || $( document );
+	if ( !window.PublicKeyCredential || !$root.find( 'input[name="auth_info"]' ).val() ) {
+		$root.find( '#mw-input-passwordlessButton' ).hide();
+		return;
+	}
 	// We don't initialize `form` here, because doing so immediately throws a user-visible error
 	// if window.PublicKeyCredential doesn't exist (T427562). We can't construct separate
 	// Authenticator objects in each code path, because they need to share state: when the user
@@ -48,7 +52,8 @@ mw.ext.webauthn.initPasswordlessLogin = function ( $root ) {
 				form.submitWithCredential( credential );
 			},
 			( error ) => {
-				form.dieWithError( error );
+				// Cancelling the picker must leave password login available.
+				mw.notify( mw.msg( error ), { type: 'warn' } );
 			}
 		);
 	} );

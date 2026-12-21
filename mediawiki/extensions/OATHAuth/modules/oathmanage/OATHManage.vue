@@ -1,5 +1,5 @@
 <template>
-	<!-- Passkeys section (show first if user has 2FA keys) -->
+	<!-- Passkeys can also be used after a password. -->
 	<div v-if="hasPasskeys" class="mw-special-OATHManage-passkeys">
 		<h3>{{ $i18n( 'oathauth-passkeys-header' ) }}</h3>
 
@@ -37,10 +37,12 @@
 					type="submit"
 					name="action"
 					value="delete"
+					:disabled="!canRemoveKeys"
 				>
 					{{ $i18n( 'oathauth-authenticator-delete' ) }}
 				</cdx-button>
 			</form>
+			<groups-with-2fa-notice v-if="!canRemoveKeys" :groups="groupsRequiring2FA"></groups-with-2fa-notice>
 		</cdx-accordion>
 		<div v-if="!WebAuthnNewCredsDisabled" class="mw-special-OATHManage-authmethods__addform">
 			<add-passkey-button></add-passkey-button>
@@ -49,7 +51,7 @@
 
 	<!-- Empty passkeys section -->
 	<div
-		v-if="hasKeys && !hasPasskeys && !WebAuthnNewCredsDisabled"
+		v-if="!hasPasskeys && !WebAuthnNewCredsDisabled"
 		class="mw-special-OATHManage-passkeys mw-special-OATHManage-passkeys--no-keys"
 	>
 		<h3>{{ $i18n( 'oathauth-passkeys-header' ) }}</h3>
@@ -146,22 +148,6 @@
 			</cdx-button>
 		</form>
 	</div>
-
-	<!-- Empty passkey without MFA section -->
-	<div
-		v-if="!hasKeys && !WebAuthnNewCredsDisabled"
-		class="mw-special-OATHManage-passkeys--no-keys"
-	>
-		<h3>{{ $i18n( 'oathauth-passkeys-header' ) }}</h3>
-		<div class="mw-special-OATHManage-authmethods__addform">
-			<p class="mw-special-OATHManage-passkeys__placeholder">
-				{{ $i18n( 'oathauth-passkeys-placeholder' ) }}
-			</p>
-			<p class="mw-special-OATHManage-passkeys__placeholder">
-				{{ $i18n( 'oathauth-passkeys-no2fa' ) }}
-			</p>
-		</div>
-	</div>
 </template>
 
 <script>
@@ -183,11 +169,12 @@ module.exports = exports = defineComponent( {
 	},
 	setup() {
 		const data = reactive( mw.config.get( 'wgOATHManageData' ) );
-		const hasKeys = computed( () => data.keys.length > 0 );
+		const keyCount = computed( () => data.keys.length + data.passkeys.length );
+		const hasKeys = computed( () => keyCount.value > 0 );
 		const hasPasskeys = computed( () => data.passkeys.length > 0 );
 		const groupsRequiring2FA = reactive( data.groupsRequiring2FA );
 		const isRequiredToHave2FA = computed( () => data.groupsRequiring2FA.length > 0 );
-		const canRemoveKeys = computed( () => !isRequiredToHave2FA.value || data.keys.length > 1 );
+		const canRemoveKeys = computed( () => !isRequiredToHave2FA.value || keyCount.value > 1 );
 
 		const groupsRequiring2FAPerWiki = computed( () => {
 			const wikis = {};

@@ -291,6 +291,9 @@
 			]
 		},
 		"ext.webauthn.passwordlessLogin": {
+			"messages": [
+				"oathauth-webauthn-error-auth-generic"
+			],
 			"scripts": [
 				"webauthn/util/Authenticator.js",
 				"webauthn/ui/LoginForm.js",

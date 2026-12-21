@@ -387,6 +387,7 @@ if ( isset( $wgAuthManagerAutoConfig['primaryauth'][LocalPasswordPrimaryAuthenti
 $wgPasswordConfig['null'] = [ 'class' => InvalidPassword::class ];
 
 $wgLoginNotifyUseCentralId = true;
+$wgOATHPasswordlessLogin = true;
 $wgWebAuthnNewCredsDisabled = true;
 $wgCentralAuthSharedDomainCallback = static fn ( $dbname ) =>
         "https://{$wi->getSharedDomain()}/" . ( function_exists( 'farmWikiAuthSegment' ) ? farmWikiAuthSegment( $dbname ) : $dbname );

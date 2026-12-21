@@ -1,0 +1,21 @@
+[Unit]
+Description=Back up both native MariaDB instances and verify S3 restores
+After=network-online.target cloudwiki-mariadb.service wiki-beta-mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/libexec/cloudwiki-native-mariadb-backup.py
+StateDirectory=cloudwiki-db-backup
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/cloudwiki-db-backup
+UMask=0077
+LimitNOFILE=131072
+Nice=12
+IOWeight=20
+TimeoutStartSec=2h
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cloudwiki/deploy.lock
+NoNewPrivileges=yes

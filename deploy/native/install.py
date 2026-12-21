@@ -29,7 +29,7 @@ PHP_PACKAGES = ['php8.5-' + ext for ext in (
 ).split()]
 # Allow existing metapackages and the Apache module to track the same ABI on upgrades.
 SURY_PACKAGES = ['php8.5', *PHP_PACKAGES, 'libapache2-mod-php8.5', 'libpcre2-8-0', 'php-common']
-PACKAGES=[*PHP_PACKAGES,'unattended-upgrades','redis-server','memcached','nodejs','npm','python3-aiohttp','python3-redis',
+PACKAGES=[*PHP_PACKAGES,'unattended-upgrades','restic','redis-server','memcached','nodejs','npm','python3-aiohttp','python3-redis',
           'imagemagick','ffmpeg','lua5.1','zip','unzip','diffutils','fonts-freefont-ttf','librsvg2-bin',
           'ghostscript','graphviz','ploticus','curl','ca-certificates',*MARIADB_PACKAGES,'kakasi','poppler-utils',
           'djvulibre-bin','libtiff-tools','python3-pygments','7zip','zstd','rsync','acl','gnupg','certbot','python3-certbot-dns-cloudflare','make','g++']
@@ -418,9 +418,12 @@ request_terminate_timeout=5s
         c.run(['setfacl','-R','-m','u:cloudwiki-editor:rwX','/var/www/mediawiki'])
         c.run(['find','/var/www/mediawiki','-type','d','-exec','setfacl','-m','d:u:cloudwiki-editor:rwx','{}','+'])
     installed=Path('/usr/local/libexec/cloudwiki-native.py');shutil.copy2(HERE/'control.py',installed);installed.chmod(0o644)
-    for helper in ['cli','health','renew','retention']:
+    for helper in ['cli','health','renew','retention','mariadb-backup']:
         path=HERE/(helper+'.py')
         if path.exists(): shutil.copy2(path,Path('/usr/local/libexec')/('cloudwiki-native-'+helper+'.py'))
+    for kind in ('service', 'timer'):
+        name = 'cloudwiki-mariadb-backup.' + kind
+        write('/etc/systemd/system/' + name, (HERE/name).read_text())
     write('/etc/systemd/system/cloudwiki-native-health.service', '[Unit]\nDescription=Collect CloudWiki application health\n[Service]\nType=oneshot\nExecStart=/usr/bin/python3 /usr/local/libexec/cloudwiki-native-health.py\nMemoryMax=64M\nCPUQuota=10%\n')
     write('/etc/systemd/system/cloudwiki-native-health.timer','[Unit]\nDescription=Refresh native application health\n[Timer]\nOnBootSec=30s\nOnUnitActiveSec=30s\n[Install]\nWantedBy=timers.target\n')
     # Replace the Docker-era renewal command only at cutover, not during staging.

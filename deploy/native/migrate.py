@@ -251,6 +251,10 @@ def cutover():
         if dropin.exists(): shutil.move(dropin,MIGRATION/'legacy-admin-tls.conf')
         c.run(['systemctl','daemon-reload'])
         c.run(['systemctl','enable','--now','cloudwiki-native-health.timer','cloudwiki-native-retention.timer'])
+        if Path('/etc/cloudwiki-backup/password').is_file():
+            c.run(['systemctl', 'enable', '--now', 'cloudwiki-mariadb-backup.timer'])
+        else:
+            print('Restore the S3 repository password and enable cloudwiki-mariadb-backup.timer')
         c.run(['systemctl','restart','cloudwiki-admin-agent','cloudwiki-deployment-worker'])
 
         inventory={'runtime':'native','project':'cloudwiki-production','services':[],

@@ -103,7 +103,44 @@ Cutover places the public wiki in maintenance while admin remains reachable, sto
 
 Before native writes resume, the original Docker stack can be restored from its frozen state. After native writes resume, use forward recovery: starting old database data would lose new writes, and major database/Redis downgrades are not automatic.
 
-The retention timer retires only recorded, stopped migration containers and their unreferenced recorded volumes after seven days and successful health checks. It disables Docker only when no unrelated containers are running. It retains the last two native releases and three successful native snapshots.
+The retention timer retires only recorded, stopped migration containers and their unreferenced recorded volumes after seven days and successful health checks. It disables Docker only when no unrelated containers are running. If the Docker CLI has already been removed, it checks that the recorded Docker paths and local runtime state are gone before marking retirement complete. It preserves the active checkout, the two newest distinct recorded releases still on disk, and three complete, checksum-valid native deployment snapshots. Manual backups, unrecognized directories and damaged snapshots are left for operator review. Preview with `sudo python3 /usr/local/libexec/cloudwiki-native-retention.py --dry-run`.
+
+## Daily database recovery
+
+`cloudwiki-mariadb-backup.timer` runs between 02:15 and 02:25 UTC and catches missed runs after boot. The job holds the deployment lock, streams online physical backups from beta and production into separate zstd-compressed files, and uploads one encrypted restic snapshot to `s3://cloudwiki01/backups/native-mariadb/` in Ohio. The two databases have separate capture times. This covers database files, including system tables and grants. Keep uploads, secrets, configuration and other services in separate recovery plans.
+
+The service downloads the snapshot with restic verification enabled, compares the manifest and SHA-256 hashes, extracts each stream and runs `mariadb-backup --prepare`. Allow free space for the largest uncompressed database plus both compressed streams and at least 1 GiB of headroom. Only after both copies pass does it tag the snapshot `verified` and rotate verified snapshots. It keeps the last seven plus 14 daily, four weekly and three monthly recovery points. Failed checks leave pending snapshots for investigation. The separate native retention service never deletes these S3 backups.
+
+```sh
+sudo systemctl status cloudwiki-mariadb-backup.timer
+sudo journalctl -u cloudwiki-mariadb-backup.service -n 40
+sudo cat /var/lib/cloudwiki-db-backup/last-success.json
+sudo python3 /usr/local/libexec/cloudwiki-native-mariadb-backup.py --snapshots
+sudo systemctl start cloudwiki-mariadb-backup.service
+```
+
+On rebuild, restore the original repository password from an independent secure copy to `/etc/cloudwiki-backup/password` (root, directory mode 0700, file mode 0600). Provision the farm's S3 credentials through the usual secret store. Keep the recovery key separate from the bucket and Git. The job uses the farm's S3 access, so anyone with those permissions may also be able to delete backups. The repository does not provide immutable retention. Use `--init` only for an empty repository. Native cutover enables the timer when the password exists. Otherwise enable it after both database services and the password are in place with `sudo systemctl enable --now cloudwiki-mariadb-backup.timer`.
+
+### Restore on an isolated recovery host
+
+Supply authorized S3 access through a private AWS profile or role and install restic, zstd and matching MariaDB 12.3 backup tools. Use an empty, private working directory. Choose a verified snapshot ID, then set `FARM` to `production` or `beta`. Repeat in a separate directory for the other instance.
+
+```bash
+set -euo pipefail
+umask 077
+export RESTIC_REPOSITORY=s3:s3.us-east-2.amazonaws.com/cloudwiki01/backups/native-mariadb
+export RESTIC_PASSWORD_FILE=/etc/cloudwiki-backup/password
+export AWS_DEFAULT_REGION=us-east-2
+restic snapshots --tag verified
+restic restore "${SNAPSHOT:?set verified snapshot ID}" --target restored --verify
+cd restored
+python3 -c 'import json; print("\n".join(v["sha256"]+"  "+k+".xb.zst" for k,v in json.load(open("manifest.json")).items()))' | sha256sum -c -
+mkdir prepared
+zstd -dc "${FARM:?set farm}.xb.zst" | (cd prepared && mbstream -x)
+mariadb-backup --no-defaults --prepare --target-dir="$PWD/prepared"
+```
+
+Start the prepared copy with its own data directory, PID, Unix socket, network disabled, replication stopped and event scheduler off. Set ownership to the isolated database service user. Check application counts and run `mariadb-check --no-defaults --socket=SOCKET --check-upgrade --all-databases` before planning any live cutover. Never unpack a backup over running data.
 
 ## Operations
 

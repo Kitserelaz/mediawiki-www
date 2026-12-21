@@ -2,7 +2,7 @@
   "runtime": "native",
   "os": "ubuntu-26.04",
   "php": "8.5",
-  "mariadb": "11.8",
+  "mariadb": "12.3",
   "redis": "8.0",
   "memcached": "1.6.40",
   "caddy": "2.11",

@@ -17,6 +17,12 @@ spec=importlib.util.spec_from_file_location('native', HERE/'control.py')
 c=importlib.util.module_from_spec(spec); spec.loader.exec_module(c)
 
 SURY_KEY_SHA256 = 'b486fd5488185c4c46467960fa69c53d5085fec492cf76b9eaf3db33561c9d7c'
+MARIADB_KEY_SHA256 = '00adb387f4c12e8982cfc28165d225695621494354cd58108c6845063bfb74b5'
+MARIADB_PACKAGES = [
+    'libmariadb3', 'mariadb-client', 'mariadb-client-core', 'mariadb-common',
+    *['mariadb-plugin-provider-' + name for name in ('bzip2', 'lz4', 'lzma', 'lzo', 'snappy')],
+    'mariadb-server', 'mariadb-server-core', 'mariadb-backup',
+]
 PHP_PACKAGES = ['php8.5-' + ext for ext in (
     'apcu bcmath cli common curl fpm gd gmp igbinary intl ldap mbstring memcached '
     'msgpack mysql readline redis xml zip'
@@ -25,7 +31,7 @@ PHP_PACKAGES = ['php8.5-' + ext for ext in (
 SURY_PACKAGES = ['php8.5', *PHP_PACKAGES, 'libapache2-mod-php8.5', 'libpcre2-8-0', 'php-common']
 PACKAGES=[*PHP_PACKAGES,'unattended-upgrades','redis-server','memcached','nodejs','npm','python3-aiohttp','python3-redis',
           'imagemagick','ffmpeg','lua5.1','zip','unzip','diffutils','fonts-freefont-ttf','librsvg2-bin',
-          'ghostscript','graphviz','ploticus','curl','ca-certificates','mariadb-client','kakasi','poppler-utils',
+          'ghostscript','graphviz','ploticus','curl','ca-certificates',*MARIADB_PACKAGES,'kakasi','poppler-utils',
           'djvulibre-bin','libtiff-tools','python3-pygments','7zip','zstd','rsync','acl','gnupg','certbot','python3-certbot-dns-cloudflare','make','g++']
 
 
@@ -110,6 +116,70 @@ Signed-By: {keyring}
 ''')
 
 
+def check_database_host():
+    # An existing server needs the separate, backed-up major upgrade procedure.
+    server = Path('/usr/sbin/mariadbd')
+    if server.exists() and b' 12.3.' not in c.run([server, '--no-defaults', '--version']):
+        raise RuntimeError('Migrate existing MariaDB databases to 12.3 before provisioning')
+    for unit in ('mariadb.service', 'mariadb.socket'):
+        if subprocess.run(['systemctl', 'is-active', '--quiet', unit]).returncode == 0:
+            raise RuntimeError(f'Refusing to replace an active host {unit}')
+
+
+def database_profile():
+    # Upstream ships an empty profile. Extract Ubuntu's without installing its daemon.
+    profile = Path('/etc/apparmor.d/mariadbd')
+    if not profile.exists():
+        import apt
+        cache = apt.Cache()
+        ubuntu = next(v for v in cache['mariadb-server'].versions
+                      if any(o.trusted and o.origin == 'Ubuntu' and o.codename == 'resolute'
+                             for o in v.origins))
+        with tempfile.TemporaryDirectory() as tmp:
+            c.run(['apt-get', 'download', 'mariadb-server=' + ubuntu.version], cwd=tmp)
+            package, = Path(tmp).glob('mariadb-server_*.deb')
+            c.run(['dpkg-deb', '-x', package, 'ubuntu'], cwd=tmp)
+            text = (Path(tmp)/'ubuntu/etc/apparmor.d/mariadbd').read_text()
+            if 'profile mariadbd /usr/sbin/mariadbd' not in text:
+                raise RuntimeError('Missing Ubuntu MariaDB confinement policy')
+            write(profile, text)
+
+
+def mariadb_repository():
+    key = c.run(['curl', '-fsSL', '--proto', '=https',
+                 'https://mariadb.org/mariadb_release_signing_key.pgp'])
+    if hashlib.sha256(key).hexdigest() != MARIADB_KEY_SHA256:
+        raise RuntimeError('Verify the new MariaDB signing key before updating its checksum')
+    c.run(['gpg', '--batch', '--yes', '--dearmor', '-o',
+           '/etc/apt/keyrings/cloudwiki-mariadb.gpg'], data=key)
+    names = ' '.join(MARIADB_PACKAGES)
+    write('/etc/apt/preferences.d/cloudwiki-mariadb.pref',
+          (HERE/'cloudwiki-mariadb.pref').read_text().replace('@PACKAGES@', names))
+    write('/etc/apt/sources.list.d/cloudwiki-mariadb.sources',
+          (HERE/'cloudwiki-mariadb.sources').read_text())
+
+
+def check_mariadb_candidates():
+    import apt
+    cache = apt.Cache()
+    for name in MARIADB_PACKAGES:
+        candidate = cache[name].candidate
+        if not candidate or not candidate.version.startswith('1:12.3.') or not any(
+                o.trusted and o.site == 'deb.mariadb.org' and o.origin == 'MariaDB'
+                and o.codename == 'resolute' for o in candidate.origins):
+            raise RuntimeError(f'No trusted MariaDB 12.3 candidate for {name}')
+
+
+def mariadb_updates():
+    write('/usr/local/sbin/cloudwiki-mariadb-refresh',
+          (HERE/'cloudwiki-mariadb-refresh.py').read_text(), 0o755)
+    write('/etc/systemd/system/apt-daily-upgrade.service.d/cloudwiki-mariadb.conf',
+          (HERE/'cloudwiki-mariadb-upgrade.conf').read_text())
+    write('/etc/needrestart/conf.d/cloudwiki-mariadb.conf',
+          (HERE/'cloudwiki-mariadb-needrestart.conf').read_text())
+    write('/etc/apt/apt.conf.d/53cloudwiki-mariadb', (HERE/'53cloudwiki-mariadb').read_text())
+
+
 def check_php_candidates():
     import apt  # Ubuntu python3-apt, installed in the bootstrap transaction
     cache = apt.Cache()
@@ -137,6 +207,7 @@ def php_updates():
 
 
 def packages():
+    check_database_host()
     # Suppress package auto-start without changing the running host database.
     policy=Path('/usr/sbin/policy-rc.d'); previous=policy.read_bytes() if policy.exists() else None
     mode=policy.stat().st_mode & 0o777 if policy.exists() else None
@@ -145,10 +216,14 @@ def packages():
         c.run(['apt-get','update'],capture=False)
         install = ['apt-get', 'install', '-y', '--no-install-recommends', '--no-remove']
         env = dict(os.environ, DEBIAN_FRONTEND='noninteractive')
-        c.run([*install, 'ca-certificates', 'curl', 'python3-apt'], env=env, capture=False)
+        c.run([*install, 'ca-certificates', 'curl', 'python3-apt', 'gnupg', 'apparmor'], env=env, capture=False)
+        database_profile()
         sury_repository()
+        mariadb_repository()
         c.run(['apt-get', '-o', 'APT::Update::Error-Mode=any', 'update'], capture=False)
         check_php_candidates()
+        check_mariadb_candidates()
+        c.run(['systemctl', 'mask', 'mariadb.service', 'mariadb.socket'])
         c.run([*install, *PACKAGES], env=env, capture=False, timeout=1800)
     finally:
         if previous is None:policy.unlink(missing_ok=True)
@@ -170,6 +245,7 @@ def packages():
     c.run(['systemctl','disable','caddy'])
     if not Path('/usr/local/bin/pnpm').exists():
         c.run(['npm','install','--global','pnpm@10.11.0'],capture=False)
+    mariadb_updates()
     php_updates()
 
 

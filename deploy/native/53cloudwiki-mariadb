@@ -1,0 +1,3 @@
+Unattended-Upgrade::Origins-Pattern {
+    "origin=MariaDB,label=MariaDB,site=deb.mariadb.org,codename=resolute,component=main";
+};

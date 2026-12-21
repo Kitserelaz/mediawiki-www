@@ -30,6 +30,7 @@ class NativePHPTest(unittest.TestCase):
 
         write('/etc/os-release', 'VERSION_CODENAME=resolute\n')
         write('/usr/sbin/policy-rc.d', 'original', 0o755)
+        write('/etc/apparmor.d/mariadbd', 'existing profile')
         calls = []
 
         def run(args, **kw):
@@ -42,12 +43,24 @@ class NativePHPTest(unittest.TestCase):
             calls.append(['checked'])
 
         with patch.object(installer, 'Path', path), patch.object(installer.c, 'run', run), \
+                patch.object(installer, 'check_database_host'), \
+                patch.object(installer, 'check_mariadb_candidates') as check_db, \
+                patch.object(installer, 'MARIADB_KEY_SHA256', hashlib.sha256(b'key').hexdigest()), \
                 patch.object(installer, 'check_php_candidates', candidates), \
                 patch.object(installer, 'SURY_KEY_SHA256', hashlib.sha256(b'key').hexdigest()):
             installer.packages()
+            check_db.assert_called_once()
         self.assertEqual(path('/usr/sbin/policy-rc.d').read_text(), 'original')
         php = next(c for c in calls if 'php8.5-fpm' in c)
         self.assertIn('unattended-upgrades', php)
+        self.assertTrue(set(installer.MARIADB_PACKAGES).issubset(php))
+        dbpins = path('/etc/apt/preferences.d/cloudwiki-mariadb.pref').read_text()
+        self.assertIn('Pin: version 1:12.3.*', dbpins)
+        self.assertIn('Pin: version *\nPin-Priority: -1', dbpins)
+        self.assertNotIn('@PACKAGES@', dbpins)
+        self.assertIn('site=deb.mariadb.org', path('/etc/apt/apt.conf.d/53cloudwiki-mariadb').read_text())
+        self.assertIn(['systemctl', 'mask', 'mariadb.service', 'mariadb.socket'], calls)
+        self.assertTrue(path('/usr/local/sbin/cloudwiki-mariadb-refresh').exists())
         self.assertLess(calls.index(['checked']), calls.index(php))
         pins = path('/etc/apt/preferences.d/cloudwiki-php').read_text()
         self.assertEqual(set(pins.splitlines()[0].split()[1:]), set(installer.SURY_PACKAGES))

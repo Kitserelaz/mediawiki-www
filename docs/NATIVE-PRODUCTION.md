@@ -2,7 +2,7 @@
 
 Production uses the runtime inventory in `/etc/cloudwiki/runtime.json`. The complete farm, counter, editor, tunnel, and monitoring stack runs as `cloudwiki-*.service` systemd units. Development continues through `scripts/farm` and Docker Compose.
 
-Ubuntu 26.04 supplies MariaDB 11.8, Redis 8 and Node 22. PHP 8.5 comes from [Sury’s signed APT repository](https://packages.sury.org/php/) and Caddy uses its own upstream repository. `/etc/cloudwiki/package-versions.json` records installation-time versions. Use `dpkg-query` for current versions.
+Ubuntu 26.04 supplies Redis 8 and Node 22. MariaDB 12.3 LTS uses the official MariaDB Community Server repository. PHP 8.5 comes from [Sury’s signed APT repository](https://packages.sury.org/php/) and Caddy uses its own upstream repository. `/etc/cloudwiki/package-versions.json` records installation-time versions. Use `dpkg-query` for current versions.
 
 ## PHP 8.5 updates
 
@@ -25,6 +25,41 @@ sudo unattended-upgrade --dry-run --debug
 ```
 
 Expect Sury 8.5.x candidates for FPM and CLI, no Sury candidate for 8.6, and both Ubuntu security and Sury in the allowed origins. A fully updated host can report no eligible upgrades. For failures, check `journalctl -u apt-daily-upgrade.service` and `/var/log/unattended-upgrades/`. After a manual PHP upgrade, run `sudo /usr/local/sbin/cloudwiki-php-refresh` to refresh active services immediately.
+
+## MariaDB 12.3 LTS
+
+Production and beta share the server binary. Each has its own data directory, service and socket.
+
+| Farm | Unit | Socket | Loopback port |
+| --- | --- | --- | --- |
+| Production | `cloudwiki-mariadb` | `/run/cloudwiki-db/mysql.sock` | 3307 |
+| Beta | `wiki-beta-mariadb` | `/run/wiki-beta-db/mysql.sock` | 3507 |
+
+On rebuilds, `install.py --packages` checks the [MariaDB signing key](https://mariadb.com/docs/server/server-management/install-and-upgrade-mariadb/installing-mariadb/binary-packages/gpg) against `MARIADB_KEY_SHA256`. Verify fingerprint `177F4010FE56CA3336300305F1656F24C74CD1D8` before accepting a key refresh. The installer scopes the key to the Resolute 12.3 repository and checks trusted candidates for the server, client, backup tool, libraries and compression providers. It preserves Ubuntu’s AppArmor profile or extracts it from the signed Ubuntu package on fresh hosts. The upstream package supplies an empty profile by default.
+
+The installer masks the stock `mariadb.service` and `mariadb.socket`. It refuses an active stock instance or a different installed server series. Plan a separate host migration if an existing service uses port 3306. The installer does not upgrade existing data directories.
+
+### Automatic patches
+
+`cloudwiki-mariadb.pref` permits the listed packages at `1:12.3.*` and rejects other versions and unrelated MariaDB repository packages. `53cloudwiki-mariadb` adds the signed MariaDB origin alongside Ubuntu and Sury. The daily Ubuntu upgrade schedule determines when patches are installed. A server binary change can cause a brief outage.
+
+The needrestart exception leaves the farm units to the `apt-daily-upgrade.service` post-upgrade hook. `cloudwiki-mariadb-refresh` checks whether a running instance uses an old executable, takes the deployment lock, reloads AppArmor and handles beta before production. It stops active writers, restarts the affected database, checks the version over its own socket and starts the previous writers. Production uses Caddy maintenance during that interval. A failed readiness check leaves writers stopped for operator recovery. Inspect the journal, repair the instance and verify the socket before restoring writers and clearing maintenance. After a manual patch run `sudo /usr/local/sbin/cloudwiki-mariadb-refresh`.
+
+```sh
+apt-cache policy mariadb-server mariadb-server-core mariadb-backup
+sudo unattended-upgrade --dry-run --debug
+sudo journalctl -u apt-daily-upgrade -u cloudwiki-mariadb -u wiki-beta-mariadb --since today
+sudo mariadb --no-defaults -S /run/cloudwiki-db/mysql.sock -e 'SELECT VERSION(), @@port'
+sudo mariadb --no-defaults -S /run/wiki-beta-db/mysql.sock -e 'SELECT VERSION(), @@port'
+```
+
+### Existing native 11.8 databases
+
+Follow the [11.8 to 12.3 upgrade guide](https://github.com/mariadb-corporation/mariadb-docs/blob/main/server/server-management/install-and-upgrade-mariadb/upgrading/upgrading-from-to-specific-versions/upgrading-from-mariadb-11-8-to-mariadb-12-3.md). Rehearse on isolated copies with networking disabled. Use the source version of `mariadb-backup` for backup and prepare. The production farm has about 20,000 tables, so give the backup process a high file limit (131072 during the migration). Test recovery and check free space before cutover.
+
+1. Hold the deployment lock, enable maintenance, pause both farms’ writers and the public SQL proxy, then shut down both instances cleanly. Verify a cold archive of both data directories against the originals. Retain the old packages, profiles and configuration.
+2. Install the pinned packages with stock services disabled. Restore and reload the enforced AppArmor profile. Start each custom unit separately, beta first. For each socket run `sudo mariadb-upgrade --no-defaults --socket=SOCKET` followed by `sudo mariadb-check --no-defaults --socket=SOCKET --check-upgrade --all-databases`.
+3. Compare application table counts, test a temporary InnoDB write, verify both API responses and review worker health when resuming traffic. Update the runtime inventory. Never start 11.8 on an upgraded data directory. Restore the pre-upgrade archive only before new writes resume. After that point, plan forward recovery to preserve writes.
 
 ## Deployment
 
@@ -62,7 +97,7 @@ sudo python3 deploy/native/migrate.py cutover
 
 Cleanup selects only the historical numeric rehearsal volume prefixes after checking every container mount, plus pushed publication clones already ancestral to production HEAD. It does not prune general dangling volumes. The live database is identified from actual mounts, not its name; the chronological database and localization volumes are production data.
 
-Staging creates an isolated MariaDB instance on loopback port 3307. The existing host database on 3306 is untouched. Import application databases from a logical 11.4 export into 11.8, preserving current credentials and creating application grants in the dedicated instance. Do not copy the old mysql system database into the new server.
+Staging creates an isolated MariaDB instance on loopback port 3307. The stock MariaDB unit and socket stay masked. Import application databases from a logical 11.4 export into 12.3, preserving current credentials and creating application grants in the dedicated instance. Do not copy the old mysql system database into the new server.
 
 Cutover places the public wiki in maintenance while admin remains reachable, stops Docker writers and monitoring, transfers final database/Redis/SQLite/filesystem state, and changes HAProxy to the native Caddy listeners. S3 bucket paths and objects are unchanged. Docker images, volumes, and the original data remain intact for seven days; never start both writer stacks.
 

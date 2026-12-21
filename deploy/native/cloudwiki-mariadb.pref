@@ -1,0 +1,11 @@
+Package: @PACKAGES@
+Pin: version 1:12.3.*
+Pin-Priority: 700
+
+Package: @PACKAGES@
+Pin: version *
+Pin-Priority: -1
+
+Package: *
+Pin: origin deb.mariadb.org
+Pin-Priority: -1

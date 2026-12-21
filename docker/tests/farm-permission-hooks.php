@@ -20,6 +20,21 @@ class FarmHookTestServices {
 		return $user->groups;
 	}
 
+	public bool $enrolled = false;
+	public static bool $oathAvailable = true;
+
+	public function hasService( $name ) {
+		return self::$oathAvailable && $name === 'OATHAuth.UserRepository';
+	}
+
+	public function getService( $name ) {
+		return $this;
+	}
+
+	public function userHas2FAEnabled( $user ) {
+		return $user->enrolled;
+	}
+
 	public array $groups = [];
 	public array $global = [];
 
@@ -55,5 +70,28 @@ $rights = $user->global;
 $wgHooks['UserGetRightsRemove'][0]( $user, $rights );
 if ( $rights !== $user->global ) {
 	throw new RuntimeException( 'Global rights changed' );
+}
+foreach ( [ false, true ] as $global ) {
+	foreach ( [ false, true ] as $enabled ) {
+		foreach ( [ false, true ] as $available ) {
+			FarmHookTestServices::$oathAvailable = $available;
+			$user->enrolled = $enabled;
+			$user->global = $global ? FarmPermissionPolicy::CENTRAL_ONLY : [];
+			$rights = [ 'read', ...FarmPermissionPolicy::CENTRAL_ONLY ];
+			$wgHooks['UserGetRightsRemove'][0]( $user, $rights );
+			$expected = [ 'read', ...$user->global ];
+			if ( !$enabled || !$available ) {
+				$expected = array_values( array_diff( $expected, [ 'lookupuser' ] ) );
+			}
+			if ( $rights !== $expected ) {
+				throw new RuntimeException( 'Central or two-factor restriction failed' );
+			}
+		}
+	}
+}
+$rights = [ 'read' ];
+$wgHooks['UserGetRightsRemove'][0]( $user, $rights );
+if ( $rights !== [ 'read' ] ) {
+	throw new RuntimeException( 'Restored a session-restricted right' );
 }
 echo "Farm permission hooks passed\n";

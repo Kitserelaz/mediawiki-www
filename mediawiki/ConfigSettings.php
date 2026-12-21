@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/FarmPermissionPolicy.php';
 $farmWikiDomain = function_exists( 'farmWikiDomain' ) ? farmWikiDomain() : 'cloudwiki.us';
 $wgConf->settings += [
 	'wgSVGConverter' => [
@@ -607,6 +608,11 @@ $wgConf->settings += [
 	'wgManageWikiPermissionsAdditionalRemoveGroups' => [
 		'default' => [],
 	],
+	// Only Meta may originate cross-wiki messages, subject to the global right.
+	'wgAllowGlobalMessaging' => [
+		'default' => false,
+		'metawiki' => true,
+	],
 	'wgManageWikiPermissionsDisallowedRights' => [
 		'default' => [
 			'any' => [
@@ -614,9 +620,7 @@ $wgConf->settings += [
 				'abusefilter-bypass-blocked-external-domains',
 				'abusefilter-hide-log',
 				'abusefilter-hidden-log',
-				'abusefilter-modify-global',
-				'abusefilter-private',
-				'abusefilter-private-log',
+				...FarmPermissionPolicy::CENTRAL_ONLY,
 				'abusefilter-privatedetails',
 				'abusefilter-privatedetails-log',
 				'abusefilter-protected-vars-log',
@@ -727,45 +731,18 @@ $wgConf->settings += [
 				'writeapi',
 			],
 			'user' => [
-				'autoconfirmed',
-				'noratelimit',
-				'skipcaptcha',
-				'managewiki-core',
-				'managewiki-extensions',
-				'managewiki-namespaces',
-				'managewiki-permissions',
-				'managewiki-settings',
-				'globalblock-whitelist',
-				'ipblock-exempt',
-				'interwiki',
+				...FarmPermissionPolicy::BROAD_GROUP_EXCLUSIONS,
+				'autoconfirmed', 'globalblock-whitelist',
 			],
+			'autoconfirmed' => FarmPermissionPolicy::BROAD_GROUP_EXCLUSIONS,
+			'confirmed' => FarmPermissionPolicy::BROAD_GROUP_EXCLUSIONS,
 			'*' => [
-				'read',
-				'skipcaptcha',
-				'torunblocked',
-				'centralauth-merge',
-				'generate-dump',
-				'editsitecss',
-				'editsitejson',
-				'editsitejs',
-				'editusercss',
-				'edituserjson',
-				'edituserjs',
-				'editmyoptions',
-				'editmyprivateinfo',
-				'editmywatchlist',
-				'globalblock-whitelist',
-				'interwiki',
-				'ipblock-exempt',
-				'viewmyprivateinfo',
-				'viewmywatchlist',
-				'managewiki-core',
-				'managewiki-extensions',
-				'managewiki-namespaces',
-				'managewiki-permissions',
-				'managewiki-settings',
-				'noratelimit',
-				'autoconfirmed',
+				...FarmPermissionPolicy::BROAD_GROUP_EXCLUSIONS,
+				'read', 'torunblocked', 'centralauth-merge', 'generate-dump',
+				'editsitecss', 'editsitejson', 'editsitejs',
+				'editusercss', 'edituserjson', 'edituserjs',
+				'editmyoptions', 'editmyprivateinfo', 'editmywatchlist',
+				'globalblock-whitelist', 'viewmyprivateinfo', 'viewmywatchlist', 'autoconfirmed',
 			],
 		],
 	],
@@ -878,6 +855,7 @@ $wgConf->settings += [
 			'globalblock',
 			'globalgrouppermissions',
 			'globalgroupmembership',
+			'lookupuser',
 			'securepoll-view-voter-pii',
 			'suppressionlog',
 			'suppressrevision',

@@ -18,6 +18,20 @@ $protected = [
 	'checkuser', 'checkuser-admin', 'moderator', 'staff', 'suppress',
 	'temporary-account-viewer', 'push-subscription-manager',
 ];
+$central = [
+	'lookupuser', 'massmessage', 'logentryimport', 'abusefilter-modify',
+	'abusefilter-modify-global', 'abusefilter-view-private', 'abusefilter-log-private',
+	'abusefilter-modify-restricted',
+];
+foreach ( [ 'custom', 'sysop', 'bureaucrat', 'staff' ] as $group ) {
+	$permissions[$group] = ( $permissions[$group] ?? [] ) + array_fill_keys( $central, true );
+}
+$additional['sysop'] = array_fill_keys( $central, true );
+foreach ( [ '*', 'user', 'confirmed', 'autoconfirmed' ] as $group ) {
+	$permissions[$group] = array_fill_keys( FarmPermissionPolicy::BROAD_GROUP_EXCLUSIONS, true );
+}
+$permissions['sysop']['upload_by_url'] = true;
+$permissions['sysop']['editsitejs'] = true;
 FarmPermissionPolicy::apply( $permissions, $protected, $additional );
 foreach ( [ 'sysop', 'custom', 'bureaucrat', 'bot', '*', 'user', ...$protected ] as $group ) {
 	foreach ( FarmPermissionPolicy::RESERVED as $right ) {
@@ -25,6 +39,16 @@ foreach ( [ 'sysop', 'custom', 'bureaucrat', 'bot', '*', 'user', ...$protected ]
 			throw new RuntimeException( "Unexpected grant: $group $right" );
 		}
 	}
+}
+foreach ( [ '*', 'user', 'confirmed', 'autoconfirmed' ] as $group ) {
+	if ( array_intersect( array_keys( array_filter( $permissions[$group] ) ), FarmPermissionPolicy::BROAD_GROUP_EXCLUSIONS ) ) {
+		throw new RuntimeException( "Broad local grant leaked to $group" );
+	}
+}
+if ( array_diff( $central, FarmPermissionPolicy::RESERVED ) ||
+	!$permissions['sysop']['upload_by_url'] || !$permissions['sysop']['editsitejs']
+) {
+	throw new RuntimeException( 'Unexpected change to local administration' );
 }
 if ( !$permissions['sysop']['edit'] || !$permissions['sysop']['deleterevision']
 	|| !$permissions['custom']['read'] || !$permissions['staff']['giftadmin']

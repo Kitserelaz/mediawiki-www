@@ -1535,15 +1535,6 @@ $wgManageWikiExtensions = [
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:MassMessage',
 		'conflicts' => false,
 		'requires' => [],
-		'install' => [
-			'permissions' => [
-				'sysop' => [
-					'permissions' => [
-						'massmessage',
-					],
-				],
-			],
-		],
 		'section' => 'specialpages',
 	],
 	'nearbypages' => [

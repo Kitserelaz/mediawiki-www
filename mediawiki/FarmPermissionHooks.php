@@ -59,8 +59,21 @@ $wgHooks['GetUserBlock'][] = static function ( $user, $ip, &$block ) {
 
 $wgHooks['UserGetRightsRemove'][] = static function ( $user, &$rights ) {
     $centralUser = MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $user );
-    if ( !$centralUser->hasGlobalPermission( 'userrights' ) ) {
-        $rights = array_values( array_diff( $rights, [ 'userrights' ] ) );
+    // Never re-add rights removed by a session, block or another extension.
+    foreach ( array_intersect( $rights, [ 'userrights', ...FarmPermissionPolicy::CENTRAL_ONLY ] ) as $right ) {
+        if ( !$centralUser->hasGlobalPermission( $right ) ) {
+            $rights = array_values( array_diff( $rights, [ $right ] ) );
+        }
+    }
+
+    // OATHAuth 1.47 does not enforce the legacy OATHExclusiveRights setting.
+    if ( in_array( 'lookupuser', $rights, true ) ) {
+        $services = MediaWiki\MediaWikiServices::getInstance();
+        if ( !$services->hasService( 'OATHAuth.UserRepository' ) ||
+            !$services->getService( 'OATHAuth.UserRepository' )->userHas2FAEnabled( $user )
+        ) {
+            $rights = array_values( array_diff( $rights, [ 'lookupuser' ] ) );
+        }
     }
 
     return true;

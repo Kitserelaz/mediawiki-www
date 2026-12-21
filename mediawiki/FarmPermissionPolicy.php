@@ -26,7 +26,22 @@ final class FarmPermissionPolicy {
 		'checkuser-temporary-account-no-preference', 'checkuser-temporary-account-log',
 	];
 
+	// AbuseFilter treats modify as permission to read private filters and logs.
+	public const CENTRAL_ONLY = [
+		'lookupuser', 'massmessage', 'logentryimport',
+		'abusefilter-modify', 'abusefilter-modify-global', 'abusefilter-modify-restricted',
+		'abusefilter-view-private', 'abusefilter-log-private',
+	];
+
+	public const BROAD_GROUPS = [ '*', 'user', 'autoconfirmed', 'confirmed' ];
+	public const BROAD_GROUP_EXCLUSIONS = [
+		'managewiki-core', 'managewiki-extensions', 'managewiki-namespaces',
+		'managewiki-permissions', 'managewiki-settings', 'noratelimit', 'ipblock-exempt',
+		'skipcaptcha', 'interwiki', 'unblockself', 'upload_by_url',
+	];
+
 	public const RESERVED = [
+		...self::CENTRAL_ONLY,
 		'abusefilter-access-protected-vars', 'abusefilter-protected-vars-log',
 		'abusefilter-hidden-log', 'abusefilter-hide-log',
 		'abusefilter-privatedetails', 'abusefilter-privatedetails-log',
@@ -55,7 +70,7 @@ final class FarmPermissionPolicy {
 		// Include roles introduced by extensions after this file runs. Do not
 		// materialize unrelated protected names (e.g. staff) on every wiki.
 		$groups = array_unique( array_merge( [
-			'*', 'user', 'sysop', 'bureaucrat', 'bot', 'moderator', 'suppress',
+			...self::BROAD_GROUPS, 'sysop', 'bureaucrat', 'bot', 'moderator', 'suppress',
 			'checkuser', 'checkuser-admin', 'temporary-account-viewer', 'push-subscription-manager',
 		], array_keys( $permissions ) ) );
 		foreach ( $groups as $group ) {
@@ -63,7 +78,14 @@ final class FarmPermissionPolicy {
 			// access, even when old ManageWiki caches still contain grants.
 			$protected = in_array( $group, $protectedGroups, true );
 			foreach ( self::RESERVED as $right ) {
-				$permissions[$group][$right] = !$protected && ( $additional[$group][$right] ?? false );
+				$permissions[$group][$right] = !$protected &&
+					!in_array( $right, self::CENTRAL_ONLY, true ) &&
+					( $additional[$group][$right] ?? false );
+			}
+			if ( in_array( $group, self::BROAD_GROUPS, true ) ) {
+				foreach ( self::BROAD_GROUP_EXCLUSIONS as $right ) {
+					$permissions[$group][$right] = false;
+				}
 			}
 		}
 		foreach ( self::GROUP_OVERRIDES as $group => $overrides ) {

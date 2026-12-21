@@ -461,7 +461,8 @@ class WebAuthnAuthenticator {
 			);
 		} else {
 			$authSelectorCriteria = AuthenticatorSelectionCriteria::create(
-				authenticatorAttachment: AuthenticatorSelectionCriteria::AUTHENTICATOR_ATTACHMENT_CROSS_PLATFORM,
+				// Allow device passkeys as second factors while retaining non-resident security keys.
+				residentKey: AuthenticatorSelectionCriteria::RESIDENT_KEY_REQUIREMENT_PREFERRED,
 			);
 		}
 

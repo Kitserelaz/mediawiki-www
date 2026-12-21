@@ -1,0 +1,53 @@
+{
+	"name": "LookupUser",
+	"version": "1.5.2",
+	"author": [
+		"Tim Starling"
+	],
+	"license-name": "GPL-2.0-or-later",
+	"url": "https://www.mediawiki.org/wiki/Extension:LookupUser",
+	"descriptionmsg": "lookupuser-desc",
+	"type": "specialpage",
+	"requires": {
+		"MediaWiki": ">= 1.46.0"
+	},
+	"SpecialPages": {
+		"LookupUser": {
+			"class": "LookupUserPage",
+			"services": [
+				"ConnectionProvider",
+				"UserFactory",
+				"UserOptionsLookup"
+			]
+		}
+	},
+	"MessagesDirs": {
+		"LookupUser": [
+			"i18n"
+		]
+	},
+	"ExtensionMessagesFiles": {
+		"LookupUserAlias": "LookupUser.alias.php"
+	},
+	"AutoloadClasses": {
+		"LookupUserPage": "LookupUserPage.php"
+	},
+	"AutoloadNamespaces": {
+		"MediaWiki\\Extension\\LookupUser\\": "includes/"
+	},
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWiki\\Extension\\LookupUser\\Hooks",
+			"services": [
+				"UserNameUtils"
+			]
+		}
+	},
+	"Hooks": {
+		"ContributionsToolLinks": "main"
+	},
+	"AvailableRights": [
+		"lookupuser"
+	],
+	"manifest_version": 2
+}

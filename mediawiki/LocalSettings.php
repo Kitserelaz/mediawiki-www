@@ -350,3 +350,4 @@ require_once __DIR__ . '/FarmPermissionHooks.php';
 
 # wfLoadExtension( 'Wiki2ban' );
 # $wgW2BLogFilePath = "/var/log/mediawiki/wiki2ban.log";
+wfLoadExtension( 'LookupUser' );

@@ -53,7 +53,7 @@ class PasskeyPrimaryAuthenticationProvider extends AbstractPrimaryAuthentication
 		return [ new WebAuthnAuthenticationRequest( $authStatus->getValue()['json'], [
 			'isReauth' => isset( $options['securityLevel'] ),
 			'showPrompt' => false,
-			'showButton' => 'passwordless'
+			'showButton' => $user === null ? false : 'passwordless'
 		] ) ];
 	}
 

@@ -2098,7 +2098,7 @@
       "name": "PageImages",
       "manifest": "mediawiki/extensions/PageImages/extension.json",
       "version": null,
-      "sha256": "03b92bba94bc3dcf4bb46a2810a69139bab20e8768afe203e4555db3c6874010",
+      "sha256": "3751bccfed6652c9aeb1a82087fef2cd29d729fe01c3ea68cd5505ac4ee7ef57",
       "requires": {
         "MediaWiki": ">= 1.47.0"
       }
@@ -5984,7 +5984,7 @@
       "TorBlock": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-TorBlock",
         "branch": "REL1_47",
-        "commit": "dc967b4261829df9bca58f0602b5ad8a2356c62c",
+        "commit": "659bf2ff7652900eb5220ebf14f3d4bc3c914b37",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
         "batch_port_report": "docs/upgrade-batch-1-ports.json",
         "update_report": "docs/upgrade-extension-rollout.json"
@@ -6260,7 +6260,7 @@
       "TitleBlacklist": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleBlacklist",
         "branch": "REL1_47",
-        "commit": "bef51d71e9801a03415a38e2e5c938f27d743c6c",
+        "commit": "48d8145ac14f584163f9dc98a4bbbd20402694d6",
         "source_port_report": "docs/upgrade-titleblacklist-source.json",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
@@ -6565,7 +6565,7 @@
       },
       "TocTree": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-TocTree",
-        "commit": "ee0a3c1bc9d3546e05d4306281b81e1c0813c1f0",
+        "commit": "d98aa85738c236477222a78b6ef2d2d1903f9632",
         "batch_port_report": "docs/upgrade-batch-1-ports.json",
         "branch": "REL1_47",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
@@ -7091,7 +7091,7 @@
       },
       "TitleKey": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleKey",
-        "commit": "52ad7df0857fabaefb7c375665e60fdb0c09b903",
+        "commit": "691238e428e8237ac5790f9eb84eaca3122a90dd",
         "branch": "REL1_47",
         "batch_port_report": "docs/upgrade-batch-2-ports.json",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
@@ -7377,7 +7377,7 @@
       "TranslationNotifications": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-TranslationNotifications",
         "branch": "REL1_47",
-        "commit": "3dd6dbab07807f4ac91791c06e392705785aa6e9",
+        "commit": "5da94272101f1d65abf372e5c7c3944372adfdaf",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
@@ -7976,13 +7976,13 @@
       "TitleIcon": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleIcon",
         "branch": "REL1_47",
-        "commit": "c243cad6cc93a007cba77ab60d9faec6ce5db7d5",
+        "commit": "ee28a1fc747b5c6e19fba16c220965947c20b229",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
       "Translate": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-Translate",
         "branch": "REL1_47",
-        "commit": "f0e65e11fdef73bd8d01dabff626eb2aab9cbeed",
+        "commit": "c7422afa19e1bbb8c41b9cb9662a63baa4f70d6e",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
       "UnlinkedWikibase": {

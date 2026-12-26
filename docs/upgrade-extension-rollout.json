@@ -1471,10 +1471,15 @@
       "base": "c04ef203d7a287b52c9389f03de825d89f8c6a90",
       "base_evidence": "MediaWiki 1.47.2 bundle",
       "target": "25ac5ca5e1f2e7dc032cef56bf85c69683e19df4",
-      "files_changed": 1,
+      "files_changed": 3,
       "locally_modified_source_files": [
+        "extension.json",
         "includes/Parsoid/PageImagesDOMProcessor.php"
-      ]
+      ],
+      "omitted_files": [
+        "includes/Hooks/MobileFrontendHookHandlers.php"
+      ],
+      "note": "MobileFrontend removed the matching watchlist hook interface in 8d67f75."
     },
     "PageLanguage": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-PageLanguage",
@@ -2130,7 +2135,7 @@
       "ref": "REL1_47",
       "base": "bef51d71e9801a03415a38e2e5c938f27d743c6c",
       "base_evidence": "MediaWiki 1.47.2 bundle",
-      "target": "bef51d71e9801a03415a38e2e5c938f27d743c6c",
+      "target": "48d8145ac14f584163f9dc98a4bbbd20402694d6",
       "files_changed": 1
     },
     "TitleIcon": {
@@ -2138,7 +2143,7 @@
       "ref": "REL1_47",
       "base": "e329050dc49219a14a59cc59b3f93a82dec67371",
       "base_evidence": "recorded upstream source",
-      "target": "c243cad6cc93a007cba77ab60d9faec6ce5db7d5",
+      "target": "ee28a1fc747b5c6e19fba16c220965947c20b229",
       "files_changed": 9
     },
     "TitleKey": {
@@ -2146,7 +2151,7 @@
       "ref": "REL1_47",
       "base": "d7ace7a361320398de76a9f55433b151af47f9b4",
       "base_evidence": "closest first-parent tree",
-      "target": "52ad7df0857fabaefb7c375665e60fdb0c09b903",
+      "target": "691238e428e8237ac5790f9eb84eaca3122a90dd",
       "files_changed": 2
     },
     "TocTree": {
@@ -2154,7 +2159,7 @@
       "ref": "REL1_47",
       "base": "9ac0bde5be3708590def4a0a3284335541088394",
       "base_evidence": "closest first-parent tree",
-      "target": "ee0a3c1bc9d3546e05d4306281b81e1c0813c1f0",
+      "target": "d98aa85738c236477222a78b6ef2d2d1903f9632",
       "files_changed": 4
     },
     "TorBlock": {
@@ -2162,7 +2167,7 @@
       "ref": "REL1_47",
       "base": "c555c5a2e8377a51881800cf15f4bda3d48536c0",
       "base_evidence": "closest first-parent tree",
-      "target": "dc967b4261829df9bca58f0602b5ad8a2356c62c",
+      "target": "659bf2ff7652900eb5220ebf14f3d4bc3c914b37",
       "files_changed": 7
     },
     "Translate": {
@@ -2170,7 +2175,7 @@
       "ref": "REL1_47",
       "base": "6cef9a018adfbe00f0485e4dbe42e92659482e65",
       "base_evidence": "checked against installed files",
-      "target": "f0e65e11fdef73bd8d01dabff626eb2aab9cbeed",
+      "target": "c7422afa19e1bbb8c41b9cb9662a63baa4f70d6e",
       "files_changed": 369
     },
     "TranslationNotifications": {
@@ -2178,7 +2183,7 @@
       "ref": "REL1_47",
       "base": "00ffd6a46856849a39dc726580ab275b838d263b",
       "base_evidence": "closest first-parent tree",
-      "target": "3dd6dbab07807f4ac91791c06e392705785aa6e9",
+      "target": "5da94272101f1d65abf372e5c7c3944372adfdaf",
       "files_changed": 5
     },
     "TwoColConflict": {

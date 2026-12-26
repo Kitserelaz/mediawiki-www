@@ -4032,7 +4032,7 @@
     "mediawiki/extensions/AntiSpoof/composer.lock": "f02e6ca03e92d3c51202c22bdaa5fba0a7c0d73d760a01552941d990b2f677f3",
     "mediawiki/extensions/Babel/composer.lock": "13aeed95ae8a998a5a28a87bd371b252fab25b0e22b1d8f79e737a56e3d85b73",
     "mediawiki/extensions/Bootstrap/composer.lock": "72d1896667270e9460571f648df43b9a0f72b17926585d2631e3d65b0937c014",
-    "mediawiki/extensions/CSS/composer.lock": "0ede55614cbe0a77df5400d83b9c117d8247d4b1fe761954ce1593d37ab919da",
+    "mediawiki/extensions/CSS/composer.lock": "03e0f77a8b68a0eefb0e541947c131fb2510282471f96a78996144550825546b",
     "mediawiki/extensions/CheckUser/composer.lock": "de509868a5cd334783e9a9e1ca61c480bbdd723d42768bf72f5141761ba25184",
     "mediawiki/extensions/CommentStreams/composer.lock": "bb3b6e19de22ee9cf6be38aeee7154da713720324ba7546ba8bf5f1d748bcdd7",
     "mediawiki/extensions/DataTransfer/composer.lock": "aea1b36edb7e6cdfd7517e75ed3b2bdf0404163b50bee11825f2dd8e4855d250",
@@ -4190,19 +4190,24 @@
     ],
     "mediawiki/extensions/CSS/vendor/composer/installed.json": [
       {
+        "name": "symfony/polyfill-php85",
+        "version": "v1.44.0",
+        "reference": "94c794cb5ba51784bc259f11e9f128593297d8dc"
+      },
+      {
         "name": "wikimedia/css-sanitizer",
-        "version": "v5.5.0",
-        "reference": "72d751f04c09ff92b31426208025e5c859e9b4af"
+        "version": "v6.2.3",
+        "reference": "229d5126df8894479f3d3369177389639edfc9e0"
       },
       {
         "name": "wikimedia/scoped-callback",
-        "version": "v5.0.0",
-        "reference": "7fa061561a70c49e5e5e6d40dd8f7c151affa0f3"
+        "version": "v6.0.0",
+        "reference": "abc167ae30da1268bf52f62d878604a7af2fd9fc"
       },
       {
         "name": "wikimedia/utfnormal",
-        "version": "4.0.0",
-        "reference": "6f3690d3ca446d9745fa3410bb993470afd7bc25"
+        "version": "5.0.0",
+        "reference": "2da23a28548f035d2b57193c58ff3869ed3c90f6"
       }
     ],
     "mediawiki/extensions/CheckUser/vendor/composer/installed.json": [

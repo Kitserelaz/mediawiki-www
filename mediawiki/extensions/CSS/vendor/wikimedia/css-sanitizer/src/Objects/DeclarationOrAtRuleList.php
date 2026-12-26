@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -8,6 +10,7 @@ namespace Wikimedia\CSS\Objects;
 
 /**
  * Represent a list of CSS declarations and at-rules
+ * @extends CSSObjectList<DeclarationOrAtRule>
  */
 class DeclarationOrAtRuleList extends CSSObjectList {
 	/**

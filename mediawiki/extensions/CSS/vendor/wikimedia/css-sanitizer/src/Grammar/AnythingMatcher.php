@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -17,7 +19,7 @@ use Wikimedia\CSS\Objects\Token;
  * Matcher that matches anything except bad strings, bad urls, and unmatched
  * left-paren, left-brace, or left-bracket.
  * @warning Be very careful using this!
- * @see https://www.w3.org/TR/2019/CR-css-syntax-3-20190716/#any-value
+ * @see https://www.w3.org/TR/2021/CRD-css-syntax-3-20211224/#any-value
  */
 class AnythingMatcher extends Matcher {
 

@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -137,7 +139,7 @@ class Token extends ComponentValue {
 			case self::T_PERCENTAGE:
 			case self::T_DIMENSION:
 				if ( !isset( $value['value'] ) ||
-					!is_numeric( $value['value'] ) || !is_finite( $value['value'] )
+					!is_numeric( $value['value'] ) || ( is_float( $value['value'] ) && !is_finite( $value['value'] ) )
 				) {
 					throw new InvalidArgumentException( "Token type $this->type requires a numeric value" );
 				}
@@ -420,7 +422,7 @@ class Token extends ComponentValue {
 					$unit = '%';
 				} elseif ( $this->type === self::T_DIMENSION ) {
 					$unit = self::escapeIdent( $this->unit );
-					if ( strpos( $number, 'e' ) === false && strpos( $number, 'E' ) === false &&
+					if ( !str_contains( $number, 'e' ) && !str_contains( $number, 'E' ) &&
 						preg_match( '/^[eE][+-]?\d/', $unit )
 					) {
 						// Unit would look like exponential notation, so escape the leading "e"
@@ -468,7 +470,7 @@ class Token extends ComponentValue {
 
 	/**
 	 * Indicate whether the two tokens need to be separated
-	 * @see https://www.w3.org/TR/2019/CR-css-syntax-3-20190716/#serialization
+	 * @see https://www.w3.org/TR/2021/CRD-css-syntax-3-20211224/#serialization
 	 * @param Token $firstToken
 	 * @param Token $secondToken
 	 * @return bool

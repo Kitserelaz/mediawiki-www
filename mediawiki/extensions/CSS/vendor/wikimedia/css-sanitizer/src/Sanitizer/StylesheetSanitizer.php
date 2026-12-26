@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -14,7 +16,7 @@ use Wikimedia\CSS\Util;
 
 /**
  * Sanitizes a CSS stylesheet or rule list
- * @see https://www.w3.org/TR/2019/CR-css-syntax-3-20190716/#css-stylesheets
+ * @see https://www.w3.org/TR/2021/CRD-css-syntax-3-20211224/#css-stylesheets
  */
 class StylesheetSanitizer extends Sanitizer {
 
@@ -101,6 +103,7 @@ class StylesheetSanitizer extends Sanitizer {
 			$object = $object->getRuleList();
 		}
 		if ( !$object instanceof RuleList ) {
+			'@phan-var CSSObject $object';
 			$this->sanitizationError( 'expected-stylesheet', $object );
 			return null;
 		}
@@ -110,6 +113,7 @@ class StylesheetSanitizer extends Sanitizer {
 			$ret = new Stylesheet( $ret );
 		}
 
+		// @phan-suppress-next-line PhanTypeMismatchReturn generics weakness
 		return $ret;
 	}
 }

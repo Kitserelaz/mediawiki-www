@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -30,7 +32,7 @@ class WhitespaceMatcher extends Matcher {
 	protected function generateMatches( ComponentValueList $values, $start, array $options ) {
 		$end = $start;
 		while ( isset( $values[$end] ) &&
-			// @phan-suppress-next-line PhanNonClassMethodCall False positive
+			// @phan-suppress-next-line PhanUndeclaredMethod False positive
 			$values[$end] instanceof Token && $values[$end]->type() === Token::T_WHITESPACE
 		) {
 			$end++;
@@ -48,7 +50,7 @@ class WhitespaceMatcher extends Matcher {
 		if ( $end === $start ) {
 			$start--;
 			if ( !$options['skip-whitespace'] || !isset( $values[$start] ) ||
-				// @phan-suppress-next-line PhanNonClassMethodCall False positive
+				// @phan-suppress-next-line PhanUndeclaredMethod False positive
 				!$values[$start] instanceof Token || $values[$start]->type() !== Token::T_WHITESPACE
 			) {
 				return;

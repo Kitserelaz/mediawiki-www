@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -154,6 +156,7 @@ class FontFaceAtRuleSanitizer extends RuleSanitizer {
 		$this->fixPreludeWhitespace( $ret, false );
 		$this->sanitizeDeclarationBlock( $ret->getBlock(), $this->propertySanitizer );
 
+		// @phan-suppress-next-line PhanTypeMismatchReturn generics weakness
 		return $ret;
 	}
 }

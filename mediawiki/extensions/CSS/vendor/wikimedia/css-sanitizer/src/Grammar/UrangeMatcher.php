@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -16,7 +18,7 @@ use Wikimedia\CSS\Objects\Token;
  * "start" and "end" holding T_NUMBER tokens representing the starting and
  * ending codepoints in the range.
  *
- * @see https://www.w3.org/TR/2019/CR-css-syntax-3-20190716/#urange
+ * @see https://www.w3.org/TR/2021/CRD-css-syntax-3-20211224/#urange
  */
 class UrangeMatcher extends Matcher {
 	/** @var Matcher Syntax matcher */
@@ -88,7 +90,7 @@ class UrangeMatcher extends Matcher {
 				// Mark the 'U' T_IDENT beginning a <urange>, to later avoid
 				// serializing it with extraneous comments.
 				// @see Wikimedia\CSS\Util::stringify()
-				// @phan-suppress-next-line PhanNonClassMethodCall False positive
+				// @phan-suppress-next-line PhanUndeclaredMethod could be a bug?
 				$values[$start]->urangeHack( $len );
 
 				yield new GrammarMatch( $values, $start, $len, $this->captureName, $matches );

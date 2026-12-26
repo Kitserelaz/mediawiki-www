@@ -1,4 +1,6 @@
 <?php
+declare( strict_types = 1 );
+
 /**
  * @file
  * @license https://opensource.org/licenses/Apache-2.0 Apache-2.0
@@ -10,7 +12,7 @@ use InvalidArgumentException;
 use Wikimedia\CSS\Util;
 
 /**
- * Represent a CSS function
+ * Represent a CSS function, eg. `rgb(255, 0, 0)`
  */
 class CSSFunction extends ComponentValue {
 

@@ -4027,7 +4027,7 @@
     "mediawiki/composer.lock": "14725da1d94a9dbac824b7082135cc4730d66d95336753c5221a174a580a9249",
     "Moe-Counter/pnpm-lock.yaml": "3e3113bc0fe60e08c6494142cc5678b2c0dc2ec5e4817c13db7e84731fc61cc7",
     "Moe-Counter/bun.lock": "f29b44e02bf3f69482b821e6184e5ec3cbda86c9be6efbc3a6d724bb9ff7444a",
-    "mediawiki/extensions/AWS/composer.lock": "98b7ef5e95e9e7893e4667bd613e019c015b6b9bc5eb731dfcd6466bfb603355",
+    "mediawiki/extensions/AWS/composer.lock": "448d8fbbdbd57d17133727b1a87326137e038297a0a86536eedb6e755e1edd72",
     "mediawiki/extensions/AdminLinks/composer.lock": "5787c73e2c480d5c4e543973509b341185002f96b549f97fe8834bf7f5981c40",
     "mediawiki/extensions/AntiSpoof/composer.lock": "f02e6ca03e92d3c51202c22bdaa5fba0a7c0d73d760a01552941d990b2f677f3",
     "mediawiki/extensions/Babel/composer.lock": "13aeed95ae8a998a5a28a87bd371b252fab25b0e22b1d8f79e737a56e3d85b73",
@@ -4052,7 +4052,7 @@
     "mediawiki/extensions/SimpleBlogPage/composer.lock": "60b637f550606e523341a561eb110f181c20a07790c5f849c61cca1a1a1a4c2e",
     "mediawiki/extensions/SimpleTooltip/composer.lock": "154bd63c8d641a992394c93c81cba51a81c8ee392d90cd2ba85fe13a5243e5a5",
     "mediawiki/extensions/StructuredNavigation/composer.lock": "2f999d8f77705db56e052212d06641ca805a39a3e2ec8900210a0b82b150a78e",
-    "mediawiki/extensions/TemplateStyles/composer.lock": "1015c937d1547066369b3a85098ed0b575b1147c72d064a94ac9717c09ddce29",
+    "mediawiki/extensions/TemplateStyles/composer.lock": "9d94a51809e1a8b38b8b05f6bec768ad709ff712580cd0d86eb1d6694d968065",
     "mediawiki/extensions/TimedMediaHandler/composer.lock": "42393b4ea93afa971170fbdb35fbdac26e917159a2a91c5cdb2a6e6e7dc0638e",
     "mediawiki/extensions/Translate/composer.lock": "eb17d45ec27838e77589278fd7f8aaa3664b512c46be01081851680ddc11e481",
     "mediawiki/extensions/UrlShortener/composer.lock": "7120cff34f0c9a3a9e848e1d3a8bde39cb720dcb979924b85d4ffc1d73e89492",
@@ -4081,28 +4081,28 @@
       },
       {
         "name": "composer/installers",
-        "version": "v2.3.0",
-        "reference": "12fb2dfe5e16183de69e784a7b84046c43d97e8e"
+        "version": "v2.4.0",
+        "reference": "d4ed731e9e1a7c13de31273d536a718f3dffcb16"
       },
       {
         "name": "guzzlehttp/guzzle",
-        "version": "7.15.2",
-        "reference": "744101956d78b7c1384d0cbf379db13e859167bf"
+        "version": "7.19.1",
+        "reference": "b63861354193ae6b39c8fba17338076742d3d38e"
       },
       {
         "name": "guzzlehttp/promises",
-        "version": "2.6.0",
-        "reference": "3d88c829bd5f13d13847b39067dbf09a60af2154"
+        "version": "2.6.2",
+        "reference": "72e93ed2b1f3d8c09d1460c950bd5726face7ccd"
       },
       {
         "name": "guzzlehttp/psr7",
-        "version": "2.13.2",
-        "reference": "adee536f95101929f262b8c59e8a61472f347d58"
+        "version": "2.13.8",
+        "reference": "18359f9bc85cd6827f5dc59fc820499fc2ddd9f3"
       },
       {
         "name": "mtdowling/jmespath.php",
-        "version": "2.9.2",
-        "reference": "2157c5e50e813ec6a96c1eed3be7f64a20fb32a8"
+        "version": "2.11.0",
+        "reference": "eba15fffa2c76e272a41428548a0166d3075c35a"
       },
       {
         "name": "psr/http-client",
@@ -4815,19 +4815,24 @@
     ],
     "mediawiki/extensions/TemplateStyles/vendor/composer/installed.json": [
       {
+        "name": "symfony/polyfill-php85",
+        "version": "v1.44.0",
+        "reference": "94c794cb5ba51784bc259f11e9f128593297d8dc"
+      },
+      {
         "name": "wikimedia/css-sanitizer",
-        "version": "v6.2.1",
-        "reference": "60973b8355c72a4acdddca3dcaa93bc901e0ccf2"
+        "version": "v6.2.3",
+        "reference": "229d5126df8894479f3d3369177389639edfc9e0"
       },
       {
         "name": "wikimedia/scoped-callback",
-        "version": "v5.0.0",
-        "reference": "7fa061561a70c49e5e5e6d40dd8f7c151affa0f3"
+        "version": "v6.0.0",
+        "reference": "abc167ae30da1268bf52f62d878604a7af2fd9fc"
       },
       {
         "name": "wikimedia/utfnormal",
-        "version": "4.0.0",
-        "reference": "6f3690d3ca446d9745fa3410bb993470afd7bc25"
+        "version": "5.0.0",
+        "reference": "2da23a28548f035d2b57193c58ff3869ed3c90f6"
       }
     ],
     "mediawiki/extensions/TimedMediaHandler/vendor/composer/installed.json": [

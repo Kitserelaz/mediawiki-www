@@ -6,11 +6,23 @@ namespace Composer\Autoload;
 
 class ComposerStaticInita681f87671d2cce2d0edac87831e2bd0
 {
+    public static $files = array (
+        '606a39d89246991a373564698c2d8383' => __DIR__ . '/..' . '/symfony/polyfill-php85/bootstrap.php',
+    );
+
     public static $prefixLengthsPsr4 = array (
         'W' =>
         array (
             'Wikimedia\\CSS\\' => 14,
             'Wikimedia\\' => 10,
+        ),
+        'U' =>
+        array (
+            'UtfNormal\\' => 10,
+        ),
+        'S' =>
+        array (
+            'Symfony\\Polyfill\\Php85\\' => 23,
         ),
     );
 
@@ -23,13 +35,22 @@ class ComposerStaticInita681f87671d2cce2d0edac87831e2bd0
         array (
             0 => __DIR__ . '/..' . '/wikimedia/scoped-callback/src',
         ),
+        'UtfNormal\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/wikimedia/utfnormal/src',
+        ),
+        'Symfony\\Polyfill\\Php85\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/symfony/polyfill-php85',
+        ),
     );
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
-        'UtfNormal\\Constants' => __DIR__ . '/..' . '/wikimedia/utfnormal/src/Constants.php',
-        'UtfNormal\\Utils' => __DIR__ . '/..' . '/wikimedia/utfnormal/src/Utils.php',
-        'UtfNormal\\Validator' => __DIR__ . '/..' . '/wikimedia/utfnormal/src/Validator.php',
+        'DelayedTargetValidation' => __DIR__ . '/..' . '/symfony/polyfill-php85/Resources/stubs/DelayedTargetValidation.php',
+        'Filter\\FilterException' => __DIR__ . '/..' . '/symfony/polyfill-php85/Resources/stubs/Filter/FilterException.php',
+        'Filter\\FilterFailedException' => __DIR__ . '/..' . '/symfony/polyfill-php85/Resources/stubs/Filter/FilterFailedException.php',
+        'NoDiscard' => __DIR__ . '/..' . '/symfony/polyfill-php85/Resources/stubs/NoDiscard.php',
     );
 
     public static function getInitializer(ClassLoader $loader)

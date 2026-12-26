@@ -8,6 +8,7 @@ The [farm integration record](upgrade-farm-ports.json) tracks the coordinated Cr
 
 | Extension | Local behavior or compatibility change | Evidence / update notes |
 | --- | --- | --- |
+| AWS and TemplateStyles | Append both Composer loaders after core. Match Guzzle, PSR-7, promises, CSS sanitizer and UTF normalization to the core lock. | Verify loaded class paths on a wiki with S3 and TemplateStyles enabled. Regenerate both extension locks and vendor trees on upgrades. |
 | AutoCreatePage | The parser and revision hooks use namespaced MediaWiki 1.47 classes for parsing, imports and page creation. | Preserve the [hook imports](../mediawiki/extensions/AutoCreatePage/src/AutoCreatePageHooks.php). Test Special:Import with plain wikitext and `{{#createpageifnotex:Target\|Content}}`. |
 | CentralAuth | Built-in Nozomi wikis check the login hint before rendering. The page display guard skips the redundant script and no-JS pixel. | Keep the [page display guard](../mediawiki/extensions/CentralAuth/includes/Hooks/Handlers/PageDisplayHookHandler.php) in sync with [the server-side hook](../mediawiki/WikiAutoLogin.php) and [auto-login checks](../docker/tests/wiki-autologin.php). |
 | DataDump | Preserve the per-type scalar generation count and only delete completed or failed backups of the requested type. | [Upstream 04e6011b](https://github.com/miraheze/DataDump/commit/04e6011b3a40d81988f85055baa5b8b55c1a4858) still lacks both fixes. Run the [XML and ZIP browser checks](../docker/tests/dumps.spec.js) after updates. |

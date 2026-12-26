@@ -19136,7 +19136,7 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/composer.lock",
-      "sha256": "1015c937d1547066369b3a85098ed0b575b1147c72d064a94ac9717c09ddce29"
+      "sha256": "9d94a51809e1a8b38b8b05f6bec768ad709ff712580cd0d86eb1d6694d968065"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/autoload.php",
@@ -19156,7 +19156,11 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/autoload_classmap.php",
-      "sha256": "f23cf935d1453a386d005b770a9e6a3747cef8eb549353409b55eb92cccd2868"
+      "sha256": "e2756645f4eb9093f2538b3b21525cca92c0963cc2805fb4cf303ed837c743ff"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/composer/autoload_files.php",
+      "sha256": "8a97ecf7c6364cf49a88349f1b3b3b38be3d01e5c1b4790469a9fc0a0e1462a1"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/autoload_namespaces.php",
@@ -19164,31 +19168,71 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/autoload_psr4.php",
-      "sha256": "2774b38a87e9d566d42538d5fa6991dfd17d393ec4bb7e62a7cf07190e6d4cfb"
+      "sha256": "a7535fc34a40aa09f3984a0fdb7877db06de3979d154ca94e00656475e1cb2e6"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/autoload_real.php",
-      "sha256": "744d9ef2cf254eec31ba201f180ba03dd636c6527e83ae1889e139e194077e8b"
+      "sha256": "ad3cab806d51f134d7a38a69b9bff33af6deadde663ad3851571bc908b3e2f3a"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/autoload_static.php",
-      "sha256": "fd3790467d084711f785610af1beb08e8850129a191d146f97b5e611bdd15163"
+      "sha256": "423d59090b897eb8da8c500967b4af7a70fbfcce3f0928aca07deec35ab3838b"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/installed.json",
-      "sha256": "2981df4ac25a679c05588e0adb01f6046be58c9985d5ae98c591772d84afa810"
+      "sha256": "22001217a3b8a2c6e7efdd2c3e701c3bb1f8c902c0b511618e8891c487893c7e"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/installed.php",
-      "sha256": "ceef7337f2b269ea7386a08a43d5cb9e28849ba03244c8a00e7aa78b49aeeca0"
+      "sha256": "b2fb81c42351484a895622f41db31ba1b3d6775aa7f0701c8f1c22b475b6298c"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/composer/platform_check.php",
-      "sha256": "4d6b890ba90c7126c20b0afcf72acbdb4bb55808e0f2546059894224d056af39"
+      "sha256": "45f40bb671c2e809778cd8065a7a40f1472e476e155275440e34ae43e3fc9e9c"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/LICENSE",
+      "sha256": "56e762e45c7d6d7873c19a5dac018ca43f5f9a881f8cd9100d1d08d0182b9544"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/Php85.php",
+      "sha256": "ecb88febeef93d7b51a9146e250fb7ca9f785bce215fc7bc23fc125f977efa21"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/README.md",
+      "sha256": "aa4e49a6ca9871a040cb39394c24b46d64076b3d55212bad1d277e3513835790"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/Resources/stubs/DelayedTargetValidation.php",
+      "sha256": "81f8d3a83a9c5cea88a3fbd7c3680d364c5cf9927df81d5e98dc08d75ba40e2e"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/Resources/stubs/Filter/FilterException.php",
+      "sha256": "a3f1514e71ef442fc7571b231926ee3088abce4e1cf9b5be1e562f87f326d042"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/Resources/stubs/Filter/FilterFailedException.php",
+      "sha256": "8474000cfcd8065026ee387087297c274983333790704ec79e41259fdf018605"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/Resources/stubs/NoDiscard.php",
+      "sha256": "80bef461eda96cf4f3ccab6af66d8054fd6f10f57192ee25be92445aa7d25aa4"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/bootstrap.php",
+      "sha256": "953fc79cbcd5a35b6dcdbbd7323b67aed3d9c09dc96feefd53ff2d08fe2a058c"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/bootstrap80.php",
+      "sha256": "50b672dcae90d04470cc18597e177fbb4beb218292cf47876e321cf52abf1fac"
+    },
+    {
+      "path": "mediawiki/extensions/TemplateStyles/vendor/symfony/polyfill-php85/composer.json",
+      "sha256": "7b0c4b37943137573e77855500caa8f6e92081636affe2f571d5148853b58f24"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/HISTORY.md",
-      "sha256": "9a71f08667345e450f285e6888de67793ad8a9d63e9b234b9231221cbcbca082"
+      "sha256": "5909ba38d72a7de21fe6d2353913a7eb72f90919442e94347d6dc7878cad463e"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/LICENSE",
@@ -19196,7 +19240,7 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/README.md",
-      "sha256": "c5db2ad1f7a1b851006361653f5153320f950670566437bcea4826bb85ce5c00"
+      "sha256": "481010dcb0208637e47bf2753af9d8220370dfed9ea3c227aaeed179d4722d1a"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/errors.md",
@@ -19204,259 +19248,259 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Exception/ParseException.php",
-      "sha256": "a123f07bf7acc9346ea4337f0158b8b52dd8cec4d354d7be9a178c037c728fba"
+      "sha256": "c61ddd5b029ab886e990991ce9066e1598cbd3e46fefd821bbf60bc9221bb8a9"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/Alternative.php",
-      "sha256": "1e982510baa9873682333b78c48234ccaf67a3bdfac01ff07417367f18f78585"
+      "sha256": "d9bad9cac23713a93f4b4bef1d69737a5b651a1f37ca286f5a7b9b900fdff9bb"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/AnythingMatcher.php",
-      "sha256": "93737a40d009628f4b4dcca4c702eb062662e8c01452dc4e2afb6fc2abf401ce"
+      "sha256": "200a99bbe4eeecac2df61ac71fa019a0307f3ab7c41c67f17be55878205c1da8"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/BlockMatcher.php",
-      "sha256": "abde5118ca39b86bc45c8a676fdae23b8584e9cbe29e5eb68401e259ea17ce4b"
+      "sha256": "c8a792cf55a63990a100ac09bf3f5ea0d232d4270613470421b5b91adf4c1415"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/CheckedMatcher.php",
-      "sha256": "902e7f991c28993bd7c4928ca84b6bb02e4d1f3cdd25231bc6460c9fa26aed28"
+      "sha256": "9c7c02307050ef79d12b2bdfd5356a99d684f8afb73828caad8c97e299af5bde"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/CustomPropertyMatcher.php",
-      "sha256": "a7381f250e324d096bdbc2d62e63ee4469a599efb102097fde71de5cafe8d5b2"
+      "sha256": "d53550a0b8db27ac3e0b4f2724545e75b3c31e9b99b06f0d178bffbc860b0f43"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/DelimMatcher.php",
-      "sha256": "a88aba643602c6ec7fbd49ef93e178c2b02ed42c61b1d9e42d9ab26ed1176ff2"
+      "sha256": "ec6f8b3c1b0382006e33e782618452cee90db8155b69b157c168d3e88d99526b"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/FunctionMatcher.php",
-      "sha256": "062428f620f959b5fca17f9cd9078d2846de8b043daa0e11393a5c248de09f51"
+      "sha256": "7b5e7df84bbf78d7decdd5b9ca04ab53adee991fb7d095d8a9bd834b9502a200"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/GrammarMatch.php",
-      "sha256": "ca5457d698252f3aacb2249a9165d0f57821856ae8e427857a906f3eaef74cf5"
+      "sha256": "68f9dcd93535f283a1e9b1bd7d8b9e187733c949e8dc9370c36fa1a78d260e23"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/Juxtaposition.php",
-      "sha256": "6391f4950acf8a60dcde1922526d66302dbb3488d947b54ecbdd23225e5fef7f"
+      "sha256": "26c5a42ccd7b8eeee6818eaf1b7eb554a89d3815c7b7e69d1fb30baf8ba5ea38"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/KeywordMatcher.php",
-      "sha256": "aa1d1317a62e31e171df2b4af1c1873e5249a198640a496609be1ceebc0c6f87"
+      "sha256": "974f7f5e0e0f6a1f139dd57023c089a924649ce70fe8043e4bbfdcc2ab944863"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/Matcher.php",
-      "sha256": "6be554b150fec0ddbfbc234f97fc407309354d3a0a13c893371bb357b4a3c775"
+      "sha256": "824db04b3b7fa4e46ec0a5920b8a0fcb9bf77ca4b676a9905e7fff018a2ae9f3"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/MatcherFactory.php",
-      "sha256": "471f6f2650ffe347a7e2195d367ada867a8f9f33edee39e0fb0af8d5b53dd2a0"
+      "sha256": "2225bdc543e4942a573d333836f892f0137638deae4377c1b98766e5ff97b860"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/NoWhitespace.php",
-      "sha256": "3046040cb751e714159cc79724e936adc3658b6ffa5d79b0ed4b81aa197c574f"
+      "sha256": "98bab5038da75858a8cba6f39848adfb093c0b2b53ba697c009b618f334f1c14"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/NonEmpty.php",
-      "sha256": "9eb3a576f8944f3d81d71388d5247e73125d4d94338ee5e62607f4128620b0b4"
+      "sha256": "8a4a21db52a49f32bf806db558a8a2c0c11d6768833e694e544dc3cc105d70a8"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/NothingMatcher.php",
-      "sha256": "0cdea742da86264a2e8a77c44e5771b2ae0dc59fed8b9b9a79ff47d604c2c711"
+      "sha256": "884bcfe1b258887e88fc950e7ef04ff42c8160fb2db3cd9ce0ed9ab9f650d0f9"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/Quantifier.php",
-      "sha256": "b575a8db1cd50fe557748a7888d6222cd84f268d21a57dd92168539a4f0d64c2"
+      "sha256": "6873e9dc3cb415a46671300c0194af84fb62f078c3120115127c4999f91a4f7c"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/TokenMatcher.php",
-      "sha256": "1af849b033cda1b1dd4f61a19b888bd6b33565ba539e04b2e2e26eafcec66bc6"
+      "sha256": "54493cdac8b4c01a157cef29967b29a90ee5f4e2df528b5fa9b0ce00325d9f3e"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/UnorderedGroup.php",
-      "sha256": "01ca071c5b41f342e83561710bbcfcd8964e39133766544ffcb63a67732a01d6"
+      "sha256": "725d72d080530cb3efa94322cde876c12e84c1dcf3ab800ddfadbf5c530c2c79"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/UrangeMatcher.php",
-      "sha256": "38297fedbc627eb0ef9c007148373242a8f743dbec582a64e8601798b67500f4"
+      "sha256": "71cf2aa2c8167fc77b3a95f6af9b4c0a49cde952ba59b91b7ffa7b99f584f52c"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/UrlMatcher.php",
-      "sha256": "7c7dc4998f932ac44bcf3939d6e6b5da90f85b91e3244c5e697c7f6d8c846cea"
+      "sha256": "2e46a9b175e53f763a992a13c62419d857004f0360fba2cf3c3e88acdacd52e8"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Grammar/WhitespaceMatcher.php",
-      "sha256": "2536823ab36ab5601376fd702ecb7a22e457b3b27b6ddbf1b3dea65b6c78ceac"
+      "sha256": "2aaac56ad3bdb03eb363cc77e0f3998c6c253d3707f4ebd1a8bb07788f87f0ec"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/AtRule.php",
-      "sha256": "d5b7b56ed6fc2aba01d2aa500a28f855d8071a3079f8d8bc380b6074d3f5fd8b"
+      "sha256": "2e2d5ff63c7df2d2b92d621020c8b95ae5876f905fceafc45f0476614078bf27"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/CSSFunction.php",
-      "sha256": "f64e5037cd1bc426a557700142f556a5551e9b2081069d5a8604374efb65978f"
+      "sha256": "0bb46b4d5c1c243cc229a5482637c3b3a8d934c79b0b29e09a514cf520bfc7b2"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/CSSObject.php",
-      "sha256": "62d610da49f17c30eb226c7ef6e4572b0717b900d65e1b4cc57382430c61fe62"
+      "sha256": "00ed8bfacac5b90069d21f50b24f78eaf32412a89488bc97f503f5c6d26b4e51"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/CSSObjectList.php",
-      "sha256": "b64a87256009099d87d9e60a9e6e63353d00d2ac7d147306a5f92dcbda3dac09"
+      "sha256": "11c572119e8de31524e12bbe7da9207f1df7556b2fdcba9f8ee31b05106047fc"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/ComponentValue.php",
-      "sha256": "22d8881db9602691fa10f7e1f9fafa044e78bff872ef4a5fe8c4213ba36182b9"
+      "sha256": "2e963b694e1d75236c7ac85a2566545a514a721d539cdb718ef47732396394b2"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/ComponentValueList.php",
-      "sha256": "3e8ee0cd1c66b315dc7cea3d79741699604f4c3beb80a8129efa1e569d3dd39e"
+      "sha256": "d154ca967f0a714e8fd279202930feafe7dfcb99926105fe0e42ec8dbe374e8a"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/Declaration.php",
-      "sha256": "8feed1f2ec53e27cabce60dca49d36bba8358d896df87097b114204c6496c1b7"
+      "sha256": "ccb2df4ec79f2ea5e4108705af30332b6df1746410c3ba84078f05a558691dcb"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/DeclarationList.php",
-      "sha256": "a6a3b46383c1c0f0f7a1a9c92a2913b9f29cac0a097731b346cc075babb6438f"
+      "sha256": "337ec3934d776e78373440eea8c3b29cc644825f753cf21a02f68fa99f3db92a"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/DeclarationOrAtRule.php",
-      "sha256": "5f82174e4cfbeac63a9fe4166ef0685002c6dc32f2ea1323eb67110f58354f5e"
+      "sha256": "2e72680f55a1a027fab2d0c507167f98c366bf1e7ed956d7b372c4abd6c9ca05"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/DeclarationOrAtRuleList.php",
-      "sha256": "0e34a7b7601b77543ce20b9baa59c188894117ac8ac5a2d2a9df4148422da525"
+      "sha256": "f512e04a366a8739af25065722bbf03bcaca17ad245af97e6f525146d888ce50"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/QualifiedRule.php",
-      "sha256": "dbbcd424516ce66f1931fcd71d6c6febde60b5668ab1c872e45458883ae77643"
+      "sha256": "4f3a5f3d9aa9bf3b2d44afdcaeb649f90f2959ca83fbddf6a6793ce930aad4e2"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/Rule.php",
-      "sha256": "85d80a3de55eae8382533407409f1005f069375aa149c90948bdd02191aca2cf"
+      "sha256": "a1bc20bbceb37800a6380c323abae8f002bfe71f2a9030053a65072246a04f1e"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/RuleList.php",
-      "sha256": "49087be69f08c3b01b2c4f8830fb521fe97cb80ebc972085b8bb15adba351616"
+      "sha256": "ea05f9cf5a0caf663ef256fd14279c58cb348cff3749e43b500b45bc9bf37665"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/SimpleBlock.php",
-      "sha256": "97c07b37f53000bec0ebaba5f107d1615fc0e0956a1b92aec70a1665932b2dc8"
+      "sha256": "24c1976a747687932202d28e985ecfa74ab6497dbb4725881b97724f4894e20e"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/Stylesheet.php",
-      "sha256": "c476a1cf40b472fd9d2bd38774ffef6d86b8c3fb6fdaeceed0705c72cf792695"
+      "sha256": "b3806b1edb7bd3a6a50b5bb5a38eef6e86a488c6c1fe3e1f3eed9cbcdb91952b"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/Token.php",
-      "sha256": "3a07e4d0631822a33a04bd19b41f01305ee24bab2aad4b64236ad04cd05df3b8"
+      "sha256": "bab2208886edd152ae4683f7ecb807d94d92a33113b2c5b731855df798cfecaa"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Objects/TokenList.php",
-      "sha256": "959c32e8719c4693a75a2e32b88c5c40dd0a16a586badbccd90db705bd27c211"
+      "sha256": "3ca8a244abd95e6f1a6b83db877ad59a80b57cec3d607985a38a01362bbd9669"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Parser/DataSource.php",
-      "sha256": "9a3ec8f2ec9940427f60ef93e42e1d5150bf3cfa4be127f3df50cde3b7644412"
+      "sha256": "1655c4a001afca03081411468c27769bdcb86d971db034812ee75801f997ce23"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Parser/DataSourceTokenizer.php",
-      "sha256": "5069a810dde6fcb40f81a2ec6619367413323128f82e174d9a0542ce23564338"
+      "sha256": "4e0102f80be61ae59cb49384522b9fd18133befee4d4b8857ae4093cbbe76a7e"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Parser/Encoder.php",
-      "sha256": "40aadfea75f04f519bd5a6bd0129ad793e30c41645c7cc9ae03b669652bd6b33"
+      "sha256": "a6979912e8a41b64e59f059f843e9d84496f7d6e9094d9fca8fafde4468de03f"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Parser/Parser.php",
-      "sha256": "231f9b352ba5b1cccf3b7b13e839691ee2426bd8c0e14f94bb0350e27f2e3f43"
+      "sha256": "68cc763f0285495936a39bf4340a660717eb6dc24cb9ae6c50b73c8df074c3c0"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Parser/StringDataSource.php",
-      "sha256": "c6414882f115eb18c2afa3f5a1bc78bbb89c490dde644761dfa33940ecc4d287"
+      "sha256": "815a2b27624ae1cd253d0f0cf3b6b88d499cf107b14d9802c1083277efdfcee1"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Parser/TokenListTokenizer.php",
-      "sha256": "d65ce5f4742fc53ad69159bb0ab79676c2bb502c50cde34e667d4539d35f590a"
+      "sha256": "6cc49583666513d4b83cd306bc3e302985185bd8b9e5ffcfc9698a0d8c809466"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Parser/Tokenizer.php",
-      "sha256": "beba2eb0aa05d0b00f655c12930322819c971d016efc433af0e46a6a1ea52b33"
+      "sha256": "08fa7d1eba0dd09a2e070d939d4e6b7bebd1e531cfcb03f2a65b775cd715df18"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/CounterStyleAtRuleSanitizer.php",
-      "sha256": "77622674b88f91262c920e8c5f9ddb412e2669603a62402505cf8f0516f44d80"
+      "sha256": "116a9423b900670ef25d19994b2de7022bfd9b0eaf637fc2a46753f12276755c"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/FontFaceAtRuleSanitizer.php",
-      "sha256": "0942b5fa163f8f32db51e97bb02b714add5cb4acfca39c46267c6b69e73490b6"
+      "sha256": "790427b10a2b71e99f6f358d99021614930c4433b3221da41f4f78f305c702b1"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/ImportAtRuleSanitizer.php",
-      "sha256": "d1d94e1e77b23858a86e187df64c9a6a464e681af6a96a32a355438f986f023f"
+      "sha256": "379e826414dfb57c4e067e7220dd9ed2d89293777ff5292a84dd74708bc3c20c"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/KeyframesAtRuleSanitizer.php",
-      "sha256": "a49e06a2c3f50d39e61b15b9a13a33142173262b336071afa39a4d8607c163ab"
+      "sha256": "cef4c825afe97ddfd9b1756a0034c44ba42d366e91a38f098f69593f963ad493"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/MarginAtRuleSanitizer.php",
-      "sha256": "8828f4869fe577670ab3f184a4917130ee5c3f3ac0a40a806c8b62a29791b23c"
+      "sha256": "51e7e1ac0aec76bc1c202b61a345007cc85b032e2318458235f403a74b34fb9b"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/MediaAtRuleSanitizer.php",
-      "sha256": "c4435fc13bb9d0c7e0e0544928fae353c701ad570d4045475d771303069d2297"
+      "sha256": "53bf4e35eb1fe07edd3bbb13fda98bd179a93ff7a5021957a13df3b9ce6e3c1a"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/NamespaceAtRuleSanitizer.php",
-      "sha256": "750d9a36f6656dda8df499d0354d3a5ba9ee63f8c42b3f0cc7e5358d26d0197e"
+      "sha256": "ae8edb1f0d6b79bc9fec2e50afc430294c7c0500e95ddc59aa693bdd7da58658"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/PageAtRuleSanitizer.php",
-      "sha256": "037cd1743968a74b454d3e33d223d1d638d772f4fd2284ffcfb630bb7767e727"
+      "sha256": "f7f07d59f619eba6e65f8bc23b608f9329482b0611a7de2285df78ff4744243f"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/PropertySanitizer.php",
-      "sha256": "762d8d29cddfd2eb868cfebe09840f979257c68202ca0aa97734dfbb59e42135"
+      "sha256": "f3058c27be69d35a15a10b959336831aea7c82c4f91e22c9bc0c01d767227fd6"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/RuleSanitizer.php",
-      "sha256": "b044b3ccdadbf5b37762035137b52d8a4ca7f1000c74fd3f457d03142dea440b"
+      "sha256": "1a68e657257a4e76e2254a65e0be5c771d9a3d1c5b3fe5d0c1ef027a64bc75b8"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/Sanitizer.php",
-      "sha256": "23090215d5ffba70c295d66023fc92540d28996fd4a6c3e5c86886a0a6680f5e"
+      "sha256": "a9f9190fc80f89b9620436c0bda244f5f6e42dd5f879fa1d3869308381369f49"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/StyleAttributeSanitizer.php",
-      "sha256": "74a6b21e0e2eb14589f705d8b7876170e65070f0648c6a5f3db68aff4c65a29f"
+      "sha256": "503cf02250d7abce0ccd929f2f3034b684d0fdb8016c893c60532f26af453012"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/StylePropertySanitizer.php",
-      "sha256": "792e3b2ad362fae0d8d9131ac99f93d45510d13799a3fc65525bb92b7a3cde74"
+      "sha256": "c17ec49a680801915723020ea4b969e4ea664693199bf8ececcbbd59616ff0bd"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/StyleRuleSanitizer.php",
-      "sha256": "1346ee26a4fe9aea019e91a0bb9e71ff0b7095ab91b87440cfd4909448b582e5"
+      "sha256": "37517932e868dd457bc592809c0f4c96dba76f3a8e1a00b052f4e4db98fb37eb"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/StylesheetSanitizer.php",
-      "sha256": "6e7d80bae42dc08a62b192a8746ba26dd1e0b4f975e432309861da907193f9e2"
+      "sha256": "11fca5a73c838c43462c4580c51b6782ce9d7697ccfd0cf73aa8f0db06370591"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Sanitizer/SupportsAtRuleSanitizer.php",
-      "sha256": "3fd6d7c74bbddad6a5ae45ec2b473c45bd9bdfe35a75f06db3264ca6292d07b2"
+      "sha256": "4842477237ff9a79584cb1c548a9d300c561f58e9523810c03c42463d78cf28a"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/css-sanitizer/src/Util.php",
-      "sha256": "45a4953125378a522e65a3375cceab6b27d967564ac966671edf284686e2f848"
+      "sha256": "a874c2402af7e79687d33863878ef58cd7767e518fd001e52a64b8a6666e6093"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/scoped-callback/CHANGELOG.md",
-      "sha256": "4f033e45f9ba2233d038d433ee7220e89a7fbfd2e90df86d91e532eebd07a019"
+      "sha256": "89d99a0574839e525c4b0293ff63305428e1bcc25b208ad811882a51205c98b9"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/scoped-callback/CODE_OF_CONDUCT.md",
@@ -19464,7 +19508,7 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/scoped-callback/COPYING",
-      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+      "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/scoped-callback/README.md",
@@ -19472,7 +19516,7 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/scoped-callback/src/ScopedCallback.php",
-      "sha256": "2559c947b70e07e315c85f148d1eece79b455d2e1d73a4c3f4dd6ae74ac682ff"
+      "sha256": "2efc73b727e7c6b28f007932bb6a90a75ab1c134143f9148e9ebe79bedba97b2"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/CODE_OF_CONDUCT.md",
@@ -19480,67 +19524,35 @@
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/COPYING",
-      "sha256": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
+      "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/HISTORY.md",
-      "sha256": "975965b078c49fe23977a7d7ff38251a4ada16602dcd20bca7c2a8967bed2b6c"
+      "sha256": "777fb8ea07c2dda2596b993e6a53dce12fa2d0b7bd9d85c1f5c45f895eb775e4"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/README.md",
       "sha256": "4c8d29258cf4a26cb3b79c53a2b04f9dae87afef5447819edcf93dcfe1e5dafd"
     },
     {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/benchmark.php",
-      "sha256": "37fa392295e9c802bf876b550c3c6994b5c5a25664e2ecaea5a59846b92c5857"
-    },
-    {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/generate.php",
-      "sha256": "08ebfba928a16fbc528cfb926fea3d28e7020e51dcf780a672ec27165a7c6930"
-    },
-    {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/memstress.php",
-      "sha256": "d9e389f65028fb9429059baaaa788e4fa05bb3023bd17e3567c03e9ea0098baf"
-    },
-    {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/testdata/berlin.txt",
-      "sha256": "883fcd41e90d8759c9ba0696394639e7e9c4bcc8fbe6a708825f724c4b40dc03"
-    },
-    {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/testdata/bulgakov.txt",
-      "sha256": "48cf895056b9618bce751b40aaf836622f93f22db3835b278df3f02607253e84"
-    },
-    {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/testdata/tokyo.txt",
-      "sha256": "dfe76f559a7f20c1baeb24ea90bf560520d5a8dedae151a825c05cd625401c13"
-    },
-    {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/testdata/washington.txt",
-      "sha256": "54365f690d8fe2f6e35d1a323cd0257f05695b98cb91a20ee2c3b59a1b822134"
-    },
-    {
-      "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/scripts/testdata/young.txt",
-      "sha256": "60b64e227c51e6fe16acaeee7d0391bbb9269bcca440c164ac1c24bfcd557438"
-    },
-    {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/src/Constants.php",
-      "sha256": "e027e581c47ff9408c4e27d979f7140fb9a4204276a832defffd4a1e3328e8f0"
+      "sha256": "4948895f1e272301f11d4766f32de18fedab9fe3f6c02d09c46f1cbc03c155b5"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/src/UtfNormalData.inc",
-      "sha256": "eb68b304c911ea4a17851a645fb178ca18426902c93696d06a4a2602e285b052"
+      "sha256": "feb5ac25b1354d09bd71341d4292278fc66c900915b59dc37824c6d58138b17d"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/src/UtfNormalDataK.inc",
-      "sha256": "265436daf6bd7480d114932d12798e37e14fcd1fba32692492e815cee9bec5d4"
+      "sha256": "fe135b8e0ce39acf4107b2270b0012e7362e099f71fd899c811044b63344acb4"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/src/Utils.php",
-      "sha256": "5544f22133ed3d5c9ec8726402a23f333e248ca073187287d40c5251d79057ec"
+      "sha256": "49c719369316a7e4d8b00b2adcf0bd82129a5a368cc66320184fc4dd5e2b8bc1"
     },
     {
       "path": "mediawiki/extensions/TemplateStyles/vendor/wikimedia/utfnormal/src/Validator.php",
-      "sha256": "d95d8bc1bad61441dc10cae860c72c02748d3197d364580d8667738e4745c7cc"
+      "sha256": "0efa1c06f846470d25c3e6853083786f3fb58cf137f775b7d27f821f6b659028"
     },
     {
       "path": "mediawiki/extensions/UrlShortener/composer.lock",

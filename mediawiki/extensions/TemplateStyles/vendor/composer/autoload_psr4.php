@@ -8,4 +8,6 @@ $baseDir = dirname($vendorDir);
 return array(
     'Wikimedia\\CSS\\' => array($vendorDir . '/wikimedia/css-sanitizer/src'),
     'Wikimedia\\' => array($vendorDir . '/wikimedia/scoped-callback/src'),
+    'UtfNormal\\' => array($vendorDir . '/wikimedia/utfnormal/src'),
+    'Symfony\\Polyfill\\Php85\\' => array($vendorDir . '/symfony/polyfill-php85'),
 );

@@ -4,7 +4,7 @@ VALUES
 ('default', 'autoconfirmed', '["autoconfirmed","editsemiprotected","createaccount"]', '[]', '[]', '[]', '[]', '["&",[1,10],[2,345600]]'),
 ('default', 'autopatrolled', '["autopatrol","patrol","patrolmarks"]', '[]', '[]', '[]', '[]', NULL),
 ('default', 'bot', '["bot","autoconfirmed","editsemiprotected","nominornewtalk","autopatrol","suppressredirect","apihighlimits"]', '[]', '[]', '[]', '[]', NULL),
-('default', 'bureaucrat', '["noratelimit","managewiki-core","managewiki-settings","managewiki-permissions","managewiki-namespaces"]', '["bot","bureaucrat","sysop","interface-admin"]', '["bot","sysop","interface-admin"]', '[]', '[]', NULL),
+('default', 'bureaucrat', '["noratelimit","managewiki-core","managewiki-settings","managewiki-permissions","managewiki-namespaces","managewiki-extensions","generate-dump","view-dump","delete-dump"]', '["bot","bureaucrat","sysop","interface-admin"]', '["bot","sysop","interface-admin"]', '[]', '[]', NULL),
 ('default', 'confirmed', '["editsemiprotected","autoconfirmed"]', '[]', '[]', '[]', '[]', NULL),
 ('default', 'interface-admin', '["editsitecss","editsitejson","editsitejs","editinterface","editusercss","edituserjson","edituserjs"]', '[]', '[]', '[]', '[]', NULL),
 ('default', 'member', '["read"]', '[]', '[]', '[]', '[]', NULL),

@@ -1,5 +1,5 @@
 {
-  "mediawiki": "1.47.1",
+  "mediawiki": "1.47.2",
   "components": [
     {
       "type": "extensions",
@@ -36,7 +36,7 @@
       "name": "Abuse Filter",
       "manifest": "mediawiki/extensions/AbuseFilter/extension.json",
       "version": null,
-      "sha256": "69a26ca8a2bc011ab674abf10fd5f18b56a35395c99cda85716798334f207a07",
+      "sha256": "fbc405e34c78a0a64a0f82d85c2cd36c2bcc51e711317636269f8eb6abcacb3c",
       "requires": {
         "MediaWiki": ">= 1.47.0"
       }
@@ -373,7 +373,7 @@
       "name": "CheckUser",
       "manifest": "mediawiki/extensions/CheckUser/extension.json",
       "version": "2.5",
-      "sha256": "58903693c19d853587ef249f4ea29179bcde3085d1095fbfd1c888a4aa6effc0",
+      "sha256": "8a22bc21c0965df3bb11b59588f33a1686fd2dec4ff86f70e6fdddb8344a2e40",
       "requires": {
         "MediaWiki": ">= 1.47.0",
         "platform": {
@@ -867,7 +867,7 @@
       "name": "Echo",
       "manifest": "mediawiki/extensions/Echo/extension.json",
       "version": null,
-      "sha256": "0ecd50d1f81f3304ea5d6697adfb2d99ca919629c3e1baf3f01d12fb246fc786",
+      "sha256": "ce2e71d5c68e53e47e838bdc39b1a3f0c8eb5fbba5b42848499e57c8b9ce9d29",
       "requires": {
         "MediaWiki": ">= 1.47.0"
       }
@@ -2586,7 +2586,7 @@
       "name": "Scribunto",
       "manifest": "mediawiki/extensions/Scribunto/extension.json",
       "version": null,
-      "sha256": "f2874ffca1f60b802e951fb7498825a9a0f8c69948a2c27a7435af9d5e39b9a2",
+      "sha256": "7efffe638945b9068ed8de32f090530b3e0e12f7574d23409ec9eaf88b14f1dd",
       "requires": {
         "MediaWiki": ">= 1.47.0"
       }
@@ -2975,7 +2975,7 @@
       "name": "TemplateStyles",
       "manifest": "mediawiki/extensions/TemplateStyles/extension.json",
       "version": "1.0",
-      "sha256": "d1a1d41f2489954539a81437436d7f61da0bd170af59cfa9f4cbea1725ffae08",
+      "sha256": "788e24cdb68931a3fe227297085b45acd11686b66e7f09fe9c3510c067d43666",
       "requires": {
         "MediaWiki": ">= 1.47.0"
       }
@@ -3909,7 +3909,7 @@
       "name": "Timeless",
       "manifest": "mediawiki/skins/Timeless/skin.json",
       "version": "0.9.1",
-      "sha256": "79e2a610af3274db14608f4310da26c30dbe5fee0747724ad120908018c22a12",
+      "sha256": "b762bb124339f3750530e7cea2c736cf506edbff20039ddcb897682ed61a6cef",
       "requires": {
         "MediaWiki": ">= 1.43"
       }
@@ -4024,7 +4024,7 @@
     }
   ],
   "lockfiles": {
-    "mediawiki/composer.lock": "4e606b0e3a5925cc6ae1b71715b4d853c4749f8d627a2ce5e8e0c8f67948c115",
+    "mediawiki/composer.lock": "14725da1d94a9dbac824b7082135cc4730d66d95336753c5221a174a580a9249",
     "Moe-Counter/pnpm-lock.yaml": "3e3113bc0fe60e08c6494142cc5678b2c0dc2ec5e4817c13db7e84731fc61cc7",
     "Moe-Counter/bun.lock": "f29b44e02bf3f69482b821e6184e5ec3cbda86c9be6efbc3a6d724bb9ff7444a",
     "mediawiki/extensions/AWS/composer.lock": "98b7ef5e95e9e7893e4667bd613e019c015b6b9bc5eb731dfcd6466bfb603355",
@@ -5156,14 +5156,9 @@
         "reference": "83acb6c12875ea4f349dc4fe8b7d8e239c2b3715"
       },
       {
-        "name": "giorgiosironi/eris",
-        "version": "0.14.1",
-        "reference": "fe4302d938c6cca1b661032da4cfe9b7a11d1009"
-      },
-      {
         "name": "guzzlehttp/guzzle",
-        "version": "7.18.0",
-        "reference": "fbb22db4a1b4619163a68dc1a7e9ff24efac63f0"
+        "version": "7.19.1",
+        "reference": "b63861354193ae6b39c8fba17338076742d3d38e"
       },
       {
         "name": "guzzlehttp/promises",
@@ -5174,11 +5169,6 @@
         "name": "guzzlehttp/psr7",
         "version": "2.13.8",
         "reference": "18359f9bc85cd6827f5dc59fc820499fc2ddd9f3"
-      },
-      {
-        "name": "hamcrest/hamcrest-php",
-        "version": "v2.1.1",
-        "reference": "f8b1c0173b22fa6ec77a81fe63e5b01eba7e6487"
       },
       {
         "name": "jean85/pretty-package-versions",
@@ -5572,13 +5562,13 @@
       },
       {
         "name": "symfony/mailer",
-        "version": "v7.4.24",
-        "reference": "19470de2526c9d5cdb136c5574e504024f523882"
+        "version": "v7.4.27",
+        "reference": "e3d9a05f226a1359a1b711f5dd886572b058e5e5"
       },
       {
         "name": "symfony/mime",
-        "version": "v7.4.24",
-        "reference": "de952f839520f9945b337eeab67e49c68b24ea6b"
+        "version": "v7.4.27",
+        "reference": "002f430e3b99a6295979f32ea5b9c735d77ebcb9"
       },
       {
         "name": "symfony/polyfill-intl-idn",
@@ -5622,8 +5612,8 @@
       },
       {
         "name": "symfony/yaml",
-        "version": "v7.4.25",
-        "reference": "539dd469c25466d7225d6cadac1795201c9cf454"
+        "version": "v7.4.27",
+        "reference": "bba25f9fe739f3e6977d7a26f222a8afd7b8af4b"
       },
       {
         "name": "theseer/tokenizer",
@@ -5692,8 +5682,8 @@
       },
       {
         "name": "wikimedia/css-sanitizer",
-        "version": "v6.2.1",
-        "reference": "60973b8355c72a4acdddca3dcaa93bc901e0ccf2"
+        "version": "v6.2.3",
+        "reference": "229d5126df8894479f3d3369177389639edfc9e0"
       },
       {
         "name": "wikimedia/cssjanus",
@@ -5752,8 +5742,8 @@
       },
       {
         "name": "wikimedia/parsoid",
-        "version": "v0.24.2",
-        "reference": "0896b95b4e8ac0f8c114ac43afad18902861babc"
+        "version": "v0.24.3",
+        "reference": "87a14a66517d9bd2b35ec99a564be7e53ea0aafa"
       },
       {
         "name": "wikimedia/purtle",
@@ -5812,8 +5802,8 @@
       },
       {
         "name": "wikimedia/utfnormal",
-        "version": "4.0.0",
-        "reference": "6f3690d3ca446d9745fa3410bb993470afd7bc25"
+        "version": "5.0.0",
+        "reference": "2da23a28548f035d2b57193c58ff3869ed3c90f6"
       },
       {
         "name": "wikimedia/wait-condition-loop",
@@ -5841,11 +5831,6 @@
         "reference": "a0d7a24357447778ca61468428a41f9ce3b66727"
       },
       {
-        "name": "wmde/hamcrest-html-matchers",
-        "version": "v1.1.0",
-        "reference": "4dd3ca958e1087c60a0933d10b53abc0423ad9dc"
-      },
-      {
         "name": "wmde/php-vuejs-templating",
         "version": "2.2.0-beta.12",
         "reference": "0bb8b90c934bf35e1f3a1b207aa44d0af6c0af0d"
@@ -5859,7 +5844,7 @@
   },
   "upgrade_targets": {
     "core": {
-      "version": "1.47.1",
+      "version": "1.47.2",
       "bundled_extensions": [
         "AbuseFilter",
         "CategoryTree",
@@ -5896,8 +5881,8 @@
         "VisualEditor",
         "WikiEditor"
       ],
-      "archive_url": "https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.1.tar.gz",
-      "sha256": "70c5d1f877da8da38d7726e120918a8acef7cbb96cd3c314cc9ff5e98eb5ea6e"
+      "archive_url": "https://releases.wikimedia.org/mediawiki/1.47/mediawiki-1.47.2.tar.gz",
+      "sha256": "9fd4405e6bd85611dbf77c54863d5fe1c41980258a436ed1770b04c862ff8a87"
     },
     "php": {
       "version": "8.5.4",

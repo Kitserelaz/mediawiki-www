@@ -9,7 +9,6 @@ use MediaWiki\Block\DatabaseBlockStore;
 use MediaWiki\CommentFormatter\CommentFormatter;
 use MediaWiki\CommentStore\CommentStore;
 use MediaWiki\Context\IContextSource;
-use MediaWiki\Extension\CheckUser\CheckUser\SpecialCheckUser;
 use MediaWiki\Extension\CheckUser\ClientHints\ClientHintsBatchFormatterResults;
 use MediaWiki\Extension\CheckUser\ClientHints\ClientHintsReferenceIds;
 use MediaWiki\Extension\CheckUser\Hook\HookRunner;
@@ -31,10 +30,12 @@ use MediaWiki\Logging\LogFormatterFactory;
 use MediaWiki\Logging\LogPage;
 use MediaWiki\Logging\ManualLogEntry;
 use MediaWiki\Page\LinkBatchFactory;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
+use MediaWiki\Title\TitleFormatter;
 use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\TempUser\TempUserConfig;
@@ -42,14 +43,12 @@ use MediaWiki\User\UserEditTracker;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
 use MediaWiki\User\UserIdentity;
-use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\User\UserIdentityValue;
 use Psr\Log\LoggerInterface;
 use stdClass;
 use Wikimedia\HtmlArmor\HtmlArmor;
 use Wikimedia\IPUtils;
 use Wikimedia\Rdbms\IConnectionProvider;
-use Wikimedia\Rdbms\IExpression;
 
 class CheckUserGetActionsPager extends AbstractCheckUserPager implements CheckUsernameResultInterface {
 
@@ -59,7 +58,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager implements CheckUs
 	protected array $message = [];
 
 	/**
-	 * @var array The cached results of AbstractCheckUserPager::userBlockFlags with the key as
+	 * @var array The cached results of {@link AbstractCheckUserPager::getTargetFlags} with the key as
 	 *  the row's user_text.
 	 */
 	private array $flagCache = [];
@@ -91,7 +90,6 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager implements CheckUs
 		private readonly LinkBatchFactory $linkBatchFactory,
 		IConnectionProvider $dbProvider,
 		SpecialPageFactory $specialPageFactory,
-		UserIdentityLookup $userIdentityLookup,
 		UserFactory $userFactory,
 		CheckUserLookupUtils $checkUserLookupUtils,
 		CheckUserLogService $checkUserLogService,
@@ -106,6 +104,8 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager implements CheckUs
 		UserOptionsLookup $userOptionsLookup,
 		DatabaseBlockStore $blockStore,
 		TempUserConfig $tempUserConfig,
+		ExtensionRegistry $extensionRegistry,
+		TitleFormatter $titleFormatter,
 		?IContextSource $context = null,
 		?LinkRenderer $linkRenderer = null,
 		?int $limit = null,
@@ -119,18 +119,18 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager implements CheckUs
 			$centralIdLookup,
 			$dbProvider,
 			$specialPageFactory,
-			$userIdentityLookup,
 			$checkUserLogService,
 			$userFactory,
 			$checkUserLookupUtils,
 			$userOptionsLookup,
 			$blockStore,
 			$tempUserConfig,
+			$extensionRegistry,
+			$titleFormatter,
 			$context,
 			$linkRenderer,
 			$limit
 		);
-		$this->checkType = SpecialCheckUser::SUBTYPE_GET_ACTIONS;
 		$this->logger = LoggerFactory::getInstance( 'CheckUser' );
 		$this->xfor = $xfor;
 		$this->preCacheMessages();
@@ -520,22 +520,9 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager implements CheckUs
 			}
 		}
 
-		// Hide temporary accounts if requested (this is set to false by default)
-		if (
-			$this->tempUserConfig->isKnown() &&
-			IPUtils::isIPAddress( $this->target->getName() ) &&
-			$this->opts->getValue( 'wpHideTemporaryAccounts' )
-		) {
-			$temporaryAccountsFilterExpr = $this->tempUserConfig->getMatchCondition(
-				$this->getDatabase(),
-				'actor_name',
-				IExpression::NOT_LIKE
-			);
-			if ( $table === self::PRIVATE_LOG_EVENT_TABLE ) {
-				$temporaryAccountsFilterExpr = $this->getDatabase()->expr( 'cupe_actor', '=', null )
-					->orExpr( $temporaryAccountsFilterExpr );
-			}
-			$queryInfo['conds'][] = $temporaryAccountsFilterExpr;
+		$hideTemporaryAccountsExpr = $this->getHideTemporaryAccountsExpr( $table );
+		if ( $hideTemporaryAccountsExpr !== null ) {
+			$queryInfo['conds'][] = $hideTemporaryAccountsExpr;
 		}
 
 		return $queryInfo;
@@ -724,8 +711,7 @@ class CheckUserGetActionsPager extends AbstractCheckUserPager implements CheckUs
 
 			// Add the row to the flag cache
 			if ( !isset( $this->flagCache[$row->user_text] ) ) {
-				$ip = IPUtils::isIPAddress( $row->user_text ) ? $row->user_text : '';
-				$flags = $this->userBlockFlags( $ip, $user );
+				$flags = $this->getTargetFlags( $user );
 				$this->flagCache[$row->user_text] = $flags;
 			}
 

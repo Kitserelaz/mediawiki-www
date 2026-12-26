@@ -26,11 +26,13 @@ use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Navigation\PagerNavigationBuilder;
+use MediaWiki\Page\PageReferenceValue;
 use MediaWiki\Pager\RangeChronologicalPager;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
+use MediaWiki\Title\TitleFormatter;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\Options\UserOptionsLookup;
@@ -39,7 +41,6 @@ use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
 use MediaWiki\User\UserGroupMembership;
 use MediaWiki\User\UserIdentity;
-use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\Utils\MWTimestamp;
 use stdClass;
 use UtfNormal\Validator as UtfNormalValidator;
@@ -47,8 +48,10 @@ use Wikimedia\HtmlArmor\HtmlArmor;
 use Wikimedia\IPUtils;
 use Wikimedia\Rdbms\FakeResultWrapper;
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Rdbms\IExpression;
 use Wikimedia\Rdbms\IResultWrapper;
 use Wikimedia\Rdbms\SelectQueryBuilder;
+use Wikimedia\Timestamp\TimestampFormat as TS;
 
 abstract class AbstractCheckUserPager extends RangeChronologicalPager implements CheckUserQueryInterface {
 
@@ -86,33 +89,12 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	 */
 	protected ?bool $xfor = null;
 
-	/**
-	 * @var string one of the SpecialCheckUser::SUBTYPE_... constants used by this abstract pager
-	 *  to know what the current checktype is.
-	 */
-	protected string $checkType;
-
 	protected TemplateParser $templateParser;
 
 	/**
 	 * @param FormOptions $opts The submitted form data in a helper class
-	 * @param UserIdentity $target
+	 * @param UserIdentity $target The user or IP address to check
 	 * @param string $logType The type of CheckUserLog entry this check should generate.
-	 * @param TokenQueryManager $tokenQueryManager
-	 * @param UserGroupManager $userGroupManager
-	 * @param CentralIdLookup $centralIdLookup
-	 * @param IConnectionProvider $dbProvider
-	 * @param SpecialPageFactory $specialPageFactory
-	 * @param UserIdentityLookup $userIdentityLookup
-	 * @param CheckUserLogService $checkUserLogService
-	 * @param UserFactory $userFactory
-	 * @param CheckUserLookupUtils $checkUserLookupUtils
-	 * @param UserOptionsLookup $userOptionsLookup
-	 * @param DatabaseBlockStore $blockStore
-	 * @param TempUserConfig $tempUserConfig
-	 * @param IContextSource|null $context
-	 * @param LinkRenderer|null $linkRenderer
-	 * @param int|null $limit
 	 */
 	public function __construct(
 		protected FormOptions $opts,
@@ -123,13 +105,14 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 		protected readonly CentralIdLookup $centralIdLookup,
 		IConnectionProvider $dbProvider,
 		private readonly SpecialPageFactory $specialPageFactory,
-		private readonly UserIdentityLookup $userIdentityLookup,
 		private readonly CheckUserLogService $checkUserLogService,
 		protected readonly UserFactory $userFactory,
 		protected readonly CheckUserLookupUtils $checkUserLookupUtils,
 		private readonly UserOptionsLookup $userOptionsLookup,
 		protected readonly DatabaseBlockStore $blockStore,
 		protected readonly TempUserConfig $tempUserConfig,
+		protected readonly ExtensionRegistry $extensionRegistry,
+		private readonly TitleFormatter $titleFormatter,
 		?IContextSource $context = null,
 		?LinkRenderer $linkRenderer = null,
 		?int $limit = null,
@@ -213,18 +196,15 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 			return $this->getFormattedTimestamp( $first );
 		} else {
 			return $this->msg( 'checkuser-time-range' )
-				->dateTimeParams( $first, $last )
+				->params( $this->getFormattedTimestamp( $first ), $this->getFormattedTimestamp( $last ) )
 				->escaped();
 		}
 	}
 
 	/**
-	 * Get a link to block information about the passed block for displaying to the user.
-	 *
-	 * @param DatabaseBlock $block
-	 * @return string
+	 * Get a link to block information about the passed {@link DatabaseBlock} for displaying to the user.
 	 */
-	protected function getBlockFlag( DatabaseBlock $block ): string {
+	private function getDatabaseBlockFlag( DatabaseBlock $block ): string {
 		if ( $block->getType() === DatabaseBlock::TYPE_AUTO ) {
 			$ret = $this->getLinkRenderer()->makeKnownLink(
 				SpecialPage::getTitleFor( 'BlockList' ),
@@ -233,14 +213,15 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 				[ 'wpTarget' => "#{$block->getId()}" ]
 			);
 		} else {
-			$userPage = Title::makeTitle( NS_USER, $block->getTargetName() );
 			$ret = $this->getLinkRenderer()->makeKnownLink(
 				SpecialPage::getTitleFor( 'Log' ),
 				$this->msg( 'checkuser-blocked' )->text(),
 				[],
 				[
 					'type' => 'block',
-					'page' => $userPage->getPrefixedText(),
+					'page' => $this->titleFormatter->getPrefixedText(
+						PageReferenceValue::localReference( NS_USER, $block->getTargetName() )
+					),
 				]
 			);
 
@@ -304,7 +285,7 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	 */
 	protected function getFormattedTimestamp( string $timestamp ): string {
 		return $this->getLanguage()->userTimeAndDate(
-			wfTimestamp( TS_MW, $timestamp ),
+			wfTimestamp( TS::MW, $timestamp ),
 			$this->getUser()
 		);
 	}
@@ -320,18 +301,16 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 
 	/**
 	 * Generates the "no matches for X" message.
-	 * Unless the target was an xff also try
-	 *  to display the time of the last edit.
+	 *
+	 * This message includes the last time the user made a public action if:
+	 * * The target has made at least one edit or log
+	 * * The target of the check is neither an IP range or XFF IP / IP range
 	 *
 	 * @inheritDoc
 	 */
 	protected function getEmptyBody(): string {
 		if ( !$this->xfor ) {
-			// Only attempt to find the last edit or logged action timestamp if the
-			// target is a user or an IP. If the target is a XFF then skip this.
-			$user = $this->userIdentityLookup->getUserIdentityByName( $this->target->getName() );
-
-			$lastEdit = max(
+			$lastActionTimestamp = max(
 				$this->mDb->newSelectQueryBuilder()
 					->select( 'rev_timestamp' )
 					->from( 'revision' )
@@ -350,15 +329,13 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 					->fetchField()
 			);
 
-			if ( $lastEdit ) {
-				$lastEditTime = wfTimestamp( TS_MW, $lastEdit );
+			if ( $lastActionTimestamp ) {
 				$lang = $this->getLanguage();
 				$contextUser = $this->getUser();
-				// FIXME: don't pass around parsed messages
 				return $this->msg(
 					'checkuser-nomatch-edits',
-					$lang->userDate( $lastEditTime, $contextUser ),
-					$lang->userTime( $lastEditTime, $contextUser )
+					$lang->userDate( $lastActionTimestamp, $contextUser ),
+					$lang->userTime( $lastActionTimestamp, $contextUser )
 				)->parseAsBlock() . "\n";
 			}
 		}
@@ -366,25 +343,31 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	}
 
 	/**
-	 * @param string $ip
+	 * Returns an array of HTML that displays information about the block status of an IP or user,
+	 * and user group information if the target is a registered user.
+	 *
 	 * @param UserIdentity $user
 	 * @return string[]
 	 */
-	protected function userBlockFlags( string $ip, UserIdentity $user ): array {
+	protected function getTargetFlags( UserIdentity $user ): array {
 		$flags = [];
 
 		// Generate the block flag. Only one will be displayed, with the order of priority being local block, then
 		// global block, then tor exit node block, and finally the account having been previously blocked.
-		$block = $this->blockStore->newFromTarget( $user, $ip );
+		$targetIsIp = IPUtils::isIPAddress( $user->getName() );
+		$block = $this->blockStore->newFromTarget(
+			$user,
+			$targetIsIp ? $user->getName() : null
+		);
 		if ( $block instanceof DatabaseBlock ) {
 			// Locally blocked
-			$flags[] = $this->getBlockFlag( $block );
-		} elseif ( ExtensionRegistry::getInstance()->isLoaded( 'GlobalBlocking' ) ) {
+			$flags[] = $this->getDatabaseBlockFlag( $block );
+		} elseif ( $this->extensionRegistry->isLoaded( 'GlobalBlocking' ) ) {
 			$globalBlockLookup = GlobalBlockingServices::wrap( MediaWikiServices::getInstance() )
 				->getGlobalBlockLookup();
 			$globalBlock = $globalBlockLookup->getGlobalBlockingBlock(
-				$ip ?: null,
-				$this->centralIdLookup->centralIdFromLocalUser( $user )
+				$targetIsIp ? $user->getName() : null,
+				$targetIsIp ? 0 : $this->centralIdLookup->centralIdFromLocalUser( $user )
 			);
 			if ( $globalBlock !== null ) {
 				// Globally blocked IP or user
@@ -394,9 +377,9 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 
 		if (
 			!count( $flags ) &&
-			$ip == $user->getName() &&
-			ExtensionRegistry::getInstance()->isLoaded( 'TorBlock' ) &&
-			TorExitNodes::isExitNode( $ip )
+			$targetIsIp &&
+			$this->extensionRegistry->isLoaded( 'TorBlock' ) &&
+			TorExitNodes::isExitNode( $user->getName() )
 		) {
 			// Tor exit node
 			$flags[] = Html::rawElement( 'strong', [], '(' . $this->msg( 'checkuser-torexitnode' )->escaped() . ')' );
@@ -408,26 +391,25 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 				[],
 				[
 					'type' => 'block',
-					// @todo Use TitleFormatter and PageReference to avoid the global state
-					'page' => Title::makeTitle( NS_USER, $user->getName() )->getPrefixedText(),
+					'page' => $this->titleFormatter->getPrefixedText(
+						PageReferenceValue::localReference( NS_USER, $user->getName() )
+					),
 				]
 			);
 			$flags[] = Html::rawElement( 'strong', [ 'class' => 'mw-changeslist-links' ], $blocklog );
 		}
 
-		// Show if account is local only
-		if ( $user->getId() &&
-			$this->centralIdLookup
-				->centralIdFromLocalUser( $user, CentralIdLookup::AUDIENCE_RAW ) === 0
-		) {
-			$flags[] = Html::rawElement(
-				'strong',
-				[ 'class' => 'mw-changeslist-links' ],
-				$this->msg( 'checkuser-localonly' )->escaped()
-			);
-		}
-		// Check for extra user rights...
+		// If a registered account, show if account is not centrally attached, is locked,
+		// and all the groups the user is in.
 		if ( $user->getId() ) {
+			if ( $this->centralIdLookup->centralIdFromLocalUser( $user, CentralIdLookup::AUDIENCE_RAW ) === 0 ) {
+				$flags[] = Html::rawElement(
+					'strong',
+					[ 'class' => 'mw-changeslist-links' ],
+					$this->msg( 'checkuser-localonly' )->escaped()
+				);
+			}
+
 			if ( $this->userFactory->newFromUserIdentity( $user )->isLocked() ) {
 				$flags[] = Html::rawElement(
 					'strong',
@@ -435,11 +417,12 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 					$this->msg( 'checkuser-locked' )->escaped()
 				);
 			}
-			$list = [];
+
+			$groupsList = [];
 			foreach ( $this->userGroupManager->getUserGroups( $user ) as $group ) {
-				$list[] = self::buildGroupLink( $group );
+				$groupsList[] = self::buildGroupLink( $group );
 			}
-			$groups = $this->getLanguage()->commaList( $list );
+			$groups = $this->getLanguage()->commaList( $groupsList );
 			if ( $groups ) {
 				$flags[] = Html::rawElement( 'i', [ 'class' => 'mw-changeslist-links' ], $groups );
 			}
@@ -469,7 +452,7 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	 * @return bool whether the user with that username has ever been blocked
 	 */
 	protected function userWasBlocked( string $name ): bool {
-		$userpage = Title::makeTitle( NS_USER, $name );
+		$userpage = Title::makeTitle( NS_USER, IPUtils::isIPAddress( $name ) ? IPUtils::sanitizeIP( $name ) : $name );
 
 		return (bool)$this->mDb->newSelectQueryBuilder()
 			->table( 'logging' )
@@ -674,6 +657,34 @@ abstract class AbstractCheckUserPager extends RangeChronologicalPager implements
 	 * must have this information to return the correct query info.
 	 */
 	abstract public function getQueryInfo( ?string $table = null );
+
+	/**
+	 * Returns the {@link IExpression} for a condition that excludes temporary accounts if the
+	 * "Hide temporary accounts" filter is enabled. Otherwise returns `null`.
+	 *
+	 * @param string $table One of the tables in {@link CheckUserQueryInterface::RESULT_TABLES}
+	 */
+	protected function getHideTemporaryAccountsExpr( string $table ): ?IExpression {
+		// Hide temporary accounts if requested (this is set to false by default)
+		if (
+			!$this->tempUserConfig->isKnown() ||
+			!IPUtils::isIPAddress( $this->target->getName() ) ||
+			!$this->opts->getValue( 'wpHideTemporaryAccounts' )
+		) {
+			return null;
+		}
+
+		$temporaryAccountsFilterExpr = $this->tempUserConfig->getMatchCondition(
+			$this->getDatabase(),
+			'actor_name',
+			IExpression::NOT_LIKE
+		);
+		if ( $table === self::PRIVATE_LOG_EVENT_TABLE ) {
+			$temporaryAccountsFilterExpr = $this->getDatabase()->expr( 'cupe_actor', '=', null )
+				->orExpr( $temporaryAccountsFilterExpr );
+		}
+		return $temporaryAccountsFilterExpr;
+	}
 
 	/**
 	 * Get the query info specific to cu_changes that will

@@ -95,7 +95,6 @@ p {
 
 img,
 figure,
-.wikitable,
 .thumb {
 	/* Pagination */
 	page-break-inside: avoid;
@@ -251,8 +250,6 @@ img.thumbborder {
 /**
  * Table rendering
  */
-/* Compare `.wikitable` in shared.css */
-.wikitable,
 .mw_metadata {
 	background: @content-background;
 	margin: 1em 0;
@@ -261,16 +258,11 @@ img.thumbborder {
 	font-size: 10pt;
 }
 
-.wikitable > caption,
 .mw_metadata caption {
 	padding: 5px;
 	font-size: 10pt;
 }
 
-.wikitable > tr > th,
-.wikitable > tr > td,
-.wikitable > * > tr > th,
-.wikitable > * > tr > td,
 .mw_metadata th,
 .mw_metadata td {
 	/* Important is required to override any inline styles provided by editors */
@@ -281,8 +273,6 @@ img.thumbborder {
 	padding: 0.4em 0.6em;
 }
 
-.wikitable > tr > th,
-.wikitable > * > tr > th,
 .mw_metadata th {
 	text-align: center;
 	background: #eee !important; /* stylelint-disable-line declaration-no-important */

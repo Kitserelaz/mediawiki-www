@@ -14,7 +14,8 @@
 			"Teslaton",
 			"TomášPolonec",
 			"Vlad5250",
-			"Wizzard"
+			"Wizzard",
+			"KormiSK"
 		]
 	},
 	"abusefilter-desc": "Vykonáva automatickú heuristiku úprav.",
@@ -185,6 +186,7 @@
 	"abusefilter-reautoconfirm-done": "Stav účtu „potvrdený“ bol obnovený",
 	"abusefilter-status": "{{PLURAL:$1|Z posledných $1 operácií}} $2 ($3 %) {{PLURAL:$4|dosiahla|dosiahli|dosiahlo}} hraničnú podmienku $4. $5 ($6 %) {{PLURAL:$5|zodpovedala|zodpovedali|zodpovedalo}} aspoň jednému z momentálne zapnutých filtrov.",
 	"abusefilter-edit": "Úprava filtra zneužití",
+	"abusefilter-edit-specific": "Úprava filtra zneužití $1: $2",
 	"abusefilter-edit-subtitle": "Úprava filtra $1",
 	"abusefilter-edit-subtitle-new": "Vytvorenie filtra",
 	"abusefilter-edit-token-not-match": "Úprava nebola uložená! Uložte ju znova, prosím.",
@@ -206,7 +208,6 @@
 	"abusefilter-edit-hidden": "Skryť verejné zobrazovanie podrobností filtra",
 	"abusefilter-edit-global": "Globálny filter",
 	"abusefilter-edit-rules": "Pravidlá:",
-	"abusefilter-edit-field-conditions": "podmienky",
 	"abusefilter-edit-notes": "Poznámky:",
 	"abusefilter-edit-lastmod": "Posledná zmena filtra:",
 	"abusefilter-edit-lastmod-text": "$1, $2",
@@ -528,7 +529,6 @@
 	"abusefilter-diff-item": "Položka",
 	"abusefilter-diff-version": "Verzia z $1 od {{GENDER:$3|používateľa|používateľky}} $2",
 	"abusefilter-diff-info": "Základné informácie",
-	"abusefilter-diff-pattern": "Podmienky filtra",
 	"abusefilter-diff-invalid": "Nepodarilo sa získať požadované verzie",
 	"abusefilter-diff-backhistory": "História filtra",
 	"abusefilter-diff-prev": "Staršia zmena",

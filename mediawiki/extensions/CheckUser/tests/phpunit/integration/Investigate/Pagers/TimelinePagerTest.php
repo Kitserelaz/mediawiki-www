@@ -17,6 +17,7 @@ use MediaWiki\Extension\CheckUser\Services\UserAgentClientHintsLookup;
 use MediaWiki\Extension\CheckUser\Services\UserAgentClientHintsManager;
 use MediaWiki\Extension\CheckUser\Tests\Integration\CheckUserTempUserTestTrait;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\Logging\LogEntryBase;
 use MediaWiki\Logging\ManualLogEntry;
 use MediaWiki\Page\LinkBatch;
 use MediaWiki\Page\LinkBatchFactory;
@@ -320,7 +321,8 @@ class TimelinePagerTest extends MediaWikiIntegrationTestCase {
 						'last_oldid' => null, 'ip_hex' => IPUtils::toHex( '1.2.3.5' ), 'xff' => '0',
 						'agent' => 'bar user agent', 'id' => '2', 'user' => null, 'user_text' => '1.2.3.5',
 						'comment_text' => 'Testing', 'comment_data' => null, 'actor' => '5',
-						'log_type' => 'foo', 'log_action' => 'bar', 'log_params' => 'a:0:{}', 'log_deleted' => '0',
+						'log_type' => 'foo', 'log_action' => 'bar', 'log_params' => LogEntryBase::makeParamBlob( [] ),
+						'log_deleted' => '0',
 						'client_hints_reference_id' => '3', 'client_hints_reference_type' => '1',
 					],
 					(object)[
@@ -339,6 +341,80 @@ class TimelinePagerTest extends MediaWikiIntegrationTestCase {
 				null, 10, IndexPager::QUERY_ASCENDING, [ '8.9.6.5', 'InvalidUser1' ], [],
 			],
 			'All targets filtered out' => [ null, 10, IndexPager::QUERY_ASCENDING, [], [] ],
+		];
+	}
+
+	/** @dataProvider provideReallyDoQueryWithSmallLimit */
+	public function testReallyDoQueryWithSmallLimit(
+		array $offsetParts,
+		bool $order,
+		array $filteredTargets,
+		array $expectedRows
+	) {
+		// Use a limit that is smaller than the number of rows for the target, so that the
+		// queries in the UNION have to apply the offset to return the right rows (T444115).
+		$objectUnderTest = $this->getObjectUnderTest();
+		$objectUnderTest->setLimit( 1 );
+		$objectUnderTest->filteredTargets = $filteredTargets;
+		$offsetParts['timestamp'] = $this->getDb()->timestamp( $offsetParts['timestamp'] );
+		$actualRows = iterator_to_array(
+			$objectUnderTest->reallyDoQuery( implode( '|', $offsetParts ), 2, $order )
+		);
+		$actualRows = array_map( static function ( $row ) {
+			return [ $row->timestamp, $row->id ];
+		}, $actualRows );
+		$expectedRows = array_map( function ( $row ) {
+			return [ $this->getDb()->timestamp( $row[0] ), $row[1] ];
+		}, $expectedRows );
+		$this->assertSame( $expectedRows, $actualRows );
+	}
+
+	public static function provideReallyDoQueryWithSmallLimit() {
+		return [
+			'Next page, order DESC, InvestigateTestUser1 as target' => [
+				'offsetParts' => [ 'timestamp' => '20230405060710', 'id' => '2' ],
+				'order' => IndexPager::QUERY_DESCENDING,
+				'filteredTargets' => [ 'InvestigateTestUser1' ],
+				'expectedRows' => [ [ '20230405060708', '1' ] ],
+			],
+			'Previous page, order ASC, 1.2.3.4 as target' => [
+				'offsetParts' => [ 'timestamp' => '20230405060708', 'id' => '1' ],
+				'order' => IndexPager::QUERY_ASCENDING,
+				'filteredTargets' => [ '1.2.3.4' ],
+				'expectedRows' => [ [ '20230405060710', '2' ], [ '20230405060710', '3' ] ],
+			],
+		];
+	}
+
+	/** @dataProvider provideReallyDoQueryWithIncludeOffset */
+	public function testReallyDoQueryWithIncludeOffset( array $offsetParts, bool $order, array $expectedRow ) {
+		// IndexPager::isFirst sets mIncludeOffset to look for the row at the offset itself.
+		$objectUnderTest = $this->getObjectUnderTest();
+		$objectUnderTest->setLimit( 1 );
+		$objectUnderTest->filteredTargets = [ 'InvestigateTestUser1' ];
+		$objectUnderTest->mIncludeOffset = true;
+		$offsetParts['timestamp'] = $this->getDb()->timestamp( $offsetParts['timestamp'] );
+		$actualRows = iterator_to_array(
+			$objectUnderTest->reallyDoQuery( implode( '|', $offsetParts ), 1, $order )
+		);
+		$actualRows = array_map( static function ( $row ) {
+			return [ $row->timestamp, $row->id ];
+		}, $actualRows );
+		$this->assertSame( [ [ $this->getDb()->timestamp( $expectedRow[0] ), $expectedRow[1] ] ], $actualRows );
+	}
+
+	public static function provideReallyDoQueryWithIncludeOffset() {
+		return [
+			'Oldest row, order DESC' => [
+				'offsetParts' => [ 'timestamp' => '20230405060708', 'id' => '1' ],
+				'order' => IndexPager::QUERY_DESCENDING,
+				'expectedRow' => [ '20230405060708', '1' ],
+			],
+			'Newest row, order ASC' => [
+				'offsetParts' => [ 'timestamp' => '20230405060721', 'id' => '2' ],
+				'order' => IndexPager::QUERY_ASCENDING,
+				'expectedRow' => [ '20230405060721', '2' ],
+			],
 		];
 	}
 

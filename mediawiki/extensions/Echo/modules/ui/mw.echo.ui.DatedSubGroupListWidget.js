@@ -42,7 +42,13 @@ mw.echo.ui.DatedSubGroupListWidget = function MwEchoUiDatedSubGroupListWidget( c
 	const stringTimestamp = moment.utc( this.model.getTimestamp() ).local().format( 'YYYY-MM-DD' );
 	const momentTimestamp = moment( stringTimestamp );
 	const diff = now.diff( momentTimestamp, 'weeks' );
-	const fullDate = momentTimestamp.format( 'LL' );
+	// Use the user's date format, as on the rest of the site. The day is given as
+	// midnight UTC and formatted in UTC, so it stays the same calendar day.
+	// Take the day from the parsed moment, not from stringTimestamp: in some
+	// languages (for example Pashto) moment writes that string with local digits,
+	// which the Date constructor cannot read.
+	const fullDate = require( 'mediawiki.DateFormatter' ).forUtc()
+		.formatDate( momentTimestamp.clone().utc( true ).toDate() );
 
 	$primaryDate.text( fullDate );
 	if ( diff === 0 ) {

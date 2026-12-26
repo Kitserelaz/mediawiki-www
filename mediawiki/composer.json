@@ -33,7 +33,7 @@
 		"ext-openssl": "*",
 		"ext-xml": "*",
 		"ext-xmlreader": "*",
-		"guzzlehttp/guzzle": "7.18.0",
+		"guzzlehttp/guzzle": "7.19.1",
 		"justinrainbow/json-schema": "6.14.0",
 		"lcobucci/jwt": "5.6.2 || 5.7.0",
 		"mck89/peast": "1.18.3",
@@ -46,12 +46,12 @@
 		"psr/log": "3.0.2",
 		"ralouphie/getallheaders": "3.0.3",
 		"symfony/event-dispatcher": "7.4.17",
-		"symfony/mailer": "7.4.24",
-		"symfony/mime": "7.4.24",
+		"symfony/mailer": "7.4.27",
+		"symfony/mime": "7.4.27",
 		"symfony/polyfill-php84": "1.43.0",
 		"symfony/polyfill-php85": "1.44.0",
 		"symfony/polyfill-php86": "1.44.1",
-		"symfony/yaml": "7.4.25",
+		"symfony/yaml": "7.4.27",
 		"wikimedia/assert": "0.5.1",
 		"wikimedia/at-ease": "3.0.0",
 		"wikimedia/base-convert": "2.0.2",
@@ -62,7 +62,7 @@
 		"wikimedia/common-passwords": "0.5.1",
 		"wikimedia/composer-merge-plugin": "2.1.0",
 		"wikimedia/cssjanus": "2.3.1",
-		"wikimedia/css-sanitizer": "6.2.1",
+		"wikimedia/css-sanitizer": "6.2.3",
 		"wikimedia/html-formatter": "4.1.0",
 		"wikimedia/ip-utils": "6.0.3",
 		"wikimedia/json-codec": "5.1.0",
@@ -71,7 +71,7 @@
 		"wikimedia/minify": "2.13.0",
 		"wikimedia/normalized-exception": "2.1.1",
 		"wikimedia/object-factory": "7.0.0",
-		"wikimedia/parsoid": "0.24.2",
+		"wikimedia/parsoid": "0.24.3",
 		"wikimedia/purtle": "2.0.0",
 		"wikimedia/relpath": "4.1.1",
 		"wikimedia/remex-html": "6.0.2",
@@ -80,7 +80,7 @@
 		"wikimedia/scoped-callback": "5.0.0",
 		"wikimedia/services": "4.0.0",
 		"wikimedia/shellbox": "4.5.2",
-		"wikimedia/utfnormal": "4.0.0",
+		"wikimedia/utfnormal": "5.0.0",
 		"wikimedia/timestamp": "5.1.0",
 		"wikimedia/wait-condition-loop": "2.0.2",
 		"wikimedia/wrappedstring": "4.1.0",
@@ -95,8 +95,6 @@
 		"ergebnis/phpunit-slow-test-detector": "2.26.0",
 		"ext-simplexml": "*",
 		"fig/log-test": "1.2.1",
-		"giorgiosironi/eris": "^0.14.0",
-		"hamcrest/hamcrest-php": "^2.0",
 		"mediawiki/mediawiki-codesniffer": "52.0.1",
 		"mediawiki/mediawiki-phan-config": "0.20.0",
 		"mediawiki/minus-x": "2.0.1",
@@ -108,7 +106,6 @@
 		"seld/jsonlint": "1.12.1",
 		"wikimedia/alea": "1.0.1",
 		"wikimedia/testing-access-wrapper": "4.0.0",
-		"wmde/hamcrest-html-matchers": "^1.0.0",
 		"squizlabs/php_codesniffer": "3.13.6 as 3.13.5"
 	},
 	"replace": {
@@ -147,12 +144,6 @@
 		"psr-4": {
 			"MediaWiki\\Composer\\": "includes/Composer"
 		}
-	},
-	"autoload-dev": {
-		"files": [
-			"vendor/hamcrest/hamcrest-php/hamcrest/Hamcrest.php",
-			"vendor/wmde/hamcrest-html-matchers/src/functions.php"
-		]
 	},
 	"scripts": {
 		"mw-install:sqlite": "@php maintenance/run.php install --server=http://localhost:4000 --dbtype sqlite --with-developmentsettings --dbpath cache/ --scriptpath= --pass adminpassword MediaWiki Admin",

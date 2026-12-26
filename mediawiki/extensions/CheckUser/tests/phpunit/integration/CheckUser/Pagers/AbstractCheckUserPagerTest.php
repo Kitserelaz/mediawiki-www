@@ -4,15 +4,20 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\CheckUser\Tests\Integration\CheckUser\Pagers;
 
+use CentralAuthTestUser;
+use ManualLogEntry;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\CheckUser\HookHandler\Preferences;
 use MediaWiki\Extension\CheckUser\Services\TokenManager;
 use MediaWiki\Extension\GlobalBlocking\GlobalBlockingServices;
 use MediaWiki\Html\FormOptions;
 use MediaWiki\MainConfigNames;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Tests\Unit\HtmlAssertionHelperTrait;
 use MediaWiki\Tests\Unit\Permissions\MockAuthorityTrait;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
+use MediaWiki\User\UserGroupMembership;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiIntegrationTestCase;
 use Wikimedia\Parsoid\Core\DOMCompat;
@@ -33,6 +38,7 @@ class AbstractCheckUserPagerTest extends MediaWikiIntegrationTestCase {
 
 	use MockAuthorityTrait;
 	use TempUserTestTrait;
+	use HtmlAssertionHelperTrait;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -61,13 +67,14 @@ class AbstractCheckUserPagerTest extends MediaWikiIntegrationTestCase {
 			$services->getCentralIdLookup(),
 			$services->getConnectionProvider(),
 			$services->getSpecialPageFactory(),
-			$services->getUserIdentityLookup(),
 			$services->getService( 'CheckUserLogService' ),
 			$services->getUserFactory(),
 			$services->get( 'CheckUserLookupUtils' ),
 			$services->getUserOptionsLookup(),
 			$services->getDatabaseBlockStore(),
 			$services->getTempUserConfig(),
+			$services->getExtensionRegistry(),
+			$services->getTitleFormatter(),
 		];
 	}
 
@@ -77,6 +84,7 @@ class AbstractCheckUserPagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	protected function setUpObject( $params = [] ) {
 		RequestContext::getMain()->setUser( $this->getTestUser( 'checkuser' )->getUser() );
+		RequestContext::getMain()->setLanguage( 'qqx' );
 		$object = new DeAbstractedCheckUserPager(
 			...$this->setUpObjectArguments( $params )
 		);
@@ -124,7 +132,7 @@ class AbstractCheckUserPagerTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
-	public function testGetEmptyBodyNoCheckLast() {
+	public function testGetEmptyBodyForTargetWithNoEditsOrLogActions(): void {
 		$object = $this->setUpObject();
 		$object->target = UserIdentityValue::newRegistered( 1, 'test' );
 		$object->xfor = false;
@@ -135,7 +143,197 @@ class AbstractCheckUserPagerTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	public function testUserBlockFlagsForGloballyBlockedIP() {
+	/** @dataProvider provideGetEmptyBodyForTargetWithEditsOrLogActions */
+	public function testGetEmptyBodyForTargetWithEditsOrLogActions(
+		?string $editTimestamp,
+		?string $logTimestamp,
+		string $expectedTimestamp
+	): void {
+		$targetUser = $this->getTestUser()->getUser();
+		if ( $editTimestamp !== null ) {
+			ConvertibleTimestamp::setFakeTime( $editTimestamp );
+			$this->editPage(
+				'AbstractCheckUserPagerTest',
+				'Test content ' . $editTimestamp,
+				'',
+				NS_MAIN,
+				$targetUser
+			);
+		}
+		if ( $logTimestamp !== null ) {
+			$logEntry = new ManualLogEntry( 'phpunit', 'test' );
+			$logEntry->setPerformer( $targetUser );
+			$logEntry->setTarget( Title::newFromText( 'AbstractCheckUserPagerTest' ) );
+			$logEntry->setTimestamp( $logTimestamp );
+			$logEntry->insert( $this->getDb() );
+		}
+		ConvertibleTimestamp::setFakeTime( false );
+
+		$object = $this->setUpObject();
+		$object->target = $targetUser;
+		$object->xfor = false;
+
+		$contextLanguage = RequestContext::getMain()->getLanguage();
+		$contextUser = RequestContext::getMain()->getUser();
+		$this->assertSame(
+			wfMessage(
+				'checkuser-nomatch-edits',
+				$contextLanguage->userDate( $expectedTimestamp, $contextUser ),
+				$contextLanguage->userTime( $expectedTimestamp, $contextUser )
+			)->parseAsBlock() . "\n",
+			$object->getEmptyBody(),
+			'The checkuser-nomatch-edits message should contain the time of the last edit or logged action.'
+		);
+	}
+
+	public static function provideGetEmptyBodyForTargetWithEditsOrLogActions(): array {
+		return [
+			'Target has only an edit' => [
+				'editTimestamp' => '20250102030405',
+				'logTimestamp' => null,
+				'expectedTimestamp' => '20250102030405',
+			],
+			'Target has only a logged action' => [
+				'editTimestamp' => null,
+				'logTimestamp' => '20250203040506',
+				'expectedTimestamp' => '20250203040506',
+			],
+			'Target edit is more recent than their logged action' => [
+				'editTimestamp' => '20250304050607',
+				'logTimestamp' => '20240304050607',
+				'expectedTimestamp' => '20250304050607',
+			],
+			'Target logged action is more recent than their edit' => [
+				'editTimestamp' => '20240405060708',
+				'logTimestamp' => '20250405060708',
+				'expectedTimestamp' => '20250405060708',
+			],
+		];
+	}
+
+	public function testGetEmptyBodyForXffTargetWithEdits(): void {
+		$this->disableAutoCreateTempUser();
+		$ipTarget = $this->getServiceContainer()->getUserFactory()->newAnonymous( '1.2.3.4' );
+		$this->editPage( 'AbstractCheckUserPagerTest', 'Test content', '', NS_MAIN, $ipTarget );
+
+		$object = $this->setUpObject();
+		$object->target = $ipTarget;
+		$object->xfor = true;
+		$this->assertSame(
+			wfMessage( 'checkuser-nomatch' )->parseAsBlock() . "\n",
+			$object->getEmptyBody(),
+			'The checkuser-nomatch message should be returned for XFF checks, even if the IP has edits.'
+		);
+	}
+
+	public function testGetTargetFlagsForLocallyBlockedSingleIP(): void {
+		$blockStore = $this->getServiceContainer()->getDatabaseBlockStore();
+		$block = $blockStore->newUnsaved( [
+			'address' => '1.2.3.4',
+			'expiry' => $this->getDb()->getInfinity(),
+		] );
+		$block->setBlocker( $this->getTestSysop()->getUser() );
+		$blockStore->insertBlock( $block );
+
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags( UserIdentityValue::newAnonymous( '1.2.3.4' ) );
+
+		$this->verifyBlockFlag(
+			$actualBlockFlags,
+			$this->getServiceContainer()->getLinkRenderer()->makeKnownLink(
+				SpecialPage::getTitleFor( 'Log' ),
+				'(checkuser-blocked)',
+				[],
+				[ 'type' => 'block', 'page' => 'User:1.2.3.4' ]
+			)
+		);
+	}
+
+	private function verifyBlockFlag( array $blockFlags, string $expectedBlockFlag ): void {
+		$this->assertCount(
+			1,
+			$blockFlags,
+			'Only expected one block flag to exist'
+		);
+
+		$blockFlagNode = $this->assertSelectorMatchesOneElementInNode(
+			DOMUtils::parseHTML( $blockFlags[0] ),
+			'.mw-changeslist-links'
+		);
+		$this->assertSame(
+			$expectedBlockFlag,
+			DOMCompat::getInnerHTML( $blockFlagNode ),
+			'The block flag was not as expected'
+		);
+	}
+
+	public function testGetTargetFlagsForLocallyBlockedIPRange(): void {
+		$blockStore = $this->getServiceContainer()->getDatabaseBlockStore();
+		$block = $blockStore->newUnsaved( [
+			'address' => '1.2.3.5/20',
+			'expiry' => $this->getDb()->getInfinity(),
+		] );
+		$block->setBlocker( $this->getTestSysop()->getUser() );
+		$blockStore->insertBlock( $block );
+
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags( UserIdentityValue::newAnonymous( '1.2.3.4' ) );
+		$this->verifyBlockFlag(
+			$actualBlockFlags,
+			$this->getServiceContainer()->getLinkRenderer()->makeKnownLink(
+				SpecialPage::getTitleFor( 'Log' ),
+				'(checkuser-blocked)',
+				[],
+				[ 'type' => 'block', 'page' => 'User:1.2.0.0/20' ]
+			) . ' - 1.2.0.0/20',
+		);
+	}
+
+	public function testGetTargetFlagsForAutoblockedIP(): void {
+		$blockStore = $this->getServiceContainer()->getDatabaseBlockStore();
+		$block = $blockStore->newUnsaved( [
+			'targetUser' => $this->getTestUser()->getUserIdentity(),
+			'expiry' => '1 hour',
+			'enableAutoblock' => true,
+		] );
+		$block->setBlocker( $this->getTestSysop()->getUser() );
+		$blockStore->insertBlock( $block );
+
+		$autoBlockId = $blockStore->doAutoblock( $block, '1.2.3.4' );
+		$this->assertNotFalse( $autoBlockId );
+
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags( UserIdentityValue::newAnonymous( '1.2.3.4' ) );
+		$this->verifyBlockFlag(
+			$actualBlockFlags,
+			$this->getServiceContainer()->getLinkRenderer()->makeKnownLink(
+				SpecialPage::getTitleFor( 'BlockList' ),
+				'(checkuser-blocked)',
+				[],
+				[ 'wpTarget' => "#$autoBlockId" ]
+			)
+		);
+	}
+
+	public function testGetTargetFlagsForLocallyBlockedUser(): void {
+		$this->overrideConfigValue( MainConfigNames::CentralIdLookupProvider, 'local' );
+
+		$testUser = $this->getTestUser()->getUser();
+		$blockStatus = $this->getServiceContainer()->getBlockUserFactory()
+			->newBlockUser( $testUser, $this->getTestSysop()->getAuthority(), '1 hour' )
+			->placeBlock();
+		$this->assertStatusGood( $blockStatus );
+
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags( $testUser );
+		$this->verifyBlockFlag(
+			$actualBlockFlags,
+			$this->getServiceContainer()->getLinkRenderer()->makeKnownLink(
+				SpecialPage::getTitleFor( 'Log' ),
+				'(checkuser-blocked)',
+				[],
+				[ 'type' => 'block', 'page' => $testUser->getUserPage()->getPrefixedText() ]
+			)
+		);
+	}
+
+	public function testGetTargetFlagsForGloballyBlockedIP() {
 		$this->markTestSkippedIfExtensionNotLoaded( 'GlobalBlocking' );
 		$object = $this->setUpObject();
 		$ip = '1.2.3.4';
@@ -149,18 +347,17 @@ class AbstractCheckUserPagerTest extends MediaWikiIntegrationTestCase {
 		);
 		$this->assertSame(
 			[ '<strong>(' . wfMessage( 'checkuser-gblocked' )->escaped() . ')</strong>' ],
-			$object->userBlockFlags( $ip, $user ),
+			$object->getTargetFlags( $user ),
 			'The checkuser-gblocked flag should have been returned as the IP is globally blocked.'
 		);
 	}
 
-	public function testUserBlockFlagsForGloballyBlockedUser() {
+	public function testGetTargetFlagsForGloballyBlockedUser() {
 		// We don't want to test specifically the CentralAuth implementation of the CentralIdLookup. As such, force it
 		// to be the local provider.
 		$this->overrideConfigValue( MainConfigNames::CentralIdLookupProvider, 'local' );
 		$this->markTestSkippedIfExtensionNotLoaded( 'GlobalBlocking' );
 		$object = $this->setUpObject();
-		$ip = '1.2.3.4';
 		$user = $this->getMutableTestUser()->getUserIdentity();
 		// Globally block the test user
 		GlobalBlockingServices::wrap( $this->getServiceContainer() )->getGlobalBlockManager()->block(
@@ -171,21 +368,80 @@ class AbstractCheckUserPagerTest extends MediaWikiIntegrationTestCase {
 		);
 		$this->assertContains(
 			'<strong>(' . wfMessage( 'checkuser-gblocked' )->escaped() . ')</strong>',
-			$object->userBlockFlags( $ip, $user ),
+			$object->getTargetFlags( $user ),
 			'The checkuser-gblocked flag should have been returned as the IP is globally blocked.'
 		);
 	}
 
-	public function testUserBlockFlagsTorExitNode() {
+	public function testGetTargetFlagsForTorExitNode() {
 		$this->markTestSkippedIfExtensionNotLoaded( 'TorBlock' );
 		$object = $this->setUpObject();
 		// TEST-NET-1
-		$ip = '192.0.2.111';
-		$user = UserIdentityValue::newAnonymous( $ip );
+		$user = UserIdentityValue::newAnonymous( '192.0.2.111' );
 		$this->assertSame(
 			[ '<strong>(' . wfMessage( 'checkuser-torexitnode' )->escaped() . ')</strong>' ],
-			$object->userBlockFlags( $ip, $user ),
+			$object->getTargetFlags( $user ),
 			'The checkuser-torexitnode message should have been returned; the IP was not detected as an exit node'
+		);
+	}
+
+	public function testGetTargetFlagsForPreviouslyBlockedUser(): void {
+		$this->overrideConfigValue( MainConfigNames::CentralIdLookupProvider, 'local' );
+
+		$testUser = $this->getTestUser()->getUser();
+		$blockStatus = $this->getServiceContainer()->getBlockUserFactory()
+			->newBlockUser(
+				$testUser,
+				$this->getTestSysop()->getAuthority(),
+				'1 hour'
+			)
+			->placeBlock();
+		$this->assertStatusGood( $blockStatus );
+
+		$this->getServiceContainer()->getDatabaseBlockStore()->deleteBlock( $blockStatus->getValue() );
+
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags( $testUser );
+		$this->verifyBlockFlag(
+			$actualBlockFlags,
+			$this->getServiceContainer()->getLinkRenderer()->makeKnownLink(
+				SpecialPage::getTitleFor( 'Log' ),
+				'(checkuser-wasblocked)',
+				[],
+				[ 'type' => 'block', 'page' => $testUser->getUserPage()->getPrefixedText() ]
+			)
+		);
+	}
+
+	public function testGetTargetFlagsForUserWithNoCentralAccount(): void {
+		$this->markTestSkippedIfExtensionNotLoaded( 'CentralAuth' );
+
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags( $this->getTestUser()->getUserIdentity() );
+		$this->verifyBlockFlag( $actualBlockFlags, '(checkuser-localonly)' );
+	}
+
+	public function testGetTargetFlagsForUserWhichIsLocked(): void {
+		$this->markTestSkippedIfExtensionNotLoaded( 'CentralAuth' );
+
+		$centralAuthUser = CentralAuthTestUser::newFromTestUser( $this->getTestUser() )
+			->save( $this->getDb() )
+			->getCentralUser();
+		$this->assertStatusGood( $centralAuthUser->adminLock() );
+
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags( $this->getTestUser()->getUserIdentity() );
+		$this->verifyBlockFlag( $actualBlockFlags, '(checkuser-locked)' );
+	}
+
+	public function testGetTargetFlagsForUserWithUserGroups(): void {
+		$this->overrideConfigValue( MainConfigNames::CentralIdLookupProvider, 'local' );
+		$actualBlockFlags = $this->setUpObject()->getTargetFlags(
+			$this->getTestUser( [ 'suppress', 'sysop' ] )->getUserIdentity()
+		);
+		$this->verifyBlockFlag(
+			$actualBlockFlags,
+			$this->getServiceContainer()->getLanguageFactory()->getLanguage( 'qqx' )->commaList( [
+				UserGroupMembership::getLinkHTML( 'suppress', RequestContext::getMain() ),
+				UserGroupMembership::getLinkHTML( 'sysop', RequestContext::getMain() ),
+			] )
 		);
 	}
 

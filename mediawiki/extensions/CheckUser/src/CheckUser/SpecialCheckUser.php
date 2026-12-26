@@ -32,8 +32,10 @@ use MediaWiki\Logging\LogFormatterFactory;
 use MediaWiki\Message\Message;
 use MediaWiki\Page\LinkBatchFactory;
 use MediaWiki\Permissions\PermissionManager;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
+use MediaWiki\Title\TitleFormatter;
 use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\CentralId\CentralIdLookupFactory;
 use MediaWiki\User\Options\UserOptionsLookup;
@@ -101,6 +103,8 @@ class SpecialCheckUser extends SpecialPage {
 		private readonly SuggestedInvestigationsMessageRenderer $suggestedInvestigationsMessageRenderer,
 		private readonly SuggestedInvestigationsCaseLookupService $siCaseLookupService,
 		private readonly CheckUserMultiLockUrlLookup $multiLockUrlLookup,
+		private readonly ExtensionRegistry $extensionRegistry,
+		private readonly TitleFormatter $titleFormatter,
 	) {
 		parent::__construct( 'CheckUser' );
 
@@ -766,13 +770,14 @@ class SpecialCheckUser extends SpecialPage {
 				$this->centralIdLookup,
 				$this->dbProvider,
 				$this->getSpecialPageFactory(),
-				$this->userIdentityLookup,
 				$this->checkUserLogService,
 				$this->userFactory,
 				$this->checkUserLookupUtils,
 				$this->userOptionsLookup,
 				$this->blockStore,
-				$this->tempUserConfig
+				$this->tempUserConfig,
+				$this->extensionRegistry,
+				$this->titleFormatter,
 			),
 			self::SUBTYPE_GET_USERS => new CheckUserGetUsersPager(
 				$this->opts,
@@ -785,7 +790,6 @@ class SpecialCheckUser extends SpecialPage {
 				$this->centralIdLookup,
 				$this->dbProvider,
 				$this->getSpecialPageFactory(),
-				$this->userIdentityLookup,
 				$this->userFactory,
 				$this->checkUserLogService,
 				$this->checkUserLookupUtils,
@@ -798,7 +802,9 @@ class SpecialCheckUser extends SpecialPage {
 				$this->linkBatchFactory,
 				$this->tempUserConfig,
 				$this->siCaseLookupService,
-				$this->multiLockUrlLookup
+				$this->multiLockUrlLookup,
+				$this->extensionRegistry,
+				$this->titleFormatter,
 			),
 			self::SUBTYPE_GET_ACTIONS => new CheckUserGetActionsPager(
 				$this->opts,
@@ -811,7 +817,6 @@ class SpecialCheckUser extends SpecialPage {
 				$this->linkBatchFactory,
 				$this->dbProvider,
 				$this->getSpecialPageFactory(),
-				$this->userIdentityLookup,
 				$this->userFactory,
 				$this->checkUserLookupUtils,
 				$this->checkUserLogService,
@@ -825,7 +830,9 @@ class SpecialCheckUser extends SpecialPage {
 				$this->logFormatterFactory,
 				$this->userOptionsLookup,
 				$this->blockStore,
-				$this->tempUserConfig
+				$this->tempUserConfig,
+				$this->extensionRegistry,
+				$this->titleFormatter,
 			),
 			default => null
 		};

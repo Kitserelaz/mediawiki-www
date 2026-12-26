@@ -25,11 +25,8 @@ return array(
     '667aeda72477189d0494fecd327c3641' => $vendorDir . '/symfony/var-dumper/Resources/functions/dump.php',
     'c50606d667a3fde2b80a955639479d3d' => $vendorDir . '/wikimedia/timestamp/src/defines.php',
     '3ef87127dc6892a0a78f223558a0b940' => $vendorDir . '/diff/diff/Diff.php',
-    'a84de8315bd92c71bcb39ff2ace7383d' => $vendorDir . '/giorgiosironi/eris/src/Generator/functions.php',
     '1e1cb42dd2499e18ea5eab984a9f5c8b' => $baseDir . '/extensions/SemanticMediaWiki/src/Defines.php',
     'f00fcfe521bbee4acc1af52627a2bc7a' => $baseDir . '/extensions/SemanticMediaWiki/src/enableSemantics.php',
     '801c31d8ed748cfa537fa45402288c95' => $vendorDir . '/psy/psysh/src/functions.php',
     '2c2415ec15363ede1bff13a287462ba1' => $vendorDir . '/symfony/polyfill-php86/bootstrap.php',
-    '6e34e14285f2ef7d187014f2888f15e2' => $vendorDir . '/hamcrest/hamcrest-php/hamcrest/Hamcrest.php',
-    '228bb15c3eaa7fe8028741119398e3a1' => $vendorDir . '/wmde/hamcrest-html-matchers/src/functions.php',
 );

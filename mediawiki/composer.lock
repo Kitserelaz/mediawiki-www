@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dd4c0225cd7cfd252fe5a8f55943a642",
+    "content-hash": "bdd9d73686684b1d6042ac675d25a89b",
     "packages": [
         {
             "name": "composer/installers",
@@ -974,22 +974,22 @@
         },
         {
             "name": "guzzlehttp/guzzle",
-            "version": "7.18.0",
+            "version": "7.19.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/guzzle/guzzle.git",
-                "reference": "fbb22db4a1b4619163a68dc1a7e9ff24efac63f0"
+                "reference": "b63861354193ae6b39c8fba17338076742d3d38e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/fbb22db4a1b4619163a68dc1a7e9ff24efac63f0",
-                "reference": "fbb22db4a1b4619163a68dc1a7e9ff24efac63f0",
+                "url": "https://api.github.com/repos/guzzle/guzzle/zipball/b63861354193ae6b39c8fba17338076742d3d38e",
+                "reference": "b63861354193ae6b39c8fba17338076742d3d38e",
                 "shasum": ""
             },
             "require": {
                 "ext-json": "*",
                 "guzzlehttp/promises": "^2.6.2",
-                "guzzlehttp/psr7": "^2.13.7",
+                "guzzlehttp/psr7": "^2.13.8",
                 "php": "^7.2.5 || ^8.0",
                 "psr/http-client": "^1.0",
                 "symfony/deprecation-contracts": "^2.5 || ^3.0",
@@ -1082,7 +1082,7 @@
             ],
             "support": {
                 "issues": "https://github.com/guzzle/guzzle/issues",
-                "source": "https://github.com/guzzle/guzzle/tree/7.18.0"
+                "source": "https://github.com/guzzle/guzzle/tree/7.19.1"
             },
             "funding": [
                 {
@@ -1098,8 +1098,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-12-10T17:25:01+00:00",
-            "published-time": "2026-12-10T17:25:51+00:00"
+            "time": "2026-12-17T00:46:39+00:00",
+            "published-time": "2026-12-17T00:47:48+00:00"
         },
         {
             "name": "guzzlehttp/promises",
@@ -3162,16 +3162,16 @@
         },
         {
             "name": "symfony/mailer",
-            "version": "v7.4.24",
+            "version": "v7.4.27",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/mailer.git",
-                "reference": "19470de2526c9d5cdb136c5574e504024f523882"
+                "reference": "e3d9a05f226a1359a1b711f5dd886572b058e5e5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/mailer/zipball/19470de2526c9d5cdb136c5574e504024f523882",
-                "reference": "19470de2526c9d5cdb136c5574e504024f523882",
+                "url": "https://api.github.com/repos/symfony/mailer/zipball/e3d9a05f226a1359a1b711f5dd886572b058e5e5",
+                "reference": "e3d9a05f226a1359a1b711f5dd886572b058e5e5",
                 "shasum": ""
             },
             "require": {
@@ -3193,6 +3193,7 @@
             "require-dev": {
                 "symfony/console": "^6.4|^7.0|^8.0",
                 "symfony/http-client": "^6.4|^7.0|^8.0",
+                "symfony/http-kernel": "^6.4|^7.0|^8.0",
                 "symfony/messenger": "^6.4|^7.0|^8.0",
                 "symfony/twig-bridge": "^6.4|^7.0|^8.0"
             },
@@ -3222,7 +3223,7 @@
             "description": "Helps sending emails",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/mailer/tree/v7.4.24"
+                "source": "https://github.com/symfony/mailer/tree/v7.4.27"
             },
             "funding": [
                 {
@@ -3242,21 +3243,21 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-24T17:14:14+00:00",
-            "published-time": "2026-11-25T09:24:20+00:00"
+            "time": "2026-12-15T18:49:26+00:00",
+            "published-time": "2026-12-16T08:30:38+00:00"
         },
         {
             "name": "symfony/mime",
-            "version": "v7.4.24",
+            "version": "v7.4.27",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/mime.git",
-                "reference": "de952f839520f9945b337eeab67e49c68b24ea6b"
+                "reference": "002f430e3b99a6295979f32ea5b9c735d77ebcb9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/mime/zipball/de952f839520f9945b337eeab67e49c68b24ea6b",
-                "reference": "de952f839520f9945b337eeab67e49c68b24ea6b",
+                "url": "https://api.github.com/repos/symfony/mime/zipball/002f430e3b99a6295979f32ea5b9c735d77ebcb9",
+                "reference": "002f430e3b99a6295979f32ea5b9c735d77ebcb9",
                 "shasum": ""
             },
             "require": {
@@ -3312,7 +3313,7 @@
                 "mime-type"
             ],
             "support": {
-                "source": "https://github.com/symfony/mime/tree/v7.4.24"
+                "source": "https://github.com/symfony/mime/tree/v7.4.27"
             },
             "funding": [
                 {
@@ -3332,8 +3333,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-24T16:26:23+00:00",
-            "published-time": "2026-11-25T09:24:00+00:00"
+            "time": "2026-12-16T07:05:10+00:00",
+            "published-time": "2026-12-16T08:30:26+00:00"
         },
         {
             "name": "symfony/polyfill-intl-idn",
@@ -3756,16 +3757,16 @@
         },
         {
             "name": "symfony/yaml",
-            "version": "v7.4.25",
+            "version": "v7.4.27",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/yaml.git",
-                "reference": "539dd469c25466d7225d6cadac1795201c9cf454"
+                "reference": "bba25f9fe739f3e6977d7a26f222a8afd7b8af4b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/yaml/zipball/539dd469c25466d7225d6cadac1795201c9cf454",
-                "reference": "539dd469c25466d7225d6cadac1795201c9cf454",
+                "url": "https://api.github.com/repos/symfony/yaml/zipball/bba25f9fe739f3e6977d7a26f222a8afd7b8af4b",
+                "reference": "bba25f9fe739f3e6977d7a26f222a8afd7b8af4b",
                 "shasum": ""
             },
             "require": {
@@ -3808,7 +3809,7 @@
             "description": "Loads and dumps YAML files",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/yaml/tree/v7.4.25"
+                "source": "https://github.com/symfony/yaml/tree/v7.4.27"
             },
             "funding": [
                 {
@@ -3828,8 +3829,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-27T13:07:44+00:00",
-            "published-time": "2026-11-27T14:41:42+00:00"
+            "time": "2026-12-16T07:48:08+00:00",
+            "published-time": "2026-12-16T08:31:21+00:00"
         },
         {
             "name": "webonyx/graphql-php",
@@ -4417,28 +4418,28 @@
         },
         {
             "name": "wikimedia/css-sanitizer",
-            "version": "v6.2.1",
+            "version": "v6.2.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/wikimedia/css-sanitizer.git",
-                "reference": "60973b8355c72a4acdddca3dcaa93bc901e0ccf2"
+                "reference": "229d5126df8894479f3d3369177389639edfc9e0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wikimedia/css-sanitizer/zipball/60973b8355c72a4acdddca3dcaa93bc901e0ccf2",
-                "reference": "60973b8355c72a4acdddca3dcaa93bc901e0ccf2",
+                "url": "https://api.github.com/repos/wikimedia/css-sanitizer/zipball/229d5126df8894479f3d3369177389639edfc9e0",
+                "reference": "229d5126df8894479f3d3369177389639edfc9e0",
                 "shasum": ""
             },
             "require": {
                 "ext-iconv": "*",
                 "ext-mbstring": "*",
                 "php": ">=8.1",
-                "wikimedia/scoped-callback": "3.0.0 || 4.0.0 || 5.0.0",
-                "wikimedia/utfnormal": "^3.0.1 || ^4.0.0"
+                "wikimedia/scoped-callback": "^5.0.0 || ^6.0.0",
+                "wikimedia/utfnormal": "^3.0.1 || ^4.0.0 || ^5.0.0"
             },
             "require-dev": {
-                "mediawiki/mediawiki-codesniffer": "50.0.0",
-                "mediawiki/mediawiki-phan-config": "0.19.0",
+                "mediawiki/mediawiki-codesniffer": "52.0.0",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
                 "mediawiki/minus-x": "2.0.1",
                 "php-parallel-lint/php-console-highlighter": "1.0.0",
                 "php-parallel-lint/php-parallel-lint": "1.4.0",
@@ -4465,10 +4466,10 @@
             "description": "Classes to parse and sanitize CSS",
             "homepage": "https://www.mediawiki.org/wiki/Css-sanitizer",
             "support": {
-                "source": "https://github.com/wikimedia/css-sanitizer/tree/v6.2.1"
+                "source": "https://github.com/wikimedia/css-sanitizer/tree/v6.2.3"
             },
-            "time": "2026-03-04T17:00:28+00:00",
-            "published-time": "2026-03-04T17:25:17+00:00"
+            "time": "2026-12-02T00:07:07+00:00",
+            "published-time": "2026-12-02T10:57:36+00:00"
         },
         {
             "name": "wikimedia/cssjanus",
@@ -5135,16 +5136,16 @@
         },
         {
             "name": "wikimedia/parsoid",
-            "version": "v0.24.2",
+            "version": "v0.24.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/wikimedia/mediawiki-services-parsoid.git",
-                "reference": "0896b95b4e8ac0f8c114ac43afad18902861babc"
+                "reference": "87a14a66517d9bd2b35ec99a564be7e53ea0aafa"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wikimedia/mediawiki-services-parsoid/zipball/0896b95b4e8ac0f8c114ac43afad18902861babc",
-                "reference": "0896b95b4e8ac0f8c114ac43afad18902861babc",
+                "url": "https://api.github.com/repos/wikimedia/mediawiki-services-parsoid/zipball/87a14a66517d9bd2b35ec99a564be7e53ea0aafa",
+                "reference": "87a14a66517d9bd2b35ec99a564be7e53ea0aafa",
                 "shasum": ""
             },
             "require": {
@@ -5164,7 +5165,7 @@
                 "wikimedia/json-codec": "^5.0.0",
                 "wikimedia/object-factory": "^6.0.0 || ^7.0.0",
                 "wikimedia/remex-html": "^5.1.0 || ^6.0.0",
-                "wikimedia/utfnormal": "^4.0",
+                "wikimedia/utfnormal": "^4.0 || ^5.0.0",
                 "wikimedia/wikipeg": "^6.0.0",
                 "wikimedia/zest-css": "^4.1.0"
             },
@@ -5212,11 +5213,11 @@
             ],
             "support": {
                 "irc": "irc://irc.libera.chat/mediawiki-parsoid",
-                "source": "https://github.com/wikimedia/mediawiki-services-parsoid/tree/v0.24.2",
+                "source": "https://github.com/wikimedia/mediawiki-services-parsoid/tree/v0.24.3",
                 "wiki": "https://www.mediawiki.org/wiki/Parsoid"
             },
-            "time": "2026-11-21T19:42:02+00:00",
-            "published-time": "2026-11-21T19:56:34+00:00"
+            "time": "2026-12-19T11:09:15+00:00",
+            "published-time": "2026-12-20T01:38:59+00:00"
         },
         {
             "name": "wikimedia/purtle",
@@ -5791,40 +5792,40 @@
         },
         {
             "name": "wikimedia/utfnormal",
-            "version": "4.0.0",
+            "version": "5.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/wikimedia/utfnormal.git",
-                "reference": "6f3690d3ca446d9745fa3410bb993470afd7bc25"
+                "reference": "2da23a28548f035d2b57193c58ff3869ed3c90f6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wikimedia/utfnormal/zipball/6f3690d3ca446d9745fa3410bb993470afd7bc25",
-                "reference": "6f3690d3ca446d9745fa3410bb993470afd7bc25",
+                "url": "https://api.github.com/repos/wikimedia/utfnormal/zipball/2da23a28548f035d2b57193c58ff3869ed3c90f6",
+                "reference": "2da23a28548f035d2b57193c58ff3869ed3c90f6",
                 "shasum": ""
             },
             "require": {
                 "ext-mbstring": "*",
-                "php": ">=7.4.3"
+                "php": ">=8.3"
             },
             "require-dev": {
                 "ext-curl": "*",
-                "mediawiki/mediawiki-codesniffer": "41.0.0",
-                "mediawiki/mediawiki-phan-config": "0.12.1",
-                "mediawiki/minus-x": "1.1.1",
-                "ockcyp/covers-validator": "1.6.0",
+                "mediawiki/mediawiki-codesniffer": "52.0.2",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
+                "ockcyp/covers-validator": "1.7.0",
                 "php-parallel-lint/php-console-highlighter": "1.0.0",
-                "php-parallel-lint/php-parallel-lint": "1.3.2",
-                "phpunit/phpunit": "9.5.28"
+                "php-parallel-lint/php-parallel-lint": "1.4.0",
+                "phpunit/phpunit": "10.5.67"
             },
             "suggest": {
                 "ext-intl": "Optional extension, for improved performance. PHP code fallback is used instead if ext-intl is not present."
             },
             "type": "library",
             "autoload": {
-                "classmap": [
-                    "src/"
-                ]
+                "psr-4": {
+                    "UtfNormal\\": "src/"
+                }
             },
             "notification-url": "https://packagist.org/downloads/",
             "license": [
@@ -5832,17 +5833,17 @@
             ],
             "authors": [
                 {
-                    "name": "Brion Vibber",
-                    "email": "bvibber@wikimedia.org"
+                    "name": "Brooke Vibber",
+                    "email": "bvibber@pobox.com"
                 }
             ],
             "description": "Contains Unicode normalization routines, including both pure PHP implementations and automatic use of the 'intl' PHP extension when present",
             "homepage": "https://www.mediawiki.org/wiki/utfnormal",
             "support": {
-                "source": "https://github.com/wikimedia/utfnormal/tree/4.0.0"
+                "source": "https://github.com/wikimedia/utfnormal/tree/5.0.0"
             },
-            "time": "2023-04-17T20:37:19+00:00",
-            "published-time": "2023-08-29T11:47:53+00:00"
+            "time": "2026-11-30T16:15:28+00:00",
+            "published-time": "2026-11-30T16:20:28+00:00"
         },
         {
             "name": "wikimedia/wait-condition-loop",
@@ -7256,124 +7257,6 @@
             },
             "time": "2025-11-11T10:33:05+00:00",
             "published-time": "2025-11-11T10:34:27+00:00"
-        },
-        {
-            "name": "giorgiosironi/eris",
-            "version": "0.14.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/giorgiosironi/eris.git",
-                "reference": "fe4302d938c6cca1b661032da4cfe9b7a11d1009"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/giorgiosironi/eris/zipball/fe4302d938c6cca1b661032da4cfe9b7a11d1009",
-                "reference": "fe4302d938c6cca1b661032da4cfe9b7a11d1009",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=7.4"
-            },
-            "require-dev": {
-                "friendsofphp/php-cs-fixer": "^3.0",
-                "ilario-pierbattista/reverse-regex": "^0.4.0",
-                "phpstan/phpstan": "^1.10",
-                "phpunit/phpunit": "^8 || ^9",
-                "psalm/phar": "^5.4",
-                "rector/rector": "^0.18",
-                "sebastian/comparator": ">=2.1.3"
-            },
-            "suggest": {
-                "icomefromthenet/reverse-regex": "v0.0.6.3 for the regex() Generator",
-                "ilario-pierbattista/reverse-regex": "0.3.1 for the regex() Generator (alternative to icomefromthenet/reverse-regex) ",
-                "phpunit/phpunit": "Standard way to run generated test cases"
-            },
-            "type": "library",
-            "autoload": {
-                "files": [
-                    "src/Generator/functions.php"
-                ],
-                "psr-4": {
-                    "Eris\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Giorgio Sironi",
-                    "email": "info@giorgiosironi.com"
-                },
-                {
-                    "name": "Mirko Bonadei",
-                    "email": "mirko.bonadei@gmail.com"
-                },
-                {
-                    "name": "Gabriele Lana",
-                    "email": "gabriele.lana@gmail.com"
-                }
-            ],
-            "description": "PHP library for property-based testing. Integrates with PHPUnit.",
-            "support": {
-                "issues": "https://github.com/giorgiosironi/eris/issues",
-                "source": "https://github.com/giorgiosironi/eris/tree/0.14.1"
-            },
-            "time": "2024-12-07T07:37:30+00:00",
-            "published-time": "2024-12-07T07:38:02+00:00"
-        },
-        {
-            "name": "hamcrest/hamcrest-php",
-            "version": "v2.1.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/hamcrest/hamcrest-php.git",
-                "reference": "f8b1c0173b22fa6ec77a81fe63e5b01eba7e6487"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/hamcrest/hamcrest-php/zipball/f8b1c0173b22fa6ec77a81fe63e5b01eba7e6487",
-                "reference": "f8b1c0173b22fa6ec77a81fe63e5b01eba7e6487",
-                "shasum": ""
-            },
-            "require": {
-                "php": "^7.4|^8.0"
-            },
-            "replace": {
-                "cordoval/hamcrest-php": "*",
-                "davedevelopment/hamcrest-php": "*",
-                "kodova/hamcrest-php": "*"
-            },
-            "require-dev": {
-                "phpunit/php-file-iterator": "^1.4 || ^2.0 || ^3.0",
-                "phpunit/phpunit": "^4.8.36 || ^5.7 || ^6.5 || ^7.0 || ^8.0 || ^9.0"
-            },
-            "type": "library",
-            "extra": {
-                "branch-alias": {
-                    "dev-master": "2.1-dev"
-                }
-            },
-            "autoload": {
-                "classmap": [
-                    "hamcrest"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "BSD-3-Clause"
-            ],
-            "description": "This is the PHP port of Hamcrest Matchers",
-            "keywords": [
-                "test"
-            ],
-            "support": {
-                "issues": "https://github.com/hamcrest/hamcrest-php/issues",
-                "source": "https://github.com/hamcrest/hamcrest-php/tree/v2.1.1"
-            },
-            "time": "2025-04-30T06:54:44+00:00",
-            "published-time": "2025-04-30T06:55:31+00:00"
         },
         {
             "name": "jean85/pretty-package-versions",
@@ -11091,62 +10974,6 @@
             },
             "time": "2025-11-03T13:34:49+00:00",
             "published-time": "2025-12-29T21:23:58+00:00"
-        },
-        {
-            "name": "wmde/hamcrest-html-matchers",
-            "version": "v1.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/wmde/hamcrest-html-matchers.git",
-                "reference": "4dd3ca958e1087c60a0933d10b53abc0423ad9dc"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/wmde/hamcrest-html-matchers/zipball/4dd3ca958e1087c60a0933d10b53abc0423ad9dc",
-                "reference": "4dd3ca958e1087c60a0933d10b53abc0423ad9dc",
-                "shasum": ""
-            },
-            "require": {
-                "ext-dom": "*",
-                "ext-libxml": "*",
-                "ext-mbstring": "*",
-                "hamcrest/hamcrest-php": "^2.0.1",
-                "php": ">=7.4"
-            },
-            "require-dev": {
-                "mediawiki/mediawiki-codesniffer": "45.0.0",
-                "mediawiki/mediawiki-phan-config": "0.15.0",
-                "php-parallel-lint/php-console-highlighter": "1.0.0",
-                "php-parallel-lint/php-parallel-lint": "1.4.0",
-                "phpunit/phpunit": "^8.5"
-            },
-            "type": "library",
-            "extra": {
-                "branch-alias": {
-                    "dev-master": "0.1.x-dev"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "WMDE\\HamcrestHtml\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "LGPL-2.1"
-            ],
-            "authors": [
-                {
-                    "name": "Aleksey Bekh-Ivanov"
-                }
-            ],
-            "description": "Set of Hamcrest matchers for HTML assertions",
-            "support": {
-                "issues": "https://github.com/wmde/hamcrest-html-matchers/issues",
-                "source": "https://github.com/wmde/hamcrest-html-matchers/tree/v1.1.0"
-            },
-            "time": "2024-12-16T11:59:52+00:00",
-            "published-time": "2024-12-16T14:44:45+00:00"
         }
     ],
     "aliases": [

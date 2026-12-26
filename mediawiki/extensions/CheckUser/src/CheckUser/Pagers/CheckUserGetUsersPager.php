@@ -9,7 +9,6 @@ use MediaWiki\Block\DatabaseBlockStore;
 use MediaWiki\Config\ConfigException;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
-use MediaWiki\Extension\CheckUser\CheckUser\SpecialCheckUser;
 use MediaWiki\Extension\CheckUser\CheckUser\Widgets\HTMLFieldsetCheckUser;
 use MediaWiki\Extension\CheckUser\ClientHints\ClientHintsLookupResults;
 use MediaWiki\Extension\CheckUser\ClientHints\ClientHintsReferenceIds;
@@ -32,6 +31,7 @@ use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\SpecialPage\SpecialPageFactory;
+use MediaWiki\Title\TitleFormatter;
 use MediaWiki\User\CentralId\CentralIdLookup;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\TempUser\TempUserConfig;
@@ -39,12 +39,10 @@ use MediaWiki\User\UserEditTracker;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserGroupManager;
 use MediaWiki\User\UserIdentity;
-use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\IPUtils;
 use Wikimedia\Rdbms\IConnectionProvider;
-use Wikimedia\Rdbms\IExpression;
 
 class CheckUserGetUsersPager extends AbstractCheckUserPager implements CheckUsernameResultInterface {
 	/** @var bool Whether the user performing this check has the block right. */
@@ -87,8 +85,6 @@ class CheckUserGetUsersPager extends AbstractCheckUserPager implements CheckUser
 
 	private ClientHintsLookupResults $clientHintsLookupResults;
 
-	private ExtensionRegistry $extensionRegistry;
-
 	public function __construct(
 		FormOptions $opts,
 		UserIdentity $target,
@@ -100,7 +96,6 @@ class CheckUserGetUsersPager extends AbstractCheckUserPager implements CheckUser
 		CentralIdLookup $centralIdLookup,
 		IConnectionProvider $dbProvider,
 		SpecialPageFactory $specialPageFactory,
-		UserIdentityLookup $userIdentityLookup,
 		UserFactory $userFactory,
 		CheckUserLogService $checkUserLogService,
 		CheckUserLookupUtils $checkUserLookupUtils,
@@ -114,6 +109,8 @@ class CheckUserGetUsersPager extends AbstractCheckUserPager implements CheckUser
 		TempUserConfig $tempUserConfig,
 		private readonly SuggestedInvestigationsCaseLookupService $siCaseLookupService,
 		private readonly CheckUserMultiLockUrlLookup $multiLockUrlLookup,
+		ExtensionRegistry $extensionRegistry,
+		TitleFormatter $titleFormatter,
 		?IContextSource $context = null,
 		?LinkRenderer $linkRenderer = null,
 		?int $limit = null,
@@ -127,27 +124,26 @@ class CheckUserGetUsersPager extends AbstractCheckUserPager implements CheckUser
 			$centralIdLookup,
 			$dbProvider,
 			$specialPageFactory,
-			$userIdentityLookup,
 			$checkUserLogService,
 			$userFactory,
 			$checkUserLookupUtils,
 			$userOptionsLookup,
 			$blockStore,
 			$tempUserConfig,
+			$extensionRegistry,
+			$titleFormatter,
 			$context,
 			$linkRenderer,
 			$limit
 		);
-		$this->checkType = SpecialCheckUser::SUBTYPE_GET_USERS;
 		$this->xfor = $xfor;
 		$this->canPerformBlocks = $permissionManager->userHasRight( $this->getUser(), 'block' )
 			&& !$this->getUser()->getBlock();
-		$this->centralAuthToollink = ExtensionRegistry::getInstance()->isLoaded( 'CentralAuth' )
+		$this->centralAuthToollink = $this->extensionRegistry->isLoaded( 'CentralAuth' )
 			? $this->getConfig()->get( 'CheckUserCAtoollink' ) : false;
-		$this->globalBlockingToollink = ExtensionRegistry::getInstance()->isLoaded( 'GlobalBlocking' )
+		$this->globalBlockingToollink = $this->extensionRegistry->isLoaded( 'GlobalBlocking' )
 			? $this->getConfig()->get( 'CheckUserGBtoollink' ) : false;
 		$this->aliases = $this->getLanguage()->getSpecialPageAliases();
-		$this->extensionRegistry = ExtensionRegistry::getInstance();
 	}
 
 	/**
@@ -324,7 +320,7 @@ class CheckUserGetUsersPager extends AbstractCheckUserPager implements CheckUser
 				}
 			}
 			// Check if this user or IP is blocked. If so, give a link to the block log...
-			$templateParams['flags'] = $this->userBlockFlags( $userIsIP ? $user->getName() : '', $user );
+			$templateParams['flags'] = $this->getTargetFlags( $user );
 		}
 		// Show edit time range
 		$templateParams['timeRange'] = $this->getTimeRangeString(
@@ -507,22 +503,9 @@ class CheckUserGetUsersPager extends AbstractCheckUserPager implements CheckUser
 			$queryInfo['conds'][] = $ipExpr;
 		}
 
-		// Hide temporary accounts if requested (this is set to false by default)
-		if (
-			$this->tempUserConfig->isKnown() &&
-			IPUtils::isIPAddress( $this->target->getName() ) &&
-			$this->opts->getValue( 'wpHideTemporaryAccounts' )
-		) {
-			$temporaryAccountsFilterExpr = $this->tempUserConfig->getMatchCondition(
-				$this->getDatabase(),
-				'actor_name',
-				IExpression::NOT_LIKE
-			);
-			if ( $table === self::PRIVATE_LOG_EVENT_TABLE ) {
-				$temporaryAccountsFilterExpr = $this->getDatabase()->expr( 'cupe_actor', '=', null )
-					->orExpr( $temporaryAccountsFilterExpr );
-			}
-			$queryInfo['conds'][] = $temporaryAccountsFilterExpr;
+		$hideTemporaryAccountsExpr = $this->getHideTemporaryAccountsExpr( $table );
+		if ( $hideTemporaryAccountsExpr !== null ) {
+			$queryInfo['conds'][] = $hideTemporaryAccountsExpr;
 		}
 
 		return $queryInfo;

@@ -27,7 +27,7 @@ class FilterValidator {
 	 * Maximum rule length in bytes, matching the af_pattern column
 	 * defined in db_patches/tables.json.
 	 */
-	private const MAX_RULE_LENGTH = 65530;
+	public const MAX_RULE_LENGTH = 65530;
 
 	/** @var string[] */
 	private $restrictedActions;
@@ -148,7 +148,7 @@ class FilterValidator {
 		$ret = Status::newGood();
 		$missing = [];
 		if ( $filter->getRules() === '' ) {
-			$missing[] = new Message( 'abusefilter-edit-field-conditions' );
+			$missing[] = new Message( 'abusefilter-edit-field-rules' );
 		}
 		if ( trim( $filter->getName() ) === '' ) {
 			$missing[] = new Message( 'abusefilter-edit-field-description' );

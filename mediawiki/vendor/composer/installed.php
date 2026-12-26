@@ -64,12 +64,6 @@
             'aliases' => array(),
             'dev_requirement' => true,
         ),
-        'cordoval/hamcrest-php' => array(
-            'dev_requirement' => true,
-            'replaced' => array(
-                0 => '*',
-            ),
-        ),
         'danog/advanced-json-rpc' => array(
             'pretty_version' => 'v3.2.3',
             'version' => '3.2.3.0',
@@ -150,12 +144,6 @@
             'install_path' => __DIR__ . '/../data-values/validators',
             'aliases' => array(),
             'dev_requirement' => false,
-        ),
-        'davedevelopment/hamcrest-php' => array(
-            'dev_requirement' => true,
-            'replaced' => array(
-                0 => '*',
-            ),
         ),
         'dealerdirect/phpcodesniffer-composer-installer' => array(
             'pretty_version' => 'v1.2.1',
@@ -271,15 +259,6 @@
             'aliases' => array(),
             'dev_requirement' => true,
         ),
-        'giorgiosironi/eris' => array(
-            'pretty_version' => '0.14.1',
-            'version' => '0.14.1.0',
-            'reference' => 'fe4302d938c6cca1b661032da4cfe9b7a11d1009',
-            'type' => 'library',
-            'install_path' => __DIR__ . '/../giorgiosironi/eris',
-            'aliases' => array(),
-            'dev_requirement' => true,
-        ),
         'grogy/php-parallel-lint' => array(
             'dev_requirement' => true,
             'replaced' => array(
@@ -287,9 +266,9 @@
             ),
         ),
         'guzzlehttp/guzzle' => array(
-            'pretty_version' => '7.18.0',
-            'version' => '7.18.0.0',
-            'reference' => 'fbb22db4a1b4619163a68dc1a7e9ff24efac63f0',
+            'pretty_version' => '7.19.1',
+            'version' => '7.19.1.0',
+            'reference' => 'b63861354193ae6b39c8fba17338076742d3d38e',
             'type' => 'library',
             'install_path' => __DIR__ . '/../guzzlehttp/guzzle',
             'aliases' => array(),
@@ -312,15 +291,6 @@
             'install_path' => __DIR__ . '/../guzzlehttp/psr7',
             'aliases' => array(),
             'dev_requirement' => false,
-        ),
-        'hamcrest/hamcrest-php' => array(
-            'pretty_version' => 'v2.1.1',
-            'version' => '2.1.1.0',
-            'reference' => 'f8b1c0173b22fa6ec77a81fe63e5b01eba7e6487',
-            'type' => 'library',
-            'install_path' => __DIR__ . '/../hamcrest/hamcrest-php',
-            'aliases' => array(),
-            'dev_requirement' => true,
         ),
         'jakub-onderka/php-console-color' => array(
             'dev_requirement' => true,
@@ -375,12 +345,6 @@
             'install_path' => __DIR__ . '/../justinrainbow/json-schema',
             'aliases' => array(),
             'dev_requirement' => false,
-        ),
-        'kodova/hamcrest-php' => array(
-            'dev_requirement' => true,
-            'replaced' => array(
-                0 => '*',
-            ),
         ),
         'krinkle/intuition' => array(
             'dev_requirement' => false,
@@ -1128,18 +1092,18 @@
             ),
         ),
         'symfony/mailer' => array(
-            'pretty_version' => 'v7.4.24',
-            'version' => '7.4.24.0',
-            'reference' => '19470de2526c9d5cdb136c5574e504024f523882',
+            'pretty_version' => 'v7.4.27',
+            'version' => '7.4.27.0',
+            'reference' => 'e3d9a05f226a1359a1b711f5dd886572b058e5e5',
             'type' => 'library',
             'install_path' => __DIR__ . '/../symfony/mailer',
             'aliases' => array(),
             'dev_requirement' => false,
         ),
         'symfony/mime' => array(
-            'pretty_version' => 'v7.4.24',
-            'version' => '7.4.24.0',
-            'reference' => 'de952f839520f9945b337eeab67e49c68b24ea6b',
+            'pretty_version' => 'v7.4.27',
+            'version' => '7.4.27.0',
+            'reference' => '002f430e3b99a6295979f32ea5b9c735d77ebcb9',
             'type' => 'library',
             'install_path' => __DIR__ . '/../symfony/mime',
             'aliases' => array(),
@@ -1266,9 +1230,9 @@
             'dev_requirement' => true,
         ),
         'symfony/yaml' => array(
-            'pretty_version' => 'v7.4.25',
-            'version' => '7.4.25.0',
-            'reference' => '539dd469c25466d7225d6cadac1795201c9cf454',
+            'pretty_version' => 'v7.4.27',
+            'version' => '7.4.27.0',
+            'reference' => 'bba25f9fe739f3e6977d7a26f222a8afd7b8af4b',
             'type' => 'library',
             'install_path' => __DIR__ . '/../symfony/yaml',
             'aliases' => array(),
@@ -1392,9 +1356,9 @@
             'dev_requirement' => false,
         ),
         'wikimedia/css-sanitizer' => array(
-            'pretty_version' => 'v6.2.1',
-            'version' => '6.2.1.0',
-            'reference' => '60973b8355c72a4acdddca3dcaa93bc901e0ccf2',
+            'pretty_version' => 'v6.2.3',
+            'version' => '6.2.3.0',
+            'reference' => '229d5126df8894479f3d3369177389639edfc9e0',
             'type' => 'library',
             'install_path' => __DIR__ . '/../wikimedia/css-sanitizer',
             'aliases' => array(),
@@ -1500,9 +1464,9 @@
             'dev_requirement' => false,
         ),
         'wikimedia/parsoid' => array(
-            'pretty_version' => 'v0.24.2',
-            'version' => '0.24.2.0',
-            'reference' => '0896b95b4e8ac0f8c114ac43afad18902861babc',
+            'pretty_version' => 'v0.24.3',
+            'version' => '0.24.3.0',
+            'reference' => '87a14a66517d9bd2b35ec99a564be7e53ea0aafa',
             'type' => 'library',
             'install_path' => __DIR__ . '/../wikimedia/parsoid',
             'aliases' => array(),
@@ -1608,9 +1572,9 @@
             'dev_requirement' => false,
         ),
         'wikimedia/utfnormal' => array(
-            'pretty_version' => '4.0.0',
-            'version' => '4.0.0.0',
-            'reference' => '6f3690d3ca446d9745fa3410bb993470afd7bc25',
+            'pretty_version' => '5.0.0',
+            'version' => '5.0.0.0',
+            'reference' => '2da23a28548f035d2b57193c58ff3869ed3c90f6',
             'type' => 'library',
             'install_path' => __DIR__ . '/../wikimedia/utfnormal',
             'aliases' => array(),
@@ -1660,15 +1624,6 @@
             'install_path' => __DIR__ . '/../wikimedia/zest-css',
             'aliases' => array(),
             'dev_requirement' => false,
-        ),
-        'wmde/hamcrest-html-matchers' => array(
-            'pretty_version' => 'v1.1.0',
-            'version' => '1.1.0.0',
-            'reference' => '4dd3ca958e1087c60a0933d10b53abc0423ad9dc',
-            'type' => 'library',
-            'install_path' => __DIR__ . '/../wmde/hamcrest-html-matchers',
-            'aliases' => array(),
-            'dev_requirement' => true,
         ),
         'wmde/php-vuejs-templating' => array(
             'pretty_version' => '2.2.0-beta.12',

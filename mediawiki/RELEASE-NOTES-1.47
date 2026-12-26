@@ -5,6 +5,68 @@ PHP 8.4 workboard: https://phabricator.wikimedia.org/tag/php_8.4_support/
 PHP 8.5 workboard: https://phabricator.wikimedia.org/tag/php_8.5_support/
 PHP 8.6 workboard: https://phabricator.wikimedia.org/tag/php_8.6_support/
 
+== MediaWiki 1.47.2 ==
+
+This is a maintenance release of the MediaWiki 1.47 branch.
+
+=== Changes since 1.47.1 ===
+* Localisation updates.
+* ResourceLoader: Improve many generic array type hints.
+* (T448042) Output: Determine thumbsize class based on default thumbnail
+  size.
+* (T446929) LinkAlwaysKnownLookup: Warn once per 50 lookups.
+* (T449580) Upgrading guzzlehttp/guzzle (7.18.0 => 7.19.1).
+* Add message for exif-capturesoftware (GPano metadata).
+* (T444639) ParsoidLanguageConverter: Give title conversion a valid variant.
+* (T373127) ContributionsSpecialPage: Only offer to change local blocks.
+* (T440777) updateSpecialPages: Error if special page cannot be found.
+* (T448077) jquery.spinner: Make the spinner look like the Codex
+  ProgressIndicator.
+* (T414521) messagePoster: Allow a separate edit summary in
+  WikitextMessagePoster.
+* (T444437) SpecialMyLanguage: Add prefix search for sub-pages.
+* (T429246) Special:Block: Don't show an empty partial block as sitewide.
+* SpecialSearch: Send the X-Search-ID header.
+* (T426894) ApiEditPage: Restore $wgRequest in finally block.
+* (T448941) Maintenance: Fix BackfillInterwikiRightsLog following renames.
+* (T446330) session: Log security context for session writes.
+* request: Make WebRequest::getSecurityLogContext() accept anons.
+* request: Handle not-safe-to-load users in getSecurityLogContext().
+* (T443752) SpecialSearch: Get the thumbnails of all results in one call.
+* (T444570) SpecialPageSuggester: Keep suggesting a special page after a slash.
+* (T282574) ApiBlock: Skip missing pages in pagerestrictions with a warning.
+* installer: Mark overridable classes as stable to override.
+* (T449569) installer: Allow overrides to customise $wgCacheDirectory.
+* Upgrading wikimedia/css-sanitizer (v6.2.1 => v6.2.3).
+* Upgrading wikimedia/parsoid (v0.24.2 => v0.24.3).
+* Upgrading wikimedia/utfnormal (4.0.0 => 5.0.0).
+* (T447218) ParserOutput: Skip invalid image names in collectMetadata().
+* (T449796) mediawiki.special.block: Remove unused cancel icon.
+* (T449789) HTMLForm: Preload 'jquery.makeCollapsible' only for OOUI forms.
+* (T449975) The default password hashing costs in $wgPasswordConfig have been
+  raised to match current recommendations: "pbkdf2" (the default
+  $wgPasswordDefault) now uses 220,000 rounds of PBKDF2-HMAC-SHA512 instead of
+  30,000, and "bcrypt" uses cost 12 instead of 9. Existing password hashes keep
+  working and are rehashed with the new settings when users next log in. Each
+  login now takes about seven times (PBKDF2) or eight times (bcrypt) as much
+  CPU time for hashing, around 0.1 seconds per login for PBKDF2 on current
+  hardware. Wikis that need the old values can set them in $wgPasswordConfig.
+* (T426517) Remove unused giorgiosironi/eris dev dependency.
+* HTMLForm: Make parameter optional in HTMLNamespacesMultiselectField.
+* HTMLSelectNamespaceWithButton: Add Codex rendering.
+* (T358048) HTMLMultiSelectField: Add Codex rendering.
+* (T443976) HTMLSelectOrOtherField: Point the field label to the select.
+* (T443976) HTMLSelectAndOtherField: Point the label to the select, remove
+  raw maxlength-unit.
+* (T443976) HTMLSelectAndOtherField: Put cssclass on the wrapper only.
+* (T377566, T426517) Remove HamcrestPHPUnitIntegration and hamcrest/hamcrest-php
+  dev dependency.
+* PHPVersionCheck: Make the upper bound of known-bad ranges inclusive.
+* LegacyHandler: Fix test failures without 'sockets' extension.
+* (T228932) Skin: Only link to Special:Mute when it can be used.
+* Password: Compare parameters as strings in needsUpdate().
+* Password: Use the configured type name in Argon2Password::toString().
+
 == MediaWiki 1.47.1 ==
 
 This is a security and maintenance release of the MediaWiki 1.47 branch.
@@ -71,6 +133,8 @@ This is a security and maintenance release of the MediaWiki 1.47 branch.
   from the request URL.
 * (T445510, CVE-2026-151291) SECURITY: Enforce ASCII alnum + underscore for
   site IDs in $wgConf.
+* (T445812, CVE-2026-151294) SECURITY: Add new user right for adding users to
+  groups.
 * (T442527, CVE-2026-151277) SECURITY: Check view permissions for BlockTarget
   on Special:Block.
 * (T441034, CVE-2026-151274) SECURITY: Preprocessor: Set nesting depth limits

@@ -102,6 +102,10 @@
 			"value": 86400,
 			"description": "Number of seconds for which the temporary account API response is fresh"
 		},
+		"CheckUserBatchRevealMaxUsers": {
+			"value": 5000,
+			"description": "Maximum number of temporary accounts in one request to the batch IP reveal REST endpoint."
+		},
 		"CheckUserAutoRevealMaximumExpiry": {
 			"value": 7776000,
 			"description": "Maximum number of seconds for which the temporary account auto-reveal feature may be kept on"
@@ -318,6 +322,13 @@
 			"user": [
 				100,
 				86400
+			]
+		},
+		"checkuser-temporary-account": {
+			"&can-bypass": true,
+			"user": [
+				1000,
+				60
 			]
 		}
 	},
@@ -1067,6 +1078,9 @@
 				"checkuser-cidr-tool-links-checkuserlog",
 				"checkuser-cidr-tool-links-prefix",
 				"contribslink",
+				"blocklink",
+				"parentheses-start",
+				"parentheses-end",
 				"checkuser-investigate-compare-copy-button-label",
 				"checkuser-investigate-compare-copy-button-label-hide",
 				"checkuser-investigate-compare-copy-message-label",
@@ -1289,7 +1303,9 @@
 				"TempUserConfig",
 				"CheckUserSuggestedInvestigationsMessageRenderer",
 				"CheckUserSuggestedInvestigationsCaseLookup",
-				"CheckUserMultiLockUrlLookup"
+				"CheckUserMultiLockUrlLookup",
+				"ExtensionRegistry",
+				"TitleFormatter"
 			]
 		},
 		"CheckUserLog": {

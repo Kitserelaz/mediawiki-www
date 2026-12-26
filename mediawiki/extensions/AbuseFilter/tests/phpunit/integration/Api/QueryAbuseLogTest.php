@@ -9,7 +9,7 @@ use MediaWiki\Extension\AbuseFilter\Filter\Flags;
 use MediaWiki\Extension\AbuseFilter\Filter\MutableFilter;
 use MediaWiki\Extension\AbuseFilter\FilterLookup;
 use MediaWiki\Extension\AbuseFilter\ProtectedVarsAccessLogger;
-use MediaWiki\Extension\AbuseFilter\Tests\Integration\FilterFromSpecsTestTrait;
+use MediaWiki\Extension\AbuseFilter\Tests\Integration\ProtectedVarsTestTrait;
 use MediaWiki\Extension\AbuseFilter\Variables\VariableHolder;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\Permissions\SimpleAuthority;
@@ -33,7 +33,7 @@ use Wikimedia\IPUtils;
  */
 class QueryAbuseLogTest extends ApiTestCase {
 	use MockAuthorityTrait;
-	use FilterFromSpecsTestTrait;
+	use ProtectedVarsTestTrait;
 
 	private const FILTER_NAME_1_2_3_4 =
 		'Filter with protected variables for 1.2.3.4';
@@ -55,12 +55,7 @@ class QueryAbuseLogTest extends ApiTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		// Clear the protected access hooks, as in CI other extensions (such as CheckUser) may attempt to
-		// define additional restrictions or alter logging that cause the tests to fail.
-		$this->clearHooks( [
-			'AbuseFilterCanViewProtectedVariables',
-			'AbuseFilterLogProtectedVariableValueAccess',
-		] );
+		$this->clearProtectedVarRelatedHooks();
 
 		$this->authorityCannotViewProtectedVar = $this->mockUserAuthorityWithPermissions(
 			self::$userIdentity,
@@ -125,6 +120,29 @@ class QueryAbuseLogTest extends ApiTestCase {
 			->willReturn( true );
 
 		$this->expectApiErrorCode( 'blocked' );
+		$this->doApiRequest(
+			[
+				'action' => 'query',
+				'list' => 'abuselog',
+				'aflprop' => 'details',
+				'afldir' => 'older',
+				'aflfilter' => 1,
+			],
+			null, false,
+			$this->mockUserAuthorityWithBlock(
+				self::$userIdentity,
+				$mockBlock,
+				[ 'abusefilter-log-detail', 'abusefilter-log', 'abusefilter-access-protected-vars' ]
+			)
+		);
+	}
+
+	public function testFilteringForProtectedFilterWhenUserBlockedAndLacksAccess(): void {
+		$mockBlock = $this->createMock( Block::class );
+		$mockBlock->method( 'isSitewide' )
+			->willReturn( true );
+
+		$this->expectApiErrorCode( 'permissiondenied' );
 		$this->doApiRequest(
 			[
 				'action' => 'query',
@@ -260,6 +278,52 @@ class QueryAbuseLogTest extends ApiTestCase {
 			] )
 			->caller( __METHOD__ )
 			->assertFieldValue( 1 );
+	}
+
+	public function testDetailsWhenEntryHasProtectedVariableThatUserCannotSee(): void {
+		$this->truncateTable( 'logging' );
+
+		$this->setTemporaryHook(
+			'AbuseFilterCanViewProtectedVariables',
+			static function ( $performer, $variables, $status ) {
+				if ( in_array( 'user_unnamed_ip', $variables ) ) {
+					$status->fatal( 'test-error' );
+				}
+			}
+		);
+		// The current rules of filter 1 do not use user_unnamed_ip, so its entries are listed. The entries
+		// still have user_unnamed_ip, which the filter used when it matched.
+		$this->getDb()->newUpdateQueryBuilder()
+			->update( 'abuse_filter' )
+			->set( [ 'af_pattern' => 'user_name = "x"' ] )
+			->where( [ 'af_id' => 1 ] )
+			->caller( __METHOD__ )
+			->execute();
+
+		[ $result ] = $this->doApiRequest( [
+			'action' => 'query',
+			'list' => 'abuselog',
+			'aflfilter' => 1,
+			'aflprop' => 'ids|details',
+		], null, false, $this->authorityCanViewProtectedVar );
+
+		$entries = $result['query']['abuselog'];
+		$this->assertCount( 2, $entries );
+		foreach ( $entries as $entry ) {
+			// Do not show that the filter used the variable, not even with a blank value.
+			$this->assertSame( [], $entry['details'] );
+		}
+
+		// No protected variable values were shown, so no access was logged.
+		$this->newSelectQueryBuilder()
+			->select( 'COUNT(*)' )
+			->from( 'logging' )
+			->where( [
+				'log_action' => 'view-protected-var-value',
+				'log_type' => ProtectedVarsAccessLogger::LOG_TYPE,
+			] )
+			->caller( __METHOD__ )
+			->assertFieldValue( 0 );
 	}
 
 	public function testPaginationContinuation(): void {

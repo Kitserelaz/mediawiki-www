@@ -5,79 +5,16 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\CheckUser\CheckUser\Pagers;
 
 use LogicException;
-use MediaWiki\Block\DatabaseBlock;
-use MediaWiki\Block\DatabaseBlockStore;
-use MediaWiki\Context\IContextSource;
-use MediaWiki\Extension\CheckUser\CheckUser\SpecialCheckUser;
-use MediaWiki\Extension\CheckUser\Services\CheckUserLogService;
-use MediaWiki\Extension\CheckUser\Services\CheckUserLookupUtils;
-use MediaWiki\Extension\CheckUser\Services\TokenQueryManager;
-use MediaWiki\Extension\TorBlock\TorExitNodes;
-use MediaWiki\Html\FormOptions;
-use MediaWiki\Html\Html;
-use MediaWiki\Linker\LinkRenderer;
-use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\SpecialPage\SpecialPageFactory;
-use MediaWiki\User\CentralId\CentralIdLookup;
-use MediaWiki\User\Options\UserOptionsLookup;
-use MediaWiki\User\TempUser\TempUserConfig;
-use MediaWiki\User\UserFactory;
-use MediaWiki\User\UserGroupManager;
-use MediaWiki\User\UserIdentity;
-use MediaWiki\User\UserIdentityLookup;
+use MediaWiki\User\UserIdentityValue;
 use Wikimedia\IPUtils;
-use Wikimedia\Rdbms\IConnectionProvider;
 
 class CheckUserGetIPsPager extends AbstractCheckUserPager {
-
-	public function __construct(
-		FormOptions $opts,
-		UserIdentity $target,
-		string $logType,
-		TokenQueryManager $tokenQueryManager,
-		UserGroupManager $userGroupManager,
-		CentralIdLookup $centralIdLookup,
-		IConnectionProvider $dbProvider,
-		SpecialPageFactory $specialPageFactory,
-		UserIdentityLookup $userIdentityLookup,
-		CheckUserLogService $checkUserLogService,
-		UserFactory $userFactory,
-		CheckUserLookupUtils $checkUserLookupUtils,
-		UserOptionsLookup $userOptionsLookup,
-		DatabaseBlockStore $blockStore,
-		TempUserConfig $tempUserConfig,
-		?IContextSource $context = null,
-		?LinkRenderer $linkRenderer = null,
-		?int $limit = null,
-	) {
-		parent::__construct(
-			$opts,
-			$target,
-			$logType,
-			$tokenQueryManager,
-			$userGroupManager,
-			$centralIdLookup,
-			$dbProvider,
-			$specialPageFactory,
-			$userIdentityLookup,
-			$checkUserLogService,
-			$userFactory,
-			$checkUserLookupUtils,
-			$userOptionsLookup,
-			$blockStore,
-			$tempUserConfig,
-			$context,
-			$linkRenderer,
-			$limit
-		);
-		$this->checkType = SpecialCheckUser::SUBTYPE_GET_IPS;
-	}
 
 	/** @inheritDoc */
 	public function formatRow( $row ): string {
 		$lang = $this->getLanguage();
-		$ip = IPUtils::prettifyIP( IPUtils::formatHex( $row->ip_hex ) );
+		$ip = IPUtils::prettifyIP( IPUtils::formatHex( (string)$row->ip_hex ) );
 		$templateParams = [];
 		$templateParams['ipLink'] = $this->getSelfLink(
 			$ip,
@@ -119,28 +56,9 @@ class CheckUserGetIPsPager extends AbstractCheckUserPager {
 		$templateParams['editCount'] = $lang->formatNum( $row->count );
 
 		// If this IP is blocked, give a link to the block log
-		$templateParams['blockInfo'] = $this->getIPBlockInfo( $ip );
+		$templateParams['flags'] = $this->getTargetFlags( UserIdentityValue::newAnonymous( $ip ) );
 		$templateParams['toolLinks'] = $this->msg( 'checkuser-toollinks', urlencode( $ip ) )->parse();
 		return $this->templateParser->processTemplate( 'GetIPsLine', $templateParams );
-	}
-
-	/**
-	 * Get information about any active blocks on a IP.
-	 *
-	 * @param string $ip the IP to get block info on.
-	 * @return string
-	 */
-	protected function getIPBlockInfo( string $ip ): string {
-		$block = $this->blockStore->newFromTarget( null, $ip );
-		if ( $block instanceof DatabaseBlock ) {
-			return $this->getBlockFlag( $block );
-		} elseif (
-			ExtensionRegistry::getInstance()->isLoaded( 'TorBlock' ) &&
-			TorExitNodes::isExitNode( $ip )
-		) {
-			return Html::rawElement( 'strong', [], '(' . $this->msg( 'checkuser-torexitnode' )->escaped() . ')' );
-		}
-		return '';
 	}
 
 	/**

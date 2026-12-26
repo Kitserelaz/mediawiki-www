@@ -14,9 +14,12 @@ use MediaWiki\Extension\AbuseFilter\Variables\VariableHolder;
 use MediaWiki\Extension\CheckUser\Api\Rest\Handler\BatchTemporaryAccountHandler;
 use MediaWiki\Extension\CheckUser\CheckUserPermissionStatus;
 use MediaWiki\Extension\CheckUser\HookHandler\Preferences;
+use MediaWiki\Extension\CheckUser\Jobs\LogTemporaryAccountAccessJob;
+use MediaWiki\Extension\CheckUser\Logging\TemporaryAccountLogger;
 use MediaWiki\Extension\CheckUser\Services\CheckUserPermissionManager;
 use MediaWiki\Extension\CheckUser\Services\CheckUserTemporaryAccountAutoRevealLookup;
 use MediaWiki\Extension\CheckUser\Tests\Integration\AbuseFilter\FilterFactoryProxyTrait;
+use MediaWiki\JobQueue\IJobSpecification;
 use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\Logging\LogPage;
 use MediaWiki\Logging\ManualLogEntry;
@@ -24,6 +27,7 @@ use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Permissions\UltimateAuthority;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Request\FauxRequest;
+use MediaWiki\Rest\LocalizedHttpException;
 use MediaWiki\Rest\RequestData;
 use MediaWiki\Revision\ArchiveSelectQueryBuilder;
 use MediaWiki\Revision\RevisionRecord;
@@ -34,6 +38,7 @@ use MediaWiki\Tests\Unit\MockServiceDependenciesTrait;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\User\ActorStore;
 use MediaWiki\User\User;
+use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\User\UserNameUtils;
@@ -42,6 +47,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use StatusValue;
 use Wikimedia\IPUtils;
+use Wikimedia\Message\MessageValue;
 use Wikimedia\Rdbms\FakeResultWrapper;
 use Wikimedia\Rdbms\IReadableDatabase;
 use Wikimedia\TestingAccessWrapper;
@@ -167,6 +173,7 @@ class BatchTemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				$services->getReadOnlyMode(),
 				$extensionRegistry,
 				$services->get( 'CheckUserExpiredIdsLookupService' ),
+				$services->getUserFactory(),
 			] )
 			->getMock();
 		$handler->method( 'getRevisionsIps' )
@@ -280,9 +287,10 @@ class BatchTemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 
 		$loggedTargets = [];
 		$jobQueueGroup = $this->createMock( JobQueueGroup::class );
-		$jobQueueGroup->method( 'push' )
+		$jobQueueGroup->expects( $this->exactly( $autoRevealEnabled ? 0 : 1 ) )
+			->method( 'push' )
 			->willReturnCallback( static function ( $job ) use ( &$loggedTargets ) {
-				$loggedTargets[] = $job->getParams()['target'];
+				$loggedTargets = array_merge( $loggedTargets, $job->getParams()['target'] );
 			} );
 
 		$logger = $this->createMock( LoggerInterface::class );
@@ -313,6 +321,7 @@ class BatchTemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				$services->getReadOnlyMode(),
 				$extensionRegistry,
 				$services->get( 'CheckUserExpiredIdsLookupService' ),
+				$services->getUserFactory(),
 			] )
 			->getMock();
 		$handler->method( 'getRevisionsIps' )
@@ -375,6 +384,92 @@ class BatchTemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 			'auto-reveal disabled' => [ false ],
 			'auto-reveal enabled' => [ true ],
 		];
+	}
+
+	public function testExecuteLogsRevealedUsersInOneJob(): void {
+		ConvertibleTimestamp::setFakeTime( '20260101000000' );
+		$newTempUserName = $this->getServiceContainer()->getTempUserCreator()
+			->create( null, new FauxRequest() )
+			->getUser()
+			->getName();
+		$userName = self::$tempUser->getName();
+
+		$jobQueueGroup = $this->createMock( JobQueueGroup::class );
+		$jobQueueGroup->expects( $this->once() )
+			->method( 'push' )
+			->with( $this->callback( function ( IJobSpecification $spec ) use ( $newTempUserName, $userName ): bool {
+				$params = $spec->getParams();
+				$this->assertSame( LogTemporaryAccountAccessJob::TYPE, $spec->getType() );
+				$this->assertSame( $this->getTestUser()->getUser()->getName(), $params['performer'] );
+				$this->assertSame(
+					[ $newTempUserName, $userName ],
+					$params['target'],
+					'One job names every revealed temporary account, in request order'
+				);
+				$this->assertSame( 1767225600, $params['timestamp'] );
+				$this->assertSame( TemporaryAccountLogger::ACTION_VIEW_IPS, $params['type'] );
+
+				return true;
+			} ) );
+
+		$this->executeHandlerAndGetBodyData(
+			$this->mockHandler( $jobQueueGroup ),
+			new RequestData(),
+			[],
+			[],
+			[],
+			[
+				'users' => [
+					$newTempUserName => [ 'revIds' => [], 'logIds' => [], 'lastUsedIp' => true ],
+					$userName => [ 'revIds' => [], 'logIds' => [], 'lastUsedIp' => true ],
+				],
+			],
+			$this->getTestUser()->getAuthority()
+		);
+	}
+
+	public function testExecuteDoesNotLogWithoutRequestedIps(): void {
+		$jobQueueGroup = $this->createMock( JobQueueGroup::class );
+		$jobQueueGroup->expects( $this->never() )
+			->method( 'push' );
+
+		$this->executeHandlerAndGetBodyData(
+			$this->mockHandler( $jobQueueGroup ),
+			new RequestData(),
+			[],
+			[],
+			[],
+			[
+				'users' => [
+					self::$tempUser->getName() => [ 'revIds' => [], 'logIds' => [], 'lastUsedIp' => false ],
+				],
+			],
+			$this->getTestUser()->getAuthority()
+		);
+	}
+
+	public function testTooManyUsersAreRejected(): void {
+		$this->overrideConfigValue( 'CheckUserBatchRevealMaxUsers', 2 );
+
+		$exception = $this->executeHandlerAndGetHttpException(
+			$this->mockHandler(),
+			new RequestData( [
+				'method' => 'POST',
+				'headers' => [ 'Content-Type' => 'application/json' ],
+				'bodyContents' => json_encode( [ 'users' => [
+					'account1' => [ 'revIds' => [], 'logIds' => [], 'lastUsedIp' => false ],
+					'account2' => [ 'revIds' => [], 'logIds' => [], 'lastUsedIp' => false ],
+					'account3' => [ 'revIds' => [], 'logIds' => [], 'lastUsedIp' => false ],
+				] ] ),
+			] )
+		);
+
+		$this->assertInstanceOf( LocalizedHttpException::class, $exception );
+		$this->assertSame( 400, $exception->getCode() );
+		$this->assertArrayContains(
+			[ 'constraint' => [ 'name' => 'maxProperties', 'params' => [ 'maxProperties' => 2 ] ] ],
+			$exception->getErrorData()['failureData']['schema-validation-error']
+		);
 	}
 
 	/** @dataProvider provideExecuteForSpecificTypeOfIds */
@@ -824,6 +919,7 @@ class BatchTemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				'readOnlyMode' => $services->getReadOnlyMode(),
 				'extensionRegistry' => $services->getExtensionRegistry(),
 				'expiredIdsLookupService' => $services->get( 'CheckUserExpiredIdsLookupService' ),
+				'userFactory' => $services->getUserFactory(),
 			] )
 		);
 
@@ -938,12 +1034,51 @@ class BatchTemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
-	private function mockHandler(): BatchTemporaryAccountHandler&MockObject {
+	public function testExecuteWhenRateLimited(): void {
+		$rateLimitedUser = $this->createMock( User::class );
+		$rateLimitedUser->expects( $this->once() )
+			->method( 'pingLimiter' )
+			->with( 'checkuser-temporary-account', 3 )
+			->willReturn( true );
+
+		$userFactory = $this->createMock( UserFactory::class );
+		$userFactory->expects( $this->once() )
+			->method( 'newFromUserIdentity' )
+			->willReturn( $rateLimitedUser );
+
+		$jobQueueGroup = $this->createMock( JobQueueGroup::class );
+		$jobQueueGroup->expects( $this->never() )
+			->method( 'push' );
+
+		$this->expectExceptionObject(
+			new LocalizedHttpException( new MessageValue( 'rest-rate-limit-exceeded' ), 429 )
+		);
+		$this->executeHandler(
+			$this->mockHandler( $jobQueueGroup, $userFactory ),
+			new RequestData(),
+			[],
+			[],
+			[],
+			[
+				'users' => [
+					self::$tempUser->getName() => [ 'lastUsedIp' => true ],
+					self::$tempUser2->getName() => [ 'lastUsedIp' => true ],
+					'~2024-1' => [ 'lastUsedIp' => true ],
+				],
+			],
+			$this->getTestUser()->getAuthority()
+		);
+	}
+
+	private function mockHandler(
+		?JobQueueGroup $jobQueueGroup = null,
+		?UserFactory $userFactory = null
+	): BatchTemporaryAccountHandler&MockObject {
 		$checkUserPermissionManager = $this->createMock( CheckUserPermissionManager::class );
 		$checkUserPermissionManager->method( 'canAccessTemporaryAccountIPAddresses' )
 			->willReturn( CheckUserPermissionStatus::newGood() );
 
-		$jobQueueGroup = $this->createMock( JobQueueGroup::class );
+		$jobQueueGroup ??= $this->createMock( JobQueueGroup::class );
 
 		$this->setLogger( 'CheckUser', $this->createNoOpMock( LoggerInterface::class ) );
 
@@ -968,6 +1103,7 @@ class BatchTemporaryAccountHandlerTest extends MediaWikiIntegrationTestCase {
 				$services->getReadOnlyMode(),
 				$extensionRegistry,
 				$services->get( 'CheckUserExpiredIdsLookupService' ),
+				$userFactory ?? $services->getUserFactory(),
 			] )
 			->getMock();
 

@@ -145,10 +145,21 @@
       "commit": "14ca7561b4717b2e02f819eec9eac558f0e2445b",
       "source_port_report": "docs/upgrade-spamblacklist-source.json"
     },
+    "AdvancedSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-AdvancedSearch",
+      "branch": "REL1_47",
+      "commit": "60d499b20ded69d5b32d9634ca1756b9095207aa"
+    },
+    "CirrusSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CirrusSearch",
+      "branch": "REL1_46",
+      "commit": "53a7ee0a6d67b10a1256b1d0b4ba36a0dd1490dc",
+      "reason": "The optional farm runs Elasticsearch 7.10.2. REL1_47 requires OpenSearch. Rehearse the backend migration and rebuild before switching branches."
+    },
     "Elastica": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Elastica",
       "branch": "REL1_47",
-      "commit": "0b569d1423a4f0efab2e3684189a136cf474319d",
+      "commit": "1105c8575be0b24f22fe5f86ba9279896aa72e87",
       "source_port_report": "docs/upgrade-beta-extension-ports.json"
     },
     "QuickInstantCommons": {

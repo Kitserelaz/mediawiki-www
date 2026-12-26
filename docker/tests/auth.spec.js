@@ -55,6 +55,9 @@ test('browser login propagates between local wikis and global logout ends it', a
     await subdomain.fill(uiWiki);
     await page.locator('[name=wpsitename]').fill('Docker browser fixture');
     await page.locator('form').filter({has:page.locator('[name=wpdbname]')}).locator('button[type=submit], input[type=submit]').click();
+    // The API can become ready before the progress page redirects the browser.
+    await page.waitForURL(url => url.hostname === `${uiWiki}.localhost` && url.pathname === '/wiki/Main_Page',
+      {waitUntil:'domcontentloaded', timeout:60000});
   }
   await expect.poll(async () => {
     const response = await page.request.get(uiApi);

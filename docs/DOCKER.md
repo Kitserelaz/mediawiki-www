@@ -254,7 +254,9 @@ Workers block on Redis Streams and process bounded batches of signaled work. New
 
 The scheduler checks ArchiveWikiImport reports under `MW_DUMP_DIRECTORY/archive-wiki-import` each minute. It launches MediaWiki for queued or running imports, new wiki directories and uncertain reports. The first pass after each UTC hour boundary checks all non-deleted wikis as a safeguard. Keep the directory key in `docker/mediawiki/archive-recovery.php` aligned with RunStore and the farm’s empty database prefix. Verify selection with `php docker/tests/archive-recovery.php` and inspect scheduler logs for `Archive recovery scan` and `Archive recovery full`.
 
-Search is optional. The bundled CirrusSearch README specifies Elasticsearch 7.10; the profile pins 7.10.2 and is not a recommendation to expose that old service publicly. Enable it only on the internal network:
+Search is optional. The internal profile pairs Elasticsearch 7.10.2 with the [pinned CirrusSearch REL1_46 release](upgrade-targets.json) on MediaWiki 1.47. Keep this service on the internal network. CirrusSearch REL1_47 requires OpenSearch. Test a new backend and rebuild its indexes before changing branches.
+
+Run the backfill and its queued writes with the same extensions enabled. When switching development profiles, finish any pending search jobs while the original namespaces and content models are available.
 
 ```sh
 MW_SEARCH=1 docker compose --profile dev --profile search up -d

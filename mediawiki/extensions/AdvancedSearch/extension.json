@@ -14,7 +14,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"AutoloadNamespaces": {
 		"AdvancedSearch\\": "includes/"
@@ -75,7 +75,9 @@
 				"LanguageNameUtils",
 				"SearchEngineConfig",
 				"SearchEngineFactory",
-				"MimeAnalyzer"
+				"MimeAnalyzer",
+				"LanguageConverterFactory",
+				"ExtensionRegistry"
 			]
 		}
 	},
@@ -118,6 +120,7 @@
 			"class": "AdvancedSearch\\SearchnamespaceTokenModule"
 		},
 		"ext.advancedSearch.elements": {
+			"class": "AdvancedSearch\\ElementsModule",
 			"packageFiles": [
 				"modules/ext.advancedSearch.elements.js",
 				"modules/ext.advancedSearch.defaultFields.js",
@@ -161,10 +164,6 @@
 				"advancedsearch-optgroup-files",
 				"advancedsearch-optgroup-sort",
 				"advancedsearch-namespaces-remember",
-				"advancedsearch-namespaces-preset-all",
-				"advancedsearch-namespaces-preset-default",
-				"advancedsearch-namespaces-preset-general-help",
-				"advancedsearch-namespaces-preset-discussion",
 				"advancedsearch-field-plain",
 				"advancedsearch-field-phrase",
 				"advancedsearch-field-or",

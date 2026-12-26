@@ -1,8 +1,12 @@
 <?php
 
-use MediaWiki\Edit\PreparedEdit;
+use MediaWiki\CommentStore\CommentStoreComment;
+use MediaWiki\Content\ContentHandler;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Parser\Parser;
+use MediaWiki\RecentChanges\PatrolManager;
 use MediaWiki\Revision\RenderedRevision;
+use MediaWiki\Title\Title;
 
 class AutoCreatePageHooks {
 
@@ -37,7 +41,7 @@ class AutoCreatePageHooks {
 				// the following takes care of this change for REL1_39.
 				$updater = $newWikiPage->newPageUpdater( $renderedRevision->getRevision()->getUser() );
 				$updater->setContent( \MediaWiki\Revision\SlotRecord::MAIN, $pageContent );
-				$updater->setRcPatrolStatus( RecentChange::PRC_PATROLLED );
+				$updater->setRcPatrolStatus( PatrolManager::PRC_PATROLLED );
 				$comment = CommentStoreComment::newUnsavedComment(
 					wfMessage( 'autocreatepage-revision-comment', $sourceTitleText )->inContentLanguage()->text()
 				);
@@ -62,8 +66,6 @@ class AutoCreatePageHooks {
 	 * @param string $newPageTitleText
 	 * @param string $newPageContent
 	 * @return string
-	 *
-	 * @throws MWException
 	 */
 	public static function createPageIfNotExisting( Parser $parser, string $newPageTitleText, string $newPageContent ) {
 		global $wgAutoCreatePageMaxRecursion, $wgAutoCreatePageIgnoreEmptyTitle,

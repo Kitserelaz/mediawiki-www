@@ -18,7 +18,10 @@ $wgMainCacheType = CACHE_NONE;
 $wgLocalisationCacheConf = array_replace(array_map(static fn($property) => $property['default'],
     MediaWiki\MainConfigSchema::LocalisationCacheConf['properties']), ['store' => 'none']);
 wfLoadSkin('Vector');
-wfLoadExtensions(['CreateWiki', 'ManageWiki']);
+// Both CreateWiki forms use ConfirmEditCaptchaFactory. Use the offline default provider.
+wfLoadExtensions(['ConfirmEdit', 'CreateWiki', 'ManageWiki']);
+// The farm's CreateWiki forms share this helper without needing SkyWikiMagic's site hooks.
+require_once MW_INSTALL_PATH . '/extensions/SkyWikiMagic/includes/Helpers/WikiCategoryLabels.php';
 $wgVirtualDomainsMapping = [
     'virtual-createwiki' => ['db' => 'testwiki'],
     'virtual-createwiki-central' => ['db' => 'testwiki'],

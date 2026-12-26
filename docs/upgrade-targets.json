@@ -41,23 +41,27 @@
     "sha256": "70c5d1f877da8da38d7726e120918a8acef7cbb96cd3c314cc9ff5e98eb5ea6e"
   },
   "php": {
-    "version": "8.4.28",
-    "image": "php:8.4.28-fpm-bookworm@sha256:e4b1eec29a5be22428aa93fb43da75a0e39006e403da0c3e93631dde92f067df",
+    "version": "8.5.4",
+    "image": "php:8.5.4-fpm-bookworm",
     "pecl_extensions": {
-      "redis": "6.2.0",
-      "memcached": "3.3.0",
+      "redis": "6.3.0",
+      "memcached": "3.4.0",
       "apcu": "5.1.28"
     }
   },
   "extensions": {
     "CreateWiki": {
       "repository": "https://github.com/miraheze/CreateWiki",
-      "commit": "5bb6f24087705ca86bfba2ac2b87454b6bc31fc3",
+      "branch": "main",
+      "commit": "6cdfdb8c374317ee03d2530803f6503d81100464",
+      "source_port_report": "docs/upgrade-farm-ports.json",
       "test_patch_report": "docs/upgrade-upstream-test-ports.json"
     },
     "ManageWiki": {
       "repository": "https://github.com/miraheze/ManageWiki",
-      "commit": "d5fa14c51a0d770ee5de9e396f94d652d39e195d"
+      "branch": "main",
+      "commit": "212e48492ce4f63808995c09c72c04471956c60e",
+      "source_port_report": "docs/upgrade-farm-ports.json"
     },
     "EventLogging": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-EventLogging",
@@ -374,9 +378,9 @@
     },
     "ConfirmEdit": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-ConfirmEdit.git",
-      "branch": "REL1_46",
-      "commit": "c88af96a356a655eb0e2aeb37ac5ba05c33ec464",
-      "source_port_report": "docs/upgrade-confirmedit-source.json"
+      "branch": "REL1_47",
+      "commit": "0d11850df7fefa4874f7312df75a408ec29e0a00",
+      "source_port_report": "docs/upgrade-farm-ports.json"
     },
     "Scribunto": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Scribunto.git",

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { randomUUID } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const username = process.env.ADMIN_USER || 'Admin';
@@ -12,17 +13,20 @@ async function currentUser(page) {
     });
   } catch { return null; }
 }
+async function login(page) {
+  await page.goto('https://test.localhost/wiki/Special:UserLogin', {waitUntil:'domcontentloaded'});
+  await page.locator('[name=wpName]').fill(username);
+  await page.locator('[name=wpPassword]').fill(password);
+  await page.locator('[name=wploginattempt]').click();
+  await expect.poll(() => currentUser(page), {timeout:30000}).toBe(username);
+}
 test('browser login propagates between local wikis and global logout ends it', async ({ page }) => {
   const outbound = new Set();
   page.on('request', request => {
     const host = new URL(request.url()).hostname;
     if (host && host !== 'localhost' && !host.endsWith('.localhost')) outbound.add(host);
   });
-  await page.goto('https://test.localhost/wiki/Special:UserLogin', {waitUntil:'domcontentloaded'});
-  await page.locator('[name=wpName]').fill(username);
-  await page.locator('[name=wpPassword]').fill(password);
-  await page.locator('[name=wploginattempt]').click();
-  await expect.poll(() => currentUser(page), { timeout: 30000 }).toBe(username);
+  await login(page);
   for (const wiki of ['meta', 'login', 'test']) {
     await page.goto(`https://${wiki}.localhost/wiki/Main_Page`, {waitUntil:'domcontentloaded'});
     // Allow MediaWiki's background SSO request to establish this host's cookie.
@@ -67,11 +71,7 @@ test('browser login propagates between local wikis and global logout ends it', a
 });
 
 test('editing, Lua, uploads, and thumbnails work in the container', async ({ page }) => {
-  await page.goto('https://test.localhost/wiki/Special:UserLogin', {waitUntil:'domcontentloaded'});
-  await page.locator('[name=wpName]').fill(username);
-  await page.locator('[name=wpPassword]').fill(password);
-  await page.locator('[name=wploginattempt]').click();
-  await expect.poll(() => currentUser(page), {timeout:30000}).toBe(username);
+  await login(page);
   await page.goto('https://test.localhost/wiki/Main_Page', {waitUntil:'domcontentloaded'});
   const token = await page.evaluate(async () => (await (await fetch('/api.php?action=query&meta=tokens&format=json')).json()).query.tokens.csrftoken);
   const edit = await page.request.post('https://test.localhost/api.php', {form:{action:'edit',title:'Module:DockerSmoke',text:'return { main = function() return "docker-lua-ok" end }',token,format:'json'}});
@@ -90,6 +90,58 @@ test('editing, Lua, uploads, and thumbnails work in the container', async ({ pag
   const thumbnail = await page.request.get(file.thumburl || file.url);
   expect(thumbnail.status()).toBe(200);
   expect(thumbnail.headers()['content-type']).toMatch(/^image\//);
+});
+
+test('Special:Import saves the XML revision, import summary and upload log', async ({ page }) => {
+  await login(page);
+  const title = 'Wp/en/Import test ' + randomUUID();
+  const text = 'Imported content for ' + title;
+  const xml = `<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.10/" version="0.10" xml:lang="en">
+    <siteinfo><sitename>Fixture</sitename><base>https://test.localhost/wiki/Main_Page</base>
+    <case>first-letter</case><namespaces><namespace key="0" case="first-letter"/></namespaces></siteinfo>
+    <page><title>${title}</title><ns>0</ns><id>1</id><revision><id>1</id>
+    <timestamp>2020-01-01T00:00:00Z</timestamp><contributor><username>Import tester</username><id>1</id></contributor>
+    <model>wikitext</model><format>text/x-wiki</format><text xml:space="preserve">${text}</text>
+    </revision></page></mediawiki>`;
+  await page.goto('https://test.localhost/wiki/Special:Import', {waitUntil:'domcontentloaded'});
+  const form = page.locator('#mw-import-upload-form');
+  await form.locator('input[type=file]').setInputFiles({
+    name: 'fixture.xml', mimeType: 'application/xml', buffer: Buffer.from(xml),
+  });
+  await form.locator('[name=usernamePrefix]').fill('cwtest');
+  const submitted = page.waitForResponse(r => r.request().isNavigationRequest() && r.request().method() === 'POST');
+  await form.locator('button[type=submit], input[type=submit]').first().click();
+  expect((await submitted).status()).toBe(200);
+  const result = await page.request.get('https://test.localhost/api.php', {
+    params: {
+      action: 'query', titles: title, prop: 'revisions', rvslots: 'main', rvprop: 'content', rvlimit: 3,
+      list: 'logevents', letitle: title, letype: 'import', leprop: 'type|user', format: 'json', formatversion: 2,
+    },
+  });
+  const { query } = await result.json();
+  expect(query.pages[0].revisions.map(r => r.slots.main.content)).toEqual([text, text]);
+  expect(query.logevents).toEqual([expect.objectContaining({action: 'upload', user: username})]);
+});
+
+test('ManageWiki keeps all wiki rows and limits private configuration', async ({ request }) => {
+  const privateWiki = `${process.env.DOCKER_FIXTURE_PREFIX || 'docker'}privatewiki`;
+  const names = ['metawiki', 'testwiki', privateWiki];
+  const response = await request.get('https://meta.localhost/api.php', {
+    params: {
+      action: 'query', list: 'wikiconfig', wcfwikis: names.join('|'),
+      wcfprop: 'permissions|extensions|settings|sitename', format: 'json', formatversion: 2,
+    },
+  });
+  expect(response.status()).toBe(200);
+  const rows = (await response.json()).query.wikiconfig;
+  expect(rows.map(row => row.name)).toEqual(names);
+  for (const row of rows.slice(0, 2)) {
+    expect(Object.keys(row.permissions).length).toBeGreaterThan(0);
+  }
+  expect(rows[2].private).toBe(true);
+  for (const field of ['permissions', 'extensions', 'settings']) {
+    expect(Object.hasOwn(rows[2], field)).toBe(false);
+  }
 });
 
 test('new public and private wikis finish provisioning and private files stay protected', async ({ page }) => {

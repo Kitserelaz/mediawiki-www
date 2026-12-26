@@ -6,6 +6,9 @@ services:
       MW_CONFIG_FILE: /opt/upstream-settings.php
       PHPUNIT_WIKI: testwiki
       MEDIAWIKI_HAS_INTEGRATION_TESTS: 'true'
+    # Core generates parser-test classes even for the CreateWiki/ManageWiki suite.
+    tmpfs:
+      - /var/www/mediawiki/tests/phpunit/gen
     volumes:
       - ./docker/tests/upstream-settings.php:/opt/upstream-settings.php:ro
       - ./docker/tests/upstream-reset.php:/opt/upstream-reset.php:ro

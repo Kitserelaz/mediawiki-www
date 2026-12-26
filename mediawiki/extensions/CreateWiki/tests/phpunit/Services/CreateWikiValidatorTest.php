@@ -34,6 +34,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		$options->method( 'get' )->willReturnMap( [
 			[ ConfigNames::DatabaseSuffix, 'db' ],
 			[ ConfigNames::Subdomain, 'example.org' ],
+			[ ConfigNames::SubdomainSuffix, '' ],
 			[ ConfigNames::DisallowedSubdomains, [ 'badsub' ] ],
 			[ ConfigNames::RequestWikiMinimumLength, 10 ],
 			[ MainConfigNames::LocalDatabases, [ 'existdb' ] ],
@@ -69,7 +70,8 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 	 * @covers ::getValidSubdomain
 	 */
 	public function testGetValidSubdomain(): void {
-		$this->assertEquals( 'sub', $this->validator->getValidSubdomain( 'sub.example.org.example.org' ) );
+		// Strip a single suffix. A repeated suffix must remain invalid for the farm.
+		$this->assertSame( 'sub.example.org', $this->validator->getValidSubdomain( 'sub.example.org.example.org' ) );
 		$this->assertEquals( 'sub', $this->validator->getValidSubdomain( 'sub.example.org' ) );
 		$this->assertEquals( 'sub', $this->validator->getValidSubdomain( 'sub' ) );
 	}
@@ -309,6 +311,7 @@ class CreateWikiValidatorTest extends MediaWikiIntegrationTestCase {
 		yield 'empty subdomain without submit-edit or edit keys' => [ '', [], 'error' ];
 		yield 'database exists without submit-edit or edit keys' => [ 'exist.example.org', [], 'error' ];
 		yield 'non alnum subdomain without submit-edit or edit keys' => [ 'sub#', [], 'error' ];
+		yield 'repeated host suffix' => [ 'sub.example.org.example.org', [], 'error' ];
 		yield 'disallowed subdomain without submit-edit or edit keys' => [ 'badsub', [], 'error' ];
 	}
 }

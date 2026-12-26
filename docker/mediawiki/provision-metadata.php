@@ -113,7 +113,7 @@ function farmPrepareWikiMetadata(MediaWiki\MediaWikiServices $services, string $
     if (!preg_match('/^[a-z0-9][a-z0-9_]{0,63}$/D', $wiki)) {
         throw new RuntimeException('Invalid provisioning target');
     }
-    $services->get('CreateWikiDataStore')->resetDatabaseLists(true);
+    $services->get('CreateWikiDataStore')->resetDatabaseLists(true, requirePublished: true);
     $services->get('ManageWikiDataStoreFactory')->newInstance($wiki)->resetWikiData(true);
     if (!farmWikiMetadataIsComplete($wiki)) {
         throw new RuntimeException('Incomplete provisioning metadata for ' . $wiki);

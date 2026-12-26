@@ -29,6 +29,8 @@ def main():
         parser.error('Upstream integration tests require development credentials/configuration')
     # Core requires this generated override even when a restricted suite is used.
     (ROOT / 'mediawiki/phpunit.xml').touch(exist_ok=True)
+    # Prepare the tmpfs mount point before Compose mounts the tests tree read-only.
+    (ROOT / 'mediawiki/tests/phpunit/gen').mkdir(exist_ok=True)
     try:
         run(base + ['up', '-d', '--wait', 'database', 'redis', 'memcached'])
         run(base + ['run', '--rm', '--no-deps', 'init', 'php', '/opt/farm/manage.php', 'fresh'])

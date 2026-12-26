@@ -269,9 +269,10 @@ class WikiManagerFactory {
 
 		// A durable farm provisioner may own these tasks after schema installation.
 		if ( $this->hookRunner->onCreateWikiCreationTasks( $this->dbname, $requester, $extra ) ) {
+			$this->dataStore->resetDatabaseLists( isNewChanges: true );
+
 			DeferredUpdates::addCallableUpdate(
 				function () use ( $requester, $extra ) {
-					$this->dataStore->resetDatabaseLists( isNewChanges: true );
 					$limits = [ 'memory' => 0, 'filesize' => 0, 'time' => 0, 'walltime' => 0 ];
 
 					Shell::makeScriptCommand(

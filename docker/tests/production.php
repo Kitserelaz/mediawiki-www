@@ -24,9 +24,16 @@ class CheckFreshProduction extends MediaWiki\Maintenance\Maintenance {
             || array_key_exists('steward', $config->get('GroupPermissions'))) {
             throw new RuntimeException('Fresh production recreated the retired steward role');
         }
-        foreach (['checkuser', 'suppress'] as $group) {
-            if (!in_array($group, $config->get('OATHRequiredForGroups'), true)) {
-                throw new RuntimeException('An existing protected group lost its two-factor requirement');
+        $rules = $this->getServiceContainer()->getRestrictedUserGroupConfigReader()->getConfig();
+        $protected = ['checkuser', 'suppress'];
+        if ($wiki === $config->get('CreateWikiGlobalWiki')) {
+            array_push($protected, 'electionadmin', 'global-admin', 'interface-admin', 'techteam', 'trustandsafety');
+        }
+        foreach ($protected as $group) {
+            $rule = $rules[$group] ?? null;
+            if (!$rule || $rule->getMemberConditions() !== [APCOND_OATH_HAS2FA]
+                || !$rule->continuouslyEnforced() || $rule->allowsAutomaticDemotion()) {
+                throw new RuntimeException("Incorrect two-factor requirement for $wiki / $group");
             }
         }
         if (!is_file('/var/www/mediawiki/cw_cache/.fresh-production-complete')) { throw new RuntimeException('Production initialization has no completion marker'); }

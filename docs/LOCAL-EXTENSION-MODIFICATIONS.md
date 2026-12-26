@@ -4,6 +4,8 @@ This is an inventory of **known** local changes that need review when updating t
 
 ## Behavioral and compatibility changes
 
+The [farm integration record](upgrade-farm-ports.json) tracks the coordinated CreateWiki, ManageWiki and ConfirmEdit ports. The isolated CreateWiki suite loads ConfirmEdit and the SkyWikiMagic category helper. Keep explicit cache refreshes and provisioning receipts synchronous when updating CreateWiki. Check the ManageWiki API with multiple wikis, including a private fixture.
+
 | Extension | Local behavior or compatibility change | Evidence / update notes |
 | --- | --- | --- |
 | AutoCreatePage | The parser and revision hooks use namespaced MediaWiki 1.47 classes for parsing, imports and page creation. | Preserve the [hook imports](../mediawiki/extensions/AutoCreatePage/src/AutoCreatePageHooks.php). Test Special:Import with plain wikitext and `{{#createpageifnotex:Target\|Content}}`. |

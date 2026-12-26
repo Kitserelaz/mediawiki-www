@@ -5900,23 +5900,27 @@
       "sha256": "70c5d1f877da8da38d7726e120918a8acef7cbb96cd3c314cc9ff5e98eb5ea6e"
     },
     "php": {
-      "version": "8.4.28",
-      "image": "php:8.4.28-fpm-bookworm@sha256:e4b1eec29a5be22428aa93fb43da75a0e39006e403da0c3e93631dde92f067df",
+      "version": "8.5.4",
+      "image": "php:8.5.4-fpm-bookworm",
       "pecl_extensions": {
-        "redis": "6.2.0",
-        "memcached": "3.3.0",
+        "redis": "6.3.0",
+        "memcached": "3.4.0",
         "apcu": "5.1.28"
       }
     },
     "extensions": {
       "CreateWiki": {
         "repository": "https://github.com/miraheze/CreateWiki",
-        "commit": "5bb6f24087705ca86bfba2ac2b87454b6bc31fc3",
+        "branch": "main",
+        "commit": "6cdfdb8c374317ee03d2530803f6503d81100464",
+        "source_port_report": "docs/upgrade-farm-ports.json",
         "test_patch_report": "docs/upgrade-upstream-test-ports.json"
       },
       "ManageWiki": {
         "repository": "https://github.com/miraheze/ManageWiki",
-        "commit": "d5fa14c51a0d770ee5de9e396f94d652d39e195d"
+        "branch": "main",
+        "commit": "212e48492ce4f63808995c09c72c04471956c60e",
+        "source_port_report": "docs/upgrade-farm-ports.json"
       },
       "EventLogging": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-EventLogging",
@@ -6233,9 +6237,9 @@
       },
       "ConfirmEdit": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-ConfirmEdit.git",
-        "branch": "REL1_46",
-        "commit": "c88af96a356a655eb0e2aeb37ac5ba05c33ec464",
-        "source_port_report": "docs/upgrade-confirmedit-source.json"
+        "branch": "REL1_47",
+        "commit": "0d11850df7fefa4874f7312df75a408ec29e0a00",
+        "source_port_report": "docs/upgrade-farm-ports.json"
       },
       "Scribunto": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-Scribunto.git",
@@ -12845,6 +12849,48 @@
             "patch": "patches/elastica-php8-match.patch"
           }
         ]
+      }
+    },
+    "docs/upgrade-farm-ports.json": {
+      "sha256": "beca76ed6f766158652c5ac21662926805900587c527dc91efb6abc58004de20",
+      "report": {
+        "mediawiki": "1.47.1",
+        "extensions": {
+          "CreateWiki": {
+            "baseline": "5bb6f24087705ca86bfba2ac2b87454b6bc31fc3",
+            "target": "6cdfdb8c374317ee03d2530803f6503d81100464",
+            "changes": [
+              "Initialize the request details field after the parent HTML field constructor.",
+              "Defer ordinary database list publication until after commit. Publish synchronously for cache initialization, explicit refresh, provisioning receipts and domain changes.",
+              "Update the development lockfile and translations compatible with farm subdomain validation."
+            ],
+            "preserved_changes": [
+              "SkyWikiMagic keeps the hyphenated canonical URL and reserves a compact database ID. Omit the upstream hyphen to underscore conversion and its associated validators, messages and tests.",
+              "Strip only one host suffix. Test that repeated suffixes fail validation.",
+              "Retain creation task ownership, cache write checks, Nozomi invalidation, CAPTCHA handling and category labels.",
+              "Keep the isolated database test adaptations in docs/upgrade-upstream-test-ports.json."
+            ]
+          },
+          "ManageWiki": {
+            "baseline": "d5fa14c51a0d770ee5de9e396f94d652d39e195d",
+            "target": "212e48492ce4f63808995c09c72c04471956c60e",
+            "changes": [
+              "Update ApiQueryWikiConfig, PopulateWikiSettings, translations and the development package manifest and lock."
+            ],
+            "preserved_changes": [
+              "Retain the farm form builder and Citizen availability changes."
+            ]
+          },
+          "ConfirmEdit": {
+            "target": "0d11850df7fefa4874f7312df75a408ec29e0a00",
+            "changes": [
+              "The runtime PHP already matches REL1_47. Refresh translations and the hCaptcha integration test."
+            ],
+            "preserved_changes": [
+              "Keep the local Selenium and development tooling. See docs/upgrade-confirmedit-source.json for historical changes."
+            ]
+          }
+        }
       }
     },
     "docs/upgrade-femiwiki-assets.json": {

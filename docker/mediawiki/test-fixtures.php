@@ -19,7 +19,9 @@ class DockerFixtures extends MediaWiki\Maintenance\Maintenance {
         if (!$admin || !$admin->getId()) { throw new RuntimeException('Seed administrator is missing'); }
         $group = 'docker-browser-fixture';
         if ($this->hasOption('verify-permissions')) {
-            if (($this->getConfig()->get('GroupPermissions')[$group] ?? []) !== ['createwiki' => true]
+            // FarmPermissionPolicy also writes explicit false entries for reserved rights.
+            $rights = $this->getConfig()->get('GroupPermissions')[$group] ?? [];
+            if (array_filter($rights, static fn($grant) => $grant !== false) !== ['createwiki' => true]
                 || !in_array($group, $services->getUserGroupManager()->getUserGroups($admin), true)
                 || !$services->getPermissionManager()->userHasRight($admin, 'createwiki')) {
                 throw new RuntimeException('Browser fixture administrator lacks its isolated CreateWiki grant');

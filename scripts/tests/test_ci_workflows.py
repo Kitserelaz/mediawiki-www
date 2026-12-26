@@ -104,16 +104,24 @@ class WorkflowTests(unittest.TestCase):
             if name != 'integration':
                 self.assertFalse(any('--discord-browser-fixtures' in s.get('run', '') for s in job['steps']))
 
+    def test_legacy_docker_deploy_requires_explicit_dispatch_and_opt_in(self):
+        self.assertEqual(set(self.deploy['on']), {'workflow_dispatch'})
+        self.assertEqual(self.deploy['jobs']['prepare']['if'],
+                         "github.event_name == 'workflow_dispatch' && vars.CLOUDWIKI_LEGACY_DOCKER_DEPLOY == 'true'")
+
     def test_privileged_handoff_accepts_only_trusted_successful_pushes(self):
         prepare=self.deploy['jobs']['prepare']
-        for condition in ["conclusion == 'success'", "event == 'push'", "head_branch == 'main'",'head_repository.full_name']:
-            self.assertIn(condition,prepare['if'])
         steps=self.deploy['jobs']['deploy']['steps']
         download=steps[0]['with']
         self.assertEqual(download['run-id'],'${{ needs.prepare.outputs.run_id }}')
         selection = prepare['steps'][0]['with']['script']
-        self.assertIn("run.conclusion !== 'success'", selection)
-        self.assertIn("run.head_sha !== process.env.PANEL_COMMIT", selection)
+        # With a manual dispatch the selected CI run is checked in the manifest step.
+        self.assertIn("github.rest.actions.getWorkflowRun", selection)
+        for condition in ["run.conclusion !== 'success'", "run.event !== 'push'", "run.head_branch !== 'main'",
+                          "run.head_repository.full_name !== context.payload.repository.full_name",
+                          "workflow_id: 'docker.yml'", "run.workflow_id !== workflow.id",
+                          "run.head_sha !== process.env.PANEL_COMMIT", "main.sha !== run.head_sha"]:
+            self.assertIn(condition, selection)
         self.assertIn("manifest['commit'] == os.environ['EXPECTED_COMMIT']",steps[1]['run'])
         self.assertEqual(self.deploy['jobs']['deploy']['environment']['name'],'production')
 

@@ -13,16 +13,15 @@ use Wikibase\Repo\Domains\Crud\Application\Serialization\AliasesSerializer;
 use Wikibase\Repo\Domains\Crud\Application\Serialization\DescriptionsSerializer;
 use Wikibase\Repo\Domains\Crud\Application\Serialization\LabelsSerializer;
 use Wikibase\Repo\Domains\Crud\Application\Serialization\PropertyPartsSerializer;
-use Wikibase\Repo\Domains\Crud\Application\Serialization\StatementListSerializer;
 use Wikibase\Repo\Domains\Crud\Application\UseCases\CreateProperty\CreateProperty;
 use Wikibase\Repo\Domains\Crud\Application\UseCases\CreateProperty\CreatePropertyRequest;
 use Wikibase\Repo\Domains\Crud\Application\UseCases\CreateProperty\CreatePropertyResponse;
 use Wikibase\Repo\Domains\Crud\Application\UseCases\UseCaseError;
 use Wikibase\Repo\Domains\Crud\Domain\ReadModel\PropertyParts;
-use Wikibase\Repo\Domains\Crud\RouteHandlers\Middleware\AuthenticationMiddleware;
-use Wikibase\Repo\Domains\Crud\RouteHandlers\Middleware\BotRightCheckMiddleware;
 use Wikibase\Repo\Domains\Crud\RouteHandlers\Middleware\TempUserCreationResponseHeaderMiddleware;
 use Wikibase\Repo\Domains\Crud\WbCrud;
+use Wikibase\Repo\Domains\Statements\Application\Serialization\StatementListSerializer;
+use Wikibase\Repo\RestApi\Middleware\AuthenticationMiddleware;
 use Wikibase\Repo\RestApi\Middleware\MiddlewareHandler;
 use Wikibase\Repo\RestApi\Middleware\UserAgentCheckMiddleware;
 use Wikimedia\ParamValidator\ParamValidator;
@@ -74,7 +73,6 @@ class CreatePropertyRouteHandler extends SimpleHandler {
 				WbCrud::getUnexpectedErrorHandlerMiddleware(),
 				new UserAgentCheckMiddleware(),
 				new AuthenticationMiddleware( MediaWikiServices::getInstance()->getUserIdentityUtils() ),
-				new BotRightCheckMiddleware( MediaWikiServices::getInstance()->getPermissionManager(), $responseFactory ),
 				new TempUserCreationResponseHeaderMiddleware( new HookRunner( MediaWikiServices::getInstance()->getHookContainer() ) ),
 			] )
 		);

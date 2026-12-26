@@ -15,11 +15,11 @@ use MediaWiki\Request\WebResponse;
 use MediaWiki\Site\HashSiteStore;
 use MediaWiki\Status\Status;
 use MediaWiki\Tests\Site\TestSites;
+use MediaWiki\Tests\Specials\SpecialPageTestBase;
 use MediaWiki\Tests\User\TempUser\TempUserTestTrait;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use PHPUnit\Framework\Error\Error;
-use SpecialPageTestBase;
 use Wikibase\DataModel\Entity\EntityId;
 use Wikibase\Lib\MessageException;
 use Wikibase\Lib\Tests\MockRepository;
@@ -462,7 +462,8 @@ class SpecialMergeItemsTest extends SpecialPageTestBase {
 			'toid' => 'Q2',
 		];
 
-		$user = User::newFromName( 'UserWithoutPermission' );
+		$user = $this->getServiceContainer()->getUserFactory()
+			->newFromName( 'UserWithoutPermission' );
 
 		$html = $this->executeSpecialMergeItems( $params, $user );
 		$this->assertError( 'Wikibase\Repo\Interactors\ItemMergeException:wikibase-itemmerge-permissiondenied', $html );

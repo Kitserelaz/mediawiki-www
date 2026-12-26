@@ -4,7 +4,6 @@ namespace Wikibase\Repo\Tests\Domains\Search\Infrastructure\DataAccess;
 
 use Generator;
 use MediaWiki\Language\LanguageFactory;
-use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Request\WebRequest;
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Entity\Item;
@@ -14,15 +13,16 @@ use Wikibase\DataModel\Entity\Property;
 use Wikibase\DataModel\Term\Term;
 use Wikibase\Lib\Interactors\TermSearchResult;
 use Wikibase\Repo\Api\EntitySearchHelper;
+use Wikibase\Repo\Api\PropertyDataTypeSearchHelper;
 use Wikibase\Repo\Domains\Search\Domain\Model\Description;
 use Wikibase\Repo\Domains\Search\Domain\Model\ItemSearchResult;
 use Wikibase\Repo\Domains\Search\Domain\Model\ItemSearchResults;
 use Wikibase\Repo\Domains\Search\Domain\Model\Label;
 use Wikibase\Repo\Domains\Search\Domain\Model\MatchedData;
-use Wikibase\Repo\Domains\Search\Domain\Model\PropertySearchResult;
-use Wikibase\Repo\Domains\Search\Domain\Model\PropertySearchResults;
+use Wikibase\Repo\Domains\Search\Domain\Model\PropertyPrefixSearchResult;
+use Wikibase\Repo\Domains\Search\Domain\Model\PropertyPrefixSearchResults;
+use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\EntitySearchHelperFactory;
 use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\EntitySearchHelperPrefixSearchEngine;
-use Wikibase\Search\Elastic\EntitySearchHelperFactory;
 
 /**
  * @covers \Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\EntitySearchHelperPrefixSearchEngine
@@ -33,11 +33,7 @@ use Wikibase\Search\Elastic\EntitySearchHelperFactory;
  */
 class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 
-	public static function setUpBeforeClass(): void {
-		if ( !ExtensionRegistry::getInstance()->isLoaded( 'WikibaseCirrusSearch' ) ) {
-			self::markTestSkipped( 'CirrusSearch needs to be enabled to run this test' );
-		}
-	}
+	private const DEFAULT_DATA_TYPE = 'string';
 
 	/**
 	 * @dataProvider itemSearchResultsProvider
@@ -140,7 +136,8 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 				),
 				$potatoList
 			),
-			new ItemSearchResults(
+			ItemSearchResults::withHasMore(
+				true,
 				...array_map(
 					fn( array $potato ) => new ItemSearchResult(
 						new ItemId( $potato['id'] ),
@@ -166,7 +163,8 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 				),
 				$potatoList
 			),
-			new ItemSearchResults(
+			ItemSearchResults::withHasMore(
+				true,
 				...array_map(
 					fn( array $potato ) => new ItemSearchResult(
 						new ItemId( $potato['id'] ),
@@ -197,27 +195,30 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 	 */
 	public function testPropertySearch(
 		array $results,
-		PropertySearchResults $expected,
+		PropertyPrefixSearchResults $expected,
 		int $limit = 10,
 		int $offset = 0
 	): void {
 		$searchTerm = 'subcla';
 		$language = 'en';
+		$resultLanguage = 'de';
+		$disableLanguageFallback = false;
 
 		$entitySearchHelper = $this->createMock( EntitySearchHelper::class );
 		$entitySearchHelper->expects( $this->once() )
 			->method( 'getRankedSearchResults' )
-			->with( $searchTerm, $language, Property::ENTITY_TYPE, $limit + $offset + 1, false, null )
+			->with( $searchTerm, $language, Property::ENTITY_TYPE, $limit + $offset + 1, $disableLanguageFallback, null )
 			->willReturn( $results );
 
 			$this->assertEquals(
 				$expected,
-				$this->newSearchEngine( $entitySearchHelper )->suggestProperties( $searchTerm, $language, $limit, $offset )
+				$this->newSearchEngine( $entitySearchHelper )
+					->suggestProperties( $searchTerm, $language, $limit, $offset, $disableLanguageFallback, $resultLanguage )
 			);
 	}
 
 	public static function propertySearchResultsProvider(): Generator {
-		yield 'no results' => [ [], new PropertySearchResults() ];
+		yield 'no results' => [ [], new PropertyPrefixSearchResults() ];
 		yield 'some results' => [
 			[
 				new TermSearchResult(
@@ -225,28 +226,32 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 					'label',
 					new NumericPropertyId( 'P123' ),
 					new Term( 'en', 'property label' ),
-					new Term( 'en', 'property description' )
+					new Term( 'en', 'property description' ),
+					[ PropertyDataTypeSearchHelper::DATATYPE_META_DATA_KEY => self::DEFAULT_DATA_TYPE ]
 				),
 				new TermSearchResult(
 					new Term( 'en', 'property 2 label' ),
 					'label',
 					new NumericPropertyId( 'P321' ),
 					new Term( 'en', 'property 2 label' ),
-					new Term( 'en', 'property 2 description' )
+					new Term( 'en', 'property 2 description' ),
+					[ PropertyDataTypeSearchHelper::DATATYPE_META_DATA_KEY => self::DEFAULT_DATA_TYPE ]
 				),
 			],
-			new PropertySearchResults(
-				new PropertySearchResult(
+			new PropertyPrefixSearchResults(
+				new PropertyPrefixSearchResult(
 					new NumericPropertyId( 'P123' ),
 					new Label( 'en', 'property label' ),
 					new Description( 'en', 'property description' ),
-					new MatchedData( 'label', 'en', 'property label' )
+					new MatchedData( 'label', 'en', 'property label' ),
+					self::DEFAULT_DATA_TYPE,
 				),
-				new PropertySearchResult(
+				new PropertyPrefixSearchResult(
 					new NumericPropertyId( 'P321' ),
 					new Label( 'en', 'property 2 label' ),
 					new Description( 'en', 'property 2 description' ),
-					new MatchedData( 'label', 'en', 'property 2 label' )
+					new MatchedData( 'label', 'en', 'property 2 label' ),
+					self::DEFAULT_DATA_TYPE,
 				)
 			),
 		];
@@ -257,15 +262,17 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 					'alias',
 					new NumericPropertyId( 'P123' ),
 					new Term( 'en', 'property alias' ),
-					new Term( 'en', 'property description' )
+					new Term( 'en', 'property description' ),
+					[ PropertyDataTypeSearchHelper::DATATYPE_META_DATA_KEY => self::DEFAULT_DATA_TYPE ]
 				),
 			],
-			new PropertySearchResults(
-				new PropertySearchResult(
+			new PropertyPrefixSearchResults(
+				new PropertyPrefixSearchResult(
 					new NumericPropertyId( 'P123' ),
 					new Label( 'en', 'property alias' ),
 					new Description( 'en', 'property description' ),
-					new MatchedData( 'alias', 'en', 'property alias' )
+					new MatchedData( 'alias', 'en', 'property alias' ),
+					self::DEFAULT_DATA_TYPE,
 				)
 			),
 		];
@@ -286,17 +293,20 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 					'label',
 					new NumericPropertyId( $property['id'] ),
 					new Term( 'en', $property['label'] ),
-					new Term( 'en', $property['description'] )
+					new Term( 'en', $property['description'] ),
+					[ PropertyDataTypeSearchHelper::DATATYPE_META_DATA_KEY => self::DEFAULT_DATA_TYPE ]
 				),
 				$propertyList
 			),
-			new PropertySearchResults(
+			PropertyPrefixSearchResults::withHasMore(
+				true,
 				...array_map(
-					fn( array $property ) => new PropertySearchResult(
+					fn( array $property ) => new PropertyPrefixSearchResult(
 						new NumericPropertyId( $property['id'] ),
 						new Label( 'en', $property['label'] ),
 						new Description( 'en', $property['description'] ),
-						new MatchedData( 'label', 'en', $property['label'] )
+						new MatchedData( 'label', 'en', $property['label'] ),
+						self::DEFAULT_DATA_TYPE,
 					),
 					array_slice( $propertyList, 0, 5 )
 				)
@@ -312,17 +322,20 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 					'label',
 					new NumericPropertyId( $property['id'] ),
 					new Term( 'en', $property['label'] ),
-					new Term( 'en', $property['description'] )
+					new Term( 'en', $property['description'] ),
+					[ PropertyDataTypeSearchHelper::DATATYPE_META_DATA_KEY => self::DEFAULT_DATA_TYPE ]
 				),
 				$propertyList
 			),
-			new PropertySearchResults(
+			PropertyPrefixSearchResults::withHasMore(
+				true,
 				...array_map(
-					fn( array $property ) => new PropertySearchResult(
+					fn( array $property ) => new PropertyPrefixSearchResult(
 						new NumericPropertyId( $property['id'] ),
 						new Label( 'en', $property['label'] ),
 						new Description( 'en', $property['description'] ),
-						new MatchedData( 'label', 'en', $property['label'] )
+						new MatchedData( 'label', 'en', $property['label'] ),
+						self::DEFAULT_DATA_TYPE,
 					),
 					array_slice( $propertyList, 5, 5 )
 				)
@@ -332,9 +345,28 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 		];
 	}
 
-	public function newSearchEngine( EntitySearchHelper $entitySearchHelper ): EntitySearchHelperPrefixSearchEngine {
+	public function testPropertySearchIncludesDataType(): void {
+		$entitySearchHelper = $this->createStub( EntitySearchHelper::class );
+		$entitySearchHelper->method( 'getRankedSearchResults' )->willReturn( [
+			new TermSearchResult(
+				new Term( 'en', 'property label' ),
+				'label',
+				new NumericPropertyId( 'P123' ),
+				new Term( 'en', 'property label' ),
+				null,
+				[ PropertyDataTypeSearchHelper::DATATYPE_META_DATA_KEY => 'wikibase-item' ]
+			),
+		] );
+
+		$results = $this->newSearchEngine( $entitySearchHelper )
+			->suggestProperties( 'prop', 'en', 10, 0, false, 'en' );
+
+		$this->assertSame( 'wikibase-item', $results[0]->dataType );
+	}
+
+	private function newSearchEngine( EntitySearchHelper $entitySearchHelper ): EntitySearchHelperPrefixSearchEngine {
 		$searchHelperFactory = $this->createMock( EntitySearchHelperFactory::class );
-		$searchHelperFactory->method( 'newItemPropertySearchHelper' )
+		$searchHelperFactory->method( 'newEntitySearchHelper' )
 			->willReturn( $entitySearchHelper );
 		$searchProfiles = [ 'default' => null, 'custom' => 'some_profile_context' ];
 
@@ -342,7 +374,7 @@ class EntitySearchHelperPrefixSearchEngineTest extends TestCase {
 			$searchHelperFactory,
 			$this->createStub( LanguageFactory::class ),
 			$this->createStub( WebRequest::class ),
-			$searchProfiles
+			$searchProfiles,
 		);
 	}
 

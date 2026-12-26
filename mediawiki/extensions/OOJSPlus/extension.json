@@ -1,6 +1,6 @@
 {
 	"name": "OOJSPlus",
-	"version": "3.2.0-alpha",
+	"version": "4.0.0-alpha",
 	"license-name": "GPL-3.0-only",
 	"author": [
 		"[https://www.hallowelt.com Hallo Welt! GmbH]"
@@ -8,7 +8,7 @@
 	"url": "https://en.wiki.bluespice.com/wiki/Reference:OOJSPlus",
 	"descriptionmsg": "oojsplus-desc",
 	"requires": {
-		"MediaWiki": ">= 1.43.0"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"callback": "OOJSPlus\\Extension::callback",
 	"MessagesDirs": {
@@ -28,6 +28,15 @@
 	},
 	"AutoloadNamespaces": {
 		"OOJSPlus\\": "src/"
+	},
+	"TestAutoloadNamespaces": {
+		"OOJSPlus\\Tests\\": "tests/phpunit/"
+	},
+	"QUnitTestModule": {
+		"localBasePath": "tests/qunit",
+		"remoteExtPath": "OOJSPlus/tests/qunit",
+		"scripts": [ "TreeActions.test.js", "TreePointerInteraction.test.js" ],
+		"dependencies": [ "ext.oOJSPlus.data" ]
 	},
 	"ResourceModules": {
 		"ext.oOJSPlus": {
@@ -53,6 +62,7 @@
 				"ui/widget/ExpandablePanel.js",
 				"ui/widget/ExpandableLabelWidget.js",
 				"ui/widget/UserWidget.js",
+				"ui/widget/GroupWidget.js",
 				"ui/widget/UserMenuOption.js",
 				"ui/widget/UserMultiselectWidget.js",
 				"ui/widget/UserPicker.js",
@@ -62,6 +72,7 @@
 				"ui/widget/ButtonOptionWidget.js",
 				"ui/widget/ToggleMultiSelectInputWidget.js",
 				"ui/widget/MenuOptionWithDescription.js",
+				"ui/widget/TitleWidgetMenuOption.js",
 				"ui/mixin/TitleQuery.js",
 				"ui/mixin/NamespaceOptions.js",
 				"ui/widget/TitleInputWidget.js",
@@ -77,13 +88,45 @@
 				"ui/widget/ImageWidget.js",
 				"ui/widget/ContributionWidget.js",
 				"ui/widget/HeadingLabel.js",
-				"ui/widget/NoContentPlaceholderWidget.js"
+				"ui/widget/NoContentPlaceholderWidget.js",
+				"ui/widget/OutlineSelectWidget.js",
+				"ui/widget/NumberInputWidget.js",
+				"ui/booklet/Booklet.js",
+				"ui/widget/FilterableComboBoxWidget.js",
+				"ui/widget/FilterWidget.js",
+				"ui/widget/BatchOptionWidget.js",
+				"ui/widget/GroupedSelectWidget.js",
+				"ui/widget/PercentInput.js",
+				"ui/widget/DropdownMenuOption.js",
+				"ui/widget/DateInputWidget.js",
+				"ui/widget/SkeletonWidget.js",
+				{
+					"name": "oojsplus.widget.config.js",
+					"callback": "OOJSPlus\\Extension::getWidgetConfig"
+				},
+				"ui/widget/UserGroupMultiselect.js",
+				"ui/widget/UserGroupPicker.js",
+				"ui/widget/ChipWidget.js",
+				"ui/widget/FilterBarWidget.js"
 			],
 			"messages": [
+				"oojsplus-filter-widget-aria-label",
+				"oojsplus-filter-widget-count-aria-label",
 				"oojsplus-namespace-content",
 				"oojsplus-namespace-system",
 				"oojsplus-namespace-content-talk",
-				"oojsplus-namespace-system-talk"
+				"oojsplus-namespace-system-talk",
+				"oojsplus-group-widget-type-label",
+				"oojsplus-group-widget-link-title",
+				"oojsplus-usergroupmultiselect-group-tag-type-group",
+				"oojsplus-usergroupmultiselect-user-section-label",
+				"oojsplus-usergroupmultiselect-group-section-label",
+				"oojsplus-widget-filterbar-show-number-label",
+				"oojsplus-widget-filterbar-search-input-label",
+				"oojsplus-widget-filterbar-search-placeholder-label",
+				"oojsplus-widget-filterbar-show-all",
+				"oojsplus-chip-title-label",
+				"oojsplus-date-input-placeholder"
 			],
 			"styles": [
 				"stylesheet/rangeWidget.less",
@@ -101,7 +144,8 @@
 				"ext.oOJSPlus",
 				"ext.mws.commonwebapis",
 				"oojs-ui.styles.icons-content",
-				"oojs-ui.styles.icons-interactions"
+				"oojs-ui.styles.icons-interactions",
+				"oojs-ui.styles.icons-movement"
 			]
 		},
 		"ext.oOJSPlus.widgets.stepProgressBar": {
@@ -145,11 +189,15 @@
 		},
 		"ext.oOJSPlus.data": {
 			"scripts": [
+				"ui/data/StateManager.js",
 				"ui/data/lib/jquery.sorttable.js",
 				"ui/data/store/Store.js",
 				"ui/data/store/RemoteStore.js",
 				"ui/data/store/RemoteRestStore.js",
+				"ui/data/store/ForeignRestRemoteStore.js",
 				"ui/data/sorter/Sorter.js",
+				"ui/data/sorter/SortItem.js",
+				"ui/data/sorter/SortSelector.js",
 				"ui/data/FilterFactory.js",
 				"ui/data/filter/Filter.js",
 				"ui/data/filter/String.js",
@@ -159,6 +207,8 @@
 				"ui/data/filter/TagList.js",
 				"ui/data/filter/User.js",
 				"ui/data/filter/Date.js",
+				"ui/data/filter/FilterItem.js",
+				"ui/data/filter/FilterSelector.js",
 				"ui/data/column/Column.js",
 				"ui/data/column/Text.js",
 				"ui/data/column/Number.js",
@@ -173,13 +223,17 @@
 				"ui/data/column/Image.js",
 				"ui/data/Grid.js",
 				"ui/data/grid/Paginator.js",
+				"ui/data/grid/ExternalFilter.js",
 				"ui/data/grid/Toolbar.js",
 				"ui/data/tree/Item.js",
+				"ui/data/tree/PointerInteraction.js",
 				"ui/data/Tree.js",
 				"ui/data/StoreTree.js",
 				"ui/data/store/NavigationTreeStore.js",
 				"ui/data/tree/NavigationTreeItem.js",
-				"ui/data/NavigationTree.js"
+				"ui/data/tree/NavigationTreeItemAction.js",
+				"ui/data/NavigationTree.js",
+				"ui/data/store/NamespaceTreeStore.js"
 			],
 			"styles": [
 				"stylesheet/data/main.less",
@@ -193,19 +247,20 @@
 				"ext.oOJSPlus.IDGenerator",
 				"oojs-ui.styles.icons-layout",
 				"oojs-ui.styles.icons-interactions",
-				"mediawiki.widgets.DateInputWidget",
+				"oojs-ui.styles.icons-movement",
+				"oojs-ui.styles.icons-user",
 				"ext.oOJSPlus.icons"
 			],
 			"messages": [
 				"oojsplus-data-delete-row-prompt",
 				"oojsplus-data-paginator-page-total-count-label",
+				"oojsplus-data-paginator-page-total-count-label-approximate",
 				"oojsplus-data-tree-item-remove-label",
 				"oojsplus-data-tree-item-add-label",
 				"oojsplus-data-grid-widget-popup-title",
 				"oojsplus-data-grid-filter-label",
+				"oojsplus-data-grid-filter-close",
 				"oojsplus-data-grid-filter-clear",
-				"oojsplus-data-grid-filter-operator",
-				"oojsplus-data-grid-filter-number-value",
 				"oojsplus-data-paginator-aria-label",
 				"oojsplus-data-paginator-next",
 				"oojsplus-data-paginator-previous",
@@ -221,11 +276,10 @@
 				"oojsplus-data-grid-toolbar-settings-columns-label",
 				"oojsplus-data-grid-grouper-no-group",
 				"oojsplus-data-grid-selection-column-label",
-				"oojsplus-data-grid-filter-close",
 				"oojsplus-data-grid-filter-update-active-filter",
 				"oojsplus-data-grid-filter-update-results",
 				"oojsplus-data-grid-filter-update-no-filter",
-				"oojsplus-data-grid-toolbar-settings-aria-label",
+				"oojsplus-data-grid-toolbar-column-visibility-label",
 				"oojsplus-data-grid-filter-title",
 				"oojsplus-data-grid-filter-list-with-value",
 				"oojsplus-data-grid-sort-direction-none",
@@ -242,7 +296,41 @@
 				"oojsplus-data-grid-filter-date-on",
 				"oojsplus-data-grid-filter-date-after",
 				"oojsplus-data-grid-filter-date-before",
-				"oojsplus-data-grid-no-results"
+				"oojsplus-data-grid-no-results",
+				"oojsplus-field-label-query",
+				"oojsplus-data-navigation-tree-expander-label",
+				"oojsplus-data-tree-expander-label",
+				"oojsplus-data-sorter-remove",
+				"oojsplus-data-sorter-picker",
+				"oojsplus-data-filter-picker",
+				"oojsplus-data-grid-date-filter-operator-label-eq",
+				"oojsplus-data-grid-date-filter-operator-label-gt",
+				"oojsplus-data-grid-date-filter-operator-label-lt",
+				"oojsplus-data-grid-number-filter-operator-label-eq",
+				"oojsplus-data-grid-number-filter-operator-label-gt",
+				"oojsplus-data-grid-number-filter-operator-label-lt",
+				"oojsplus-data-grid-filter-input-label",
+				"oojsplus-data-grid-filter-number-input-label",
+				"oojsplus-data-grid-filter-user-input-label",
+				"oojsplus-data-grid-filter-date-input-label",
+				"oojsplus-data-grid-filter-date-operator-input-label",
+				"oojsplus-data-grid-filter-date-operator-eq-label",
+				"oojsplus-data-grid-filter-date-operator-gt-label",
+				"oojsplus-data-grid-filter-date-operator-lt-label",
+				"oojsplus-data-grid-filter-number-operator-input-label",
+				"oojsplus-data-grid-filter-number-operator-eq-label",
+				"oojsplus-data-grid-filter-number-operator-gt-label",
+				"oojsplus-data-grid-filter-number-operator-lt-label",
+				"oojsplus-data-grid-toolbar-show-widgets-label",
+				"oojsplus-data-grid-toolbar-page-size-25",
+				"oojsplus-data-grid-toolbar-page-size-50",
+				"oojsplus-data-grid-toolbar-page-size-100",
+				"oojsplus-data-grid-toolbar-page-size-custom",
+				"oojsplus-data-tree-item-more-actions-title",
+				"oojsplus-data-tree-item-more-actions-label",
+				"oojsplus-data-gridwidget-header-checkbox-title",
+				"oojsplus-data-grid-column-boolean-checked-aria-label",
+				"oojsplus-data-grid-column-boolean-unchecked-aria-label"
 			]
 		},
 		"ext.oOJSPlus.icons": {
@@ -257,7 +345,9 @@
 				"ui/formelement/GroupMultiselect.js",
 				"ui/formelement/UserMultiselect.js",
 				"ui/formelement/TitleMultiselect.js",
-				"ui/formelement/DatePicker.js"
+				"ui/formelement/DatePicker.js",
+				"ui/formelement/Percent.js",
+				"ui/formelement/UserGroupMultiselect.js"
 			],
 			"messages": [
 				"oojsplus-formelement-type-user-picker",
@@ -265,7 +355,8 @@
 				"oojsplus-formelement-type-group-multiselect",
 				"oojsplus-formelement-type-user-multiselect",
 				"oojsplus-formelement-type-title-multiselect",
-				"oojsplus-formelement-type-date-picker"
+				"oojsplus-formelement-type-date-picker",
+				"oojsplus-formelement-type-percent"
 			],
 			"dependencies": [
 				"ext.forms.formelements.bootstrap",
@@ -280,7 +371,8 @@
 				"ui/dialog/FormDialog.js",
 				"ui/booklet/DialogBookletPage.js",
 				"ui/booklet/DialogBooklet.js",
-				"ui/dialog/BookletDialog.js"
+				"ui/dialog/BookletDialog.js",
+				"ui/dialog/ConfirmWithOptOutDialog.js"
 			],
 			"dependencies": [
 				"oojs-ui",
@@ -291,7 +383,10 @@
 				"oojsplus-dialog-action-delete",
 				"oojsplus-dialog-action-create",
 				"oojsplus-dialog-action-add",
-				"oojsplus-dialog-action-cancel"
+				"oojsplus-dialog-action-cancel",
+				"oojsplus-dialog-action-back",
+				"oojsplus-ui-dialog-confirm-with-opt-out-opt-out-label",
+				"oojsplus-ui-dialog-confirm-with-opt-out-save-error"
 			]
 		},
 		"ext.oOJSPlus.IDGenerator": {
@@ -346,6 +441,12 @@
 	"ResourceFileModulePaths": {
 		"localBasePath": "resources",
 		"remoteExtPath": "OOJSPlus/resources"
+	},
+	"config": {
+		"OOJSPlusUseSplitTitleInputWidgetOptions": {
+			"value": false,
+			"description": "Split title into namespace, title and subpage when displaying options in TitleInputWidget"
+		}
 	},
 	"load_composer_autoloader": true,
 	"manifest_version": 2

@@ -38,7 +38,7 @@ describe( 'validate DELETE endpoints for property statements against OpenAPI def
 						.makeRequest();
 
 					expect( response ).to.have.status( 200 );
-					expect( response ).to.satisfyApiSchema;
+					expect( response ).to.satisfyApiSchema();
 				} );
 
 				it( '412 Precondition Failed is valid for outdated revision id', async () => {
@@ -47,7 +47,7 @@ describe( 'validate DELETE endpoints for property statements against OpenAPI def
 						.makeRequest();
 
 					expect( response ).to.have.status( 412 );
-					expect( response ).to.satisfyApiSchema;
+					expect( response ).to.satisfyApiSchema();
 				} );
 			} );
 
@@ -57,17 +57,17 @@ describe( 'validate DELETE endpoints for property statements against OpenAPI def
 					.makeRequest();
 
 				expect( response ).to.have.status( 400 );
-				expect( response ).to.satisfyApiSchema;
+				expect( response ).to.satisfyApiSchema();
 			} );
 
 			it( '404 Not Found response is valid for a non-existing statement', async () => {
-				const nonexistentStatementId = `${testPropertyId}$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`;
+				const nonexistentStatementId = `${ testPropertyId }$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`;
 
 				const response = await newRemoveRequestBuilder( nonexistentStatementId )
 					.makeRequest();
 
 				expect( response ).to.have.status( 404 );
-				expect( response ).to.satisfyApiSchema;
+				expect( response ).to.satisfyApiSchema();
 			} );
 		} );
 	} );

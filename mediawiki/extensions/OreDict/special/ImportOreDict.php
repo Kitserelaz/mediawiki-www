@@ -9,6 +9,8 @@
  * @license
  */
 
+use MediaWiki\Html\FormOptions;
+use MediaWiki\Title\Title;
 use Wikimedia\Rdbms\ILoadBalancer;
 
 class ImportOreDict extends SpecialPage {
@@ -19,16 +21,16 @@ class ImportOreDict extends SpecialPage {
 		parent::__construct('ImportOreDict');
 	}
 
-	/** @inheritDoc */
-	public function getRestriction(): string {
-		return 'importoredict';
-	}
-
 	/**
 	 * Returns the category under which this special page will be grouped on Special:SpecialPages
 	 */
 	protected function getGroupName() {
 		return 'oredict';
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'importoredict';
 	}
 
 	/**
@@ -101,7 +103,7 @@ class ImportOreDict extends SpecialPage {
 								'mod_name' => $modName
 							))
 							->fetchRow();
-						
+
 						$tag = $tagName;
 						$fItem = $itemName;
 						$mod = $modName;

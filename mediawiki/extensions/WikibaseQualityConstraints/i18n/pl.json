@@ -3,11 +3,11 @@
 		"authors": [
 			"Chrumps",
 			"CiaPan",
-			"InternerowyGołąb",
-			"Rzuwig",
-			"Woytecr",
 			"Grawiton",
-			"PanWor"
+			"InternerowyGołąb",
+			"PanWor",
+			"Rzuwig",
+			"Woytecr"
 		]
 	},
 	"wbqc-constraintreport": "Raport ograniczeń",
@@ -34,6 +34,7 @@
 	"wbqc-constraintreport-result-link-to-constraint": "przejdź do ograniczenia",
 	"wbqc-constraintreport-no-parameter": "brak",
 	"wbqc-issue-heading": "Problem",
+	"wbqc-issues-short": "Problemy",
 	"wbqc-issues-long": "Ta deklaracja ma pewne problemy.",
 	"wbqc-potentialissue-heading": "Potencjalny problem",
 	"wbqc-potentialissues-short": "Potencjalne problemy",

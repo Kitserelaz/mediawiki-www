@@ -24,8 +24,7 @@ use MediaWiki\Config\Config;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
-use MediaWiki\User\Options\UserOptionsLookup;
-use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
 
 /**
  * Popups Module
@@ -34,66 +33,48 @@ use MediaWiki\User\User;
  */
 class PopupsContext {
 
-	public const EXTENSION_NAME = 'popups';
+	public const string EXTENSION_NAME = 'popups';
 
 	/**
 	 * Logger channel name
 	 */
-	public const LOGGER_CHANNEL = 'popups';
-
-	/**
-	 * User preference value for enabled Page Previews
-	 */
-	public const PREVIEWS_ENABLED = true;
-
-	/**
-	 * User preference value for disabled Page Previews
-	 */
-	public const PREVIEWS_DISABLED = false;
+	public const string LOGGER_CHANNEL = 'popups';
 
 	/**
 	 * Flags passed on to JS representing preferences
 	 */
-	private const NAV_POPUPS_ENABLED = 1;
+	private const int NAV_POPUPS_ENABLED = 1;
 
 	public function __construct(
 		private readonly Config $config,
 		private readonly ExtensionRegistry $extensionRegistry,
 		private readonly PopupsGadgetsIntegration $gadgetsIntegration,
 		private readonly SpecialPageFactory $specialPageFactory,
-		private readonly UserOptionsLookup $userOptionsLookup,
 	) {
 	}
 
 	/**
-	 * @param User $user User whose gadgets settings are being checked
-	 * @return bool
+	 * @param UserIdentity $user User whose gadgets settings are being checked
 	 */
-	public function conflictsWithNavPopupsGadget( User $user ) {
+	public function conflictsWithNavPopupsGadget( UserIdentity $user ): bool {
 		return $this->gadgetsIntegration->conflictsWithNavPopupsGadget( $user );
 	}
 
 	/**
 	 * Are Page previews visible on User Preferences Page
-	 *
-	 * @return bool
 	 */
-	public function showPreviewsOptInOnPreferencesPage() {
+	public function showPreviewsOptInOnPreferencesPage(): bool {
 		return $this->config->get( 'PopupsHideOptInOnPreferencesPage' ) === false;
 	}
 
 	/**
-	 * @param User $user User whose preferences are checked
-	 * @return int
+	 * @param UserIdentity $user User whose preferences are checked
 	 */
-	public function getConfigBitmaskFromUser( User $user ) {
+	public function getConfigBitmaskFromUser( UserIdentity $user ): int {
 		return ( $this->conflictsWithNavPopupsGadget( $user ) ? self::NAV_POPUPS_ENABLED : 0 );
 	}
 
-	/**
-	 * @return bool
-	 */
-	public function areDependenciesMet() {
+	public function areDependenciesMet(): bool {
 		if ( $this->config->get( 'PopupsGateway' ) === 'mwApiPlain' ) {
 			return $this->extensionRegistry->isLoaded( 'TextExtracts' )
 			&& $this->extensionRegistry->isLoaded( 'PageImages' );
@@ -116,9 +97,8 @@ class PopupsContext {
 	 * excluded, "Bosh_Sahifa" (which is "Main_Page" in Uzbek) is considered excluded too.
 	 *
 	 * @param Title $title title being tested
-	 * @return bool
 	 */
-	public function isTitleExcluded( $title ) {
+	public function isTitleExcluded( $title ): bool {
 		$excludedPages = $this->config->get( 'PopupsPageDisabled' );
 
 		$canonicalTitle = $title->getRootTitle();

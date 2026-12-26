@@ -2,19 +2,20 @@
 
 namespace MediaWiki\Skins\Mirage;
 
-use BagOStuff;
-use EmptyBagOStuff;
 use Generator;
-use IContextSource;
-use Language;
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ConfigFactory;
+use MediaWiki\Context\IContextSource;
 use MediaWiki\HookContainer\HookContainer;
 use MediaWiki\Html\Html;
 use MediaWiki\Html\TemplateParser;
+use MediaWiki\Language\Language;
+use MediaWiki\Language\MessageCache;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Parser\Sanitizer;
+use MediaWiki\Skin\SkinMustache;
+use MediaWiki\Skin\SkinTemplate;
 use MediaWiki\Skins\Mirage\Avatars\AvatarLookup;
 use MediaWiki\Skins\Mirage\Avatars\NullAvatarLookup;
 use MediaWiki\Skins\Mirage\Hook\Handler;
@@ -24,10 +25,9 @@ use MediaWiki\Title\TitleFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserOptionsLookup;
 use MediaWiki\Utils\UrlUtils;
-use MessageCache;
-use SkinMustache;
-use SkinTemplate;
-use WANObjectCache;
+use Wikimedia\ObjectCache\BagOStuff;
+use Wikimedia\ObjectCache\EmptyBagOStuff;
+use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\ObjectFactory\ObjectFactory;
 use function array_key_first;
 use function implode;
@@ -231,7 +231,6 @@ class SkinMirage extends SkinMustache {
 			$content_navigation['user-menu']['anontalk']['text'] = $this->msg( 'mirage-talkpage' )->text();
 		}
 
-		// @phan-suppress-next-line PhanTypePossiblyInvalidDimOffset
 		foreach ( $content_navigation['user-menu'] as &$personalUrl ) {
 			$icon = MirageIcon::medium(
 				$personalUrl['icon'] ?? MirageIcon::ICON_PLACEHOLDER
@@ -254,9 +253,9 @@ class SkinMirage extends SkinMustache {
 		// updated yet.
 		// This is modified here to prevent the parent method from detecting these changes and
 		// misunderstanding the intent.
-		if ( $content_navigation['associated-pages'] ?? [] ) {
+		if ( $content_navigation['associated-pages'] && isset( $content_navigation['namespaces'] ) ) {
 			if (
-				array_keys( $content_navigation['namespaces'] ?? [] ) ===
+				array_keys( $content_navigation['namespaces'] ) ===
 				array_keys( $content_navigation['associated-pages'] )
 			) {
 				unset( $content_navigation['associated-pages'] );
@@ -272,7 +271,7 @@ class SkinMirage extends SkinMustache {
 	 * Build the navigation menu for the edit button.
 	 *
 	 * phpcs:ignore Generic.Files.LineLength.TooLong
-	 * @suppress PhanTypeInvalidRightOperand, PhanTypePossiblyInvalidDimOffset, PhanTypeInvalidRightOperandOfAdd, PhanTypeArraySuspicious, PhanTypeMismatchForeach, PhanTypeMismatchArgumentInternal, PhanTypeArrayUnsetSuspicious
+	 * @suppress PhanTypeArraySuspicious, PhanTypeMismatchForeach, PhanTypeMismatchArgumentInternal, PhanTypeArrayUnsetSuspicious
 	 *
 	 * @param array &$content_navigation
 	 */
@@ -572,6 +571,13 @@ class SkinMirage extends SkinMustache {
 		$parameters['data-logos'] += [
 			'icon' => $parameters['data-logos']['svg'] ?? $parameters['data-logos']['1x']
 		];
+
+		// If defined, set the wordmark to its 1x version. Otherwise, if there's a
+		// src wordmark, use that instead.
+		if ( isset( $parameters['data-logos']['wordmark'] ) ) {
+			$wordmark = $parameters['data-logos']['wordmark'];
+			$parameters['data-logos']['wordmark']['src'] = $wordmark['1x'] ?? $wordmark['src'];
+		}
 
 		// Don't ship things that are empty.
 		if ( empty( $parameters['data-footer']['data-info']['array-items'] ) ) {

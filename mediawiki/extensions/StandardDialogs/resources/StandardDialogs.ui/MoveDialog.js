@@ -8,6 +8,8 @@ OO.inheritClass( StandardDialogs.ui.MoveDialog, StandardDialogs.ui.BaseDialog );
 
 StandardDialogs.ui.MoveDialog.static.name = 'ext-standard-dialogs-move';
 
+StandardDialogs.ui.MoveDialog.static.warningsHook = 'ext.standardDialogs.move.warnings';
+
 StandardDialogs.ui.MoveDialog.prototype.makeSetupProcessData = function () {
 	const data = StandardDialogs.ui.MoveDialog.super.prototype.makeSetupProcessData.call( this );
 	data.title = mw.message( 'standarddialogs-move-title', this.getDialogTitlePageName() ).plain();
@@ -47,6 +49,9 @@ StandardDialogs.ui.MoveDialog.prototype.getFormItems = function () {
 		id: this.elementId + '-cb-subpage',
 		value: 'subpage',
 		selected: true
+	} );
+	this.moveSubpagesCheckbox.connect( this, {
+		change: 'updateWarnings'
 	} );
 	this.moveWatchCheckbox = new OO.ui.CheckboxInputWidget( {
 		id: this.elementId + '-cb-unwatch',
@@ -90,7 +95,16 @@ StandardDialogs.ui.MoveDialog.prototype.onTitleChange = function ( value ) {
 	}
 	this.typeTimeout = setTimeout( () => {
 		this.validateTitleNotExist( value );
+		this.updateWarnings();
 	}, 500 );
+};
+
+StandardDialogs.ui.MoveDialog.prototype.getWarningsData = function () {
+	return {
+		page: this.pageName,
+		target: this.targetTitle.getValue(),
+		subpages: this.moveSubpagesCheckbox.isSelected()
+	};
 };
 
 StandardDialogs.ui.MoveDialog.prototype.makeDoneActionProcess = function () {

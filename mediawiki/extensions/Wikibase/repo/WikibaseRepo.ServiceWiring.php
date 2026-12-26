@@ -148,8 +148,6 @@ use Wikibase\Lib\WikibaseContentLanguages;
 use Wikibase\Lib\WikibaseSettings;
 use Wikibase\Repo\AnonymousEditWarningBuilder;
 use Wikibase\Repo\Api\ApiHelperFactory;
-use Wikibase\Repo\Api\EntitySearchHelper;
-use Wikibase\Repo\Api\TypeDispatchingEntitySearchHelper;
 use Wikibase\Repo\BuilderBasedDataTypeValidatorFactory;
 use Wikibase\Repo\CachingCommonsMediaFileNameLookup;
 use Wikibase\Repo\ChangeOp\ChangeOpFactoryProvider;
@@ -232,6 +230,7 @@ use Wikibase\Repo\Store\Sql\SqlSiteLinkConflictLookup;
 use Wikibase\Repo\Store\Sql\SqlStore;
 use Wikibase\Repo\Store\Sql\UpsertSqlIdGenerator;
 use Wikibase\Repo\Store\Store;
+use Wikibase\Repo\Store\TermFallbackCacheEntityStoreWatcher;
 use Wikibase\Repo\Store\TermsCollisionDetector;
 use Wikibase\Repo\Store\TermsCollisionDetectorFactory;
 use Wikibase\Repo\Store\TypeDispatchingEntityTitleStoreLookup;
@@ -251,7 +250,9 @@ use Wikibase\View\EntityIdFormatterFactory;
 use Wikibase\View\LanguageDirectionalityLookup;
 use Wikibase\View\Template\TemplateFactory;
 use Wikibase\View\ViewFactory;
+use Wikibase\View\Wbui2025ComponentsFactory;
 use Wikibase\View\Wbui2025FeatureFlag;
+use Wikimedia\ArrayUtils\ArrayUtils;
 use Wikimedia\ObjectCache\HashBagOStuff;
 use Wikimedia\ObjectFactory\ObjectFactory;
 
@@ -277,6 +278,19 @@ return [
 		$serializerFactoryCallbacks = WikibaseRepo::getEntityTypeDefinitions( $services )
 			->get( EntityTypeDefinitions::SERIALIZER_FACTORY_CALLBACK );
 		$baseSerializerFactory = WikibaseRepo::getBaseDataModelSerializerFactory( $services );
+		$serializers = [];
+
+		foreach ( $serializerFactoryCallbacks as $callback ) {
+			$serializers[] = $callback( $baseSerializerFactory );
+		}
+
+		return new DispatchingSerializer( $serializers );
+	},
+
+	'WikibaseRepo.AllTypesJsonFriendlyEntitySerializer' => function ( MediaWikiServices $services ): Serializer {
+		$serializerFactoryCallbacks = WikibaseRepo::getEntityTypeDefinitions( $services )
+			->get( EntityTypeDefinitions::SERIALIZER_FACTORY_CALLBACK );
+		$baseSerializerFactory = WikibaseRepo::getJsonFriendlyDataModelSerializerFactory( $services );
 		$serializers = [];
 
 		foreach ( $serializerFactoryCallbacks as $callback ) {
@@ -482,7 +496,7 @@ return [
 		$baseDataTypes = require __DIR__ . '/../lib/WikibaseLib.datatypes.php';
 		$repoDataTypes = require __DIR__ . '/WikibaseRepo.datatypes.php';
 
-		$dataTypes = wfArrayPlus2d(
+		$dataTypes = ArrayUtils::arrayPlus2d(
 			$repoDataTypes,
 			$baseDataTypes
 		);
@@ -586,7 +600,7 @@ return [
 			WikibaseRepo::getEntityTitleLookup( $services ),
 			WikibaseRepo::getKartographerEmbeddingHandler( $services ),
 			$settings->getSetting( 'useKartographerMaplinkInWikitext' ),
-			$services->getMainConfig()->get( 'ThumbLimits' )
+			$services->getMainConfig()->get( MainConfigNames::ThumbLimits )
 		);
 	},
 
@@ -631,10 +645,7 @@ return [
 	},
 
 	'WikibaseRepo.EnabledEntityTypesForSearch' => function ( MediaWikiServices $services ): array {
-		return array_merge(
-			array_keys( WikibaseRepo::getEntitySearchHelperCallbacks( $services ) ),
-			array_keys( WikibaseRepo::getControllerRegistry( $services )->get( ControllerRegistry::WB_SEARCH_ENTITIES_CONTROLLER ) ),
-		);
+		return array_keys( WikibaseRepo::getControllerRegistry( $services )->get( ControllerRegistry::WB_SEARCH_ENTITIES_CONTROLLER ) );
 	},
 
 	'WikibaseRepo.EntityArticleIdLookup' => function ( MediaWikiServices $services ): EntityArticleIdLookup {
@@ -725,14 +736,13 @@ return [
 
 	'WikibaseRepo.EntityDataSerializationService' => function ( MediaWikiServices $services ): EntityDataSerializationService {
 		return new EntityDataSerializationService(
-			WikibaseRepo::getEntityTitleStoreLookup( $services ),
-			WikibaseRepo::getPropertyDataTypeLookup( $services ),
+			WikibaseRepo::getAllTypesJsonFriendlyEntitySerializer( $services ),
 			WikibaseRepo::getEntityDataFormatProvider( $services ),
-			WikibaseRepo::getBaseDataModelSerializerFactory( $services ),
-			WikibaseRepo::getAllTypesEntitySerializer( $services ),
 			$services->getSiteLookup(),
 			WikibaseRepo::getRdfBuilderFactory( $services ),
-			WikibaseRepo::getEntityIdParser( $services )
+			WikibaseRepo::getEntityTitleStoreLookup( $services ),
+			WikibaseRepo::getPropertyDataTypeLookup( $services ),
+			WikibaseRepo::getEntityIdParser( $services ),
 		);
 	},
 
@@ -957,7 +967,7 @@ return [
 			WikibaseRepo::getEntityNamespaceLookup( $services ),
 			WikibaseRepo::getEntityTitleLookup( $services ),
 			$services->getPermissionManager(),
-			$services->getMainConfig()->get( 'AvailableRights' )
+			$services->getMainConfig()->get( MainConfigNames::AvailableRights )
 		);
 	},
 
@@ -983,20 +993,6 @@ return [
 	'WikibaseRepo.EntityRevisionLookup' => function ( MediaWikiServices $services ): EntityRevisionLookup {
 		return WikibaseRepo::getStore( $services )
 			->getEntityRevisionLookup( Store::LOOKUP_CACHING_ENABLED );
-	},
-
-	'WikibaseRepo.EntitySearchHelper' => function ( MediaWikiServices $services ): EntitySearchHelper {
-		return new TypeDispatchingEntitySearchHelper(
-			WikibaseRepo::getEntitySearchHelperCallbacks( $services ),
-			RequestContext::getMain()->getRequest()
-		);
-	},
-
-	'WikibaseRepo.EntitySearchHelperCallbacks' => function ( MediaWikiServices $services ): array {
-		$callbacks = WikibaseRepo::getEntityTypeDefinitions( $services )
-			->get( EntityTypeDefinitions::ENTITY_SEARCH_CALLBACK );
-
-		return $callbacks;
 	},
 
 	'WikibaseRepo.EntitySourceAndTypeDefinitions' => function ( MediaWikiServices $services ): EntitySourceAndTypeDefinitions {
@@ -1114,7 +1110,7 @@ return [
 		$baseEntityTypes = require __DIR__ . '/../lib/WikibaseLib.entitytypes.php';
 		$repoEntityTypes = require __DIR__ . '/WikibaseRepo.entitytypes.php';
 
-		$entityTypes = wfArrayPlus2d(
+		$entityTypes = ArrayUtils::arrayPlus2d(
 			$repoEntityTypes,
 			$baseEntityTypes
 		);
@@ -1200,7 +1196,7 @@ return [
 			$entitySourceDefinition,
 			WikibaseRepo::getLogger( $services ),
 			$settings->getSetting( 'federatedPropertiesSourceScriptUrl' ),
-			$services->getMainConfig()->get( 'ServerName' )
+			$services->getMainConfig()->get( MainConfigNames::ServerName )
 		);
 	},
 
@@ -1383,6 +1379,13 @@ return [
 		}
 
 		return $itemSource->getConceptBaseUri();
+	},
+
+	'WikibaseRepo.JsonFriendlyDataModelSerializerFactory' => function ( MediaWikiServices $services ): SerializerFactory {
+		return new SerializerFactory(
+			new DataValueSerializer(),
+			SerializerFactory::OPTION_SERIALIZE_USE_OBJECTS_FOR_EMPTY_MAPS
+		);
 	},
 
 	'WikibaseRepo.KartographerEmbeddingHandler' => function ( MediaWikiServices $services ): ?CachingKartographerEmbeddingHandler {
@@ -1719,7 +1722,7 @@ return [
 	'WikibaseRepo.RdfVocabulary' => function ( MediaWikiServices $services ): RdfVocabulary {
 		$repoSettings = WikibaseRepo::getSettings( $services );
 		$languageCodes = array_merge(
-			$services->getMainConfig()->get( 'DummyLanguageCodes' ),
+			$services->getMainConfig()->get( MainConfigNames::DummyLanguageCodes ),
 			$repoSettings->getSetting( 'canonicalLanguageCodes' )
 		);
 
@@ -1795,7 +1798,7 @@ return [
 	'WikibaseRepo.SiteLinkGlobalIdentifiersProvider' => function (
 		MediaWikiServices $services
 	): SiteLinkGlobalIdentifiersProvider {
-		$cacheSecret = hash( 'sha256', $services->getMainConfig()->get( 'SecretKey' ) );
+		$cacheSecret = hash( 'sha256', $services->getMainConfig()->get( MainConfigNames::SecretKey ) );
 		return new SiteLinkGlobalIdentifiersProvider(
 			WikibaseRepo::getSiteLinkTargetProvider( $services ),
 			new SimpleCacheWithBagOStuff(
@@ -2000,13 +2003,23 @@ return [
 		);
 	},
 
+	'WikibaseRepo.TermFallbackCacheEntityStoreWatcher' => function ( MediaWikiServices $services ): TermFallbackCacheEntityStoreWatcher {
+		return new TermFallbackCacheEntityStoreWatcher(
+			WikibaseRepo::getEntityRevisionLookup( $services ),
+			WikibaseRepo::getTermFallbackCache( $services ),
+			WikibaseRepo::getWikibaseContentLanguages( $services ),
+			$services->getLocalServerObjectCache(),
+			WikibaseRepo::getLanguageFallbackChainFactory( $services )
+		);
+	},
+
 	'WikibaseRepo.TermFallbackCacheFactory' => function ( MediaWikiServices $services ): TermFallbackCacheFactory {
 		$settings = WikibaseRepo::getSettings( $services );
 		return new TermFallbackCacheFactory(
 			$settings->getSetting( 'sharedCacheType' ),
 			WikibaseRepo::getLogger( $services ),
 			$services->getStatsFactory()->withComponent( 'WikibaseRepo' ),
-			hash( 'sha256', $services->getMainConfig()->get( 'SecretKey' ) ),
+			hash( 'sha256', $services->getMainConfig()->get( MainConfigNames::SecretKey ) ),
 			new TermFallbackCacheServiceFactory(),
 			$settings->getSetting( 'termFallbackCacheVersion' ),
 			$services->getObjectCacheFactory()
@@ -2130,9 +2143,7 @@ return [
 			$callbacks['globecoordinate'] = $prefixedCallbacks['VT:globecoordinate'];
 		}
 		// 'null' is not a datatype. Kept for backwards compatibility.
-		$callbacks['null'] = function () {
-			return new NullParser();
-		};
+		$callbacks['null'] = static fn () => new NullParser();
 
 		return new ValueParserFactory( $callbacks );
 	},
@@ -2174,6 +2185,7 @@ return [
 			$statementGrouperBuilder->getStatementGrouper(),
 			WikibaseRepo::getBaseDataModelSerializerFactory( $services ),
 			$propertyDataTypeLookup,
+			WikibaseRepo::getEntityExistenceChecker( $services ),
 			$propertyOrderProvider,
 			$services->getSiteLookup(),
 			WikibaseRepo::getDataTypeFactory( $services ),
@@ -2189,7 +2201,12 @@ return [
 			$services->getLanguageFactory(),
 			WikibaseRepo::getEntityIdParser( $services ),
 			WikibaseRepo::getWbui2025FeatureFlag( $services ),
+			WikibaseRepo::getWbui2025ComponentsFactory( $services ),
 		);
+	},
+
+	'WikibaseRepo.Wbui2025ComponentsFactory' => function (): Wbui2025ComponentsFactory {
+		return new Wbui2025ComponentsFactory();
 	},
 
 	'WikibaseRepo.Wbui2025FeatureFlag' => function ( MediaWikiServices $services ): Wbui2025FeatureFlag {

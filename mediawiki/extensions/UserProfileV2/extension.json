@@ -62,6 +62,7 @@
 	"Hooks": {
 		"ArticleFromTitle": "main",
 		"GetPreferences": "main",
+		"SaveUserOptions": "main",
 		"TitleIsAlwaysKnown": "main"
 	},
 	"HookHandlers": {

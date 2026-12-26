@@ -16,7 +16,7 @@ use MediaWiki\MediaWikiServices;
 class Tilesheets {
 	static private $mQueriedItems;
 	static private $mQueriedSizes;
-	static public $tileLinks;
+	public const TILE_LINKS = 'tilesheets-links';
 	private $mOptions;
 
 	/**
@@ -26,6 +26,7 @@ class Tilesheets {
 	 */
 	public function __construct($options, Parser $parser) {
 		$this->mOptions = $options;
+		if (!isset($options['item'])) return;
 
 		// Set default values
 		$item = $options['item'];
@@ -33,7 +34,6 @@ class Tilesheets {
 		$mod = "undefined";
 
 		// Retrieve parser function parameters
-		if (!isset($options['item'])) return;
 		if (isset($options['size'])) $size = $options['size'];
 		if (isset($options['mod'])) $mod = $options['mod'];
 
@@ -64,14 +64,14 @@ class Tilesheets {
 	 * @return array|string
 	 */
 	public function output(Parser $parser) {
+		if (!isset($this->mOptions['item'])) return "";
 		// Set default values
 		$item = $this->mOptions['item'];
 		$size = 32;
 		$mod = "undefined";
 
 		// Retrieve parser function parameters
-		if (!isset($this->mOptions['item'])) return "";
-		if (isset($this->mOptions['size'])) $size = $this->mOptions['size'];
+		if (isset($this->mOptions['size'])) $size = (int)$this->mOptions['size'];
 		if (isset($this->mOptions['mod'])) $mod = $this->mOptions['mod'];
 
 		TilesheetsError::log(wfMessage('tilesheets-log-output')->params($size, $item, $mod)->text());
@@ -138,9 +138,8 @@ class Tilesheets {
 			}
 		}
 
-		// New pages do not have an article ID, so we have to store it in the title and then get the ID when updating the db
-		$pageRef = $parser->getPage();
-		self::$tileLinks[$pageRef->getNamespace()][$pageRef->getText()][] = $entryID;
+		// Preserve the set across parser cache hits, imports and deferred link updates.
+		$parser->getOutput()->appendExtensionData(self::TILE_LINKS, (int)$entryID);
 		$file = MediaWikiServices::getInstance()->getRepoGroup()->findFile("Tilesheet $mod $size $z.png");
 		if ($file === false) {
 			$parser->addTrackingCategory('tilesheet-missing-image-category');
@@ -161,17 +160,14 @@ class Tilesheets {
 	 */
 	public static function getModTileSizes($mod) {
 		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection(DB_REPLICA);
-		if (!isset(self::$mQueriedSizes[$mod])) {
-			$result = $dbr->newSelectQueryBuilder()
+		if (!array_key_exists($mod, self::$mQueriedSizes ?? [])) {
+			$sizes = $dbr->newSelectQueryBuilder()
 				->select('sizes')
 				->from('ext_tilesheet_images')
-				->where(array("`mod`" => $mod))
-				->fetchResultSet();
-			if ($result == false) {
-				self::$mQueriedSizes[$mod] = null;
-			} else {
-				self::$mQueriedSizes[$mod] = explode(",", $result->current()->sizes);
-			}
+				->where([ '`mod`' => $mod ])
+				->caller(__METHOD__)
+				->fetchField();
+			self::$mQueriedSizes[$mod] = $sizes ? array_map('intval', explode(',', $sizes)) : null;
 		}
 
 		return self::$mQueriedSizes[$mod];

@@ -28,10 +28,10 @@ use MediaWiki\Output\OutputPage;
 use MediaWiki\Preferences\Hook\GetPreferencesHook;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\ResourceLoader\Hook\ResourceLoaderGetConfigVarsHook;
-use MediaWiki\User\Options\UserOptionsManager;
+use MediaWiki\Skin\Skin;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
 use Psr\Log\LoggerInterface;
-use Skin;
 
 /**
  * Hooks definitions for Popups extension
@@ -45,19 +45,17 @@ class PopupsHooks implements
 	MakeGlobalVariablesScriptHook
 {
 
-	private const PREVIEWS_PREFERENCES_SECTION = 'rendering/reading';
+	private const string PREVIEWS_PREFERENCES_SECTION = 'rendering/reading';
 
 	public function __construct(
 		private readonly Config $config,
 		private readonly PopupsContext $popupsContext,
 		private readonly LoggerInterface $logger,
-		private readonly UserOptionsManager $userOptionsManager,
 	) {
 	}
 
 	/**
 	 * Get custom Popups types registered by extensions
-	 * @return array
 	 */
 	public static function getCustomPopupTypes(): array {
 		return ExtensionRegistry::getInstance()->getAttribute(
@@ -71,7 +69,7 @@ class PopupsHooks implements
 	 * @param User $user User whose preferences are being modified
 	 * @param array[] &$prefs Preferences description array, to be fed to a HTMLForm object
 	 */
-	public function onGetPreferences( $user, &$prefs ) {
+	public function onGetPreferences( $user, &$prefs ): void {
 		if ( !$this->popupsContext->showPreviewsOptInOnPreferencesPage() ) {
 			return;
 		}
@@ -92,10 +90,10 @@ class PopupsHooks implements
 	/**
 	 * Get Page Preview option
 	 *
-	 * @param User $user User whose preferences are being modified
+	 * @param UserIdentity $user User whose preferences are being modified
 	 * @return array[]
 	 */
-	private function getPagePreviewPrefToggle( User $user ) {
+	private function getPagePreviewPrefToggle( UserIdentity $user ): array {
 		$option = [
 			'type' => 'toggle',
 			'label-message' => 'popups-prefs-optin',

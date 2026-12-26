@@ -23,25 +23,32 @@ class ItemWbSearchEntitiesController implements WbSearchEntitiesController {
 	) {
 	}
 
-	public function search( WbSearchEntitiesRequest $request ): array {
+	/**
+	 * @inheritDoc
+	 */
+	public function search( WbSearchEntitiesRequest $request ): WbSearchEntitiesResponse {
 		try {
 			$response = $this->itemPrefixSearch->execute(
 				new ItemPrefixSearchRequest(
-					$request->text,
-					$request->searchLanguageCode,
-					$request->limit,
-					0,
-					$request->strictLanguage,
-					$request->resultLanguage,
-					$request->profileContext
+					query: $request->text,
+					language: $request->searchLanguageCode,
+					user: $request->user,
+					limit: $request->limit,
+					offset: $request->offset,
+					disableLanguageFallback: $request->strictLanguage,
+					resultLanguage: $request->resultLanguage,
+					profile: $request->profileContext,
 				)
 			);
 		} catch ( UseCaseError $e ) {
 			throw new EntitySearchException( $this->useCaseErrorToStatus( $e ) );
 		}
-		return array_map(
-			fn( ItemSearchResult $r ) => $this->convertResult( $r ),
-			iterator_to_array( $response->results )
+		return new WbSearchEntitiesResponse(
+			array_map(
+				fn( ItemSearchResult $r ) => $this->convertResult( $r ),
+				iterator_to_array( $response->results )
+			),
+			$response->results->hasMore()
 		);
 	}
 

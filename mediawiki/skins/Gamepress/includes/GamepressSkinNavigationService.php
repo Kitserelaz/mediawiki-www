@@ -1,7 +1,7 @@
 <?php
-
-use MediaWiki\Title\Title;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Title\Title;
+
 /**
  * A fork of Oasis' NavigationService with some changes.
  * Namely the name was changed and "magic word" handling was removed from
@@ -51,7 +51,6 @@ class GamepressSkinNavigationService {
 				// Phan *really* has a thing for $cacheKey below, eh
 				// @phan-suppress-next-line PhanPossiblyUndeclaredVariable
 				$cache->set( $cacheKey, $nodes, $duration );
-				// @phan-suppress-previous-line PhanTypeMismatchArgumentNullable
 			}
 		}
 
@@ -119,6 +118,7 @@ class GamepressSkinNavigationService {
 					$node['parentIndex'] = $parentIndex;
 					$node['depth'] = $depth;
 
+					// @phan-suppress-next-line PhanTypeMismatchDimAssignment
 					$nodes[$node['parentIndex']]['children'][] = $i + 1;
 					$nodes[$i + 1] = $node;
 					$lastDepth = $node['depth'];
@@ -157,7 +157,8 @@ class GamepressSkinNavigationService {
 			$link = $lineArr[0];
 		}
 
-		if ( preg_match( '/^(?:' . \MediaWiki\MediaWikiServices::getInstance()->getUrlUtils()->validProtocols() . ')/', $link ) ) {
+		$urlProtocols = MediaWikiServices::getInstance()->getUrlUtils()->validProtocols();
+		if ( preg_match( '/^(?:' . $urlProtocols . ')/', $link ) ) {
 			$href = $link;
 		} else {
 			if ( !$link ) {

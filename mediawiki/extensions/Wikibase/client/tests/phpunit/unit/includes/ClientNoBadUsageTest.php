@@ -29,6 +29,7 @@ class ClientNoBadUsageTest extends NoBadUsageTestBase {
 			'Wikibase\\\\Repo\\\\' => [],
 			// don’t use MediaWiki RDBMS – use our RDBMS instead (DomainDb etc.)
 			'/\b(get|I|)LBFactory(?:;)/' => [
+				'includes/Usage/Sql/EntityUsageDomainDb.php' => true,
 				'tests/phpunit/unit/includes/ServiceWiringTestCase.php' => true, // mock
 			],
 			'/\b((get)?(DB)?|I|)LoadBalancer(Factory)?(?!::|;)/' => [
@@ -39,6 +40,13 @@ class ClientNoBadUsageTest extends NoBadUsageTestBase {
 				'tests/phpunit/integration/includes/ChangeModification/ChangeDeletionNotificationJobTest.php' => 1, // make DomainDb
 				'tests/phpunit/integration/includes/ChangeModification/ChangeVisibilityNotificationJobTest.php' => 1, // make DomainDb
 				'tests/phpunit/unit/includes/ServiceWiringTestCase.php' => true, // mock
+			],
+			'/\b(get|I|)ConnectionProvider(?!::|;)/' => [
+				'WikibaseClient.ServiceWiring.php' => 1, // EntityUsageDomainDb service wiring
+				'tests/phpunit/integration/includes/Specials/SpecialUnconnectedPagesTest.php' => 2,
+				'tests/phpunit/integration/includes/Usage/Sql/SqlUsageTrackerTest.php' => 3,
+				'includes/Usage/Sql/EntityUsageDomainDb.php' => 1,
+				'includes/Specials/SpecialUnconnectedPages.php' => 1,
 			],
 		];
 	}

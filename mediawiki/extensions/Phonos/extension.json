@@ -2,7 +2,11 @@
 	"manifest_version": 2,
 	"name": "Phonos",
 	"author": [
-		"[https://meta.wikimedia.org/wiki/Community_Tech#Team Wikimedia Community Tech Team]"
+		"Sammy Fox",
+		"MusikAnimal",
+		"Sam Wilson",
+		"Harumi Monroy",
+		"Dayllan Maza"
 	],
 	"url": "https://www.mediawiki.org/wiki/Extension:Phonos",
 	"version": "0.1.0",
@@ -11,7 +15,7 @@
 	"descriptionmsg": "phonos-desc",
 	"type": "parserhook",
 	"requires": {
-		"MediaWiki": ">= 1.43"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"suggests": {
 		"extensions": {
@@ -40,15 +44,15 @@
 			"description": "API key for the Google Cloud Text-to-speech API"
 		},
 		"PhonosApiProxy": {
-			"value": false,
+			"value": null,
 			"description": "HTTP proxy to use for API requests"
 		},
 		"PhonosFileBackend": {
-			"value": false,
+			"value": null,
 			"description": "Which backend to use for file caching"
 		},
 		"PhonosFileBackendDirectory": {
-			"value": false,
+			"value": null,
 			"description": "Custom public directory to store persisted Phonos audio"
 		},
 		"PhonosEspeak": {
@@ -60,7 +64,7 @@
 			"description": "Path to the Lame executable used for converting WAV to MP3"
 		},
 		"PhonosPath": {
-			"value": false,
+			"value": null,
 			"description": "Relative URL path to where Phonos files are publicly available"
 		},
 		"PhonosWikibaseUrl": {
@@ -81,7 +85,7 @@
 			"description": "Enable rendering of IPA"
 		},
 		"PhonosFileExpiry": {
-			"value": "30",
+			"value": 30,
 			"description": "Time in days after which files should expire, if the backend supports the 'X-Delete-At' header."
 		},
 		"PhonosInlineAudioPlayerMode": {
@@ -192,7 +196,6 @@
 				"RepoGroup",
 				"Phonos.Engine",
 				"Phonos.Wikibase",
-				"StatsFactory",
 				"JobQueueGroup",
 				"LinkRenderer",
 				"MainConfig"
@@ -206,8 +209,7 @@
 		"phonosIPAFilePersist": {
 			"class": "MediaWiki\\Extension\\Phonos\\Job\\PhonosIPAFilePersistJob",
 			"services": [
-				"Phonos.Engine",
-				"StatsFactory"
+				"Phonos.Engine"
 			],
 			"needsPage": false
 		}

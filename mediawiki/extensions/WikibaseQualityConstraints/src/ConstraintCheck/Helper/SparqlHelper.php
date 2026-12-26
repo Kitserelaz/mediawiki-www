@@ -53,8 +53,6 @@ use Wikimedia\Timestamp\ConvertibleTimestamp;
  */
 class SparqlHelper {
 
-	private RdfVocabulary $rdfVocabulary;
-
 	/**
 	 * A copy of {@link self::$rdfVocabulary}, but with
 	 * {@link RdfVocabulary::$normalizedPropertyValueNamespace} set to all-null values;
@@ -64,32 +62,12 @@ class SparqlHelper {
 	 */
 	private RdfVocabulary $rdfVocabularyWithoutNormalization;
 
-	private ValueSnakRdfBuilderFactory $valueSnakRdfBuilderFactory;
-
 	/**
 	 * @var string[]
 	 */
 	private array $entityPrefixes;
 
 	private string $prefixes;
-
-	private EntityIdParser $entityIdParser;
-
-	private PropertyDataTypeLookup $propertyDataTypeLookup;
-
-	private WANObjectCache $cache;
-
-	private ViolationMessageSerializer $violationMessageSerializer;
-
-	private ViolationMessageDeserializer $violationMessageDeserializer;
-
-	private StatsFactory $statsFactory;
-
-	private LoggingHelper $loggingHelper;
-
-	private string $defaultUserAgent;
-
-	private ExpiryLock $throttlingLock;
 
 	/**
 	 * @var int stands for: No Retry-After header-field was sent back
@@ -114,8 +92,6 @@ class SparqlHelper {
 	 */
 	private const HTTP_TOO_MANY_REQUESTS = 429;
 
-	private HttpRequestFactory $requestFactory;
-
 	private string $primaryEndpoint;
 
 	/**
@@ -129,42 +105,25 @@ class SparqlHelper {
 
 	private int $cacheMapSize;
 
-	/**
-	 * @var string[]
-	 */
-	private array $timeoutExceptionClasses;
-
 	private bool $sparqlHasWikibaseSupport;
 
 	private int $sparqlThrottlingFallbackDuration;
 
 	public function __construct(
 		Config $config,
-		RdfVocabulary $rdfVocabulary,
-		ValueSnakRdfBuilderFactory $valueSnakRdfBuilderFactory,
-		EntityIdParser $entityIdParser,
-		PropertyDataTypeLookup $propertyDataTypeLookup,
-		WANObjectCache $cache,
-		ViolationMessageSerializer $violationMessageSerializer,
-		ViolationMessageDeserializer $violationMessageDeserializer,
-		StatsFactory $statsFactory,
-		ExpiryLock $throttlingLock,
-		LoggingHelper $loggingHelper,
-		string $defaultUserAgent,
-		HttpRequestFactory $requestFactory
+		private readonly RdfVocabulary $rdfVocabulary,
+		private readonly ValueSnakRdfBuilderFactory $valueSnakRdfBuilderFactory,
+		private readonly EntityIdParser $entityIdParser,
+		private readonly PropertyDataTypeLookup $propertyDataTypeLookup,
+		private readonly WANObjectCache $cache,
+		private readonly ViolationMessageSerializer $violationMessageSerializer,
+		private readonly ViolationMessageDeserializer $violationMessageDeserializer,
+		private readonly StatsFactory $statsFactory,
+		private readonly ExpiryLock $throttlingLock,
+		private readonly LoggingHelper $loggingHelper,
+		private readonly string $defaultUserAgent,
+		private readonly HttpRequestFactory $requestFactory,
 	) {
-		$this->rdfVocabulary = $rdfVocabulary;
-		$this->valueSnakRdfBuilderFactory = $valueSnakRdfBuilderFactory;
-		$this->entityIdParser = $entityIdParser;
-		$this->propertyDataTypeLookup = $propertyDataTypeLookup;
-		$this->cache = $cache;
-		$this->violationMessageSerializer = $violationMessageSerializer;
-		$this->violationMessageDeserializer = $violationMessageDeserializer;
-		$this->statsFactory = $statsFactory;
-		$this->throttlingLock = $throttlingLock;
-		$this->loggingHelper = $loggingHelper;
-		$this->defaultUserAgent = $defaultUserAgent;
-		$this->requestFactory = $requestFactory;
 		$this->entityPrefixes = [];
 		foreach ( $rdfVocabulary->entityNamespaceNames as $namespaceName ) {
 			$this->entityPrefixes[] = $rdfVocabulary->getNamespaceURI( $namespaceName );
@@ -175,9 +134,6 @@ class SparqlHelper {
 		$this->maxQueryTimeMillis = $config->get( 'WBQualityConstraintsSparqlMaxMillis' );
 		$this->subclassOfId = new NumericPropertyId( $config->get( 'WBQualityConstraintsSubclassOfId' ) );
 		$this->cacheMapSize = $config->get( 'WBQualityConstraintsFormatCacheMapSize' );
-		$this->timeoutExceptionClasses = $config->get(
-			'WBQualityConstraintsSparqlTimeoutExceptionClasses'
-		);
 		$this->sparqlHasWikibaseSupport = $config->get(
 			'WBQualityConstraintsSparqlHasWikibaseSupport'
 		);
@@ -244,8 +200,16 @@ END;
 			$prefixes .= <<<END
 PREFIX {$namespaceName}: <{$rdfVocabulary->getNamespaceURI( $namespaceName )}>\n
 END;
+			$namespaceName = $sourceNamespaces[RdfVocabulary::NSP_NOVALUE];
+			$prefixes .= <<<END
+PREFIX {$namespaceName}: <{$rdfVocabulary->getNamespaceURI( $namespaceName )}>\n
+END;
 		}
 		$namespaceName = RdfVocabulary::NS_ONTOLOGY;
+		$prefixes .= <<<END
+PREFIX {$namespaceName}: <{$rdfVocabulary->getNamespaceURI( $namespaceName )}>\n
+END;
+		$namespaceName = RdfVocabulary::NS_PROV;
 		$prefixes .= <<<END
 PREFIX {$namespaceName}: <{$rdfVocabulary->getNamespaceURI( $namespaceName )}>\n
 END;
@@ -330,9 +294,8 @@ END;
 
 			$query = <<<EOF
 ASK {
-  BIND({$this->wd( $id )} AS ?item)
   VALUES ?class { $classesValues }
-  ?item {$this->wdt( $this->subclassOfId )}* ?class.$gearingHint
+  {$this->wd( $id )} {$this->wdt( $this->subclassOfId )}* ?class.$gearingHint
 }
 EOF;
 
@@ -741,7 +704,8 @@ SPARQL;
 		$regexStringLiteral = $this->stringLiteral( '^(?:' . $regex . ')$' );
 
 		$query = <<<EOF
-SELECT (REGEX($textStringLiteral, $regexStringLiteral) AS ?matches) {}
+SELECT (REGEX($textStringLiteral, $regexStringLiteral) AS ?matches)
+WHERE {}
 EOF;
 
 		$result = $this->runQuery( $query, $this->primaryEndpoint, false );
@@ -761,15 +725,25 @@ EOF;
 
 	/**
 	 * Check whether the text content of an error response indicates a query timeout.
+	 * Recognized formats:
+	 * - Legacy WDQS setup: HTTP 504 with plain body "upstream request timeout"
+	 * - Proxy in front of QLever (T439360): HTTP 504 with JSON body
+	 * {"errorType":"gateway_timeout"|"backend_timeout", ...}
 	 */
-	public function isTimeout( string $responseContent ): bool {
-		$timeoutRegex = implode( '|', array_map(
-			static function ( $fqn ) {
-				return preg_quote( $fqn, '/' );
-			},
-			$this->timeoutExceptionClasses
-		) );
-		return (bool)preg_match( '/' . $timeoutRegex . '/', $responseContent );
+	public function isTimeout( int $responseStatus, string $responseContent ): bool {
+		if ( $responseStatus !== 504 ) {
+			return false;
+		}
+		if ( $responseContent === 'upstream request timeout' ) {
+			return true;
+		}
+
+		$response = FormatJson::decode( $responseContent, true );
+		return is_array( $response ) && in_array(
+			$response['errorType'] ?? null,
+			[ 'gateway_timeout', 'backend_timeout' ],
+			true
+		);
 	}
 
 	/**
@@ -877,6 +851,7 @@ EOF;
 				'query' => $query,
 				'format' => 'json',
 				'maxQueryTimeMillis' => $this->maxQueryTimeMillis,
+				'timeout' => $this->maxQueryTimeMillis . 'ms',
 			],
 			'', ini_get( 'arg_separator.output' ),
 			// encode spaces with %20, not +
@@ -891,12 +866,11 @@ EOF;
 		];
 		$request = $this->requestFactory->create( $url, $options, __METHOD__ );
 
-		$timing = $this->statsFactory
-			->getTiming( 'sparql_runQuery_duration_seconds' );
-
-		$timing->start();
+		$timer = $this->statsFactory
+			->getTiming( 'sparql_runQuery_duration_seconds' )
+			->start();
 		$requestStatus = $request->execute();
-		$timing->stop();
+		$timer->stop();
 
 		$this->guardAgainstTooManyRequestsError( $request );
 
@@ -936,7 +910,7 @@ EOF;
 			// fall through to general error handling
 		}
 
-		if ( $this->isTimeout( $request->getContent() ) ) {
+		if ( $this->isTimeout( $request->getStatus(), $request->getContent() ) ) {
 			$metric
 				->setLabel( 'type', 'timeout' )
 				->setLabel( 'code', 'none' )

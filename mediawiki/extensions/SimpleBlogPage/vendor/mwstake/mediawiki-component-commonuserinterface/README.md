@@ -6,9 +6,10 @@ Provides common user interface elements and customizeable stylings.
 **This code is meant to be executed within the MediaWiki application context. No standalone usage is intended.**
 
 ## Compatibility
-- `6.0.x` -> MediaWiki 1.43
-- `5.0.x` -> MediaWiki 1.39
-- `3.0.x` -> MediaWiki 1.35
+- \>= `9.0.x` -> MediaWiki 1.47
+- <= `8.0.x` -> MediaWiki 1.43
+- <= `5.0.x` -> MediaWiki 1.39
+- <= `3.0.x` -> MediaWiki 1.35
 
 ## Use in a MediaWiki extension
 
@@ -17,7 +18,7 @@ Require this component in the `composer.json` of your extension:
 ```json
 {
 	"require": {
-		"mwstake/mediawiki-component-commonuserinterface": "~6"
+		"mwstake/mediawiki-component-commonuserinterface": "~9"
 	}
 }
 ```

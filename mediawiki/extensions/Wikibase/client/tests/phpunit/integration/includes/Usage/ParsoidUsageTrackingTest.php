@@ -47,8 +47,10 @@ class ParsoidUsageTrackingTest extends \MediaWikiIntegrationTestCase {
 	private function getPageConfig(): IPageConfig {
 		$pageConfigFactory = $this->getServiceContainer()->getParsoidPageConfigFactory();
 		$pageIdentity = $this->getNonexistingTestPage(); // arbitrary
+		$parserOptions = ParserOptions::newFromAnon();
+		$parserOptions->setUseParsoid();
 		return $pageConfigFactory->createFromParserOptions(
-			ParserOptions::newFromAnon(),
+			$parserOptions,
 			$pageIdentity
 		);
 	}
@@ -58,7 +60,7 @@ class ParsoidUsageTrackingTest extends \MediaWikiIntegrationTestCase {
 		ContentMetadataCollector $contentMetadataCollector
 	): string {
 		$dataAccess = $this->getServiceContainer()->getParsoidDataAccess();
-		return $dataAccess->parseWikitext(
+		return $dataAccess->parseWikitextWithTitle(
 			$this->getPageConfig(),
 			$contentMetadataCollector,
 			$text
@@ -108,8 +110,8 @@ class ParsoidUsageTrackingTest extends \MediaWikiIntegrationTestCase {
 		return $revision->getEntity()->getId();
 	}
 
-	private function registerModuleFixture( string $filename, string $moduleName ) {
-		$templateText = file_get_contents( implode( DIRECTORY_SEPARATOR, [ __DIR__, "fixtures", $filename ] ) );
+	private function registerModuleFixture( string $filename, string $moduleName ): void {
+		$templateText = file_get_contents( __DIR__ . "/fixtures/$filename" );
 		$this->registerModule( $moduleName, $templateText );
 	}
 
@@ -234,7 +236,7 @@ class ParsoidUsageTrackingTest extends \MediaWikiIntegrationTestCase {
 
 		// First parse
 		$contentMetadataCollector = $this->getContentMetadataCollector();
-		$parseResult = $dataAccess->parseWikitext(
+		$parseResult = $dataAccess->parseWikitextWithTitle(
 			$pageConfig,
 			$contentMetadataCollector,
 			"{{Character Information}}"
@@ -247,7 +249,7 @@ class ParsoidUsageTrackingTest extends \MediaWikiIntegrationTestCase {
 
 		// Second parse
 		$contentMetadataCollector = $this->getContentMetadataCollector();
-		$parseResult = $dataAccess->parseWikitext(
+		$parseResult = $dataAccess->parseWikitextWithTitle(
 			$pageConfig,
 			$contentMetadataCollector,
 			"{{Character Details}}"

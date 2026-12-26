@@ -2,8 +2,8 @@
 
 namespace MWStake\MediaWiki\Component\CommonUserInterface;
 
-use HtmlArmor;
 use MediaWiki\Message\Message;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
 interface ITreeLinkNode {
 
@@ -26,4 +26,9 @@ interface ITreeLinkNode {
 	 * @return HtmlArmor
 	 */
 	public function getPreHtml(): HtmlArmor;
+
+	/**
+	 * @return array
+	 */
+	public function getData(): array;
 }

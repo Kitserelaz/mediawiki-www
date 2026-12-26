@@ -1,7 +1,7 @@
 {
 	"root": true,
 	"extends": [
-		"wikimedia/client-es5",
+		"wikimedia/client",
 		"wikimedia/jquery",
 		"wikimedia/mediawiki"
 	],
@@ -19,6 +19,9 @@
 		"no-jquery/no-parse-html-literal": "warn",
 		"no-jquery/no-slide": "warn",
 		"no-jquery/no-sizzle": "warn",
-		"valid-jsdoc": "off"
+		"valid-jsdoc": "off",
+		"no-jquery/no-extend": "warn",
+		"es-x/no-object-assign": "warn",
+		"prefer-const": "warn"
 	}
 }

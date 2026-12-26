@@ -18,6 +18,18 @@
 					"styles": [
 						"skins.cologneblue"
 					],
+					"menus": [
+						"associated-pages",
+						"views",
+						"actions",
+						"variants",
+						"user-page",
+						"user-interface-preferences",
+						"notifications",
+						"user-menu",
+						"footer-info",
+						"footer-places"
+					],
 					"messages": [
 						"mainpage",
 						"about",
@@ -46,7 +58,7 @@
 		}
 	},
 	"requires": {
-		"MediaWiki": ">= 1.42"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"Hooks": {
 		"SkinTemplateNavigation::Universal": "main"
@@ -70,11 +82,9 @@
 				"content-links": true,
 				"content-links-external": false,
 				"content-media": true,
-				"interface-message-box": true,
 				"interface-category": true,
 				"content-tables": true,
 				"i18n-ordered-lists": true,
-				"i18n-all-lists-margins": true,
 				"i18n-headings": true
 			},
 			"lessMessages": [

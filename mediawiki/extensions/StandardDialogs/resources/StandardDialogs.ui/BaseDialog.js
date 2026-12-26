@@ -8,6 +8,8 @@ StandardDialogs.ui.BaseDialog = function StandardDialogsUiBaseDialog( config ) {
 };
 OO.inheritClass( StandardDialogs.ui.BaseDialog, OO.ui.ProcessDialog );
 
+StandardDialogs.ui.BaseDialog.static.warningsHook = null;
+
 StandardDialogs.ui.BaseDialog.prototype.getDialogTitlePageName = function () {
 	return this.pageName.replace( '_', ' ' );
 };
@@ -26,13 +28,16 @@ StandardDialogs.ui.BaseDialog.prototype.initialize = function () {
 		expanded: true
 	} );
 	const formItems = this.getFormItems();
+	this.$warnings = $( '<div>' ).addClass( 'standarddialogs-warnings' );
 	this.content.$element.append(
+		this.$warnings,
 		formItems.map( ( item ) => item.$element )
 	);
 	this.$body.append( this.content.$element );
 };
 
 StandardDialogs.ui.BaseDialog.prototype.getReadyProcess = function () {
+	this.updateWarnings();
 	if ( this.mainInput ) {
 		if ( this.mainInput.focus ) {
 			this.mainInput.focus();
@@ -175,4 +180,33 @@ StandardDialogs.ui.BaseDialog.prototype.setExistWarning = function () {
 		this.mainFieldset.setWarnings( [ mw.message( 'standarddialogs-validation-page-exist-info-label' ).text() ] );
 	}
 	this.updateSize();
+};
+
+StandardDialogs.ui.BaseDialog.prototype.getWarningsData = function () {
+	return { page: this.pageName };
+};
+
+StandardDialogs.ui.BaseDialog.prototype.updateWarnings = function () {
+	const hookName = this.constructor.static.warningsHook;
+	if ( !hookName ) {
+		return;
+	}
+	const request = this.warningsRequest = {};
+	const data = this.getWarningsData();
+	const fire = () => {
+		const answers = [];
+		mw.hook( hookName ).fire( data, ( warnings ) => {
+			answers.push( Promise.resolve( warnings ).catch( () => [] ) );
+		} );
+		Promise.all( answers ).then( ( lists ) => {
+			if ( this.warningsRequest !== request ) {
+				return;
+			}
+			this.$warnings.empty().append( [].concat( ...lists ).map(
+				( label ) => new OO.ui.MessageWidget( { type: 'warning', label: label } ).$element
+			) );
+			this.updateSize();
+		} );
+	};
+	mw.loader.using( StandardDialogs.ui.pluginModules ).then( fire, fire );
 };

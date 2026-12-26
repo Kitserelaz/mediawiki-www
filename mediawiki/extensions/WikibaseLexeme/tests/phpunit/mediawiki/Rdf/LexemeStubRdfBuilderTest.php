@@ -51,8 +51,6 @@ class LexemeStubRdfBuilderTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * Initialize repository data
-	 *
-	 * @return RdfBuilderTestData
 	 */
 	private function getTestData(): RdfBuilderTestData {
 		if ( $this->testData === null ) {
@@ -97,11 +95,6 @@ class LexemeStubRdfBuilderTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	/**
-	 * @param RdfWriter $writer
-	 *
-	 * @return LexemeStubRdfBuilder
-	 */
 	private function newBuilder( RdfWriter $writer ): LexemeStubRdfBuilder {
 		$vocabulary = $this->getVocabulary();
 
@@ -121,8 +114,9 @@ class LexemeStubRdfBuilderTest extends MediaWikiIntegrationTestCase {
 
 		if ( $expected === null ) {
 			$this->getTestData()->putTestData( $dataSetName, $actual, '.actual' );
-			$this->fail( "Data set $dataSetName not found! Created file with the current data "
-				. 'using the suffix .actual' );
+			$this->fail(
+				"Data set $dataSetName not found! Created file with the current data using the suffix .actual"
+			);
 		}
 
 		$this->helper->assertNTriplesEquals( $expected, $actual, "Data set $dataSetName" );

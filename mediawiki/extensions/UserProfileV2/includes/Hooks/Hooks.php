@@ -7,6 +7,8 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\Hook\ArticleFromTitleHook;
 use MediaWiki\Preferences\Hook\GetPreferencesHook;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
+use RequestContext;
 use Telepedia\UserProfileV2\ProfileFields;
 use Telepedia\UserProfileV2\UserPage;
 
@@ -49,6 +51,7 @@ class Hooks implements
 					default => 'text',
 				},
 				'section' => ProfileFields::SECTION,
+				'disabled' => (bool)$user->getBlock(),
 			];
 
 			$label = self::getDisplayValue( $field, 'label', '' );
@@ -94,6 +97,26 @@ class Hooks implements
 			}
 
 			$preferences[$key] = $preference;
+		}
+	}
+
+	/**
+	 * @param UserIdentity $user
+	 * @param array &$modifiedOptions
+	 * @param array $originalOptions
+	 * @return void
+	 */
+	public function onSaveUserOptions( UserIdentity $user, array &$modifiedOptions, array $originalOptions ): void {
+		$profileKeys = array_flip( ProfileFields::getKeys() );
+
+		if ( !array_intersect_key( $modifiedOptions, $profileKeys ) ) {
+			return;
+		}
+
+		$performer = RequestContext::getMain()->getUser();
+
+		if ( $performer->equals( $user ) && $performer->getBlock() ) {
+			$modifiedOptions = array_diff_key( $modifiedOptions, $profileKeys );
 		}
 	}
 

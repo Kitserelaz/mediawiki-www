@@ -1,8 +1,13 @@
 <?php
 
+use MediaWiki\Context\IContextSource;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Html\Html;
+use MediaWiki\Installer\DatabaseUpdater;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Page\ProperPageIdentity;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\StripState;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
@@ -20,9 +25,9 @@ class VideoHooks {
 	 * Convert [[Video:Video Name]] tags to <video/> hook; calls
 	 * VideoHooks::renderVideo to do that.
 	 *
-	 * @param MediaWiki\Parser\Parser $parser
+	 * @param Parser $parser
 	 * @param string &$text Input text to search for [[Video:]] tags
-	 * @param MediaWiki\Parser\StripState $strip_state [unused]
+	 * @param StripState $strip_state [unused]
 	 */
 	public static function videoTag( $parser, &$text, $strip_state ) {
 		$contLang = MediaWikiServices::getInstance()->getContentLanguage();
@@ -32,7 +37,7 @@ class VideoHooks {
 			$localizedVideoName = 'Video';
 		}
 		$pattern = '@(\[\[' . $localizedVideoName . ':)([^\]]*?)].*?\]@si';
-		$text = preg_replace_callback( $pattern, [ self::class, 'renderVideo' ], $text );
+		$text = preg_replace_callback( $pattern, self::renderVideo( ... ), $text );
 	}
 
 	/**
@@ -45,33 +50,25 @@ class VideoHooks {
 	public static function renderVideo( $matches ) {
 		$name = $matches[2];
 		$params = explode( '|', $name );
-		$video_name = $params[0];
-		$video = Video::newFromName( $video_name, RequestContext::getMain() );
-		$x = 1;
+		$videoName = array_shift( $params );
+		$video = Video::newFromName( $videoName, RequestContext::getMain() );
 
 		foreach ( $params as $param ) {
-			if ( $x > 1 ) {
-				$width_check = preg_match( '/px/i', $param );
-
-				if ( $width_check ) {
-					$width = preg_replace( '/px/i', '', $param );
-				} else {
-					$align = $param;
-				}
+			$param = strtolower( $param );
+			if ( str_contains( $param, 'px' ) ) {
+				$width = str_replace( 'px', '', $param );
+			} else {
+				$align = $param;
 			}
-			$x++;
 		}
 
-		if ( is_object( $video ) ) {
+		if ( $video ) {
 			if ( $video->exists() ) {
-				$widthTag = $alignTag = '';
-				if ( !empty( $width ) ) {
-					$widthTag = " width=\"{$width}\"";
-				}
-				if ( !empty( $align ) ) {
-					$alignTag = " align=\"{$align}\"";
-				}
-				return "<video name=\"{$video->getName()}\"{$widthTag}{$alignTag} />";
+				return Html::element( 'video', [
+					'name' => $video->getName(),
+					'width' => empty( $width ) ? null : $width,
+					'align' => empty( $align ) ? null : $align,
+				] );
 			}
 			return $matches[0];
 		}
@@ -110,11 +107,11 @@ class VideoHooks {
 	/**
 	 * Register the new <video> hook with MediaWiki's parser.
 	 *
-	 * @param MediaWiki\Parser\Parser $parser
+	 * @param Parser $parser
 	 * @return void
 	 */
 	public static function onParserFirstCallInit( $parser ) {
-		$parser->setHook( 'video', [ self::class, 'videoEmbed' ] );
+		$parser->setHook( 'video', self::videoEmbed( ... ) );
 	}
 
 	/**
@@ -123,10 +120,11 @@ class VideoHooks {
 	 * @param string $input [unused]
 	 * @param array $argv Array of user-supplied arguments; name must be present.
 	 *                     Optional args include width, height and align.
-	 * @param MediaWiki\Parser\Parser $parser
+	 * @param Parser $parser
 	 * @return string Video HTML code suitable for outputting
+	 * @suppress PhanUnusedPrivateMethodParameter Used as callback with fix signature
 	 */
-	public static function videoEmbed( $input, $argv, Parser $parser ) {
+	private static function videoEmbed( $input, $argv, Parser $parser ) {
 		$video_name = $argv['name'];
 		if ( !$video_name ) {
 			return '';
@@ -354,7 +352,7 @@ class VideoHooks {
 	/**
 	 * Applies the schema changes when the user runs maintenance/update.php.
 	 *
-	 * @param MediaWiki\Installer\DatabaseUpdater $updater
+	 * @param DatabaseUpdater $updater
 	 */
 	public static function onLoadExtensionSchemaUpdates( $updater ) {
 		$dir = __DIR__ . '/../sql';

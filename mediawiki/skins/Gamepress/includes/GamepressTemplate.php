@@ -1,8 +1,4 @@
 <?php
-
-use MediaWiki\Html\Html;
-use MediaWiki\Linker\Linker;
-use MediaWiki\Parser\Sanitizer;
 /**
  * MediaWiki port of the WordPress theme Gamepress
  *
@@ -13,6 +9,8 @@ use MediaWiki\Parser\Sanitizer;
  * @see http://wp-themes.com/gamepress/
  */
 
+use MediaWiki\Html\Html;
+use MediaWiki\Linker\Linker;
 use MediaWiki\MediaWikiServices;
 
 class GamepressTemplate extends BaseTemplate {
@@ -27,7 +25,7 @@ class GamepressTemplate extends BaseTemplate {
 
 		$skin = $this->getSkin();
 
-		$this->data['pageLanguage'] = $skin->getTitle()->getPageViewLanguage()->getHtmlCode();
+		$this->data['pageLanguage'] = $skin->getTitle()->getPageLanguage()->getHtmlCode();
 
 		$tagline = '';
 		if ( !$this->getMsg( 'tagline' )->isDisabled() ) {
@@ -286,7 +284,6 @@ class GamepressTemplate extends BaseTemplate {
 	 */
 	protected function renderPortals( $sidebar ) {
 		if ( !isset( $sidebar['SEARCH'] ) ) {
-			// @phan-suppress-next-line PhanTypeMismatchDimAssignment
 			$sidebar['SEARCH'] = true;
 		}
 		if ( !isset( $sidebar['TOOLBOX'] ) ) {

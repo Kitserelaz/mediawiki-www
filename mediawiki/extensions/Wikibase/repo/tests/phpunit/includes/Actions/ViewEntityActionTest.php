@@ -33,9 +33,10 @@ class ViewEntityActionTest extends ActionTestCase {
 		// NOTE: use a language here for which we actually have labels etc
 		$this->setUserLang( 'de' );
 
-		// Remove handlers for the "OutputPageParserOutput" and "DifferenceEngineViewHeader" hooks
-		$this->clearHook( 'OutputPageParserOutput' );
-		$this->clearHook( 'DifferenceEngineViewHeader' );
+		$this->clearHooks( [
+			'OutputPageParserOutput',
+			'DifferenceEngineViewHeader',
+		] );
 	}
 
 	public function testActionForPage() {
@@ -126,16 +127,6 @@ class ViewEntityActionTest extends ActionTestCase {
 		];
 
 		$output = $this->executeViewAction( $page, $params );
-
-		$this->assertNotEditable( $output );
-		$this->assertNotHasLinkAlternate( $output );
-	}
-
-	public function testShowPrintableVersion_hasNoEditOrAlternateLinks() {
-		$page = $this->getTestItemPage( 'Berlin' );
-		$requestParams = [ 'printable' => 'yes' ];
-
-		$output = $this->executeViewAction( $page, $requestParams );
 
 		$this->assertNotEditable( $output );
 		$this->assertNotHasLinkAlternate( $output );

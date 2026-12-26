@@ -2,14 +2,14 @@
 
 namespace MediaWiki\Skins\Mirage\Tests\Integration\ResourceLoader;
 
-use File;
 use MediaWiki\Config\HashConfig;
 use MediaWiki\Config\MultiConfig;
+use MediaWiki\FileRepo\File\File;
 use MediaWiki\MainConfigNames;
 use MediaWiki\ResourceLoader\SkinModule;
 use MediaWiki\Skins\Mirage\MirageWordmarkLookup;
 use MediaWiki\Skins\Mirage\ResourceLoader\MirageResourceLoaderModule;
-use ResourceLoaderTestCase;
+use MediaWiki\Tests\ResourceLoader\ResourceLoaderTestCase;
 use Wikimedia\Minify\CSSMin;
 use function array_pop;
 use function sha1;
@@ -119,6 +119,65 @@ class MirageResourceLoaderModuleTest extends ResourceLoaderTestCase {
 
 		static::assertArrayNotHasKey( self::WORDMARK_URL, $preloadLinks );
 		static::assertArrayHasKey( '/img.svg', $preloadLinks );
+	}
+
+	public function testGetPreloadLinksWithWordmarkAndTagline(): void {
+		$this->setWordmarkLookup( false );
+		$context = $this->getResourceLoaderContext();
+
+		$module = new MirageResourceLoaderModule();
+		$module->setConfig( new MultiConfig( [
+			new HashConfig( [
+				MainConfigNames::Logos => [
+					'1x' => '/1x.png',
+					'wordmark' => [
+						'src' => '/wordmark.png',
+						'width' => 32,
+						'height' => 32,
+					],
+					'tagline' => [
+						'src' => '/tagline.png',
+						'width' => 32,
+						'height' => 32,
+					],
+				],
+				// Trick OutputPage::transformResourcePath into thinking this is something that
+				// cannot be transformed.
+				MainConfigNames::ResourceBasePath => '//'
+			] ),
+			$context->getResourceLoader()->getConfig()
+		] ) );
+		$preloadLinks = $module->getPreloadLinks( $context );
+
+		static::assertArrayHasKey( '/wordmark.png', $preloadLinks );
+		static::assertArrayHasKey( '/tagline.png', $preloadLinks );
+	}
+
+	public function testGetPreloadLinksWith1xWordmark(): void {
+		$this->setWordmarkLookup( false );
+		$context = $this->getResourceLoaderContext();
+
+		$module = new MirageResourceLoaderModule();
+		$module->setConfig( new MultiConfig( [
+			new HashConfig( [
+				MainConfigNames::Logos => [
+					'1x' => '/1x.png',
+					'wordmark' => [
+						'src' => '/wordmark.png',
+						'1x' => '/wordmark.svg',
+						'width' => 32,
+						'height' => 32,
+					],
+				],
+				// Trick OutputPage::transformResourcePath into thinking this is something that
+				// cannot be transformed.
+				MainConfigNames::ResourceBasePath => '//'
+			] ),
+			$context->getResourceLoader()->getConfig()
+		] ) );
+		$preloadLinks = $module->getPreloadLinks( $context );
+
+		static::assertArrayHasKey( '/wordmark.svg', $preloadLinks );
 	}
 
 	public function testGetStylesWithoutWordmark(): void {

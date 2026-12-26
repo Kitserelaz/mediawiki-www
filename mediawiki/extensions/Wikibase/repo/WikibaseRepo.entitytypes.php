@@ -20,8 +20,8 @@
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Language\Language;
 use MediaWiki\Language\MessageLocalizer;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
-use MediaWiki\Request\WebRequest;
 use MediaWiki\Site\SiteLookup;
 use Wikibase\DataAccess\DatabaseEntitySource;
 use Wikibase\DataModel\Entity\EntityDocument;
@@ -53,7 +53,6 @@ use Wikibase\Repo\Diff\BasicEntityDiffVisualizer;
 use Wikibase\Repo\Diff\ClaimDiffer;
 use Wikibase\Repo\Diff\ClaimDifferenceVisualizer;
 use Wikibase\Repo\Diff\ItemDiffVisualizer;
-use Wikibase\Repo\Domains\Search\WbSearch;
 use Wikibase\Repo\EntityReferenceExtractors\EntityReferenceExtractorCollection;
 use Wikibase\Repo\EntityReferenceExtractors\SiteLinkBadgeItemReferenceExtractor;
 use Wikibase\Repo\EntityReferenceExtractors\StatementEntityReferenceExtractor;
@@ -210,9 +209,6 @@ return [
 				$entityIdFormatter,
 				$basicEntityDiffVisualizer
 			);
-		},
-		Def::ENTITY_SEARCH_CALLBACK => function ( WebRequest $request ) {
-			return WbSearch::getItemSearchHelper();
 		},
 		Def::LINK_FORMATTER_CALLBACK => function( Language $language ) {
 			$services = MediaWikiServices::getInstance();
@@ -389,9 +385,6 @@ return [
 				$labelPredicates
 			);
 		},
-		Def::ENTITY_SEARCH_CALLBACK => function ( WebRequest $request ) {
-			return WbSearch::getPropertySearchHelper();
-		},
 		Def::LINK_FORMATTER_CALLBACK => function( Language $language ) {
 			$services = MediaWikiServices::getInstance();
 			return new DefaultEntityLinkFormatter(
@@ -418,7 +411,7 @@ return [
 		Def::PREFETCHING_TERM_LOOKUP_CALLBACK => function ( DatabaseEntitySource $entitySource ) {
 			$mwServices = MediaWikiServices::getInstance();
 
-			$cacheSecret = hash( 'sha256', $mwServices->getMainConfig()->get( 'SecretKey' ) );
+			$cacheSecret = hash( 'sha256', $mwServices->getMainConfig()->get( MainConfigNames::SecretKey ) );
 			$bagOStuff = $mwServices->getLocalServerObjectCache();
 			$termIdsResolver = WikibaseRepo::getTermInLangIdsResolverFactory( $mwServices )
 				->getResolverForEntitySource( $entitySource );
@@ -438,10 +431,6 @@ return [
 			$cache = new StatslibRecordingSimpleCache(
 				$cache,
 				$mwServices->getStatsFactory()->withComponent( 'WikibaseRepo' ),
-				[
-					'miss' => 'wikibase.prefetchingPropertyTermLookupCache.miss',
-					'hit' => 'wikibase.prefetchingPropertyTermLookupCache.hit',
-				],
 				"prefetchingPropertyTermLookupCache_total"
 			);
 

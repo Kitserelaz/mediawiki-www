@@ -402,5 +402,6 @@
 	"wikibase-stepper-progress": "$2 मे $1",
 	"wikibase-indicator-popover-multiple-issue-title": "प्रश्न एवं सुझाव",
 	"wikibase-indicator-popover-multiple-issue-previous": "पिछलका",
-	"wikibase-indicator-popover-multiple-issue-next": "अगला"
+	"wikibase-indicator-popover-multiple-issue-next": "अगला",
+	"wikibase-wikiprojects-sidebar-section": "सम्बन्धित विकिपरियोजना"
 }

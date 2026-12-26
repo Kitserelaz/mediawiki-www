@@ -4,14 +4,14 @@ if ( defined( 'MWSTAKE_MEDIAWIKI_COMPONENT_FORMENGINE_VERSION' ) ) {
 	return;
 }
 
-define( 'MWSTAKE_MEDIAWIKI_COMPONENT_FORMENGINE_VERSION', '3.0.6' );
+define( 'MWSTAKE_MEDIAWIKI_COMPONENT_FORMENGINE_VERSION', '3.1.5' );
 
 MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 ->register( 'formengine', static function () {
 	$GLOBALS['mwsgFormEngineElementModules'] = [];
 
 	$GLOBALS['wgResourceModules']['ext.forms.init'] = [
-		'localBasePath' => __DIR__ . '/lib' ,
+		'localBasePath' => __DIR__ . '/lib',
 		'scripts' => [ "ext.forms.init.js" ],
 		'messages' => [ "mwstake-formengine-session-loss-error" ],
 		'dependencies' => [
@@ -29,7 +29,7 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 	];
 
 	$GLOBALS['wgResourceModules']['ext.forms.define'] = [
-		'localBasePath' => __DIR__ . '/lib' ,
+		'localBasePath' => __DIR__ . '/lib',
 		'scripts' => [ "ext.forms.define.js" ],
 		'dependencies' => [
 			"oojs-ui"
@@ -37,7 +37,7 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 	];
 
 	$GLOBALS['wgResourceModules']['ext.forms.standalone'] = [
-		'localBasePath' => __DIR__ . '/lib' ,
+		'localBasePath' => __DIR__ . '/lib',
 		'scripts' => [ "standalone/Form.js" ],
 		'dependencies' => [
 			"ext.forms.formelements"
@@ -45,7 +45,7 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 	];
 
 	$GLOBALS['wgResourceModules']['ext.forms.formelements.bootstrap'] = [
-		'localBasePath' => __DIR__ . '/lib' ,
+		'localBasePath' => __DIR__ . '/lib',
 		'scripts' => [
 			"formElement/base/FormElement.js",
 			"formElement/base/InputFormElement.js",
@@ -57,12 +57,12 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 	];
 
 	$GLOBALS['wgResourceModules']['ext.forms.formelements'] = [
-		'localBasePath' => __DIR__ . '/lib' ,
+		'localBasePath' => __DIR__ . '/lib',
 		'class' => \MWStake\MediaWiki\Component\FormEngine\FormElementModule::class
 	];
 
 	$GLOBALS['wgResourceModules']['ext.forms.widgets'] = [
-		'localBasePath' => __DIR__ . '/lib' ,
+		'localBasePath' => __DIR__ . '/lib',
 		'scripts' => [
 			"mixin/BookletLayoutParser.js",
 			"mixin/IndexLayoutParser.js",
@@ -140,6 +140,10 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 			"formElement/Date.js",
 			"widget/view/HorizontalRule.js",
 			"formElement/HorizontalRule.js",
+			"widget/edit/TitleOrWikitextInputWidget.js",
+			"formElement/EnhancedTitle.js",
+			"widget/edit/NumberOrWikitextInputWidget.js",
+			"formElement/EnhancedNumber.js"
 		],
 		'styles' => [ "ext.forms.form.less" ],
 		'dependencies' => [
@@ -147,7 +151,8 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 			"oojs-ui",
 			"mediawiki.widgets.CategoryMultiselectWidget",
 			"mediawiki.widgets.DateInputWidget",
-			"ext.forms.formelements.bootstrap"
+			"ext.forms.formelements.bootstrap",
+			"oojs-ui.styles.icons-editing-advanced"
 		],
 		'messages' => [
 			"mwstake-formengine-error-invalid-form",
@@ -175,7 +180,11 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 			"mwstake-formengine-edit-password-strength-indicator-medium",
 			"mwstake-formengine-edit-password-strength-indicator-weak",
 			"mwstake-formengine-edit-password-error-mismatch",
-			"mwstake-formengine-type-message"
+			"mwstake-formengine-type-message",
+			"mwstake-formengine-edit-title-wikitext-input-toggle-btn-label",
+			"mwstake-formengine-edit-title-wikitext-no-valid-title-error",
+			"mwstake-formengine-edit-number-wikitext-input-toggle-btn-label",
+			"mwstake-formengine-edit-number-wikitext-no-valid-number-error"
 		]
 	];
 

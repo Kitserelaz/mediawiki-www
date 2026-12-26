@@ -15,6 +15,7 @@
 	"video-addvideo-title": "Thêm video",
 	"video-addvideo-dest": "Thêm video cho $1",
 	"video-addvideo-button": "Thêm video",
+	"video-addvideo-instructions": "Thêm video vào {{SITENAME}} rất dễ dàng.\nChỉ cần dán mã nhúng video ''hoặc'' URL của video vào biểu mẫu sau, rồi nhấn vào nút \"{{int:video-addvideo-button}}\".\nNếu bạn muốn nhúng video trên một trang sử dụng định dạng sau: '''<nowiki>[[</nowiki>{{ns:video}}:Tiêu đề video<nowiki>]]</nowiki>'''. Bạn có thể thêm một video từ các nhà cung cấp sau:\n{{int:video-provider-list}}\n===Ví dụ mã nhúng video===\nĐây là một mã nhúng video ví dụ từ YouTube:\n\n$1\n\n===Ví dụ URL video===\nDưới đây là một ví dụ về URL của một video từ YouTube:\n$2",
 	"video-addvideo-invalidcode": "Bạn đã dán vào mã hay URL không hợp lệ. Vui lòng thử lại.",
 	"video-addvideo-exists": "Tiêu đề cho video của bạn đã tồn tại. Vui lòng chọn một tiêu đề khác cho video.",
 	"video-addvideo-title-label": "Tiêu đề video:",

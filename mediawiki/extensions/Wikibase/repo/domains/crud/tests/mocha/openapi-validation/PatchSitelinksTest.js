@@ -19,7 +19,7 @@ describe( newPatchSitelinksRequestBuilder().getRouteDescription(), () => {
 	function makeReplaceExistingSitelinkOp() {
 		return {
 			op: 'replace',
-			path: `/${siteId}`,
+			path: `/${ siteId }`,
 			value: sitelink
 		};
 	}
@@ -39,7 +39,7 @@ describe( newPatchSitelinksRequestBuilder().getRouteDescription(), () => {
 		).makeRequest();
 
 		expect( response ).to.have.status( 200 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '400 - invalid patch', async () => {
@@ -49,7 +49,7 @@ describe( newPatchSitelinksRequestBuilder().getRouteDescription(), () => {
 		).makeRequest();
 
 		expect( response ).to.have.status( 400 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '404 - item not found', async () => {
@@ -59,17 +59,17 @@ describe( newPatchSitelinksRequestBuilder().getRouteDescription(), () => {
 		).makeRequest();
 
 		expect( response ).to.have.status( 404 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '409 - patch test failed', async () => {
 		const response = await newPatchSitelinksRequestBuilder(
 			testItemId,
-			[ { op: 'test', path: `/${siteId}`, value: 'unexpected value!' } ]
+			[ { op: 'test', path: `/${ siteId }`, value: 'unexpected value!' } ]
 		).makeRequest();
 
 		expect( response ).to.have.status( 409 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '412 - precondition failed', async () => {
@@ -80,17 +80,17 @@ describe( newPatchSitelinksRequestBuilder().getRouteDescription(), () => {
 		).withHeader( 'If-Unmodified-Since', yesterday ).makeRequest();
 
 		expect( response ).to.have.status( 412 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '422 - empty title', async () => {
 		const response = await newPatchSitelinksRequestBuilder(
 			testItemId,
-			[ { op: 'replace', path: `/${siteId}`, value: { title: '' } } ]
+			[ { op: 'replace', path: `/${ siteId }`, value: { title: '' } } ]
 		).makeRequest();
 
 		expect( response ).to.have.status( 422 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 } );

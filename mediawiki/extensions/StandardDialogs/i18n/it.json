@@ -12,6 +12,7 @@
 	"standarddialogs-page-info-page-no-categories-label": "Questa pagina non contiene categorie",
 	"standarddialogs-page-info-page-no-links-label": "Questa pagina non contiene collegamenti",
 	"standarddialogs-page-info-page-no-extlinks-label": "Questa pagina non contiene collegamenti esterni",
+	"standarddialogs-page-info-page-no-iwlinks-label": "Questa pagina non contiene collegamenti interwiki",
 	"standarddialogs-delete-btn-label": "Cancella",
 	"standarddialogs-move-btn-label": "Sposta",
 	"standarddialogs-copy-btn-label": "Copia",

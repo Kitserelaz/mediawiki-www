@@ -1,8 +1,10 @@
 {
 	"@metadata": {
 		"authors": [
-			"Renessaince"
+			"Renessaince",
+			"Ucukor"
 		]
 	},
-	"phonos-tracking-category": "Старонкі, якія выкарыстоўваюць пашырэньне Phonos"
+	"phonos-error-category": "Старонкі з памылкамі выяўленьня Phonos",
+	"phonos-tracking-category": "Старонкі, якія ўжываюць пашырэньне Phonos"
 }

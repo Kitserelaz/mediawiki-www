@@ -5,11 +5,11 @@ namespace MWStake\MediaWiki\Component\CommonUserInterface\Component;
 use MediaWiki\Language\RawMessage;
 use MediaWiki\Message\Message;
 use MWStake\MediaWiki\Component\CommonUserInterface\IDropdownButton;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
 class SimpleDropdownButton extends ComponentBase implements IDropdownButton {
 
 	/**
-	 *
 	 * @param array $options
 	 */
 	public function __construct( $options ) {
@@ -23,7 +23,9 @@ class SimpleDropdownButton extends ComponentBase implements IDropdownButton {
 				'items' => [],
 				'container-classes' => [],
 				'button-classes' => [],
-				'menu-classes' => []
+				'menu-classes' => [],
+				'preHtml' => new HtmlArmor( '' ),
+				'postHtml' => new HtmlArmor( '' )
 			],
 			$options
 		);
@@ -86,10 +88,23 @@ class SimpleDropdownButton extends ComponentBase implements IDropdownButton {
 	}
 
 	/**
-	 *
 	 * @return bool
 	 */
 	public function isDisabled(): bool {
 		return $this->options['disabled'];
+	}
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPreHtml(): HtmlArmor {
+		return $this->options['preHtml'];
+	}
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPostHtml(): HtmlArmor {
+		return $this->options['postHtml'];
 	}
 }

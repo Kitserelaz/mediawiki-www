@@ -5,7 +5,7 @@
 ( function () {
 	'use strict';
 
-	var api = new mw.Api(),
+	const api = new mw.Api(),
 		$allRows = $( '.modline' );
 
 	/**
@@ -17,9 +17,7 @@
 	 * @return {jQuery}
 	 */
 	function getRowsByData( dataKey, dataVal ) {
-		return $allRows.filter( function ( idx, rowElem ) {
-			return $( rowElem ).data( dataKey ) === dataVal;
-		} );
+		return $allRows.filter( ( idx, rowElem ) => $( rowElem ).data( dataKey ) === dataVal );
 	}
 
 	/**
@@ -46,9 +44,9 @@
 	 * @param {HTMLElement} rowElem
 	 */
 	function prepareRow( idx, rowElem ) {
-		var $row = $( rowElem ),
+		const $row = $( rowElem ),
 			$difflink = $row.find( 'a' ).first(),
-			modid = new mw.Uri( $difflink.attr( 'href' ) ).query.modid,
+			modid = new URL( $difflink.attr( 'href' ), location.href ).searchParams.get( 'modid' ),
 			$userlink = $row.find( '.mw-userlink' ),
 			username = $userlink.text();
 
@@ -86,12 +84,12 @@
 			return $( [] ); /* Empty jQuery collection */
 		}
 
-		var $links = $rows.find( 'a[data-modaction]' );
+		let $links = $rows.find( 'a[data-modaction]' );
 
 		if ( actions[ 0 ] !== 'ALL' ) {
-			$links = $links.filter( function ( idx, linkElem ) {
-				var action = $( linkElem ).attr( 'data-modaction' );
-				return ( actions.indexOf( action ) !== -1 );
+			$links = $links.filter( ( idx, linkElem ) => {
+				const action = $( linkElem ).attr( 'data-modaction' );
+				return actions.includes( action );
 			} );
 		}
 
@@ -108,7 +106,7 @@
 	 * If contains 'ALL', all links are affected.
 	 */
 	function toggleLinks( $rows, shouldBeEnabled, actions ) {
-		var $links = findLinks( $rows, actions );
+		let $links = findLinks( $rows, actions );
 
 		/*
 			Don't re-enable links that were disabled by successful action.
@@ -131,7 +129,7 @@
 	 * @return {string[]}
 	 */
 	function getDisabledActions( action ) {
-		var disabledActions = [];
+		let disabledActions = [];
 		switch ( action ) {
 			case 'approve':
 			case 'approveall':
@@ -204,8 +202,8 @@
 				markApproved( $rows );
 				break;
 
-			case 'approveall':
-				var modid;
+			case 'approveall': {
+				let modid;
 				for ( modid in ret.moderation.failed ) {
 					markError(
 						getRowById( modid ),
@@ -219,14 +217,15 @@
 				}
 
 				break;
+			}
 
 			case 'block':
-			case 'unblock':
+			case 'unblock': {
 				/* Replace 'block' link with 'unblock' link, and vise versa */
-				var newAction = ( q.modaction === 'block' ? 'unblock' : 'block' );
+				const newAction = ( q.modaction === 'block' ? 'unblock' : 'block' );
 
-				var $links = findLinks( $rows, [ 'block', 'unblock' ] );
-				$links.attr( 'data-modaction', newAction ).each( function ( idx, linkElem ) {
+				const $links = findLinks( $rows, [ 'block', 'unblock' ] );
+				$links.attr( 'data-modaction', newAction ).each( ( idx, linkElem ) => {
 					linkElem.href = linkElem.href.replace( q.modaction, newAction );
 				} );
 
@@ -235,6 +234,7 @@
 				// * moderation-unblock
 				$links.text( mw.msg( 'moderation-' + newAction ) );
 				break;
+			}
 
 			default:
 				console.log( 'Post-Ajax handler: not implemented for modaction="' + q.modaction + '"' );
@@ -252,30 +252,30 @@
 	 * @param {Event} ev
 	 */
 	function runModaction( ev ) {
-		var $link = $( this );
+		const $link = $( this );
 		// eslint-disable-next-line no-jquery/no-class-state
 		if ( $link.hasClass( 'modlink-disabled' ) ) {
 			ev.preventDefault();
 			return; /* Action is no longer possible, e.g. "Reject" on already approved row */
 		}
 
-		var action = $link.attr( 'data-modaction' );
+		const action = $link.attr( 'data-modaction' );
 		if ( action === 'show' || action === 'merge' || action === 'preview' ) {
 			return; /* Non-Ajax action */
 		}
 
 		ev.preventDefault();
 
-		var $row = $( this ).parent( '.modline' );
+		const $row = $( this ).parent( '.modline' );
 
 		/* Prepare API parameters */
-		var q = {
+		const q = {
 			action: 'moderation',
 			modaction: action,
 			modid: $row.data( 'modid' )
 		};
 
-		var $affectedRows = $row; /* Rows that need "processing" icon */
+		let $affectedRows = $row; /* Rows that need "processing" icon */
 		if ( action === 'approveall' || action === 'rejectall' || action === 'block' || action === 'unblock' ) {
 			$affectedRows = getRowsWithSameUser( $row );
 
@@ -294,22 +294,24 @@
 		toggleLinks( $affectedRows, false, getDisabledActions( action ) );
 
 		api.postWithToken( 'csrf', q )
-			.done( function ( ret ) {
-				handleSuccess( $affectedRows, q, ret );
-			} )
-			.fail( function ( code, ret ) {
-				console.log( 'Moderation: ajax error: ', JSON.stringify( ret ) );
-				markError( $affectedRows, ret.error.info, action );
-			} );
+			.then(
+				( ret ) => {
+					handleSuccess( $affectedRows, q, ret );
+				},
+				( code, ret ) => {
+					console.log( 'Moderation: ajax error: ', JSON.stringify( ret ) );
+					markError( $affectedRows, ret.error.info, action );
+				}
+			);
 	}
 
 	/* Scan rows on Special:Moderation, install Ajax handlers */
 	$allRows.each( prepareRow )
 		.find( 'a[href*="modaction"]' )
-		.each( function ( idx, linkElem ) {
+		.each( ( idx, linkElem ) => {
 			/* Extract modaction from href */
 			$( linkElem ).attr( 'data-modaction',
-				new mw.Uri( linkElem.href ).query.modaction
+				new URL( linkElem.href, location.href ).searchParams.get( 'modaction' )
 			);
 		} )
 		.on( 'click', runModaction );

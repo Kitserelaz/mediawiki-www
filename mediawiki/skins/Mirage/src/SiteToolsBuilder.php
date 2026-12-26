@@ -7,7 +7,7 @@ use MediaWiki\Permissions\Authority;
 use MediaWiki\Skins\Mirage\Hook\HookRunner;
 use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
-use UploadBase;
+use MediaWiki\Upload\UploadBase;
 use function array_slice;
 use function count;
 
@@ -119,7 +119,7 @@ class SiteToolsBuilder {
 
 		if ( $this->uploadNavigationUrl ) {
 			$uploadLink['href'] = $this->uploadNavigationUrl;
-		} elseif ( UploadBase::isEnabled() && UploadBase::isAllowed( $authority ) ) {
+		} elseif ( UploadBase::isEnabled() && UploadBase::isAllowed( $authority ) === true ) {
 			$uploadLink['href'] = SpecialPage::getTitleFor( 'Upload' )->getLocalURL();
 		} else {
 			return [];
@@ -136,7 +136,7 @@ class SiteToolsBuilder {
 	 * @return array
 	 */
 	private function getPrintableVersionLink( OutputPage $out, Title $title ): array {
-		if ( $out->isPrintable() || ( !$out->isArticle() && !$title->isSpecialPage() ) ) {
+		if ( !$out->isArticle() && !$title->isSpecialPage() ) {
 			return [];
 		}
 

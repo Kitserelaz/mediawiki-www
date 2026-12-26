@@ -17,9 +17,6 @@ use Wikimedia\Rdbms\ILoadBalancer;
 
 class TitleTreeStore extends TitleQueryStore {
 
-	/** @var PermissionManager */
-	protected $permissionManager;
-
 	/**
 	 * @param HookContainer $hookContainer
 	 * @param ILoadBalancer $lb
@@ -27,14 +24,13 @@ class TitleTreeStore extends TitleQueryStore {
 	 * @param Language $language
 	 * @param NamespaceInfo $nsInfo
 	 * @param PageProps $pageProps
-	 * @param PermissionManager $permissionManager
+	 * @param PermissionManager|null $permissionManager
 	 */
 	public function __construct(
 		HookContainer $hookContainer, ILoadBalancer $lb, TitleFactory $titleFactory,
-		Language $language, NamespaceInfo $nsInfo, PageProps $pageProps, PermissionManager $permissionManager
+		Language $language, NamespaceInfo $nsInfo, PageProps $pageProps, ?PermissionManager $permissionManager = null
 	) {
-		parent::__construct( $hookContainer, $lb, $titleFactory, $language, $nsInfo, $pageProps );
-		$this->permissionManager = $permissionManager;
+		parent::__construct( $hookContainer, $lb, $titleFactory, $language, $nsInfo, $pageProps, $permissionManager );
 	}
 
 	/**
@@ -55,15 +51,10 @@ class TitleTreeStore extends TitleQueryStore {
 	 * @return ReaderParams
 	 */
 	protected function getReaderParams(): ReaderParams {
-		return new TitleTreeReaderParams( [
-			'query' => $this->getQuery(),
-			'start' => $this->getOffset(),
-			'limit' => $this->getLimit(),
-			'filter' => $this->getFilter(),
-			'sort' => $this->getSort(),
+		return new TitleTreeReaderParams( array_merge( $this->getReaderParamsData(), [
 			'node' => $this->getValidatedParams()['node'] ?? '',
 			'expand-paths' => $this->getValidatedParams()['expand-paths'] ?? [],
-		] );
+		] ) );
 	}
 
 	/**

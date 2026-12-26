@@ -40,7 +40,7 @@ class LinkerMakeExternalLinkHookHandler implements LinkerMakeExternalLinkHook {
 		bool $isRepoEntityNamespaceMain,
 		FallbackLabelDescriptionLookup $labelDescriptionLookup,
 		string $repoUrlHost,
-		?Title $title
+		?Title $currentPageTitle,
 	) {
 		$this->contentLanguage = $contentLanguage;
 		$this->entityIdParser = $entityIdParser;
@@ -48,7 +48,7 @@ class LinkerMakeExternalLinkHookHandler implements LinkerMakeExternalLinkHook {
 		$this->clientEntityLinkFormatter = $clientEntityLinkFormatter;
 		$this->repoUrlHost = $repoUrlHost;
 		$this->labelDescriptionLookup = $labelDescriptionLookup;
-		$this->currentPageTitle = $title;
+		$this->currentPageTitle = $currentPageTitle;
 	}
 
 	public static function factory(
@@ -65,6 +65,7 @@ class LinkerMakeExternalLinkHookHandler implements LinkerMakeExternalLinkHook {
 		$terms = [ TermTypes::TYPE_LABEL, TermTypes::TYPE_DESCRIPTION ];
 		$labelDescriptionLookup = $fallbackLabelDescriptionLookupFactory->newLabelDescriptionLookup( $language, [], $terms );
 		$isRepoEntityNamespaceMain = $entityNamespaceLookup->isEntityNamespace( 0 );
+		$currentPageTitle = $context->hasTitle() ? $context->getTitle() : null;
 		return new self(
 			$language,
 			$clientEntityLinkFormatter,
@@ -72,34 +73,35 @@ class LinkerMakeExternalLinkHookHandler implements LinkerMakeExternalLinkHook {
 			$isRepoEntityNamespaceMain,
 			$labelDescriptionLookup,
 			$repoUrlHost,
-			$context->getTitle()
+			$currentPageTitle,
 		);
 	}
 
-	/**
-	 * @param string $url
-	 * @return bool
-	 */
-	public function isRepoUrl( string $url ): bool {
+	public function isRepoUrl( ?string $url ): bool {
+		if ( $url === null ) {
+			return false;
+		}
 		$parsedUrlHost = parse_url( $url, PHP_URL_HOST );
 
 		return $parsedUrlHost === $this->repoUrlHost;
 	}
 
 	public function isRecentChangeOrWatchlist(): bool {
-		return $this->currentPageTitle !== null && $this->currentPageTitle->isSpecialPage() &&
+		return $this->currentPageTitle && $this->currentPageTitle->isSpecialPage() &&
 			( $this->currentPageTitle->isSpecial( 'Recentchanges' ) || $this->currentPageTitle->isSpecial( 'Watchlist' ) );
 	}
 
 	/**
-	 * @param string &$url Link URL
+	 * @param ?string &$url Link URL
 	 * @param string &$text Link text
 	 * @param string &$link New link HTML (if returning false)
 	 * @param string[] &$attribs Attributes to be applied
 	 * @param string $linkType External link type
 	 * @return bool|void True or no return value to continue or false to abort
 	 */
-	public function onLinkerMakeExternalLink( &$url, &$text, &$link, &$attribs, $linkType ) {
+	public function onLinkerMakeExternalLink(
+		&$url, &$text, &$link, &$attribs, $linkType
+	) {
 		if ( !$this->isRecentChangeOrWatchlist() || !$this->isRepoUrl( $url ) ) {
 			return;
 		}

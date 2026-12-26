@@ -7,6 +7,7 @@
 			"Miriam Schlindwein",
 			"Patric Wirth",
 			"Robby",
+			"Srf123",
 			"Verdy p"
 		]
 	},
@@ -25,7 +26,7 @@
 	"standarddialogs-page-info-page-title": "Label for page title.\n{{Identical|Title}}",
 	"standarddialogs-page-info-page-length": "Label for page length in bytes.\n{{Identical|Page length (in bytes)}}",
 	"standarddialogs-page-info-page-id": "Label for the page id.\n{{Identical|Page ID}}",
-	"standarddialogs-page-info-page-language": "အရေဝ်ဘာသာ",
+	"standarddialogs-page-info-page-language": "Label for page language language.\n{{Identical|Language}}",
 	"standarddialogs-page-info-page-model": "Label for the page content model.\n{{Identical|Content model}}",
 	"standarddialogs-page-info-page-watch": "Label for the number of watchers of the page.\n{{Identical|Number of watchers}}",
 	"standarddialogs-page-info-page-redirects": "Label for the page redirects.\n{{Identical|Redirect}}",
@@ -36,6 +37,7 @@
 	"standarddialogs-page-info-page-categories": "Label for categories of the page.\n{{Identical|Category}}",
 	"standarddialogs-page-info-page-internal": "Label for internal links of the page.\n{{Identical|Internal links}}",
 	"standarddialogs-page-info-page-external": "Label for external links of the page.\n{{Identical|External links}}",
+	"standarddialogs-page-info-page-interwiki": "Label for interwiki links of the page.",
 	"standarddialogs-page-info-page-images": "Label for images of the page.\n{{Identical|Image}}",
 	"standarddialogs-new-page-title": "Title of the page creation dialog.\n{{Identical|Create new page}}",
 	"standarddialogs-new-page-label": "Label for the page name input field of the new page dialog.\n{{Identical|Page name}}",
@@ -64,6 +66,7 @@
 	"standarddialogs-page-info-page-no-categories-label": "Text for table cell, which is used when page contains no categories which can be listed",
 	"standarddialogs-page-info-page-no-links-label": "Text for table cell, which is used when page contains no links which can be listed",
 	"standarddialogs-page-info-page-no-extlinks-label": "Text for table cell, which is used when page contains no external links which can be listed",
+	"standarddialogs-page-info-page-no-iwlinks-label": "Text for table cell, which is used when page contains no interwiki links which can be listed",
 	"standarddialogs-validation-page-exist-info-label": "Label for validation of title input. Shown if page title already exists",
 	"standarddialogs-delete-btn-label": "Label for primary action button of delete dialog.\n{{Identical|Delete}}",
 	"standarddialogs-move-btn-label": "Label for primary action button of move dialog. Refers to moving (i.e. renaming) a wiki page.\n{{Identical|Move}}",

@@ -20,12 +20,12 @@
 
 namespace MediaWiki\Extension\Phonos\Job;
 
-use Job;
-use Wikimedia\Stats\StatsFactory;
 use MediaWiki\Extension\Phonos\Engine\AudioParams;
 use MediaWiki\Extension\Phonos\Engine\Engine;
 use MediaWiki\Extension\Phonos\Exception\PhonosException;
+use MediaWiki\JobQueue\Job;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MediaWikiServices;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -38,21 +38,16 @@ use Psr\Log\LoggerInterface;
  * should be throttled accordingly using $wgJobBackoffThrottling
  */
 class PhonosIPAFilePersistJob extends Job {
-	private Engine $engine;
-	private StatsFactory $statsFactory;
-	protected LoggerInterface $logger;
+	protected readonly LoggerInterface $logger;
 
 	/**
 	 * @inheritDoc
 	 */
 	public function __construct(
 		array $params,
-		Engine $engine,
-		StatsFactory $statsFactory
+		private readonly Engine $engine,
 	) {
 		parent::__construct( 'phonosIPAFilePersist', $params );
-		$this->engine = $engine;
-		$this->statsFactory = $statsFactory;
 		$this->removeDuplicates = true;
 		$this->logger = LoggerFactory::getInstance( 'Phonos' );
 		$this->logger->info(
@@ -84,6 +79,8 @@ class PhonosIPAFilePersistJob extends Job {
 			$this->engine->clearError( $params );
 
 		} catch ( PhonosException $e ) {
+			MediaWikiServices::getInstance()->getStatsFactory()->withComponent( 'Phonos' )
+				->getCounter( 'error_total' )->setLabel( 'type', $e->getStatsdKey() )->increment();
 			$this->engine->setError( $params, $e->getMessageKeyAndArgs() );
 
 			$this->logger->error(
@@ -93,9 +90,6 @@ class PhonosIPAFilePersistJob extends Job {
 					'exception' => $e
 				]
 			);
-			$key = $e->getStatsdKey();
-			$this->statsFactory
-				->withComponent( 'Phonos' )->getCounter( 'error_total' )->setLabel( 'type', $key )->increment();
 
 			throw $e;
 		}

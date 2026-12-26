@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\View;
 
-use HamcrestPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Entity\EntityId;
 use Wikibase\DataModel\Services\EntityId\EntityIdFormatter;
@@ -24,22 +23,15 @@ use Wikibase\View\StatementGroupListView;
  */
 class FormsViewTest extends TestCase {
 
-	use HamcrestPHPUnitIntegration;
-
 	private const STATEMENT_LIST_HTML = '<div class="statement-list"></div>';
 
 	public function testHtmlContainsTheFormsHeadline() {
 		$view = $this->newFormsView();
 		$html = $view->getHtml( new FormSet() );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild(
-				both( withTagName( 'h2' ) )
-					->andAlso( withAttribute( 'id' )->havingValue( 'forms' ) )
-					->andAlso( havingTextContents( '(wikibaselexeme-header-forms)' ) )
-					) )
-			)
+		$this->assertStringContainsString(
+			'<h2 class="wb-section-heading section-heading" id="forms">(wikibaselexeme-header-forms)</h2>',
+			$html
 		);
 	}
 
@@ -47,12 +39,7 @@ class FormsViewTest extends TestCase {
 		$view = $this->newFormsView();
 		$html = $view->getHtml( new FormSet() );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline(
-				'<div class="wikibase-lexeme-forms">'
-			) ) ) )
-		);
+		$this->assertStringContainsString( '<div class="wikibase-lexeme-forms">', $html );
 	}
 
 	public function testHtmlContainsFormRepresentationWithIdAndLanguage() {
@@ -63,22 +50,13 @@ class FormsViewTest extends TestCase {
 				->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece(
-				both( havingChild(
-					allOf(
-						tagMatchingOutline(
-							'<span class="representation-widget_representation-value" lang="en"/>'
-						),
-						havingTextContents( containsString( 'FORM_REPRESENTATION' ) )
-					) ) )
-				->andAlso( havingChild(
-					allOf(
-						withClass( 'representation-widget_representation-language' ),
-						havingTextContents( containsString( 'en' ) )
-					)
-				) ) ) )
+		$this->assertMatchesRegularExpression(
+			'/<span class="representation-widget_representation-value" lang="en">\s*FORM_REPRESENTATION\s*<\/span>/',
+			$html
+		);
+		$this->assertMatchesRegularExpression(
+			'/<span class="representation-widget_representation-language">\s*en\s*<\/span>/',
+			$html
 		);
 	}
 
@@ -88,13 +66,7 @@ class FormsViewTest extends TestCase {
 			NewForm::havingId( 'F1' )->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece(
-				havingChild(
-					havingTextContents( containsString( 'F1' ) )
-			) ) )
-		);
+		$this->assertStringContainsString( '>L1-F1<', $html );
 	}
 
 	public function testHtmlContainsFormGrammaticalFeatures() {
@@ -104,10 +76,7 @@ class FormsViewTest extends TestCase {
 			NewForm::havingGrammaticalFeature( 'Q1' )->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( havingTextContents( containsString( 'Q1' ) ) ) ) )
-		);
+		$this->assertStringContainsString( '>Q1<', $html );
 	}
 
 	public function testHtmlContainsStatementSection() {
@@ -116,10 +85,7 @@ class FormsViewTest extends TestCase {
 			NewForm::any()->build(),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline( self::STATEMENT_LIST_HTML ) ) ) )
-		);
+		$this->assertStringContainsString( self::STATEMENT_LIST_HTML, $html );
 	}
 
 	public function testStatementGroupsHaveFormIdPrefix() {
@@ -175,9 +141,9 @@ class FormsViewTest extends TestCase {
 
 		$html = $formsView->getHtml( new FormSet( [ $form ] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			stringContainsInOrder( 'Q5', 'Q4', 'Q8' )
+		$this->assertStringContainsString(
+			'<span>Q5</span>(comma-separator)<span>Q4</span>(comma-separator)<span>Q8</span>',
+			$html
 		);
 	}
 

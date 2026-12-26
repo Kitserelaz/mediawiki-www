@@ -10,91 +10,79 @@ use Wikimedia\ObjectFactory\ObjectFactory;
 class ComponentManager {
 
 	/**
-	 *
 	 * @var IContextSource
 	 */
 	private $context = null;
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $slotSpecs = [];
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $slotComponentTrees = [];
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $enabledSlots = [];
 
 	/**
-	 *
 	 * @var ObjectFactory
 	 */
 	private $objectFactory = null;
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $rlModules = [];
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $rlStyles = [];
 
 	/**
-	 *
 	 * @var ComponentManager|null
 	 */
 	private static $instance = null;
 
 	/**
-	 *
 	 * @var HookContainer
 	 */
 	private $hookContainer = null;
 
 	/**
-	 *
 	 * @var SkinSlotRegistry
 	 */
 	private $slotRegistry = null;
 
 	/**
-	 *
 	 * @var bool
 	 */
 	private $async = false;
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $exclusivePaths = [];
 
 	/**
-	 *
 	 * @var ComponentFilterFactory
 	 */
 	private $componentFilterFactory = null;
 
 	/**
-	 *
 	 * @var IComponentFilter[]
 	 */
 	private $filters = [];
 
+	/** @var array|null */
+	private ?array $userRights = null;
+
 	/**
-	 *
 	 * @param IContextSource $context
 	 * @param array $slotSpecs
 	 * @param array $enabledSlots
@@ -124,7 +112,6 @@ class ComponentManager {
 	}
 
 	/**
-	 *
 	 * @param array $slotSpecs
 	 * @param array $enabledSlots
 	 * @param ObjectFactory|null $objectFactory
@@ -140,7 +127,7 @@ class ComponentManager {
 		$this->hookContainer = $hookContainer;
 		$this->slotRegistry = $slotRegistry;
 		$this->componentFilterFactory = $componentFilterFactory;
-		$this->filters = $this->componentFilterFactory->getAllFilters();
+
 		if ( $this->objectFactory instanceof ObjectFactory === false ) {
 			$this->objectFactory = MediaWikiServices::getInstance()->getObjectFactory();
 		}
@@ -151,9 +138,9 @@ class ComponentManager {
 			$this->slotRegistry = MediaWikiServices::getInstance()->getService( 'MWStakeSkinSlotRegistry' );
 		}
 		if ( $this->componentFilterFactory instanceof ComponentFilterFactory === false ) {
-			// phpcs:ignore Generic.Files.LineLength.TooLong
-			$this->componentFilterFactory = MediaWikiServices::getInstance()->getService( 'MWStakeCommonUIComponentFilterFactory' );
+			$this->componentFilterFactory = MediaWikiServices::getInstance()->getService( 'MWStakeCommonUIComponentFilterFactory' ); // phpcs:ignore Generic.Files.LineLength.TooLong
 		}
+		$this->filters = $this->componentFilterFactory->getAllFilters();
 	}
 
 	/**
@@ -188,7 +175,6 @@ class ComponentManager {
 	}
 
 	/**
-	 *
 	 * @param IComponent $component
 	 * @param array $data
 	 * @return array
@@ -200,16 +186,14 @@ class ComponentManager {
 	}
 
 	/**
-	 *
 	 * @param string $slotId
 	 * @return array
 	 */
 	public function getSkinSlotComponentTree( $slotId ) {
-		return $this->slotComponentTrees[$slotId];
+		return $this->slotComponentTrees[$slotId] ?? [];
 	}
 
 	/**
-	 *
 	 * @param IComponent $component
 	 * @param array &$treeNode
 	 * @param array $data
@@ -246,7 +230,6 @@ class ComponentManager {
 	}
 
 	/**
-	 *
 	 * @return string[]
 	 */
 	public function getRLModules() {
@@ -256,7 +239,6 @@ class ComponentManager {
 	}
 
 	/**
-	 *
 	 * @return string[]
 	 */
 	public function getRLModuleStyles() {
@@ -266,7 +248,6 @@ class ComponentManager {
 	}
 
 	/**
-	 *
 	 * @param IComponent $component
 	 * @return string
 	 */
@@ -275,23 +256,20 @@ class ComponentManager {
 	}
 
 	/**
-	 *
 	 * @param IRestrictedComponent $component
 	 * @return bool
 	 */
 	private function checkPermissions( $component ): bool {
 		$user = $this->context->getUser();
-		$services = MediaWikiServices::getInstance();
-		foreach ( $component->getPermissions() as $permission ) {
-			$userHasRight = $services->getPermissionManager()->userHasRight(
-				$user,
-				$permission
+		if ( $this->userRights === null ) {
+			$services = MediaWikiServices::getInstance();
+			$this->userRights = array_merge(
+				$services->getPermissionManager()->getImplicitRights(),
+				$services->getPermissionManager()->getUserPermissions( $user )
 			);
-			if ( $userHasRight ) {
-				return true;
-			}
 		}
-		return false;
+
+		return !empty( array_intersect( $component->getPermissions(), $this->userRights ) );
 	}
 
 }

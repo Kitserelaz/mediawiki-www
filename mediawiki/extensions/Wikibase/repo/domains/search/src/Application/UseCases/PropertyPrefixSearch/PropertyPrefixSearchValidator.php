@@ -5,6 +5,7 @@ namespace Wikibase\Repo\Domains\Search\Application\UseCases\PropertyPrefixSearch
 use LogicException;
 use Wikibase\Repo\Domains\Search\Application\UseCases\UseCaseError;
 use Wikibase\Repo\Domains\Search\Application\Validation\SearchLanguageValidator;
+use Wikibase\Repo\Domains\Search\Domain\Services\PermissionChecker;
 
 /**
  * @license GPL-2.0-or-later
@@ -15,15 +16,20 @@ class PropertyPrefixSearchValidator {
 	public const LIMIT_QUERY_PARAM = 'limit';
 	public const OFFSET_QUERY_PARAM = 'offset';
 
-	private const MAX_LIMIT = 500;
-
-	public function __construct( private SearchLanguageValidator $languageValidator ) {
+	public function __construct(
+		private SearchLanguageValidator $languageValidator,
+		private PermissionChecker $permissionChecker,
+		private int $maxLimit,
+		private int $maxApiHighLimitsLimit
+	) {
 	}
 
 	/**
+	 * @param PropertyPrefixSearchRequest $request
 	 * @throws UseCaseError
 	 */
 	public function validate( PropertyPrefixSearchRequest $request ): void {
+
 		$validationError = $this->languageValidator->validate( $request->language );
 
 		if ( $validationError ) {
@@ -39,7 +45,9 @@ class PropertyPrefixSearchValidator {
 	}
 
 	private function validateLimitAndOffset( PropertyPrefixSearchRequest $request ): void {
-		if ( $request->limit < 0 || $request->limit > self::MAX_LIMIT ) {
+		$maxLimit = $this->permissionChecker->hasApiHighLimits( $request->user )
+			? $this->maxApiHighLimitsLimit : $this->maxLimit;
+		if ( $request->limit < 0 || $request->limit > $maxLimit ) {
 			throw UseCaseError::invalidQueryParameter( self::LIMIT_QUERY_PARAM );
 		}
 

@@ -8,7 +8,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "wikibase",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"load_composer_autoloader": true,
 	"AutoloadNamespaces": {
@@ -18,7 +18,8 @@
 	"TestAutoloadNamespaces": {
 		"Wikibase\\Lexeme\\Tests\\": "tests/phpunit/composer/",
 		"Wikibase\\Lexeme\\Tests\\MediaWiki\\": "tests/phpunit/mediawiki/",
-		"Wikibase\\Lexeme\\Tests\\Unit\\": "tests/phpunit/unit/"
+		"Wikibase\\Lexeme\\Tests\\Unit\\": "tests/phpunit/unit/",
+		"Wikibase\\Lexeme\\Tests\\Architecture\\": "tests/architecture/"
 	},
 	"callback": "Wikibase\\Lexeme\\Registrar::registerExtension",
 	"config": {
@@ -115,6 +116,7 @@
 		"WikibaseRepoOnParserOutputUpdaterConstruction": "WikibaseRepo",
 		"WikibaseRepoSearchableEntityScopesMessages": "WikibaseRepoSearchableEntityScopesMessages",
 		"WikibaseRepoControllers": "WikibaseRepo",
+		"WikibaseRepoOpenApiDocFragments": "WikibaseRepoOpenApiDocFragments",
 		"WikibaseRepoWbui2025InitResourceDependenciesHook": "WikibaseRepoWbui2025InitResourceDependenciesHookHandler"
 	},
 	"HookHandlers": {
@@ -144,6 +146,9 @@
 			"services": [
 				"MainConfig"
 			]
+		},
+		"WikibaseRepoOpenApiDocFragments": {
+			"class": "Wikibase\\Lexeme\\Hooks\\WikibaseRepoOpenApiDocFragmentsHookHandler"
 		},
 		"WikibaseRepoDataTypes": {
 			"class": "Wikibase\\Lexeme\\Hooks\\WikibaseRepoDataTypesHookHandler",

@@ -1,15 +1,14 @@
 <?php declare( strict_types=1 );
 
 use CirrusSearch\CirrusDebugOptions;
+use MediaWiki\Api\ApiBase;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Rest\Reporter\ErrorReporter;
 use MediaWiki\Rest\Reporter\MWErrorReporter;
 use Wikibase\DataModel\Entity\Item;
 use Wikibase\DataModel\Entity\Property;
-use Wikibase\Repo\Api\CombinedEntitySearchHelper;
 use Wikibase\Repo\Api\EntitySearchHelper;
-use Wikibase\Repo\Api\PropertyDataTypeSearchHelper;
 use Wikibase\Repo\ControllerRegistry;
 use Wikibase\Repo\Domains\Search\Application\UseCases\ItemPrefixSearch\ItemPrefixSearch;
 use Wikibase\Repo\Domains\Search\Application\UseCases\ItemPrefixSearch\ItemPrefixSearchValidator;
@@ -20,10 +19,13 @@ use Wikibase\Repo\Domains\Search\Application\UseCases\SimpleItemSearch\SimpleIte
 use Wikibase\Repo\Domains\Search\Application\UseCases\SimplePropertySearch\SimplePropertySearch;
 use Wikibase\Repo\Domains\Search\Application\UseCases\SimplePropertySearch\SimplePropertySearchValidator;
 use Wikibase\Repo\Domains\Search\Application\Validation\SearchLanguageValidator;
-use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\DispatchingWbSearchEntitiesController;
+use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\WbSearchEntitiesControllerDispatcher;
 use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\EntitySearchHelperFactory;
 use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\EntitySearchHelperPrefixSearchEngine;
 use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\InLabelSearchEngine;
+use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\PropertySearchHelperFactory;
+use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\TermsTablesEntitySearchHelperFactory;
+use Wikibase\Repo\Domains\Search\Infrastructure\DataAccess\UserFactoryPermissionChecker;
 use Wikibase\Repo\Domains\Search\Infrastructure\LanguageCodeValidator;
 use Wikibase\Repo\Domains\Search\RouteHandlers\SearchExceptionMiddleware;
 use Wikibase\Repo\Domains\Search\WbSearch;
@@ -40,15 +42,13 @@ use Wikibase\Search\Elastic\WikibaseCirrusSearch;
 
 /** @phpcs-require-sorted-array */
 return [
-	'WbSearch.DispatchingWbSearchEntitiesController' => function( MediaWikiServices $services ): DispatchingWbSearchEntitiesController {
-		return new DispatchingWbSearchEntitiesController(
-			WikibaseRepo::getControllerRegistry( $services )
-				->get( ControllerRegistry::WB_SEARCH_ENTITIES_CONTROLLER )
-		);
-	},
-
 	'WbSearch.EntitySearchHelperFactory' => function ( MediaWikiServices $services ): EntitySearchHelperFactory {
-		return new EntitySearchHelperFactory(
+		if ( $services->getExtensionRegistry()->isLoaded( 'WikibaseCirrusSearch' )
+			&& $services->getMainConfig()->get( 'WBCSUseCirrus' ) ) {
+			// @phan-suppress-next-line PhanUndeclaredClassMethod WikibaseCirrusSearch is ok here
+			return WikibaseCirrusSearch::getEntitySearchHelperFactory( $services );
+		}
+		return new TermsTablesEntitySearchHelperFactory(
 			WikibaseRepo::getEntityLookup( $services ),
 			WikibaseRepo::getEntityIdParser( $services ),
 			WikibaseRepo::getEntitySourceDefinitions( $services ),
@@ -56,7 +56,7 @@ return [
 			WikibaseRepo::getEnabledEntityTypes( $services ),
 			WikibaseRepo::getMatchingTermsLookupFactory( $services ),
 			WikibaseRepo::getLanguageFallbackChainFactory( $services ),
-			WikibaseRepo::getPrefetchingTermLookup( $services )
+			WikibaseRepo::getPrefetchingTermLookup( $services ),
 		);
 	},
 
@@ -80,29 +80,25 @@ return [
 	'WbSearch.ItemPrefixSearch' => function( MediaWikiServices $services ): ItemPrefixSearch {
 		$searchProfiles = WikibaseRepo::getSettings( $services )->getSetting( 'searchProfiles' );
 		return new ItemPrefixSearch(
-			new ItemPrefixSearchValidator( WbSearch::getLanguageCodeValidator( $services ) ),
+			new ItemPrefixSearchValidator(
+				WbSearch::getLanguageCodeValidator( $services ),
+				new UserFactoryPermissionChecker( $services->getUserFactory() ),
+				ApiBase::LIMIT_SML1,
+				ApiBase::LIMIT_SML2
+			),
 			new EntitySearchHelperPrefixSearchEngine(
-				// @phan-suppress-next-line PhanUndeclaredClassMethod WikibaseCirrusSearch is ok here
-				WikibaseCirrusSearch::getEntitySearchHelperFactory( $services ),
+				WbSearch::getEntitySearchHelperFactory( $services ),
 				$services->getLanguageFactory(),
 				RequestContext::getMain()->getRequest(),
-				$searchProfiles
+				$searchProfiles,
 			),
 		);
 	},
 
 	'WbSearch.ItemSearchHelper' => function( MediaWikiServices $services ): EntitySearchHelper {
 		$context = RequestContext::getMain();
-
-		if ( $services->getExtensionRegistry()->isLoaded( 'WikibaseCirrusSearch' )
-			&& $services->getMainConfig()->get( 'WBCSUseCirrus' ) ) {
-			// @phan-suppress-next-line PhanUndeclaredClassMethod WikibaseCirrusSearch is ok here
-			return WikibaseCirrusSearch::getEntitySearchHelperFactory( $services )
-				->newItemPropertySearchHelper( $context->getRequest(), $context->getLanguage() );
-		}
-
 		return WbSearch::getEntitySearchHelperFactory( $services )
-			->newEntitySearchHelper( Item::ENTITY_TYPE, $context->getLanguage() );
+			->newEntitySearchHelper( Item::ENTITY_TYPE, $context->getLanguage(), $context->getRequest() );
 	},
 
 	'WbSearch.LanguageCodeValidator' => function ( MediaWikiServices $services ): SearchLanguageValidator {
@@ -126,44 +122,35 @@ return [
 	'WbSearch.PropertyPrefixSearch' => function( MediaWikiServices $services ): PropertyPrefixSearch {
 		$searchProfiles = WikibaseRepo::getSettings( $services )->getSetting( 'searchProfiles' );
 		return new PropertyPrefixSearch(
-			new PropertyPrefixSearchValidator( WbSearch::getLanguageCodeValidator( $services ) ),
+			new PropertyPrefixSearchValidator( WbSearch::getLanguageCodeValidator( $services ),
+				new UserFactoryPermissionChecker( $services->getUserFactory() ),
+				ApiBase::LIMIT_SML1,
+				ApiBase::LIMIT_SML2
+			),
 			new EntitySearchHelperPrefixSearchEngine(
-				// @phan-suppress-next-line PhanUndeclaredClassMethod WikibaseCirrusSearch is ok here
-				WikibaseCirrusSearch::getEntitySearchHelperFactory( $services ),
+				WbSearch::getPropertySearchHelperFactory( $services ),
 				$services->getLanguageFactory(),
 				RequestContext::getMain()->getRequest(),
-				$searchProfiles
-			)
+				$searchProfiles,
+			),
 		);
 	},
 
 	'WbSearch.PropertySearchHelper' => function( MediaWikiServices $services ): EntitySearchHelper {
 		$context = RequestContext::getMain();
+		return WbSearch::getPropertySearchHelperFactory( $services )
+			->newEntitySearchHelper( Property::ENTITY_TYPE, $context->getLanguage(), $context->getRequest() );
+	},
+
+	'WbSearch.PropertySearchHelperFactory' => function( MediaWikiServices $services ): PropertySearchHelperFactory {
 		$federatedPropertiesEnabled = WikibaseRepo::getSettings( $services )->getSetting( 'federatedPropertiesEnabled' );
-		$cirrusSearchEnabled = $services->getExtensionRegistry()->isLoaded( 'WikibaseCirrusSearch' )
-			&& $services->getMainConfig()->get( 'WBCSUseCirrus' );
-
-		$searchHelper = $cirrusSearchEnabled ?
-			// @phan-suppress-next-line PhanUndeclaredClassMethod WikibaseCirrusSearch is ok here
-			WikibaseCirrusSearch::getEntitySearchHelperFactory( $services )->newItemPropertySearchHelper(
-				$context->getRequest(),
-				$context->getLanguage()
-			) :
-			WbSearch::getEntitySearchHelperFactory( $services )->newEntitySearchHelper(
-				Property::ENTITY_TYPE,
-				$context->getLanguage()
-			);
-
-		$localPropertySearch = new PropertyDataTypeSearchHelper( $searchHelper, WikibaseRepo::getPropertyDataTypeLookup( $services ) );
-
-		if ( $federatedPropertiesEnabled ) {
-			return new CombinedEntitySearchHelper( [
-				$localPropertySearch,
-				WikibaseRepo::getFederatedPropertiesServiceFactory( $services )->newApiEntitySearchHelper(),
-			] );
-		}
-
-		return $localPropertySearch;
+		return new PropertySearchHelperFactory(
+			WbSearch::getEntitySearchHelperFactory( $services ),
+			WikibaseRepo::getPropertyDataTypeLookup( $services ),
+			$federatedPropertiesEnabled
+				? WikibaseRepo::getFederatedPropertiesServiceFactory( $services )->newApiEntitySearchHelper()
+				: null,
+		);
 	},
 
 	'WbSearch.SimpleItemSearch' => function( MediaWikiServices $services ): SimpleItemSearch {
@@ -182,5 +169,12 @@ return [
 
 	'WbSearch.UnexpectedErrorHandlerMiddleware' => function( MediaWikiServices $services ): UnexpectedErrorHandlerMiddleware {
 		return new UnexpectedErrorHandlerMiddleware( WbSearch::getErrorReporter( $services ) );
+	},
+
+	'WbSearch.WbSearchEntitiesControllerDispatcher' => function( MediaWikiServices $services ): WbSearchEntitiesControllerDispatcher {
+		return new WbSearchEntitiesControllerDispatcher(
+			WikibaseRepo::getControllerRegistry( $services )
+				->get( ControllerRegistry::WB_SEARCH_ENTITIES_CONTROLLER )
+		);
 	},
 ];

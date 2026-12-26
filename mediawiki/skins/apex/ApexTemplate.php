@@ -1,5 +1,7 @@
 <?php
 
+use MediaWiki\Html\Html;
+use MediaWiki\Linker\Linker;
 use MediaWiki\MediaWikiServices;
 
 /**
@@ -7,6 +9,24 @@ use MediaWiki\MediaWikiServices;
  * @ingroup Skins
  */
 class ApexTemplate extends BaseTemplate {
+
+	/**
+	 * Backwards compatibility method to get personal tools the "classic way" that doesn't trigger
+	 * deprecation warnings (T422975).
+	 *
+	 * @return array
+	 */
+	private function getPersonalToolsClassic() {
+		$cNav = $this->get( 'content_navigation' );
+		$personalTools = array_merge(
+			$cNav['user-interface-preferences'],
+			$cNav['user-page'],
+			$cNav['notifications'],
+			$cNav['user-menu']
+		);
+
+		return $this->getSkin()->getPersonalToolsForMakeListItem( $personalTools );
+	}
 
 	/**
 	 * Outputs the entire contents of the (X)HTML page
@@ -43,25 +63,27 @@ class ApexTemplate extends BaseTemplate {
 
 				$xmlID = $link['id'] ?? 'ca-' . $xmlID;
 				$nav[$section][$key]['attributes'] =
-					' id="' . \MediaWiki\Parser\Sanitizer::escapeIdForAttribute( $xmlID ) . '"';
-				if ( $link['class'] ) {
+					' id="' . Sanitizer::escapeIdForAttribute( $xmlID ) . '"';
+				$className = $link['class'] ?? false;
+				if ( $className ) {
 					$nav[$section][$key]['attributes'] .=
 						' class="' . htmlspecialchars( $link['class'] ) . '"';
 					unset( $nav[$section][$key]['class'] );
 				}
 				if ( isset( $link['tooltiponly'] ) && $link['tooltiponly'] ) {
 					$nav[$section][$key]['key'] =
-						\MediaWiki\Linker\Linker::tooltip( $xmlID );
+						Linker::tooltip( $xmlID );
 				} else {
 					$nav[$section][$key]['key'] =
-						Xml::expandAttributes( \MediaWiki\Linker\Linker::tooltipAndAccesskeyAttribs( $xmlID ) );
+						Html::expandAttributes( Linker::tooltipAndAccesskeyAttribs( $xmlID ) );
 				}
 			}
 		}
-		$this->data['namespace_urls'] = $nav['namespaces'];
+		$this->data['namespace_urls'] = $nav['associated-pages'];
 		$this->data['view_urls'] = $nav['views'];
 		$this->data['action_urls'] = $nav['actions'];
 		$this->data['variant_urls'] = $nav['variants'];
+		$this->data['personal_urls'] = $this->getPersonalToolsClassic();
 
 		// Reverse horizontally rendered navigation elements
 		if ( $this->data['rtl'] ) {
@@ -118,7 +140,7 @@ class ApexTemplate extends BaseTemplate {
 			</div>
 		</div>
 		<div id="mw-head" class="noprint">
-			<div id="p-logo"><a style="background-image: url(<?php $this->text( 'logopath-1x' ) ?>);" href="<?php echo htmlspecialchars( $this->data['nav_urls']['mainpage']['href'] ) ?>" <?php echo Xml::expandAttributes( \MediaWiki\Linker\Linker::tooltipAndAccesskeyAttribs( 'p-logo' ) ) ?>><span><?php echo $sitename ?></span></a></div>
+			<div id="p-logo"><a style="background-image: url(<?php $this->text( 'logopath-1x' ) ?>);" href="<?php echo htmlspecialchars( $this->data['nav_urls']['mainpage']['href'] ) ?>" <?php echo Html::expandAttributes( Linker::tooltipAndAccesskeyAttribs( 'p-logo' ) ) ?>><span><?php echo $sitename ?></span></a></div>
 			<?php $this->renderNavigation( [ 'SEARCH', 'PERSONAL' ] ); ?>
 			<div class="apex-nav">
 				<div class="apex-nav-primary">
@@ -227,7 +249,7 @@ class ApexTemplate extends BaseTemplate {
 			$msg = $name;
 		}
 		?>
-<div class="portal" id='<?php echo htmlspecialchars( \MediaWiki\Parser\Sanitizer::escapeIdForAttribute( "p-$name" ), ENT_QUOTES ) ?>'<?php echo \MediaWiki\Linker\Linker::tooltip( 'p-' . $name ) ?>>
+<div class="portal" id='<?php echo htmlspecialchars( Sanitizer::escapeIdForAttribute( "p-$name" ), ENT_QUOTES ) ?>'<?php echo Linker::tooltip( 'p-' . $name ) ?>>
 	<h5<?php $this->html( 'userlangattributes' ) ?>><?php
 		$msgObj = wfMessage( $msg );
 		echo htmlspecialchars( $msgObj->exists() ? $msgObj->text() : $msg );
@@ -279,7 +301,7 @@ if ( $hook !== null ) {
 			switch ( $element ) {
 				case 'NAMESPACES':
 ?>
-<div id="p-namespaces" class="apex-tabs<?php
+<div id="p-associated-pages" class="apex-tabs<?php
 if ( count( $this->data['namespace_urls'] ) == 0 ) {
 	echo ' emptyPortlet';
 } ?>">
@@ -361,14 +383,14 @@ if ( count( $this->data['personal_urls'] ) == 0 ) {
 } ?>">
 	<h5><?php $this->msg( 'personaltools' ) ?></h5>
 	<ul<?php $this->html( 'userlangattributes' ) ?>>
-		<?php foreach ( $this->getPersonalTools() as $key => $item ) { ?>
+		<?php foreach ( $this->data['personal_urls'] as $key => $item ) { ?>
 			<?php if ( $key === 'userpage' ) { ?>
 			<?php echo $this->makeListItem( $key, $item ); ?>
 			<?php } ?>
 		<?php } ?>
 	</ul>
 	<ul<?php $this->html( 'userlangattributes' ) ?> class="apex-menu-popup">
-		<?php foreach ( $this->getPersonalTools() as $key => $item ) { ?>
+		<?php foreach ( $this->data['personal_urls'] as $key => $item ) { ?>
 			<?php if ( $key !== 'userpage' ) { ?>
 			<?php echo $this->makeListItem( $key, $item ); ?>
 			<?php } ?>

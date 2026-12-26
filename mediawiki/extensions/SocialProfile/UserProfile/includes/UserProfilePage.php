@@ -324,7 +324,7 @@ class UserProfilePage extends Article {
 				'user_name' => $this->profileOwner->getName()
 			] );
 
-			$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+			$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 			$res = $dbr->select(
 				[ 'poll_question', 'page' ],
 				[ 'page_title', 'poll_date' ],
@@ -372,7 +372,7 @@ class UserProfilePage extends Article {
 				'user_name' => $this->profileOwner->getName()
 			] );
 
-			$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+			$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 			$res = $dbr->select(
 				'quizgame_questions',
 				[ 'q_id', 'q_text', 'q_date' ],
@@ -425,7 +425,7 @@ class UserProfilePage extends Article {
 				'user_name' => $this->profileOwner->getName()
 			] );
 
-			$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+			$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 			$res = $dbr->select(
 				'picturegame_images',
 				[ 'id', 'title', 'img1', 'img2', 'pg_date' ],
@@ -535,13 +535,7 @@ class UserProfilePage extends Article {
 
 			$x = 1;
 
-			if ( method_exists( MediaWikiServices::class, 'getRepoGroup' ) ) {
-				// MediaWiki 1.34+
-				$repoGroup = MediaWikiServices::getInstance()->getRepoGroup();
-			} else {
-				// @phan-suppress-next-line PhanUndeclaredStaticMethod
-				$repoGroup = RepoGroup::singleton();
-			}
+			$repoGroup = MediaWikiServices::getInstance()->getRepoGroup();
 			foreach ( $combined_array as $item ) {
 				$output .= ( ( $x == 1 ) ? '<p class="item-top">' : '<p>' );
 
@@ -1798,8 +1792,10 @@ class UserProfilePage extends Article {
 		</div>
 		<div class="visualClear"></div>';
 
+		$blacklisted = UserBoard::isSenderBlacklistedByRecipient( $this->viewingUser, $this->profileOwner );
+
 		if ( $this->viewingUser->getName() !== $this->profileOwner->getName() ) {
-			if ( $this->viewingUser->isRegistered() && !$this->viewingUser->getBlock() ) {
+			if ( $this->viewingUser->isRegistered() && !$this->viewingUser->getBlock() && !$blacklisted ) {
 				// Add WikiEditor to the textarea if enabled for the current user
 				if ( ExtensionRegistry::getInstance()->isLoaded( 'WikiEditor' )
 					&& MediaWikiServices::getInstance()->getUserOptionsLookup()->getOption( $this->viewingUser, 'usebetatoolbar' )
@@ -1847,6 +1843,10 @@ class UserProfilePage extends Article {
 				// @see https://phabricator.wikimedia.org/T266918
 				$output .= '<div class="user-page-message-form-blocked">' .
 					wfMessage( 'user-board-blocked-message' )->escaped() .
+				'</div>';
+			} elseif ( $blacklisted ) {
+				$output .= '<div class="user-page-message-form-blocked">' .
+					wfMessage( 'user-board-you-are-blacklisted' )->escaped() .
 				'</div>';
 			} else {
 				$output .= '<div class="user-page-message-form">' .

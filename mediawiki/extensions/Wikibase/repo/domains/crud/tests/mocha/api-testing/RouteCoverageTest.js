@@ -2,7 +2,7 @@
 
 const assert = require( 'assert' );
 const happyPathBuilders = require( '../helpers/happyPathRequestBuilders' );
-const extensionRepoConfig = require( '../../../../../../extension-repo.json' );
+const repoModuleDefinition = require( '../../../../../rest-api/wikibase.v1.json' );
 
 describe( 'Route Coverage Tests', () => {
 	const mockInputs = {
@@ -15,17 +15,34 @@ describe( 'Route Coverage Tests', () => {
 	};
 
 	function routeToString( route ) {
-		return `${route.method} ${route.path}`;
+		return `${ route.method } ${ route.path }`;
+	}
+
+	function getFlattenedRoutes( moduleInfo ) {
+		const routes = [];
+		for ( const path in moduleInfo.paths ) {
+			for ( const method in moduleInfo.paths[ path ] ) {
+				const route = {
+					path: '/' + moduleInfo.moduleId + path,
+					method: method.toUpperCase(),
+				};
+				Object.assign( route, moduleInfo.paths[ path ][ method ].handler );
+				routes.push( route );
+			}
+		}
+
+		return routes;
 	}
 
 	function getAllProductionRoutes() {
-		return extensionRepoConfig.RestRoutes.map(
+		return getFlattenedRoutes( repoModuleDefinition ).map(
 			( route ) => ( {
 				method: route.method,
-				path: route.path.split( '/wikibase' )[ 1 ]
+				path: route.path
 			} )
 		).filter(
-			( route ) => route.path.startsWith( '/v1/entities' ) || route.path.startsWith( '/v1/statements' )
+			( route ) => route.path.startsWith( '/wikibase/v1/entities' ) ||
+				route.path.startsWith( '/wikibase/v1/statements' )
 		);
 	}
 
@@ -59,7 +76,7 @@ describe( 'Route Coverage Tests', () => {
 
 		assert.ok(
 			!missingRoutes.length > 0,
-			`Found ${missingRoutes.length} production routes not covered in happy path builders:\n\n` +
+			`Found ${ missingRoutes.length } production routes not covered in happy path builders:\n\n` +
 			missingRoutes.join( '\n' )
 		);
 	} );

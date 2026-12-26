@@ -86,7 +86,6 @@ use Wikibase\Lib\TermFallbackCacheFactory;
 use Wikibase\Lib\Units\UnitConverter;
 use Wikibase\Lib\WikibaseContentLanguages;
 use Wikibase\Repo\Api\ApiHelperFactory;
-use Wikibase\Repo\Api\EntitySearchHelper;
 use Wikibase\Repo\ChangeOp\ChangeOpFactoryProvider;
 use Wikibase\Repo\ChangeOp\Deserialization\ChangeOpDeserializerFactory;
 use Wikibase\Repo\ChangeOp\Deserialization\SiteLinkBadgeChangeOpSerializationValidator;
@@ -125,6 +124,7 @@ use Wikibase\Repo\Store\EntityTitleStoreLookup;
 use Wikibase\Repo\Store\IdGenerator;
 use Wikibase\Repo\Store\Sql\DispatchStats;
 use Wikibase\Repo\Store\Store;
+use Wikibase\Repo\Store\TermFallbackCacheEntityStoreWatcher;
 use Wikibase\Repo\Store\TermsCollisionDetector;
 use Wikibase\Repo\Store\TermsCollisionDetectorFactory;
 use Wikibase\Repo\Validators\EntityConstraintProvider;
@@ -134,6 +134,7 @@ use Wikibase\Repo\View\ScopedTypeaheadSearchConfig;
 use Wikibase\View\EntityIdFormatterFactory;
 use Wikibase\View\LanguageDirectionalityLookup;
 use Wikibase\View\ViewFactory;
+use Wikibase\View\Wbui2025ComponentsFactory;
 use Wikibase\View\Wbui2025FeatureFlag;
 
 /**
@@ -286,6 +287,11 @@ class WikibaseRepo {
 	public static function getMobileSite( ?ContainerInterface $services = null ): bool {
 		return ( $services ?: MediaWikiServices::getInstance() )
 			->get( 'WikibaseRepo.MobileSite' );
+	}
+
+	public static function getWbui2025ComponentsFactory( ?ContainerInterface $services = null ): Wbui2025ComponentsFactory {
+		return ( $services ?: MediaWikiServices::getInstance() )
+			->get( 'WikibaseRepo.Wbui2025ComponentsFactory' );
 	}
 
 	public static function getWbui2025FeatureFlag( ?ContainerInterface $services = null ): Wbui2025FeatureFlag {
@@ -691,6 +697,16 @@ class WikibaseRepo {
 			->get( 'WikibaseRepo.CompactBaseDataModelSerializerFactory' );
 	}
 
+	/**
+	 * @return SerializerFactory A factory with knowledge about items, properties, and the elements
+	 *  they are made of, but no other entity types. Returns serializers that generate objects where
+	 *  empty PHP arrays are represented by empty PHP objects where the JSON serialization expects that
+	 */
+	public static function getJsonFriendlyDataModelSerializerFactory( ?ContainerInterface $services = null ): SerializerFactory {
+		return ( $services ?: MediaWikiServices::getInstance() )
+			->get( 'WikibaseRepo.JsonFriendlyDataModelSerializerFactory' );
+	}
+
 	public static function getAllTypesEntityDeserializer(
 		?ContainerInterface $services = null
 	): DispatchableDeserializer {
@@ -713,6 +729,14 @@ class WikibaseRepo {
 	public static function getAllTypesEntitySerializer( ?ContainerInterface $services = null ): Serializer {
 		return ( $services ?: MediaWikiServices::getInstance() )
 			->get( 'WikibaseRepo.AllTypesEntitySerializer' );
+	}
+
+	/**
+	 * Entity serializer that generates the full serialization, using stdClass for empty PHP arrays
+	 */
+	public static function getAllTypesJsonFriendlyEntitySerializer( ?ContainerInterface $services = null ): Serializer {
+		return ( $services ?: MediaWikiServices::getInstance() )
+			->get( 'WikibaseRepo.AllTypesJsonFriendlyEntitySerializer' );
 	}
 
 	/**
@@ -974,19 +998,6 @@ class WikibaseRepo {
 		return ( $services ?: MediaWikiServices::getInstance() )->get( 'WikibaseRepo.EntitySourceDefinitions' );
 	}
 
-	/**
-	 * @return callable[]
-	 */
-	public static function getEntitySearchHelperCallbacks( ?ContainerInterface $services = null ): array {
-		return ( $services ?: MediaWikiServices::getInstance() )
-			->get( 'WikibaseRepo.EntitySearchHelperCallbacks' );
-	}
-
-	public static function getEntitySearchHelper( ?ContainerInterface $services = null ): EntitySearchHelper {
-		return ( $services ?: MediaWikiServices::getInstance() )
-			->get( 'WikibaseRepo.EntitySearchHelper' );
-	}
-
 	public static function getEntityLinkFormatterFactory(
 		?ContainerInterface $services = null
 	): EntityLinkFormatterFactory {
@@ -1120,6 +1131,12 @@ class WikibaseRepo {
 
 	public static function getSnakValueDeserializer( ?ContainerInterface $services = null ): SnakValueDeserializer {
 		return ( $services ?: MediaWikiServices::getInstance() )->get( 'WikibaseRepo.SnakValueDeserializer' );
+	}
+
+	public static function getTermFallbackCacheEntityStoreWatcher(
+		?ContainerInterface $services = null
+	): TermFallbackCacheEntityStoreWatcher {
+		return ( $services ?: MediaWikiServices::getInstance() )->get( 'WikibaseRepo.TermFallbackCacheEntityStoreWatcher' );
 	}
 
 }

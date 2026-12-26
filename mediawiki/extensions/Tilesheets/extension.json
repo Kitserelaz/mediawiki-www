@@ -14,7 +14,10 @@
 	"descriptionmsg": "tilesheets-desc",
 	"type": "parserhook",
 	"requires": {
-		"MediaWiki": ">= 1.40.0"
+		"MediaWiki": ">= 1.46.0",
+		"extensions": {
+			"OreDict": "*"
+		}
 	},
 	"license-name": "MIT",
 	"AvailableRights": [
@@ -102,7 +105,7 @@
 		"TilesheetsError": "Tilesheets.body.php",
 		"TilesheetsHooks": "Tilesheets.hooks.php",
 		"WhatUsesThisTileHooks": "hooks/WhatUsesThisTileHooks.php",
-		"LoadExtensionSchemaUpdatesHookHandler": "hooks/LoadExtensionSchemaUpdatesHookHandler.php",
+		"Tilesheets\\Hooks\\LoadExtensionSchemaUpdatesHookHandler": "hooks/LoadExtensionSchemaUpdatesHookHandler.php",
 		"TileList": "special/TileList.php",
 		"SheetList": "special/SheetList.php",
 		"CreateTileSheet": "special/CreateTileSheet.php",
@@ -239,7 +242,7 @@
 			]
 		},
 		"LoadExtensionSchemaUpdatesHookHandler": {
-			"class": "LoadExtensionSchemaUpdatesHookHandler"
+			"class": "Tilesheets\\Hooks\\LoadExtensionSchemaUpdatesHookHandler"
 		}
 	},
 	"Hooks": {
@@ -249,9 +252,8 @@
 		"LoadExtensionSchemaUpdates": "LoadExtensionSchemaUpdatesHookHandler",
 		"OreDictOutput": "main",
 		"PageDeleteComplete": "WhatUsesThisTileHooks",
-		"PageUndeleteComplete": "WhatUsesThisTileHooks",
 		"PageMoveComplete": "WhatUsesThisTileHooks",
-		"PageSaveComplete": "WhatUsesThisTileHooks"
+		"LinksUpdateComplete": "WhatUsesThisTileHooks"
 	},
 	"TrackingCategories": [
 		"tilesheet-invalid-sheet-category",
@@ -262,9 +264,6 @@
 		"tilesheet-no-mod-provided-easy-category"
 	],
 	"config": {
-		"ShowExceptionDetails": {
-			"value": true
-		},
 		"TilesheetsDebug": {
 			"value": false
 		}

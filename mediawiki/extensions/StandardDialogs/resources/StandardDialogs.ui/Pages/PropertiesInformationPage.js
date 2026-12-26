@@ -52,6 +52,12 @@ StandardDialogs.ui.PropertiesInformationPage.prototype.setup = function () {
 					$( '<th>' ).text( mw.message( 'standarddialogs-page-info-page-external' ).plain() ),
 					$( '<td>' ).append( extLinks ) ) );
 
+			const iwLinks = me.getInterwikiLinks();
+			contentTable.append(
+				$( '<tr>' ).append(
+					$( '<th>' ).text( mw.message( 'standarddialogs-page-info-page-interwiki' ).plain() ),
+					$( '<td>' ).append( iwLinks ) ) );
+
 			fieldLayout.$element.append( contentTable );
 
 			me.$element.append( fieldLayout.$element );
@@ -73,13 +79,16 @@ StandardDialogs.ui.PropertiesInformationPage.prototype.getData = function () {
 	const dfdImages = me.doApiCall( 'images', 'im', '' );
 	me.pageInfo.extlinks = [];
 	const dfdExtLinks = me.doApiCall( 'extlinks', 'el', '' );
-	$.when( dfdTemplates, dfdCategories, dfdLinks, dfdImages, dfdExtLinks ).done( () => {
+	me.pageInfo.iwlinks = [];
+	const dfdIwLinks = me.doApiCall( 'iwlinks', 'iw', '', { iwprop: 'url' } );
+	$.when( dfdTemplates, dfdCategories, dfdLinks, dfdImages, dfdExtLinks, dfdIwLinks ).done( () => {
 		const dfds = [];
 		dfds.push( dfdTemplates );
 		dfds.push( dfdCategories );
 		dfds.push( dfdLinks );
 		dfds.push( dfdImages );
 		dfds.push( dfdExtLinks );
+		dfds.push( dfdIwLinks );
 
 		$.when.apply( me, dfds ).done( function () {
 			dfd.resolve.apply( this, arguments );
@@ -89,16 +98,16 @@ StandardDialogs.ui.PropertiesInformationPage.prototype.getData = function () {
 	return dfd.promise();
 };
 
-StandardDialogs.ui.PropertiesInformationPage.prototype.doApiCall = function ( prop, continueProp, continueVal ) {
+StandardDialogs.ui.PropertiesInformationPage.prototype.doApiCall = function ( prop, continueProp, continueVal, extraParams ) {
 	const me = this;
 	const dfd = new $.Deferred();
 	const mwApi = new mw.Api();
-	const params = {
+	const params = Object.assign( {
 		action: 'query',
 		titles: me.pageName,
 		format: 'json',
 		prop: prop
-	};
+	}, extraParams );
 	const paramProperty = continueProp + 'continue';
 	if ( continueVal !== '' ) {
 		params[ paramProperty ] = continueVal;
@@ -118,7 +127,8 @@ StandardDialogs.ui.PropertiesInformationPage.prototype.doApiCall = function ( pr
 					const recursiveCall = me.doApiCall(
 						prop,
 						continueProp,
-						resp.continue[ paramProperty ]
+						resp.continue[ paramProperty ],
+						extraParams
 					);
 					recursiveCall.done( () => {
 						dfd.resolve( resp );
@@ -243,6 +253,29 @@ StandardDialogs.ui.PropertiesInformationPage.prototype.getExternalLinks = functi
 								href: Object.values( this.pageInfo.extlinks[ x ][ key ] )
 							} )
 							.text( Object.values( this.pageInfo.extlinks[ x ][ key ] ) ) ) );
+			}
+		}
+	}
+	return links;
+};
+
+StandardDialogs.ui.PropertiesInformationPage.prototype.getInterwikiLinks = function () {
+	const links = $( '<ul>' );
+	if ( this.pageInfo.iwlinks.length === 0 ) {
+		return $( '<span>' ).text(
+			mw.message( 'standarddialogs-page-info-page-no-iwlinks-label' ).text() );
+	}
+	for ( const x in this.pageInfo.iwlinks ) {
+		if ( this.pageInfo.iwlinks[ x ] ) {
+			for ( let y = 0; y < this.pageInfo.iwlinks[ x ].length; y++ ) {
+				const iwLink = this.pageInfo.iwlinks[ x ][ y ];
+				links.append(
+					$( '<li>' )
+						.append( $( '<a>' )
+							.attr( {
+								href: iwLink.url
+							} )
+							.text( iwLink.prefix + ':' + iwLink[ '*' ] ) ) );
 			}
 		}
 	}

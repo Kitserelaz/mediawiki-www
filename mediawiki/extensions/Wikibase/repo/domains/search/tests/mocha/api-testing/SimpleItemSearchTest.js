@@ -7,14 +7,14 @@ const { assertValidError } = require( '../helpers/responseValidator' );
 
 async function createItem( item ) {
 	return ( await new RequestBuilder()
-		.withRoute( 'POST', '/v1/entities/items' )
+		.withRoute( 'POST', '/wikibase/v1/entities/items' )
 		.withJsonBodyParam( 'item', item )
 		.makeRequest() ).body;
 }
 
 function newSearchRequest( language, searchTerm ) {
 	return new RequestBuilder()
-		.withRoute( 'GET', '/v1/search/items' )
+		.withRoute( 'GET', '/wikibase/v1/search/items' )
 		.withQueryParam( 'language', language )
 		.withQueryParam( 'q', searchTerm );
 }
@@ -185,7 +185,7 @@ describe( 'Simple item search', () => {
 					expectedResults: () => [ allMatchingResults[ 2 ] ]
 				}
 			} ).forEach( ( [ title, { params, expectedResults } ] ) => {
-				it( `finds items matching the search term ${title}`, async () => {
+				it( `finds items matching the search term ${ title }`, async () => {
 					const request = newSearchRequest( searchLanguage, englishTermMatchingAllItems );
 
 					Object.entries( params ).forEach( ( [ key, value ] ) => {

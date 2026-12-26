@@ -74,5 +74,7 @@
 	"standarddialogs-protect-btn-label": "보호",
 	"standarddialogs-purge-btn-label": "새로 고침",
 	"standarddialogs-create-subpage-btn-label": "하위 문서 만들기",
-	"standarddialogs-create-subpage-btn-title": "$1의 하위 문서 만들기"
+	"standarddialogs-create-subpage-btn-title": "$1의 하위 문서 만들기",
+	"standarddialogs-page-info-page-interwiki": "인터위키 링크",
+	"standarddialogs-page-info-page-no-iwlinks-label": "이 문서에는 인터위키 링크가 없습니다"
 }

@@ -247,6 +247,7 @@ class ModerationTestsuite {
 	 */
 	protected function profiler() {
 		return new class() implements Stringable {
+			/** @var float */
 			protected $startTime;
 
 			public function __construct() {
@@ -409,7 +410,7 @@ class ModerationTestsuite {
 			$keyField = 'user_id';
 		}
 
-		if ( !$dbw->fieldExists( $table, $keyField ) ) {
+		if ( !$dbw->fieldExists( $table, $keyField, __METHOD__ ) ) {
 			return false;
 		}
 
@@ -558,6 +559,10 @@ class ModerationTestsuite {
 		return $this->engine->loggedInAs();
 	}
 
+	/**
+	 * True if logged in as moderator, false otherwise.
+	 * @return bool
+	 */
 	public function isModerator() {
 		return in_array( $this->loggedInAs()->getId(), [
 			$this->moderator->getId(),
@@ -895,7 +900,7 @@ class ModerationTestsuite {
 		$field = $tablePrefix . '_agent';
 		$joinConds = [];
 
-		if ( !$dbw->fieldExists( $table, $field ) ) {
+		if ( !$dbw->fieldExists( $table, $field, __METHOD__ ) ) {
 			// MediaWiki 1.46+
 			$tables[] = 'cu_useragent';
 			$joinConds['cu_useragent'] = [ 'LEFT JOIN', [ "cuua_id={$field}_id" ] ];
@@ -990,7 +995,7 @@ class ModerationTestsuite {
 	 * within the same second, only the first would succeed.
 	 */
 	public function sleepUntilNextSecond() {
-		usleep( 1000 * 1000 - gettimeofday()['usec'] );
+		sleep( 1 );
 	}
 
 	/**

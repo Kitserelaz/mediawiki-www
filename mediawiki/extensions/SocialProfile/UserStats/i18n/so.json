@@ -52,6 +52,7 @@
 	"action-updatepoints": "cusboonaysii tirada tafatirrada",
 	"right-generatetopusersreport": "Samee warbixinnada isticmaalayaasha ugu sarreeya",
 	"action-generatetopusersreport": "Samee warbixinnada isticmaalayaasha ugu sarreeya",
+	"level-advanced-to": "wuxuu u gudbay heerka <strong>$1</strong>",
 	"level-advance-subject": "Hadda waxaad tahay \"$1\" oo ka tirsan {{SITENAME}}!",
 	"level-advance-body-html": "Salaan $1.\n\nHadda waxaad tahay \"$2\" oo ka tirsan {{SITENAME}}!\n\nHambalyo,\n\nKooxda {{SITENAME}}\n\n---\nHaye, ma doonaysaa inaad joojiso helitaanka iimayllada naga yimaada?\n\nGuji [[Special:UpdateProfile]]\noo beddel dejimahaaga si aad u joojiso ogeysiisyada iimaylka.",
 	"level-advance-body": "Salaan $1.\n\nHadda waxaad tahay \"$2\" oo ka tirsan {{SITENAME}}!\n\nHambalyo,\n\nKooxda {{SITENAME}}\n\n---\nHaye, ma doonaysaa inaad joojiso helitaanka iimayllada naga yimaada?\n\nGuji $3\noo beddel dejimahaaga si aad u joojiso ogeysiisyada iimaylka.",

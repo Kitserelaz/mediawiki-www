@@ -32,7 +32,7 @@ use Wikimedia\Rdbms\ILBFactory;
 use Wikimedia\Rdbms\ILoadBalancer;
 
 /**
- * @covers WikibaseQuality\ConstraintReport\Job\UpdateConstraintsTableJob
+ * @covers \WikibaseQuality\ConstraintReport\Job\UpdateConstraintsTableJob
  *
  * @group WikibaseQualityConstraints
  * @group Database
@@ -76,7 +76,7 @@ class UpdateConstraintsTableJobTest extends MediaWikiIntegrationTestCase {
 
 	public function testExtractParametersFromQualifiers() {
 		$job = UpdateConstraintsTableJob::newFromGlobalState(
-			Title::newFromText( 'constraintsTableUpdate' ),
+			Title::makeTitle( NS_MAIN, 'ConstraintsTableUpdate' ),
 			[ 'propertyId' => 'P2' ]
 		);
 
@@ -133,7 +133,7 @@ class UpdateConstraintsTableJobTest extends MediaWikiIntegrationTestCase {
 	public function testExtractConstraintFromStatement_NoParameters() {
 		$config = self::getDefaultConfig();
 		$job = UpdateConstraintsTableJob::newFromGlobalState(
-			Title::newFromText( 'constraintsTableUpdate' ),
+			Title::makeTitle( NS_MAIN, 'ConstraintsTableUpdate' ),
 			[ 'propertyId' => 'P2' ]
 		);
 		$singleValueId = $config->get( 'WBQualityConstraintsSingleValueConstraintId' );
@@ -158,7 +158,7 @@ class UpdateConstraintsTableJobTest extends MediaWikiIntegrationTestCase {
 
 	public function testExtractConstraintFromStatement_Parameters() {
 		$job = UpdateConstraintsTableJob::newFromGlobalState(
-			Title::newFromText( 'constraintsTableUpdate' ),
+			Title::makeTitle( NS_MAIN, 'ConstraintsTableUpdate' ),
 			[ 'propertyId' => 'P2' ]
 		);
 
@@ -217,7 +217,7 @@ class UpdateConstraintsTableJobTest extends MediaWikiIntegrationTestCase {
 	public function testImportConstraintsForProperty() {
 		$config = self::getDefaultConfig();
 		$job = UpdateConstraintsTableJob::newFromGlobalState(
-			Title::newFromText( 'constraintsTableUpdate' ),
+			Title::makeTitle( NS_MAIN, 'ConstraintsTableUpdate' ),
 			[ 'propertyId' => 'P2' ]
 		);
 		$singleValueId = new ItemId( $config->get( 'WBQualityConstraintsSingleValueConstraintId' ) );
@@ -291,14 +291,17 @@ class UpdateConstraintsTableJobTest extends MediaWikiIntegrationTestCase {
 		$preferredConstraintStatement = NewStatement::forProperty( $propertyConstraintId )
 			->withValue( new ItemId( $usedForValuesOnlyId ) )
 			->withPreferredRank()
+			->withSomeGuid()
 			->build();
 		$normalConstraintStatement = NewStatement::forProperty( $propertyConstraintId )
 			->withValue( new ItemId( $usedAsQualifierId ) )
 			->withNormalRank()
+			->withSomeGuid()
 			->build();
 		$deprecatedConstraintStatement = NewStatement::forProperty( $propertyConstraintId )
 			->withValue( new ItemId( $usedAsReferenceId ) )
 			->withDeprecatedRank()
+			->withSomeGuid()
 			->build();
 		$property = new Property(
 			new NumericPropertyId( 'P3' ),
@@ -328,7 +331,7 @@ class UpdateConstraintsTableJobTest extends MediaWikiIntegrationTestCase {
 			) );
 
 		$job = new UpdateConstraintsTableJob(
-			Title::newFromText( 'constraintsTableUpdate' ),
+			Title::makeTitle( NS_MAIN, 'ConstraintsTableUpdate' ),
 			[],
 			'P3',
 			null,
@@ -368,7 +371,7 @@ class UpdateConstraintsTableJobTest extends MediaWikiIntegrationTestCase {
 
 		$lb = new FakeLoadBalancer( [ 'dbr' => $this->db ] );
 		$job = new UpdateConstraintsTableJob(
-			Title::newFromText( 'constraintsTableUpdate' ),
+			Title::makeTitle( NS_MAIN, 'ConstraintsTableUpdate' ),
 			[],
 			'P2',
 			null,

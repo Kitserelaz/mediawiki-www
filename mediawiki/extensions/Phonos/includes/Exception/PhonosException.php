@@ -10,21 +10,19 @@ use Exception;
  */
 class PhonosException extends Exception {
 
-	private array $args;
-
 	/**
 	 * @param string $message Message key of error message.
 	 * @param array $args Parameters to pass to the message.
 	 */
-	public function __construct( string $message, array $args = [] ) {
+	public function __construct(
+		string $message,
+		private readonly array $args = [],
+	) {
 		parent::__construct( $message );
-		$this->args = $args;
 	}
 
 	/**
 	 * Returns array with exception message key and parameters.
-	 *
-	 * @return array
 	 */
 	public function getMessageKeyAndArgs(): array {
 		return [ $this->getMessage(), ...$this->args ];
@@ -32,8 +30,6 @@ class PhonosException extends Exception {
 
 	/**
 	 * Key for use in statsd metrics, where hyphens aren't allowed.
-	 *
-	 * @return string
 	 */
 	public function getStatsdKey(): string {
 		return str_replace( '-', '_', $this->getMessage() );

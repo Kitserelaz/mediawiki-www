@@ -3,21 +3,21 @@
 namespace MWStake\MediaWiki\Component\CommonUserInterface\Renderer;
 
 use Exception;
+use MediaWiki\MediaWikiServices;
 use MWStake\MediaWiki\Component\CommonUserInterface\AriaAttributesBuilder;
 use MWStake\MediaWiki\Component\CommonUserInterface\DataAttributesBuilder;
 use MWStake\MediaWiki\Component\CommonUserInterface\IComponent;
 use MWStake\MediaWiki\Component\CommonUserInterface\ILink;
+use MWStake\MediaWiki\Component\CommonUserInterface\ILinkTarget;
 
 class Link extends RendererBase {
 
 	/**
-	 *
 	 * @var MainConfig
 	 */
 	private $mainConfig = null;
 
 	/**
-	 *
 	 * @param MainConfig $mainConfig
 	 */
 	public function __construct( $mainConfig ) {
@@ -27,7 +27,6 @@ class Link extends RendererBase {
 	}
 
 	/**
-	 *
 	 * @param IComponent $component
 	 * @return bool
 	 */
@@ -85,21 +84,24 @@ class Link extends RendererBase {
 					'aria' => $ariaAttributesBuilder->toString( $aria )
 				]
 			);
+			if ( $component instanceof ILinkTarget && $component->getTarget() !== '' ) {
+				$templateData['target'] = $component->getTarget();
+			}
 			// Is target external?
-			$parsedUrl = wfParseUrl( $component->getHref() );
+			$parsedUrl = MediaWikiServices::getInstance()->getUrlUtils()->parse( $component->getHref() );
 			// MediaWiki global $wgExternalLinkTarget
 			$externalLinkTarget = $this->mainConfig->get( 'ExternalLinkTarget' );
 			if ( $parsedUrl && $externalLinkTarget ) {
 				$templateData = array_merge(
 					$templateData,
 					[
-						'target' => $externalLinkTarget
+						'target' => $templateData['target'] ?? $externalLinkTarget
 					]
 				);
 				// See https://www.mediawiki.org/wiki/Manual:$wgExternalLinkTarget
 				$rel = [ 'external', 'noreferrer', 'noopener' ];
 				if ( isset( $templateData['rel'] ) ) {
-					$componentRel = implode( ' ', $templateData['rel'] );
+					$componentRel = explode( ' ', $templateData['rel'] );
 					$rel = array_merge( $componentRel, $rel );
 				}
 				$templateData['rel'] = implode( ' ', $rel );

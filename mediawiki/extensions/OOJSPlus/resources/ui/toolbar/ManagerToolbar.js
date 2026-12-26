@@ -119,7 +119,6 @@ OOJSPlus.ui.toolbar.ManagerToolbar.prototype.setAbilities = function ( abilities
 			continue;
 		}
 		if ( !this.tools.hasOwnProperty( action ) ) {
-			console.error( 'OOJSPlus.ui.toolbar.ManagerToolbar: action not found', action ); // eslint-disable-line no-console
 			continue;
 		}
 		this.tools[ action ].setDisabled( !abilities[ action ] );
@@ -133,7 +132,7 @@ OOJSPlus.ui.toolbar.ManagerToolbar.prototype.getTool = function ( name ) {
 
 OOJSPlus.ui.toolbar.ManagerToolbar.prototype.observe = function () {
 	const toolbar = this;
-	const $offsetElement = $( '.skin-bluespicediscovery #nb-pri' );
+	const $offsetElement = $( '.base-bluespicediscovery #nb-pri' );
 	const offsetTop = $offsetElement.length ? $offsetElement.outerHeight() : 0;
 
 	$( window ).on( 'scroll', function () {

@@ -81,6 +81,7 @@ const config = useConfig();
 const store = useStore();
 const helpUrl = messages.get( 'wikibaselexeme-newlexeme-lemma-language-help-link-target' );
 const helpLinkText = messages.get( 'wikibaselexeme-newlexeme-lemma-language-help-link-text' );
+const fieldLabel = messages.getUnescaped( 'wikibaselexeme-newlexeme-lemma-language' );
 const fieldStatus = computed( (): ValidationStatusType => {
 	if ( !store.state.perFieldErrors.spellingVariantErrors.length ) {
 		return 'default';
@@ -133,7 +134,7 @@ const searchInputWrapper = useModelWrapper(
 			</template>
 		</cdx-lookup>
 		<template #label>
-			{{ messages.getUnescaped( 'wikibaselexeme-newlexeme-lemma-language' ) }}<required-asterisk />
+			{{ fieldLabel }}<required-asterisk />
 			<span class="wbl-snl-spelling-variant-lookup__help-link">
 				<a :href="helpUrl" target="_blank">{{ helpLinkText }}</a>
 			</span>

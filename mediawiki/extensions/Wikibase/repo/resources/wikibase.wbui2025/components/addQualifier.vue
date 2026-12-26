@@ -1,5 +1,6 @@
 <template>
 	<wikibase-wbui2025-modal-overlay
+		modal-class="wikibase-wbui2025-add-qualifier-modal"
 		:header="$i18n( 'wikibase-addqualifier' )"
 		minimal-style
 		hide-footer
@@ -7,25 +8,31 @@
 	>
 		<template #content>
 			<div class="wikibase-wbui2025-add-qualifier-form">
-				<cdx-button
-					action="default"
-					:disabled="addButtonDisabled"
-					@click="submitSnakData"
-				>
-					<cdx-icon :icon="cdxIconCheck"></cdx-icon>
-					{{ $i18n( 'wikibase-add' ) }}
-				</cdx-button>
-				<wikibase-wbui2025-property-lookup
-					@update:selected="onPropertySelection"
-				>
-				</wikibase-wbui2025-property-lookup>
-				<wikibase-wbui2025-editable-any-datatype-snak-value
-					v-if="snakKey"
-					ref="snakInput"
-					:snak-key="snakKey"
-					:removable="false"
-					class-name="wikibase-wbui2025-add-qualifier-value"
-				></wikibase-wbui2025-editable-any-datatype-snak-value>
+				<div class="wikibase-wbui2025-add-qualifier-form-property">
+					<div class="wikibase-wbui2025-add-qualifier-button">
+						<cdx-button
+							action="progressive"
+							:disabled="addButtonDisabled"
+							@click="submitSnakData"
+						>
+							<cdx-icon :icon="cdxIconCheck"></cdx-icon>
+							{{ $i18n( 'wikibase-add' ) }}
+						</cdx-button>
+					</div>
+					<wikibase-wbui2025-property-lookup
+						@update:selected="onPropertySelection"
+					>
+					</wikibase-wbui2025-property-lookup>
+				</div>
+				<div class="wikibase-wbui2025-add-qualifier-form-value">
+					<wikibase-wbui2025-editable-any-datatype-snak-value
+						v-if="snakKey"
+						ref="snakInput"
+						:snak-key="snakKey"
+						:removable="false"
+						class-name="wikibase-wbui2025-add-qualifier-value"
+					></wikibase-wbui2025-editable-any-datatype-snak-value>
+				</div>
 			</div>
 		</template>
 	</wikibase-wbui2025-modal-overlay>
@@ -68,7 +75,7 @@ module.exports = exports = defineComponent( {
 			if ( !this.snakKey ) {
 				return true;
 			}
-			return !wbui2025.store.useEditSnakStore( this.snakKey )().valueStrategy.peekDataValue();
+			return !wbui2025.store.useEditSnakStore( this.snakKey )().isSubmittable;
 		}
 	},
 	methods: {
@@ -108,7 +115,7 @@ module.exports = exports = defineComponent( {
 .wikibase-wbui2025-add-qualifier-heading {
 	align-self: stretch;
 	padding: @spacing-100 @spacing-100 @spacing-200;
-	border-bottom: @border-width-base @border-style-base @border-color-subtle;
+	border-bottom: @border-subtle;
 
 	h2 {
 		padding: @spacing-0;
@@ -126,8 +133,26 @@ module.exports = exports = defineComponent( {
 	align-self: stretch;
 	display: flex;
 	flex-direction: column;
-	gap: @spacing-150;
-	align-items: flex-end;
+	gap: @spacing-25;
+
+	.wikibase-wbui2025-add-qualifier-form-property {
+		display: flex;
+		flex-direction: column;
+		gap: @spacing-150;
+
+		.wikibase-wbui2025-add-qualifier-button {
+			flex-direction: column;
+			display: flex;
+			align-items: flex-end;
+		}
+	}
+
+	.wikibase-wbui2025-add-qualifier-form-value {
+		padding: @spacing-100 0;
+		display: flex;
+		flex-direction: column;
+		gap: @spacing-75;
+	}
 }
 
 .wikibase-wbui2025-add-qualifier-value {

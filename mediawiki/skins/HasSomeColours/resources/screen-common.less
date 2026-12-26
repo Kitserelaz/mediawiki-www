@@ -1,6 +1,7 @@
 @import 'variables.less';
 @import 'fonts.less';
 @import 'forms.less';
+@import 'mediawiki.mixins.less';
 
 /* Page layout */
 
@@ -377,6 +378,22 @@ hr {
 	margin: 0.5em 0;
 }
 
+ul {
+	margin-top: 0.3em;
+	.margin-inline( 1.6em, 0 );
+	padding: 0;
+}
+
+ol {
+	margin-top: 0.3em;
+	.margin-inline( 3.2em, 0 );
+	padding: 0;
+}
+
+dd {
+	.margin-inline( 1.6em, 0 );
+}
+
 #page-tools {
 	border-bottom: solid @borders @primary;
 	font-size: @smaller-text;
@@ -507,7 +524,6 @@ ul#filetoc,
 	padding: 1.25em 0;
 	margin: 1em 0;
 	font-size: @smaller-text;
-
 }
 
 ul#filetoc {
@@ -518,6 +534,10 @@ ul#filetoc {
 #toc ul,
 .toc ul {
 	list-style: none;
+}
+
+#toc ul li {
+	margin-left: 1em;
 }
 
 #mw-content .toc h2 {

@@ -8,31 +8,34 @@ use Wikimedia\ObjectFactory\ObjectFactory;
 class ComponentRendererFactory {
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $rendererRegistry = [];
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $componentRegistry = [];
 
 	/**
-	 *
 	 * @var string
 	 */
 	private $rendererType = '';
 
 	/**
-	 *
 	 * @var ObjectFactory
 	 */
 	private $objectFactory = null;
 
 	/**
+	 * Cache of renderer instances keyed by renderer key.
+	 * Renderers are stateless, so they can be safely reused.
 	 *
+	 * @var IComponentRenderer[]
+	 */
+	private $rendererCache = [];
+
+	/**
 	 * @param array $rendererRegistry
 	 * @param array $componentRegistry
 	 * @param array $rendererType
@@ -64,11 +67,14 @@ class ComponentRendererFactory {
 	}
 
 	/**
-	 *
 	 * @param string $rendererKey
 	 * @return IComponentRenderer
 	 */
 	public function getRenderer( $rendererKey ): IComponentRenderer {
+		if ( isset( $this->rendererCache[$rendererKey] ) ) {
+			return $this->rendererCache[$rendererKey];
+		}
+
 		$spec = [];
 
 		// Renderer available for current environment?
@@ -90,11 +96,11 @@ class ComponentRendererFactory {
 		}
 
 		$renderer = $this->objectFactory->createObject( $spec );
+		$this->rendererCache[$rendererKey] = $renderer;
 		return $renderer;
 	}
 
 	/**
-	 *
 	 * @return IComponentRenderer[]
 	 */
 	public function getAllRenderers(): array {

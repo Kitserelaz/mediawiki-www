@@ -9,6 +9,9 @@ use MediaWiki\Title\TitleFactory;
 use MWStake\MediaWiki\Component\DataStore\IStore;
 use Wikimedia\Rdbms\ILoadBalancer;
 
+/**
+ * @stable to extend
+ */
 class Store implements IStore {
 	/** @var ILoadBalancer */
 	protected $lb;

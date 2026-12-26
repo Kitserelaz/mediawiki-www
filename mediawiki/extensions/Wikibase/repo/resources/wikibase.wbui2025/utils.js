@@ -65,6 +65,15 @@ module.exports = exports = {
 		return fallbackMessage;
 	},
 
+	scrollToStatementWithPropertyId( propertyId ) {
+		const el = document.getElementById(
+			propertyId
+		);
+		if ( el ) {
+			el.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+		}
+	},
+
 	initKartographerPreview( rootElement ) {
 		if ( !rootElement ) {
 			return;
@@ -76,7 +85,17 @@ module.exports = exports = {
 				.find( '.mw-kartographer-map[data-mw-kartographer]' )
 				.get( 0 );
 			if ( mapElement ) {
-				require( 'ext.kartographer.frame' ).initMapframeFromElement( mapElement );
+				// T429179: Remove bogus elements that are an unwanted side-effect of the late HTML
+				// serialization in wikibase.wbui2025/entityViewInit.js
+				// FIXME: This will be dead code when the original issue is fixed
+				$( rootElement )
+					.find( '.leaflet-map-pane, .leaflet-control-container, p:empty' )
+					.remove();
+				require( 'ext.kartographer.frame' ).initMapframeFromElement( mapElement, {
+					// T439949: Kartographer's fullscreen router was never initialized; the button
+					// wouldn't work and is not useful anyway in a mobile context
+					allowFullScreen: false
+				} );
 			}
 		} );
 	}

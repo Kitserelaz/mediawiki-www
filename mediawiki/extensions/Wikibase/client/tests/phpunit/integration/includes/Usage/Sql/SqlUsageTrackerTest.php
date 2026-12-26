@@ -8,11 +8,12 @@ use MediaWikiIntegrationTestCase;
 use Wikibase\Client\Tests\Integration\Usage\UsageLookupContractTester;
 use Wikibase\Client\Tests\Integration\Usage\UsageTrackerContractTester;
 use Wikibase\Client\Usage\EntityUsage;
+use Wikibase\Client\Usage\Sql\EntityUsageDomainDb;
 use Wikibase\Client\Usage\Sql\EntityUsageTable;
 use Wikibase\Client\Usage\Sql\SqlUsageTracker;
+use Wikibase\Client\WikibaseClient;
 use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Entity\ItemIdParser;
-use Wikimedia\Rdbms\SessionConsistentConnectionManager;
 
 /**
  * @covers \Wikibase\Client\Usage\Sql\SqlUsageTracker
@@ -26,6 +27,8 @@ use Wikimedia\Rdbms\SessionConsistentConnectionManager;
  * @author Daniel Kinzler
  */
 class SqlUsageTrackerTest extends MediaWikiIntegrationTestCase {
+
+	use LocalEntityUsageDbTestHelper;
 
 	/**
 	 * @var SqlUsageTracker
@@ -45,10 +48,13 @@ class SqlUsageTrackerTest extends MediaWikiIntegrationTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
+		$euDb = $this->getEntityUsageDomainDb( $this->getDb() );
+		$this->setService( 'WikibaseClient.EntityUsageDomainDb', $euDb );
+
 		$this->sqlUsageTracker = new SqlUsageTracker(
 			new ItemIdParser(),
-			new SessionConsistentConnectionManager(
-				$this->getServiceContainer()->getDBLoadBalancer()
+			new EntityUsageDomainDb(
+				$this->getServiceContainer()->getConnectionProvider()
 			),
 			[],
 			100
@@ -59,12 +65,14 @@ class SqlUsageTrackerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function getUsages( int $pageId ): array {
-		$updater = new EntityUsageTable( new ItemIdParser(), $this->db );
+		$updater = new EntityUsageTable( new ItemIdParser(), WikibaseClient::getEntityUsageDomainDb(),
+			$this->getDb() );
 		return $updater->queryUsages( $pageId );
 	}
 
 	public function putUsages( int $pageId, array $usages ): int {
-		$updater = new EntityUsageTable( new ItemIdParser(), $this->db );
+		$updater = new EntityUsageTable( new ItemIdParser(), WikibaseClient::getEntityUsageDomainDb(),
+			$this->getDb() );
 		return $updater->addUsages( $pageId, $usages );
 	}
 
@@ -89,8 +97,8 @@ class SqlUsageTrackerTest extends MediaWikiIntegrationTestCase {
 
 		$sqlUsageTracker = new SqlUsageTracker(
 			new ItemIdParser(),
-			new SessionConsistentConnectionManager(
-				$this->getServiceContainer()->getDBLoadBalancer()
+			new EntityUsageDomainDb(
+				$this->getServiceContainer()->getConnectionProvider()
 			),
 			[ EntityUsage::STATEMENT_USAGE, EntityUsage::DESCRIPTION_USAGE =>
 				EntityUsage::OTHER_USAGE ],
@@ -119,10 +127,10 @@ class SqlUsageTrackerTest extends MediaWikiIntegrationTestCase {
 			new EntityUsage( $q4, EntityUsage::LABEL_USAGE, 'de' ),
 		];
 
-		$lb = $this->getServiceContainer()->getDBLoadBalancer();
+		$dbProvider = $this->getServiceContainer()->getConnectionProvider();
 		$sqlUsageTracker = new SqlUsageTracker(
 			new ItemIdParser(),
-			new SessionConsistentConnectionManager( $lb ),
+			new EntityUsageDomainDb( $dbProvider ),
 			[],
 			100
 		);
@@ -131,7 +139,7 @@ class SqlUsageTrackerTest extends MediaWikiIntegrationTestCase {
 
 		$sqlUsageTrackerWithDisabledUsageAspects = new SqlUsageTracker(
 			new ItemIdParser(),
-			new SessionConsistentConnectionManager( $lb ),
+			new EntityUsageDomainDb( $dbProvider ),
 			[ EntityUsage::STATEMENT_USAGE ],
 			100
 		);

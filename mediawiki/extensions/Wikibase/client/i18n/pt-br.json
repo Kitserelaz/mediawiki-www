@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Cainamarques",
+			"Capmo",
 			"Dianakc",
 			"EGobi",
 			"Eduardo Addad de Oliveira",
@@ -18,8 +19,7 @@
 			"Opraco",
 			"TheEduGobi",
 			"TheGabrielZaum",
-			"Tuliouel",
-			"Capmo"
+			"Tuliouel"
 		]
 	},
 	"wikibase-client-desc": "Cliente para a extensão Wikibase",

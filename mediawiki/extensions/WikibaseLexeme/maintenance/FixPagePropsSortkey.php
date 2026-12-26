@@ -41,8 +41,8 @@ class FixPagePropsSortkey extends LoggedUpdateMaintenance {
 	}
 
 	public function doDBUpdates(): bool {
-		$dbr = $this->getDB( DB_REPLICA );
-		$dbw = $this->getDB( DB_PRIMARY );
+		$dbr = $this->getReplicaDB();
+		$dbw = $this->getPrimaryDB();
 
 		$pageIdsQueryBuilder = $dbr->newSelectQueryBuilder()
 			->select( 'pp_page' )

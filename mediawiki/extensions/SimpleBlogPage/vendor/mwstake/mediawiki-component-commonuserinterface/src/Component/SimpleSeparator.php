@@ -7,17 +7,15 @@ use MWStake\MediaWiki\Component\CommonUserInterface\ISeparator;
 class SimpleSeparator extends ComponentBase implements ISeparator {
 
 	/**
-	 *
 	 * @var array
 	 */
 	private $classes = [];
 
 	/**
-	 *
 	 * @param string $class
 	 */
 	public function __construct( $class ) {
-		$this->class = $class;
+		$this->classes = [ $class ];
 	}
 
 	/**
@@ -28,16 +26,16 @@ class SimpleSeparator extends ComponentBase implements ISeparator {
 	}
 
 	/**
-	 * Raw HTML string
+	 * A separator has no content of its own. Its markup comes from the
+	 * `Separator` renderer.
 	 *
 	 * @return string
 	 */
 	public function getHtml(): string {
-		return $this->html;
+		return '';
 	}
 
 	/**
-	 *
 	 * @return string[]
 	 */
 	public function getClasses(): array {

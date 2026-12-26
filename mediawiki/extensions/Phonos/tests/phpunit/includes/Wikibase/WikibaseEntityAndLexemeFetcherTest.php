@@ -4,9 +4,9 @@ namespace MediaWiki\Extension\Phonos\Wikibase;
 
 use MediaWiki\Config\HashConfig;
 use MediaWiki\Http\HttpRequestFactory;
+use MediaWiki\Http\MWHttpRequest;
 use MediaWiki\Status\Status;
 use MediaWikiIntegrationTestCase;
-use MWHttpRequest;
 use PHPUnit\Framework\MockObject\MockClass;
 use Wikimedia\ObjectCache\WANObjectCache;
 
@@ -32,7 +32,7 @@ class WikibaseEntityAndLexemeFetcherTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * @dataProvider provideIPATranscription()
+	 * @dataProvider provideIPATranscription
 	 */
 	public function testIPATranscription(
 		string $lang, string $text, string $id, array $entityData, ?string $expected
@@ -72,7 +72,7 @@ class WikibaseEntityAndLexemeFetcherTest extends MediaWikiIntegrationTestCase {
 				'wikibaseIPATranscriptionProp' => 'P898',
 			],
 			'PhonosWikibaseUrl' => 'base-url',
-			'PhonosApiProxy' => false,
+			'PhonosApiProxy' => null,
 		] );
 
 		$fetcher = new WikibaseEntityAndLexemeFetcher( $requestFactory, $repoGroup, $cache, $config );
@@ -87,7 +87,7 @@ class WikibaseEntityAndLexemeFetcherTest extends MediaWikiIntegrationTestCase {
 				'lang' => 'no',
 				'text' => 'Hello',
 				'id' => 'Q1',
-				'entity_data' => [
+				'entityData' => [
 					'type' => 'entity',
 					'claims' => [
 						'P898' => [
@@ -109,7 +109,7 @@ class WikibaseEntityAndLexemeFetcherTest extends MediaWikiIntegrationTestCase {
 				'lang' => 'en',
 				'text' => 'Hello',
 				'id' => 'Q1',
-				'entity_data' => [
+				'entityData' => [
 					'type' => 'entity',
 					'claims' => [
 						'P898' => [
@@ -131,7 +131,7 @@ class WikibaseEntityAndLexemeFetcherTest extends MediaWikiIntegrationTestCase {
 				'lang' => 'en',
 				'text' => 'Hello',
 				'id' => 'Q1',
-				'entity_data' => [
+				'entityData' => [
 					'type' => 'entity',
 					'claims' => [
 						'P898' => [

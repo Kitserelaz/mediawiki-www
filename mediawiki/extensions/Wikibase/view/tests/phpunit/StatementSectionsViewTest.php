@@ -11,6 +11,7 @@ use Wikibase\DataModel\Services\Statement\Grouper\StatementGrouper;
 use Wikibase\DataModel\Snak\PropertyNoValueSnak;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\Lib\Formatters\SnakFormatter;
+use Wikibase\Lib\Store\EntityExistenceChecker;
 use Wikibase\View\DummyLocalizedTextProvider;
 use Wikibase\View\EntityIdFormatterFactory;
 use Wikibase\View\StatementGroupListView;
@@ -18,6 +19,7 @@ use Wikibase\View\StatementSectionsView;
 use Wikibase\View\Template\TemplateFactory;
 use Wikibase\View\Template\TemplateRegistry;
 use Wikibase\View\VueNoScriptRendering;
+use Wikibase\View\Wbui2025ComponentsFactory;
 use Wikibase\View\Wbui2025FeatureFlag;
 
 /**
@@ -54,9 +56,11 @@ class StatementSectionsViewTest extends \PHPUnit\Framework\TestCase {
 			MediaWikiServices::getInstance()->getLanguageFactory()->getLanguage( 'en' ),
 			new DummyLocalizedTextProvider(),
 			$this->createMock( PropertyDataTypeLookup::class ),
+			$this->createMock( EntityExistenceChecker::class ),
 			$this->createMock( SerializerFactory::class ),
 			$this->createMock( SnakFormatter::class ),
 			$this->createMock( Wbui2025FeatureFlag::class ),
+			new Wbui2025ComponentsFactory(),
 		);
 
 		return new StatementSectionsView(

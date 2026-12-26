@@ -10,15 +10,31 @@
 ( function () {
 	'use strict';
 
-	var preloadedSummary = '';
+	const api = new mw.Api();
+	let preloadedSummary = '';
+
+	/**
+	 * Make an API query to prop=moderationpreload. Remembers preloadedSummary if successful.
+	 *
+	 * @param {string} pageName
+	 * @return {jQuery.Promise<Object>} Promise that resolves into API response.
+	 */
+	function apiPreload( pageName ) {
+		return api.post( {
+			action: 'query',
+			prop: 'moderationpreload',
+			mptitle: pageName,
+			mpmode: 'wikitext'
+		} ).then( ( data ) => {
+			preloadedSummary = data.query.moderationpreload.comment || '';
+			return data;
+		} );
+	}
 
 	/* Supply VisualEditor with preloaded pending edit, if there is one */
-	mw.loader.using( 'ext.visualEditor.targetLoader', function () {
-
-		var api = new mw.Api();
-
-		var funcName = 'requestParsoidData';
-		var oldFunc = mw.libs.ve.targetLoader[ funcName ];
+	mw.loader.using( 'ext.visualEditor.targetLoader', () => {
+		const funcName = 'requestParsoidData';
+		const oldFunc = mw.libs.ve.targetLoader[ funcName ];
 
 		/* Override requestParsoidData() method */
 		mw.libs.ve.targetLoader[ funcName ] = function ( pageName, options ) {
@@ -28,7 +44,7 @@
 				Example:
 				return useDefault( "no change is awaiting moderation, so nothing to preload!" );
 			*/
-			var self = this,
+			const self = this,
 				params = arguments;
 
 			function useDefault( reason ) {
@@ -38,8 +54,10 @@
 			}
 
 			if ( options.oldId !== undefined && isNaN( options.oldId ) ) {
-				// Imperfect workaround for MediaWiki 1.40+
+				// Imperfect workaround: preload only edit summary, not the text.
 				options.oldId = 0;
+				apiPreload( pageName );
+
 				return useDefault( 'can\'t preload creation of new pages in VE for MW 1.40+, but local storage of VE should handle this' );
 			}
 
@@ -69,53 +87,42 @@
 				After that, we insert this parsed HTML into (2),
 				and return it as the result of requestPageData().
 			*/
-			var qPreload = {
-				action: 'query',
-				prop: 'moderationpreload',
-				mptitle: pageName,
-				mpmode: 'wikitext'
-			};
-			return api.post( qPreload ).then( function ( data ) {
-
-				var wikitext = data.query.moderationpreload.wikitext;
+			return apiPreload( pageName ).then( ( data ) => {
+				const wikitext = data.query.moderationpreload.wikitext;
 				if ( !wikitext ) {
 					/* Nothing to preload.
 						Call the original requestPageData() from VisualEditor. */
 					return useDefault( 'no pending change found' );
 				}
 
-				/* Preload summary.
-					Used in 've.saveDialog.stateChanged' hook, see below */
-				preloadedSummary = data.query.moderationpreload.comment;
-
 				/* (2) Get metadata */
-				var qMetadata = {
+				const qMetadata = {
 					action: 'visualeditor',
 					paction: 'metadata', // Ask for everything except parsed HTML
 					page: pageName,
 					uselang: mw.config.get( 'wgUserLanguage' )
 				};
-				var promiseMetadata = api.get( qMetadata ).then();
+				const promiseMetadata = api.get( qMetadata ).then();
 
 				/* (3) Get HTML */
-				var qParseFragment = {
+				const qParseFragment = {
 					action: 'visualeditor',
 					paction: 'parsefragment', // Convert wikitext into HTML
 					page: pageName,
 					wikitext: wikitext // Just preloaded from moderationpreload API
 				};
-				var promiseParseFragment = api.post( qParseFragment ).then();
+				const promiseParseFragment = api.post( qParseFragment ).then();
 
 				/* When both (2) and (3) are completed, combine their results and return */
 				return $.when( promiseMetadata, promiseParseFragment )
-					.then( function ( metadata, parsefragment ) {
+					.then( ( metadata, parsefragment ) => {
 
-						var ret = metadata[ 0 ];
-						var ret2 = parsefragment[ 0 ];
+						const ret = metadata[ 0 ];
+						const ret2 = parsefragment[ 0 ];
 
 						if ( ret.visualeditor && ret2.visualeditor ) {
-							var content = ret2.visualeditor.content;
-							var about = new mw.Title( 'Special:Redirect/revision/' + mw.config.get( 'wgCurRevisionId' ) ).getUrl();
+							const content = ret2.visualeditor.content;
+							const about = new mw.Title( 'Special:Redirect/revision/' + mw.config.get( 'wgCurRevisionId' ) ).getUrl();
 
 							ret.visualeditor.content = '<html about="' + about + '"><body>' + content + '</body></html>';
 						}
@@ -136,17 +143,21 @@
 		its contents as initialEditSummary), because initialEditSummary
 		is lost when editing a section (in restoreEditSection()).
 	*/
-	mw.hook( 've.saveDialog.stateChanged' ).add( function () {
-		var $input = $( '.ve-ui-mwSaveDialog-summary' ).find( 'textarea' ),
-			oldSummary = $input.val();
-
-		if ( oldSummary.replace( /\s*\/\*.*\*\/\s*/, '' ) === '' ) {
-			// Either this summary is empty, or this is an
-			// automatic edit summary like this: /* SectionName */
-			// We can safely replace it with preloaded summary.
-
-			$input.val( preloadedSummary );
+	mw.hook( 've.saveDialog.stateChanged' ).add( () => {
+		const saveDialog = ve.init.target.saveDialog;
+		if ( !saveDialog ) {
+			return;
 		}
-	} );
 
+		saveDialog.setupDeferred.then( () => {
+			const oldSummary = saveDialog.editSummaryInput.getValue();
+			if ( oldSummary.replace( /\s*\/\*.*\*\/\s*/, '' ) === '' ) {
+				// Either this summary is empty, or this is an
+				// automatic edit summary like this: /* SectionName */
+				// We can safely replace it with preloaded summary.
+
+				saveDialog.editSummaryInput.setValue( preloadedSummary );
+			}
+		} );
+	} );
 }() );

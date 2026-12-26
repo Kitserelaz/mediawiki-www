@@ -21,14 +21,24 @@ class FallbackEntitySearchHelperController implements WbSearchEntitiesController
 		$this->searchHelper = new ConceptUriSearchHelper( $searchHelper, $entitySourceLookup );
 	}
 
-	public function search( WbSearchEntitiesRequest $request ): array {
-		return $this->searchHelper->getRankedSearchResults(
+	/**
+	 * @inheritDoc
+	 */
+	public function search( WbSearchEntitiesRequest $request ): WbSearchEntitiesResponse {
+		// $request->resultLanguage is not used here. The underlying EntitySearchHelper is expected to get the result language from global
+		// state instead. Any entity type specific controller should make use of $request->resultLanguage directly. See T423217.
+		$results = $this->searchHelper->getRankedSearchResults(
 			$request->text,
 			$request->searchLanguageCode,
 			$this->entityType,
-			$request->limit,
+			$request->offset + $request->limit + 1,
 			$request->strictLanguage,
 			$request->profileContext
+		);
+
+		return new WbSearchEntitiesResponse(
+			array_slice( $results, $request->offset, $request->limit ),
+			count( $results ) > $request->offset + $request->limit
 		);
 	}
 

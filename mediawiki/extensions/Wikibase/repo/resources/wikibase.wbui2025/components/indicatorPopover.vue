@@ -7,6 +7,7 @@
 		]"
 		:render-in-place="true"
 		placement="bottom-end"
+		:anchor="anchor"
 		@update:open="$emit( 'close' )"
 	>
 		<template #header>
@@ -93,6 +94,10 @@ module.exports = exports = defineComponent( {
 		Wbui2025Stepper
 	},
 	props: {
+		anchor: {
+			type: Object,
+			required: true
+		},
 		snakHash: {
 			type: String,
 			required: true
@@ -183,7 +188,7 @@ module.exports = exports = defineComponent( {
 .wikibase-wbui2025-indicator-popover-header-row {
 	display: flex;
 	gap: @spacing-50;
-	width: 100%;
+	width: @size-full;
 }
 
 .wikibase-wbui2025-indicator-popover--multiple-issues {
@@ -194,7 +199,7 @@ module.exports = exports = defineComponent( {
 	}
 
 	.wikibase-wbui2025-stepper {
-		width: 100%;
+		width: @size-full;
 		margin-bottom: @spacing-100;
 	}
 

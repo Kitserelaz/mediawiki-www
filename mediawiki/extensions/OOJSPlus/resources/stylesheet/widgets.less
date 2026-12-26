@@ -1,3 +1,10 @@
+@import 'mediawiki.skin.variables.less';
+
+.oojs-plus-menu-option-with-description-description {
+	font-size: @font-size-x-small;
+	color: var( --color-subtle, #54595d );
+}
+
 .oojsplus-ui-widget-buttonselectwidget {
 	display: table;
 	width: 100%;
@@ -170,5 +177,308 @@
 		text-align: center;
 		margin: 0;
 		font-size: 1em;
+	}
+}
+
+.oojsplus-SortWidget {
+	display: flex;
+
+	.oo-ui-dropdownWidget {
+		margin: 0;
+	}
+}
+
+.oo-ui-menuLayout-static.oo-ui-menuLayout-after.oojsplus-booklet,
+.oo-ui-menuLayout-static.oo-ui-menuLayout-before.oojsplus-booklet {
+	display: flex;
+}
+
+.oo-ui-menuLayout-static.oo-ui-menuLayout-after.oojsplus-booklet > .oo-ui-menuLayout-menu,
+.oo-ui-menuLayout-static.oo-ui-menuLayout-before.oojsplus-booklet > .oo-ui-menuLayout-menu,
+.oo-ui-menuLayout-static.oo-ui-menuLayout-after.oojsplus-booklet > .oo-ui-menuLayout-content,
+.oo-ui-menuLayout-static.oo-ui-menuLayout-before.oojsplus-booklet > .oo-ui-menuLayout-content {
+	display: block;
+}
+
+.oo-ui-menuLayout-static.oo-ui-menuLayout-after.oojsplus-booklet > .oo-ui-menuLayout-content,
+.oo-ui-menuLayout-static.oo-ui-menuLayout-before.oojsplus-booklet > .oo-ui-menuLayout-content {
+	width: 100%;
+}
+
+.oojsplus-widget-batch-option-widget.oo-ui-menuOptionWidget.oo-ui-widget-enabled {
+	justify-content: space-between;
+	display: flex;
+
+	.oo-ui-optionWidget.oo-ui-labelElement > .oo-ui-labelElement-label {
+		display: initial;
+	}
+
+	&.oo-ui-optionWidget-selected {
+		color: var( --color-progressive, #36c );
+	}
+
+	.oojsplus-widget-batch-option-badge {
+		line-height: 1.42857143em;
+	}
+}
+
+.oojsplus-dropdown-menu-option {
+	margin: 0;
+	width: 100%;
+
+	a {
+		width: 100%;
+		font-weight: normal !important;
+	}
+
+	&:not( .oo-ui-widget-disabled ) a {
+		color: black !important;
+	}
+}
+
+.oojsplus-ui-widget-skeleton {
+	opacity: 0.6;
+}
+
+.oojsplus-ui-widget-skeleton--hidden {
+	display: none;
+}
+
+.oojsplus-ui-widget-skeleton__line {
+	height: 20px;
+	background: linear-gradient( 90deg, #dadde3, #eaecf0, #dadde3 );
+	margin: 6px 0;
+	border-radius: 4px;
+}
+
+/* Variant: List */
+.oojsplus-ui-widget-skeleton--list .oojsplus-ui-widget-skeleton__line {
+	width: 80%;
+}
+
+@keyframes oojsplus-ui-widget-skeleton-pulse {
+	0% {
+		opacity: 0.4;
+	}
+
+	50% {
+		opacity: 0.7;
+	}
+
+	100% {
+		opacity: 0.4;
+	}
+}
+
+@media ( prefers-reduced-motion: reduce ) { /* stylelint-disable-line plugin/no-unsupported-browser-features */
+	.oojsplus-ui-widget-skeleton__line {
+		animation: none;
+	}
+}
+
+.oojsplus-ui-widget-skeleton__line {
+	animation: oojsplus-ui-widget-skeleton-pulse 1.5s infinite ease-in-out;
+}
+
+.oojsplus-title-widget-menu-option {
+	font-size: var( --content-font-size, 1em );
+
+	.oojsplus-title-widget-menu-option-namespace,
+	.oojsplus-title-widget-menu-option-basetitle {
+		color: var( --color-subtle, #54595d );
+		font-size: 0.9em;
+	}
+
+	.oojsplus-title-widget-menu-option-namespace {
+		font-weight: bold;
+
+		&::after {
+			content: '·';
+			margin-left: 5px;
+		}
+	}
+
+	&.oojsplus-title-widget-menu-option-missing {
+		color: var( --color-link-red, #980202 ) !important;
+
+		.oo-ui-horizontalLayout {
+			display: none;
+		}
+	}
+}
+
+.oo-ui-tagItemWidget.oojsplus-usergroupmultiselect-user-tag,
+.oo-ui-tagItemWidget.oojsplus-usergroupmultiselect-group-tag {
+	height: auto;
+	padding-right: 8px !important;
+
+	.oojsplus-user-widget {
+		min-height: unset;
+		min-width: unset;
+
+		.user-name-cnt {
+			min-height: unset;
+
+			.user-display {
+				min-height: unset;
+			}
+		}
+
+		.user-image {
+			min-height: unset;
+
+			img {
+				height: 18px;
+				width: 18px;
+			}
+
+			a::after {
+				display: none;
+			}
+		}
+	}
+
+	.oojsplus-group-widget {
+		margin-left: 8px;
+		min-height: unset;
+		min-width: unset;
+	}
+
+	>.oo-ui-labelElement-label {
+		min-height: 26px;
+		vertical-align: middle;
+		padding-bottom: 4px;
+	}
+
+	>.oo-ui-buttonElement {
+		display: inline-block;
+		position: relative;
+	}
+
+	&.oo-ui-widget-disabled {
+		> .oo-ui-buttonElement {
+			display: none;
+		}
+	}
+}
+
+.oo-ui-tagItemWidget.oojsplus-usergroupmultiselect-group-tag > .oo-ui-labelElement-label {
+	padding-top: 2px;
+}
+
+.oojsplus-filter-bar-widget, /* stylelint-disable-line plugin/no-unsupported-browser-features */
+.oojsplus-filter-bar-widget-elements {
+	display: flex;
+	gap: 5px;
+	align-items: center;
+}
+
+.oojsplus-filter-bar-widget-elements {
+	flex-flow: row wrap;
+}
+
+.oojsplus-chip-widget {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	max-width: 100%;
+	height: 1.57142857em;
+	padding: 0 8px;
+	font-size: var( --font-size-small, 0.875rem );
+	color: var( --color-base, #202122 );
+	background-color: var( --background-color-interactive-subtle, #f8f9fa );
+	border: 1px solid var( --border-color-interactive, #72777d );
+	border-radius: 9999px;
+}
+
+.oojsplus-chip-widget:hover {
+	background-color: var( --background-color-interactive-subtle--hover, #eaecf0 );
+	border-color: var( --border-color-interactive--hover, #27292d );
+	text-decoration: none;
+}
+
+.oojsplus-chip-widget:active {
+	color: var( --color-progressive, #36c );
+}
+
+.oojsplus-chip-widget.oojsplus-chip-widget-selected {
+	background-color: var( --background-color-progressive-subtle, #e8eeff );
+	border-color: var( --border-color-progressive, #36c );
+}
+
+.oojsplus-chip-widget.oojsplus-filter-bar-no-active-filter {
+	white-space: nowrap;
+}
+
+.oojsplus-filter-bar-widget-popup-content {
+	max-height: 300px;
+	overflow-y: auto;
+}
+
+.oojsplus-filter-bar-widget-popup-content .oo-ui-inputWidget {
+	margin-right: 0;
+}
+
+.oojsplus-filter-bar-separator {
+	border-right: 1px solid var( --border-color-base, #a2a9b1 );
+	padding-right: 4px;
+	margin-right: 4px;
+	height: 1.375rem;
+}
+
+.oojsplus-chip-widget .oojsplus-chip-widget-remove-btn {
+	display: block;
+	top: 0;
+	right: 0;
+}
+
+.oojsplus-chip-widget > .oojsplus-chip-widget-remove-btn .oo-ui-buttonElement-button {
+	min-width: 20px;
+	min-height: 20px;
+	border: 0;
+	border-radius: 1.57142857em;
+	padding-top: 1.42857143em;
+	padding-left: 1.42857143em;
+}
+
+.oojsplus-chip-widget > .oojsplus-chip-widget-remove-btn .oo-ui-buttonElement-button .oo-ui-icon-close {
+	left: 3px;
+	min-width: 14px;
+	width: 1em;
+}
+
+.oojsplus-date-widget-has-placeholder {
+	position: relative;
+
+	.oojsplus-date-widget-placeholder {
+		display: none;
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 1px;
+		right: 2.5em;
+		align-items: center;
+		padding: 0 8px;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		color: var( --color-placeholder, #72777d );
+		pointer-events: none;
+	}
+
+	&.oojsplus-date-widget-empty:not( .oojsplus-date-widget-typing ) {
+		.oojsplus-date-widget-placeholder {
+			display: flex;
+		}
+
+		input {
+			-webkit-text-fill-color: transparent;
+
+			&::-webkit-datetime-edit-day-field,
+			&::-webkit-datetime-edit-month-field,
+			&::-webkit-datetime-edit-year-field {
+				background-color: transparent;
+			}
+		}
 	}
 }

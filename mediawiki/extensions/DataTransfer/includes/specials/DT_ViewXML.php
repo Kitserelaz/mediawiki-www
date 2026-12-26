@@ -1,5 +1,6 @@
 <?php
 
+use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
 
@@ -20,17 +21,11 @@ class DTViewXML extends SpecialPage {
 
 	function execute( $query ) {
 		$this->setHeaders();
-		$this->doSpecialViewXML( $query );
+		$this->doSpecialViewXML();
 	}
 
 	private static function getReadDB() {
-		$lbFactory =  MediaWikiServices::getInstance()->getDBLoadBalancerFactory();
-		if ( method_exists( $lbFactory, 'getReplicaDatabase' ) ) {
-			// MW 1.40+
-			return $lbFactory->getReplicaDatabase();
-		} else {
-			return $lbFactory->getMainLB()->getConnection( DB_REPLICA );
-		}
+		return MediaWikiServices::getInstance()->getDBLoadBalancerFactory()->getReplicaDatabase();
 	}
 
 	static function getCategoriesList() {
@@ -169,7 +164,7 @@ class DTViewXML extends SpecialPage {
 		$cats = $request->getArray( 'categories' );
 		$nses = $request->getArray( 'namespaces' );
 		$requestedTitles = $request->getVal( 'titles' );
-		if ( !empty( $cats ) || !empty( $nses ) || $requestedTitles != null ) {
+		if ( $cats !== null || $nses !== null || $requestedTitles != null ) {
 			$form_submitted = true;
 		}
 
@@ -258,24 +253,18 @@ class DTViewXML extends SpecialPage {
 			print $text;
 		} else {
 			// Set 'title' as hidden field, in case there's no URL niceness.
-			$mw_namespace_labels = $contLang->getNamespaces();
-			$special_namespace = $mw_namespace_labels[NS_SPECIAL];
-			$text = <<<END
-	<form action="" method="get">
-	<input type="hidden" name="title" value="$special_namespace:ViewXML">
-
-END;
-			$text .= "<p>" . $this->msg( 'dt_viewxml_docu' )->text() . "</p>\n";
-			$text .= "<h2>" . $this->msg( 'dt_viewxml_categories' )->text() . "</h2>\n";
+			$text = Html::hidden( 'title', $this->getPageTitle()->getFullText() ) . "\n";
+			$text .= Html::element( 'p',  [], $this->msg( 'dt_viewxml_docu' )->text() ) . "\n";
+			$text .= Html::element( 'h2', [], $this->msg( 'dt_viewxml_categories' )->text() ) . "\n";
 			$categories = self::getCategoriesList();
 			$linkRenderer = $this->getLinkRenderer();
 			foreach ( $categories as $category ) {
-				$text .= Html::input( "categories[$category]", null, 'checkbox' );
+				$text .= Html::input( "categories[$category]", '', 'checkbox' );
 				$title = Title::makeTitle( NS_CATEGORY, $category );
 				$link = $linkRenderer->makeKnownLink( $title, $title->getText() );
 				$text .= " $link<br />\n";
 			}
-			$text .= "<h2>" . $this->msg( 'dt_viewxml_namespaces' )->text() . "</h2>\n";
+			$text .= "<h2>" . $this->msg( 'dt_viewxml_namespaces' )->escaped() . "</h2>\n";
 			$namespaces = self::getNamespacesList();
 			foreach ( $namespaces as $nsCode ) {
 				if ( $nsCode === '0' ) {
@@ -286,12 +275,14 @@ END;
 						continue;
 					}
 				}
-				$text .= Html::input( "namespaces[$nsCode]", null, 'checkbox' );
+				$text .= Html::input( "namespaces[$nsCode]", '', 'checkbox' );
 				$text .= ' ' . str_replace( '_', ' ', $nsName ) . "<br />\n";
 			}
-			$text .= "<br /><p><label><input type=\"checkbox\" name=\"simplified_format\" /> " . $this->msg( 'dt_viewxml_simplifiedformat' )->text() . "</label></p>\n";
+			$simplifiedFormatCheckbox = Html::check( 'simplified_format' );
+			$text .= "<br /><p><label>$simplifiedFormatCheckbox " . $this->msg( 'dt_viewxml_simplifiedformat' )->escaped() . "</label></p>\n";
 			$text .= DTUtils::printSubmitButton( 'viewxml' );
-			$text .= "</form>\n";
+
+			$text = Html::rawElement( 'form', [], $text );
 
 			$out->addHTML( $text );
 		}

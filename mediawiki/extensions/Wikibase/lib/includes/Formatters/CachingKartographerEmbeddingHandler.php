@@ -95,7 +95,10 @@ class CachingKartographerEmbeddingHandler {
 
 		$containerDivId = 'wb-globeCoordinateValue-preview-' . base_convert( (string)mt_rand( 1, PHP_INT_MAX ), 10, 36 );
 
-		$html = '<div id="' . $containerDivId . '">' . $parserOutput->getContentHolderText() . '</div>';
+		// Add an id="…" attribute to the existing <div class="mw-parser-output"> wrapper
+		$html = preg_replace( '/^\s*(<\w+)/', "\$1 id=\"$containerDivId\"",
+			$parserOutput->getContentHolderText()
+		);
 		$html .= $this->getMapframeInitJS(
 			$containerDivId,
 			$parserOutput->getModules(),
@@ -174,13 +177,13 @@ class CachingKartographerEmbeddingHandler {
 		$rlModulesArr = array_unique( $rlModules );
 
 		$rlModulesJson = FormatJson::encode( $rlModulesArr );
-		$jsMapPreviewId = FormatJson::encode( '#' . $mapPreviewId );
+		$selector = FormatJson::encode( "#$mapPreviewId .mw-kartographer-map[data-mw-kartographer]" );
 
 		// Require all needed RL modules, then call initMapframeFromElement with the injected mapframe HTML
 		// Note: this inline JS code is used as a model for the `mounted` handler in snakValue.vue
 		$javaScript .= "mw.loader.using( $rlModulesJson ).then( " .
 				"function( require ) { require( 'ext.kartographer.frame' ).initMapframeFromElement( " .
-				"\$( $jsMapPreviewId ).find( '.mw-kartographer-map[data-mw-kartographer]' ).get( 0 ) ); } );";
+				"\$( $selector ).get( 0 ) ); } );";
 
 		return Html::inlineScript( $javaScript );
 	}

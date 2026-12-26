@@ -2,12 +2,12 @@
 
 namespace MediaWiki\Skins\Mirage\RightRailModules;
 
-use HtmlArmor;
+use MediaWiki\Message\Message;
 use MediaWiki\Parser\Sanitizer;
 use MediaWiki\Skins\Mirage\SkinMirage;
-use Message;
 use MessageLocalizer;
-use MessageSpecifier;
+use Wikimedia\HtmlArmor\HtmlArmor;
+use Wikimedia\Message\MessageSpecifier;
 use function implode;
 
 /**

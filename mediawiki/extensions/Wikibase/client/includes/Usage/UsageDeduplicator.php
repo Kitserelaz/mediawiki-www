@@ -2,7 +2,10 @@
 
 namespace Wikibase\Client\Usage;
 
+use Psr\Log\LoggerInterface;
+use Wikibase\DataModel\Entity\EntityId;
 use Wikimedia\Assert\Assert;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * This class de-duplicates entity usages for performance and storage reasons
@@ -11,19 +14,19 @@ use Wikimedia\Assert\Assert;
  * @author Amir Sarabadani
  */
 class UsageDeduplicator {
+	private const array HISTOGRAM_BUCKETS = [ 1, 10, 25, 40, 70, 100, 150, 300, 500, 800 ];
 
 	/**
-	 * @var int[]
+	 * @param int[] $usageModifierLimits associative array mapping a usage type to the limit
+	 * @param LoggerInterface $logger
+	 * @param StatsFactory $stats
+	 * @param string $wiki
 	 */
-	private $usageModifierLimits;
-
-	/**
-	 * @param int[] $usageModifierLimits associative array mapping usage type to the limit
-	 */
-	public function __construct( array $usageModifierLimits ) {
+	public function __construct(
+		private readonly array $usageModifierLimits, private readonly LoggerInterface $logger,
+		private readonly StatsFactory $stats, private readonly string $wiki
+	) {
 		Assert::parameterElementType( 'integer', $usageModifierLimits, '$usageModifierLimits' );
-
-		$this->usageModifierLimits = $usageModifierLimits;
 	}
 
 	/**
@@ -62,14 +65,18 @@ class UsageDeduplicator {
 	 */
 	private function deduplicateStructuredUsages( array $structuredUsages ) {
 		foreach ( $structuredUsages as &$usagesPerEntity ) {
-			$containsQualOrReference = array_filter(
-				$usagesPerEntity,
-				function ( $value, $key ) {
-					return $key === EntityUsage::STATEMENT_WITH_QUAL_OR_REF_USAGE;
-				},
-				ARRAY_FILTER_USE_BOTH
-			) !== [];
+			$containsQualOrReference = array_key_exists(
+				EntityUsage::STATEMENT_WITH_QUAL_OR_REF_USAGE,
+				$usagesPerEntity
+			);
 			if ( $containsQualOrReference ) {
+				if ( !isset( $usagesPerEntity[EntityUsage::STATEMENT_USAGE] ) ) {
+					$this->logger->warning(
+						'UsageDeduplicator: Statement usage (C) is missing while CQR usage is present.',
+						[ 'usagesPerEntity' => $usagesPerEntity ]
+					);
+					$usagesPerEntity[EntityUsage::STATEMENT_USAGE] = [];
+				}
 				$deduplicatedStatementUsage = $this->deduplicateStatementUsages(
 					$usagesPerEntity[EntityUsage::STATEMENT_USAGE],
 					$usagesPerEntity[EntityUsage::STATEMENT_WITH_QUAL_OR_REF_USAGE]
@@ -91,29 +98,40 @@ class UsageDeduplicator {
 	/**
 	 * @param EntityUsage[] $statementUsages
 	 * @param EntityUsage[] $statementWithQualOrRefUsages
+	 * @return array
 	 */
 	private function deduplicateStatementUsages( array $statementUsages, array $statementWithQualOrRefUsages ): array {
 		foreach ( $statementWithQualOrRefUsages as $statementWithQualOrRefUsage ) {
+			if ( $statementUsages === [] ) {
+				break;
+			}
 			if ( $statementWithQualOrRefUsage->getModifier() === null ) {
 				$statementUsages = [];
 			} else {
 					// If CQR does have a modifier, remove C usages with that modifier
 				$modifier = $statementWithQualOrRefUsage->getModifier();
-				$statementUsages = array_filter( $statementUsages, function ( $usage ) use ( $modifier ) {
+				$statementUsages = array_values( array_filter( $statementUsages, function ( $usage ) use ( $modifier ) {
 					return $usage->getModifier() !== $modifier;
-				} );
+				} ) );
 			}
 		}
-		// If the combined CQR and C usages with independent modifiers > 33, throw away the QR modifier and remove C usages
-		$combinedStatementUsages = [ ...$statementUsages, ...$statementWithQualOrRefUsages ];
 		$statementUsageLimit = $this->usageModifierLimits[EntityUsage::STATEMENT_USAGE];
 		if ( $statementUsageLimit !== null ) {
-			if ( count( $combinedStatementUsages ) > $statementUsageLimit ) {
+			// If the combined CQR and C usages with independent modifiers is more
+			// than the limit, then throw away the QR modifier and remove C usages
+			$combinedStatementUsages = [ ...$statementUsages, ...$statementWithQualOrRefUsages ];
+			$usageCount = count( $combinedStatementUsages );
+			$exceedsLimit = $usageCount > $statementUsageLimit;
+			$aspect = EntityUsage::STATEMENT_WITH_QUAL_OR_REF_USAGE;
+			$this->collectBundleUsagesLimitStats(
+				$usageCount, $aspect, $exceedsLimit, $combinedStatementUsages[0]->getEntityId()
+			);
+			if ( $exceedsLimit ) {
 				$statementUsages = [];
 				$statementWithQualOrRefUsages = [ new EntityUsage(
 					$statementWithQualOrRefUsages[0]->getEntityId(),
 					EntityUsage::STATEMENT_WITH_QUAL_OR_REF_USAGE
-				// Throw away modifier
+					// Throw away modifier
 				) ];
 			}
 		}
@@ -123,15 +141,55 @@ class UsageDeduplicator {
 	}
 
 	/**
+	 * @param int $count
+	 * @param string $aspect
+	 * @param bool $exceedsLimit
+	 * @param EntityId $entityId
+	 * @return void
+	 */
+	private function collectBundleUsagesLimitStats(
+		int $count, string $aspect, bool $exceedsLimit, EntityId $entityId
+	): void {
+		$this->stats->getHistogram(
+			'WikibaseClient_UsageDeduplicator_bundled_entity_usages',
+			self::HISTOGRAM_BUCKETS
+		)
+			->setLabel( 'wiki', $this->wiki )
+			->setLabel( 'exceeds_limit', $exceedsLimit ? 'true' : 'false' )
+			->setLabel( 'aspect', $aspect )
+			->observe( $count );
+
+		if ( $exceedsLimit ) {
+			$this->logger->info(
+				"Exceeded entity usage aspect bundling for aspect {aspect}",
+				[
+					'count' => $count,
+					'aspect' => $aspect,
+					'entity_id' => $entityId->getSerialization(),
+					'wiki' => $this->wiki,
+				]
+			);
+		}
+	}
+
+	/**
 	 * @param string $aspect
 	 * @param EntityUsage[] &$usages
 	 */
-	private function limitPerAspect( $aspect, array &$usages ) {
+	private function limitPerAspect( string $aspect, array &$usages ) {
 		if ( !isset( $this->usageModifierLimits[$aspect] ) ) {
 			return;
 		}
+		$usageCount = count( $usages );
+		if ( $usageCount === 0 ) {
+			return;
+		}
 
-		if ( count( $usages ) > $this->usageModifierLimits[$aspect] ) {
+		$exceedsLimit = $usageCount > $this->usageModifierLimits[$aspect];
+		$this->collectBundleUsagesLimitStats(
+			$usageCount, $aspect, $exceedsLimit, $usages[0]->getEntityId()
+		);
+		if ( $exceedsLimit ) {
 			$usages = [
 				new EntityUsage(
 					$usages[0]->getEntityId(),

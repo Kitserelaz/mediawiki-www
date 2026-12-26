@@ -16,12 +16,14 @@
 
 		<template #secondary-input>
 			<div>
-				<p>{{ $i18n( 'wikibase-quantitydetails-unit-optional' ) }}:</p>
+				<div class="wikibase-wbui2025-secondary-input-label">
+					{{ $i18n( 'wikibase-quantitydetails-unit-optional' ) }}:
+				</div>
+				<wikibase-wbui2025-api-item-lookup
+					:lookup-source="lookupSource"
+					:class-name="className"
+				></wikibase-wbui2025-api-item-lookup>
 			</div>
-			<wikibase-wbui2025-api-item-lookup
-				:lookup-source="lookupSource"
-				:class-name="className"
-			></wikibase-wbui2025-api-item-lookup>
 		</template>
 	</wikibase-wbui2025-editable-no-value-some-value-snak-value>
 </template>
@@ -109,7 +111,11 @@ module.exports = exports = defineComponent( {
 	},
 	computed: {
 		activeClasses() {
-			return [ { 'cdx-text-input--status-error': this.inputHadFocus && this.isIncomplete }, this.className ];
+			return [
+				{ 'cdx-text-input--status-error': this.inputHadFocus && this.isIncomplete },
+				this.className,
+				'wikibase-wbui2025-quantity-value-input'
+			];
 		}
 	},
 	methods: {
@@ -136,3 +142,14 @@ module.exports = exports = defineComponent( {
 	} }
 );
 </script>
+
+<style lang="less">
+@import 'mediawiki.skin.variables.less';
+
+.wikibase-wbui2025-quantity-value-input {
+	input {
+		/* @noflip */
+		direction: ltr;
+	}
+}
+</style>

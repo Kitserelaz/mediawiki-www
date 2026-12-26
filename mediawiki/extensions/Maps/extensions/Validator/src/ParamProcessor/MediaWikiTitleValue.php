@@ -4,7 +4,7 @@ namespace ParamProcessor;
 
 use DataValues\DataValueObject;
 use InvalidArgumentException;
-use Title;
+use MediaWiki\Title\Title;
 
 /**
  * @licence GNU GPL v2+

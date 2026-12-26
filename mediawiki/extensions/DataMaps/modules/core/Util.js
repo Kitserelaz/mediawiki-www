@@ -130,14 +130,14 @@ module.exports = Object.freeze( {
             }
         }
         if ( options.classes ) {
-            // eslint-disable-next-line mediawiki/class-doc
+
             result.classList.add( ...options.classes );
         }
         if ( options.attributes ) {
             for ( const key in options.attributes ) {
                 const value = options.attributes[ key ];
                 if ( value !== undefined && value !== null ) {
-                    result.setAttribute( key, `${value}` );
+                    result.setAttribute( key, `${ value }` );
                 }
             }
         }
@@ -169,7 +169,7 @@ module.exports = Object.freeze( {
 
 
     createCdxIconElement( paths, size = 'medium' ) {
-        if ( typeof( paths ) === 'object' ) {
+        if ( typeof paths === 'object' ) {
             paths = paths.ltr || paths.default;
         }
 
@@ -178,8 +178,11 @@ module.exports = Object.freeze( {
         svgRoot.setAttribute( 'viewBox', '0 0 20 20' );
         svgRoot.innerHTML = paths;
         return module.exports.createDomElement( 'span', {
-            classes: [ 'cdx-icon', `cdx-icon--${size}` ],
-            html: svgRoot,
+            // Following classes used here:
+            // * cdx-icon--small
+            // * cdx-icon--medium
+            classes: [ 'cdx-icon', `cdx-icon--${ size }` ],
+            html: svgRoot
         } );
     },
 
@@ -241,8 +244,8 @@ module.exports = Object.freeze( {
                 strokeWidth: group.strokeWidth
             } );
             result.classList.add( 'ext-datamaps-legend-group-icon' );
-            result.setAttribute( 'width', `${module.exports.MAX_GROUP_ICON_SIZE}` );
-            result.setAttribute( 'height', `${module.exports.MAX_GROUP_ICON_SIZE}` );
+            result.setAttribute( 'width', `${ module.exports.MAX_GROUP_ICON_SIZE }` );
+            result.setAttribute( 'height', `${ module.exports.MAX_GROUP_ICON_SIZE }` );
             return result;
         },
 
@@ -332,7 +335,7 @@ module.exports = Object.freeze( {
         pathElement.setAttribute( 'fill', fill );
         if ( strokeWidth > 0 ) {
             pathElement.setAttribute( 'stroke', strokeColour );
-            pathElement.setAttribute( 'stroke-width', `${strokeWidth}` );
+            pathElement.setAttribute( 'stroke-width', `${ strokeWidth }` );
         }
     },
 
@@ -345,7 +348,7 @@ module.exports = Object.freeze( {
      */
     getGeneratedMarkerId( leafletMarker ) {
         const type = leafletMarker.attachedLayers.join( ' ' );
-        return `${type}@${leafletMarker.apiInstance[ 0 ].toFixed( 3 )}:${leafletMarker.apiInstance[ 1 ].toFixed( 3 )}`;
+        return `${ type }@${ leafletMarker.apiInstance[ 0 ].toFixed( 3 ) }:${ leafletMarker.apiInstance[ 1 ].toFixed( 3 ) }`;
     },
 
 
@@ -368,7 +371,7 @@ module.exports = Object.freeze( {
      * @return {string?}
      */
     getQueryParameter( name ) {
-        // eslint-disable-next-line compat/compat
+
         const value = new URLSearchParams( window.location.search ).get( name );
         return value ? decodeURIComponent( value ) : value;
     },
@@ -383,11 +386,11 @@ module.exports = Object.freeze( {
      * @return {string}
      */
     makeUrlWithParams( map, paramsToSet, withHost ) {
-        // eslint-disable-next-line compat/compat
+
         const params = new URLSearchParams( window.location.search );
         for ( const paramName in paramsToSet ) {
             if ( paramsToSet[ paramName ] ) {
-                params.set( paramName, `${paramsToSet[ paramName ]}` );
+                params.set( paramName, `${ paramsToSet[ paramName ] }` );
             } else {
                 params.delete( paramName );
             }
@@ -395,8 +398,8 @@ module.exports = Object.freeze( {
 
         const tabber = module.exports.TabberNeue.getOwningId( map.rootElement );
         const hash = ( tabber ? ( '#' + tabber ) : window.location.hash );
-        return ( withHost ? `https://${window.location.hostname}` : '' )
-            + decodeURIComponent( `${window.location.pathname}?${params}`.replace( /\?$/, '' )
+        return ( withHost ? `https://${ window.location.hostname }` : '' )
+            + decodeURIComponent( `${ window.location.pathname }?${ params }`.replace( /\?$/, '' )
             + hash );
     },
 
@@ -462,6 +465,20 @@ module.exports = Object.freeze( {
             const panel = module.exports.TabberNeue.getOwningPanel( element );
             return panel ? ( panel.getAttribute( 'id' ) || module.exports.getNonNull( panel.dataset.title ).replace( ' ', '_' ) )
                 : null;
+        },
+
+        /**
+         * Checks whether the map is in the first tab of its TabberNeue container.
+         *
+         * @param {HTMLElement} element
+         * @return {boolean}
+         */
+        inFirstTab( element ) {
+            const panel = module.exports.TabberNeue.getOwningPanel( element );
+            if ( !panel || !panel.parentElement || !panel.parentElement.firstElementChild ) {
+                return true;
+            }
+            return panel === panel.parentElement.firstElementChild;
         }
     }
 } );

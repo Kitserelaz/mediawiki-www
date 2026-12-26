@@ -15,15 +15,15 @@ describe( newPatchPropertyLabelsRequestBuilder().getRouteDescription(), () => {
 	function makeReplaceExistingLabelOp() {
 		return {
 			op: 'replace',
-			path: `/${langWithExistingLabel}`,
-			value: `test-label-${utils.uniq()}`
+			path: `/${ langWithExistingLabel }`,
+			value: `test-label-${ utils.uniq() }`
 		};
 	}
 
 	before( async () => {
 		const createPropertyResponse = await newCreatePropertyRequestBuilder( {
 			data_type: 'string',
-			labels: { [ langWithExistingLabel ]: `test-label-${utils.uniq()}` }
+			labels: { [ langWithExistingLabel ]: `test-label-${ utils.uniq() }` }
 		} ).makeRequest();
 
 		propertyId = createPropertyResponse.body.id;
@@ -35,7 +35,7 @@ describe( newPatchPropertyLabelsRequestBuilder().getRouteDescription(), () => {
 			[ makeReplaceExistingLabelOp() ]
 		).makeRequest();
 		expect( response ).to.have.status( 200 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '400 - invalid patch', async () => {
@@ -44,7 +44,7 @@ describe( newPatchPropertyLabelsRequestBuilder().getRouteDescription(), () => {
 			[ { invalid: 'patch' } ]
 		).makeRequest();
 		expect( response ).to.have.status( 400 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '404 - property not found', async () => {
@@ -53,7 +53,7 @@ describe( newPatchPropertyLabelsRequestBuilder().getRouteDescription(), () => {
 			[ makeReplaceExistingLabelOp() ]
 		).makeRequest();
 		expect( response ).to.have.status( 404 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '409 - patch test failed', async () => {
@@ -62,7 +62,7 @@ describe( newPatchPropertyLabelsRequestBuilder().getRouteDescription(), () => {
 			[ { op: 'test', path: '/en', value: 'unexpected label!' } ]
 		).makeRequest();
 		expect( response ).to.have.status( 409 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '412 - precondition failed', async () => {
@@ -72,16 +72,16 @@ describe( newPatchPropertyLabelsRequestBuilder().getRouteDescription(), () => {
 			[ makeReplaceExistingLabelOp() ]
 		).withHeader( 'If-Unmodified-Since', yesterday ).makeRequest();
 		expect( response ).to.have.status( 412 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '422 - empty label', async () => {
 		const response = await newPatchPropertyLabelsRequestBuilder(
 			propertyId,
-			[ { op: 'replace', path: `/${langWithExistingLabel}`, value: '' } ]
+			[ { op: 'replace', path: `/${ langWithExistingLabel }`, value: '' } ]
 		).makeRequest();
 		expect( response ).to.have.status( 422 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 } );

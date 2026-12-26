@@ -28,6 +28,8 @@ const CommentStreams = ( function () {
 			const env = {
 				username: username,
 				isLoggedIn: username !== null,
+				isNamed: config.isNamed,
+				willCreateTempAccount: config.willCreateTempAccount,
 				associatedPageId: config.associatedPageId,
 				canComment: config.canComment,
 				moderatorEdit: config.moderatorEdit,
@@ -37,6 +39,7 @@ const CommentStreams = ( function () {
 				newestStreamsOnTop: config.newestStreamsOnTop,
 				initiallyCollapsed: config.initiallyCollapsed,
 				enableVoting: config.enableVoting,
+				enableVisualEditor: config.enableVisualEditor,
 				enableWatchlist: config.enableWatchlist,
 				targetComment: null,
 				historyHandler: config.historyHandler,

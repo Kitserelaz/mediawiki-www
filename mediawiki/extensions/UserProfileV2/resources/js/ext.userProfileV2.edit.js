@@ -154,7 +154,7 @@ $( document ).ready( function () {
 						widgetConfig.rows = field.rows;
 					}
 					widget = new OO.ui.MultilineTextInputWidget( widgetConfig );
-				} else if ( type === 'check ') {
+				} else if ( type === 'check') {
 					widget = new OO.ui.CheckboxInputWidget( { selected: false } );
 				} else {
 					widget = new OO.ui.TextInputWidget( widgetConfig );

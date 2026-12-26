@@ -1,6 +1,6 @@
 {
 	"name": "WMAU",
-	"version": "0.6.0",
+	"version": "0.7.0",
 	"author": [
 		"[https://www.caddiebrain.com Caddie Brain]",
 		"[https://samwilson.id.au Sam Wilson]"
@@ -11,7 +11,7 @@
 	"license-name": "GPL-3.0+",
 	"type": "skin",
 	"requires": {
-		"MediaWiki": ">= 1.39.0"
+		"MediaWiki": ">= 1.40.0"
 	},
 	"ValidSkinNames": {
 		"wmau": {
@@ -21,6 +21,8 @@
 				"name": "wmau",
 				"responsive": true,
 				"templateDirectory": "templates",
+				"supportsMwHeading": true,
+				"menus": [],
 				"styles": [
 					"skins.wmau"
 				],
@@ -93,7 +95,8 @@
 	"ResourceModuleSkinStyles": {
 		"wmau": {
 			"+ext.echo.styles.badge": "less/ext-echo.less",
-			"+ext.WikidataPageBanner": "less/ext-wikidata-page-banner.less"
+			"+ext.WikidataPageBanner": "less/ext-wikidata-page-banner.less",
+			"+ext.wikiEditor.realtimepreview": "less/ext-wikieditor.less"
 		}
 	},
 	"ResourceFileModulePaths": {

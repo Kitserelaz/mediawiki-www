@@ -33,17 +33,33 @@ class RouteHandlersTest extends MediaWikiIntegrationTestCase {
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
-		$searchRoutes = fn( $route ) => str_starts_with( $route['path'], '/wikibase/v1/search' )
+		$isSearchRoute = fn( $route ) => str_starts_with( $route['path'], '/wikibase/v1/search' )
 			|| str_starts_with( $route['path'], '/wikibase/v1/suggest' );
+		$getFlattenedRoutes = static function( array $moduleInfo ) {
+			$routes = [];
+			foreach ( $moduleInfo['paths'] as $path => $infoByMethod ) {
+				foreach ( $infoByMethod as $method => $routeInfo ) {
+					$routes[] = array_merge(
+						[
+							'path' => '/' . $moduleInfo['moduleId'] . $path,
+							'method' => strtoupper( $method ),
+						],
+						$routeInfo['handler']
+					);
+				}
+			}
+
+			return $routes;
+		};
 		$prodRoutes = array_filter(
-			json_decode( file_get_contents( __DIR__ . '/../../../../../../extension-repo.json' ), true )[ 'RestRoutes' ],
-			$searchRoutes
+			$getFlattenedRoutes( json_decode( file_get_contents( __DIR__ . '/../../../../../rest-api/wikibase.v1.json' ), true ) ),
+			$isSearchRoute
 		);
 		self::$searchRoutesData = array_merge(
 			$prodRoutes,
 			array_filter(
 				json_decode( file_get_contents( __DIR__ . '/../../../../../rest-api/routes.dev.json' ), true ),
-				$searchRoutes
+				$isSearchRoute
 			)
 		);
 	}
@@ -138,7 +154,7 @@ class RouteHandlersTest extends MediaWikiIntegrationTestCase {
 		$useCaseName = end( $classNameParts );
 
 		foreach ( self::$searchRoutesData as $route ) {
-			if ( strpos( $route['factory'], "\\{$useCaseName}RouteHandler" ) ) {
+			if ( str_contains( $route['factory'], "\\{$useCaseName}RouteHandler" ) ) {
 				return $route;
 			}
 		}
@@ -169,14 +185,16 @@ class RouteHandlersTest extends MediaWikiIntegrationTestCase {
 	private function simulateSearchEnabled( bool $enabled = true ): void {
 		$extensionRegistry = $this->createMock( ExtensionRegistry::class );
 
-		$extensionRegistry->expects( $this->once() )->method( 'isLoaded' )
-			->will(
-				$enabled
-				? $this->returnCallback( fn( string $extensionName ) => $extensionName === 'WikibaseCirrusSearch' )
-				: $this->returnValue( false )
-			);
+		if ( $enabled ) {
+			$extensionRegistry->expects( $this->once() )->method( 'isLoaded' )
+				->willReturnCallback( fn( string $extensionName ) => $extensionName === 'WikibaseCirrusSearch' );
+		} else {
+			// $wgWBCSUseCirrus = false short-circuits the AND in isCirrusSearchEnabled(),
+			// so isLoaded() should never be reached.
+			$extensionRegistry->expects( $this->never() )->method( 'isLoaded' );
+		}
 
-		$this->setMwGlobals( 'wgSearchType', $enabled ? 'CirrusSearch' : null );
+		$this->setMwGlobals( 'wgWBCSUseCirrus', $enabled );
 		$this->setService( 'ExtensionRegistry', $extensionRegistry );
 	}
 }

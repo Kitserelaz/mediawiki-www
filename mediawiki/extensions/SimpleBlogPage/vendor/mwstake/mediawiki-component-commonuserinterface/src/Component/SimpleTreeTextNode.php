@@ -2,11 +2,11 @@
 
 namespace MWStake\MediaWiki\Component\CommonUserInterface\Component;
 
-use HtmlArmor;
 use MediaWiki\Language\RawMessage;
 use MediaWiki\Message\Message;
 use MWStake\MediaWiki\Component\CommonUserInterface\ITreeNode;
 use MWStake\MediaWiki\Component\CommonUserInterface\ITreeTextNode;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
 class SimpleTreeTextNode extends ComponentBase implements ITreeNode, ITreeTextNode {
 
@@ -22,6 +22,7 @@ class SimpleTreeTextNode extends ComponentBase implements ITreeNode, ITreeTextNo
 			'text' => '',
 			'expanded' => false,
 			'preHtml' => new HtmlArmor( '' ),
+			'isLeaf' => true
 		], $options );
 	}
 
@@ -64,7 +65,6 @@ class SimpleTreeTextNode extends ComponentBase implements ITreeNode, ITreeTextNo
 	}
 
 	/**
-	 *
 	 * @inheritDoc
 	 */
 	public function getSubComponents(): array {
@@ -83,5 +83,12 @@ class SimpleTreeTextNode extends ComponentBase implements ITreeNode, ITreeTextNo
 	 */
 	public function getPreHtml(): HtmlArmor {
 		return $this->options['preHtml'];
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function getIsLeaf(): bool {
+		return $this->options['isLeaf'];
 	}
 }

@@ -40,7 +40,7 @@ describe( 'validate PUT endpoints for item statements against OpenAPI definition
 				).makeRequest();
 
 				expect( response ).to.have.status( 200 );
-				expect( response ).to.satisfyApiSchema;
+				expect( response ).to.satisfyApiSchema();
 			} );
 
 			it( '400 - invalid statement serialization', async () => {
@@ -50,17 +50,17 @@ describe( 'validate PUT endpoints for item statements against OpenAPI definition
 				).makeRequest();
 
 				expect( response ).to.have.status( 400 );
-				expect( response ).to.satisfyApiSchema;
+				expect( response ).to.satisfyApiSchema();
 			} );
 
 			it( '404 - statement does not exist', async () => {
 				const response = await newReplaceRequestBuilder(
-					`${testItemId}$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`,
+					`${ testItemId }$AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE`,
 					newStatementWithRandomStringValue( statementPropertyId )
 				).makeRequest();
 
 				expect( response ).to.have.status( 404 );
-				expect( response ).to.satisfyApiSchema;
+				expect( response ).to.satisfyApiSchema();
 			} );
 
 			it( '412 - precondition failed', async () => {
@@ -73,7 +73,7 @@ describe( 'validate PUT endpoints for item statements against OpenAPI definition
 					.makeRequest();
 
 				expect( response ).to.have.status( 412 );
-				expect( response ).to.satisfyApiSchema;
+				expect( response ).to.satisfyApiSchema();
 			} );
 
 		} );

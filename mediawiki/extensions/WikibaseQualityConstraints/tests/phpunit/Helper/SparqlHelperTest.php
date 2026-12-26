@@ -62,7 +62,7 @@ use Wikimedia\TestingAccessWrapper;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
- * @covers WikibaseQuality\ConstraintReport\ConstraintCheck\Helper\SparqlHelper
+ * @covers \WikibaseQuality\ConstraintReport\ConstraintCheck\Helper\SparqlHelper
  *
  * @group WikibaseQualityConstraints
  *
@@ -152,9 +152,8 @@ class SparqlHelperTest extends MediaWikiIntegrationTestCase {
 
 		$query = <<<EOF
 ASK {
-  BIND(wd:Q1 AS ?item)
   VALUES ?class { wd:Q100 wd:Q101 }
-  ?item wdt:P279* ?class.
+  wd:Q1 wdt:P279* ?class.
 }
 EOF;
 
@@ -176,9 +175,8 @@ EOF;
 
 		$query = <<<EOF
 ASK {
-  BIND(wd:Q1 AS ?item)
   VALUES ?class { wd:Q100 wd:Q101 }
-  ?item wdt:P279* ?class. hint:Prior hint:gearing "forward".
+  wd:Q1 wdt:P279* ?class. hint:Prior hint:gearing "forward".
 }
 EOF;
 
@@ -643,7 +641,8 @@ EOF;
 	public function testMatchesRegularExpressionWithSparql(): void {
 		$text = '"&quot;\'\\\\"<&lt;'; // "&quot;'\\"<&lt;
 		$regex = '\\"\\\\"\\\\\\"'; // \"\\"\\\"
-		$query = 'SELECT (REGEX("\\"&quot;\'\\\\\\\\\\"<&lt;", "^(?:\\\\\\"\\\\\\\\\\"\\\\\\\\\\\\\\")$") AS ?matches) {}';
+		$query = 'SELECT (REGEX("\\"&quot;\'\\\\\\\\\\"<&lt;", "^(?:\\\\\\"\\\\\\\\\\"\\\\\\\\\\\\\\")$") AS ?matches)' .
+			"\nWHERE {}";
 		$sparqlHelper = TestingAccessWrapper::newFromObject( $this->getSparqlHelper() );
 
 		$sparqlHelper->expects( $this->once() )
@@ -659,7 +658,8 @@ EOF;
 	public function testMatchesRegularExpressionWithSparqlBadRegex(): void {
 		$text = '';
 		$regex = '(.{2,5)?';
-		$query = 'SELECT (REGEX("", "^(?:(.{2,5)?)$") AS ?matches) {}';
+		$query = 'SELECT (REGEX("", "^(?:(.{2,5)?)$") AS ?matches)' .
+			"\nWHERE {}";
 		$sparqlHelper = TestingAccessWrapper::newFromObject( $this->getSparqlHelper() );
 		$messageKey = 'wbqc-violation-message-parameter-regex';
 
@@ -688,58 +688,81 @@ EOF;
 	/**
 	 * @dataProvider provideTimeoutMessages
 	 */
-	public function testIsTimeout( string $content, bool $expected ): void {
+	public function testIsTimeout( int $status, string $content, bool $expected ): void {
 		$sparqlHelper = $this->getSparqlHelper();
 
-		$actual = $sparqlHelper->isTimeout( $content );
+		$actual = $sparqlHelper->isTimeout( $status, $content );
 
 		$this->assertSame( $expected, $actual );
-	}
-
-	public function testIsTimeoutRegex(): void {
-		$sparqlHelper = $this->getSparqlHelper(
-			new HashConfig( [
-				'WBQualityConstraintsSparqlTimeoutExceptionClasses' => [
-					'(?!this may look like a regular expression)',
-					'/but should not be interpreted as one/',
-					'(x+x+)+y',
-				],
-			] )
-		);
-		$content = '(x+x+)+y';
-
-		$actual = $sparqlHelper->isTimeout( $content );
-
-		$this->assertTrue( $actual );
 	}
 
 	public static function provideTimeoutMessages(): iterable {
 		return [
 			'empty' => [
+				200,
 				'',
 				false,
 			],
 			'syntax error' => [
+				200,
 				'org.openrdf.query.MalformedQueryException: ' .
 					'Encountered "<EOF>" at line 1, column 6.',
 				false,
 			],
-			'QueryTimeoutException' => [
-				'java.util.concurrent.ExecutionException: ' .
-					'java.util.concurrent.ExecutionException: ' .
-					'org.openrdf.query.QueryInterruptedException: ' .
-					'java.lang.RuntimeException: ' .
-					'java.util.concurrent.ExecutionException: ' .
-					'com.bigdata.bop.engine.QueryTimeoutException: ' .
-					'Query deadline is expired.',
+			'upstream timeout' => [
+				504,
+				'upstream request timeout',
 				true,
 			],
-			'TimeoutException' => [
-				"java.util.concurrent.TimeoutException\n" .
-					"\tat java.util.concurrent.FutureTask.get(FutureTask.java:205)\n" .
-					"\tat com.bigdata.rdf.sail.webapp.BigdataServlet.submitApiTask(BigdataServlet.java:289)\n" .
-					"\tat com.bigdata.rdf.sail.webapp.QueryServlet.doSparqlQuery(QueryServlet.java:653)\n",
+			'proxy gateway timeout' => [
+				504,
+				'{"errorType":"gateway_timeout","message":"Query deadline exceeded"}',
 				true,
+			],
+			'proxy backend timeout' => [
+				504,
+				'{"message":"Read deadline exceeded","errorType":"backend_timeout"}',
+				true,
+			],
+			'plaintext with wrong status' => [
+				500,
+				'upstream request timeout',
+				false,
+			],
+			'proxy timeout with wrong status' => [
+				500,
+				'{"errorType":"gateway_timeout"}',
+				false,
+			],
+			'unrelated proxy error' => [
+				504,
+				'{"errorType":"internal_server_error","message":"upstream request timeout"}',
+				false,
+			],
+			'missing error type' => [
+				504,
+				'{"message":"upstream request timeout"}',
+				false,
+			],
+			'invalid json' => [
+				504,
+				'{"errorType":"gateway_timeout"',
+				false,
+			],
+			'json scalar' => [
+				504,
+				'"gateway_timeout"',
+				false,
+			],
+			'json null' => [
+				504,
+				'null',
+				false,
+			],
+			'non-string error type' => [
+				504,
+				'{"errorType":true}',
+				false,
 			],
 		];
 	}
@@ -1014,7 +1037,9 @@ PREFIX pq: <http://wiki/prop/qualifier/>
 PREFIX pqv: <http://wiki/prop/qualifier/value/>
 PREFIX pr: <http://wiki/prop/reference/>
 PREFIX prv: <http://wiki/prop/reference/value/>
+PREFIX wdno: <http://wiki/prop/novalue/>
 PREFIX wikibase: <http://wikiba.se/ontology#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
 END;
 					$expectedPrefix = rawurlencode( $expectedPrefix );
 					return substr( $query, 0, strlen( $expectedPrefix ) ) === $expectedPrefix;
@@ -1064,11 +1089,9 @@ END;
 		) );
 
 		$query = <<<END
-SELECT ?item ?itemLabel
-WHERE
-{
+SELECT ?item
+WHERE {
   ?item wdt:P31 wd:Q2934.
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "[AUTO_LANGUAGE],en". }
 }
 END;
 
@@ -1077,6 +1100,52 @@ END;
 			self::$defaultConfig->get( 'WBQualityConstraintsSparqlEndpoint' ),
 			true
 		);
+	}
+
+	public function testRunQuerySendsBothTimeoutParameters(): void {
+		$config = self::getDefaultConfig();
+		$config->set( 'WBQualityConstraintsSparqlMaxMillis', 1234 );
+
+		$request = $this->createMock( MWHttpRequest::class );
+		$request->method( 'getStatus' )->willReturn( 200 );
+		$request->method( 'getResponseHeaders' )->willReturn( [] );
+		$request->method( 'execute' )->willReturn( Status::newGood() );
+		$request->method( 'getContent' )->willReturn( '{"boolean":true}' );
+
+		$requestFactory = $this->createMock( HttpRequestFactory::class );
+		$requestFactory->expects( $this->once() )
+			->method( 'create' )
+			->with(
+				$this->callback( function ( string $url ): bool {
+					parse_str( substr( $url, strpos( $url, '?' ) + 1 ), $parameters );
+					$this->assertSame( '1234', $parameters['maxQueryTimeMillis'] );
+					$this->assertSame( '1234ms', $parameters['timeout'] );
+					return true;
+				} ),
+				$this->callback( function ( array $options ): bool {
+					$this->assertSame( 2, $options['timeout'] );
+					return true;
+				} )
+			)
+			->willReturn( $request );
+
+		$sparqlHelper = TestingAccessWrapper::newFromObject( new SparqlHelper(
+			$config,
+			$this->getRdfVocabulary(),
+			$this->createMock( ValueSnakRdfBuilderFactory::class ),
+			$this->createMock( EntityIdParser::class ),
+			$this->createMock( PropertyDataTypeLookup::class ),
+			WANObjectCache::newEmpty(),
+			$this->createMock( ViolationMessageSerializer::class ),
+			$this->createMock( ViolationMessageDeserializer::class ),
+			StatsFactory::newNull(),
+			new ExpiryLock( new HashBagOStuff() ),
+			$this->createMock( LoggingHelper::class ),
+			'',
+			$requestFactory
+		) );
+
+		$sparqlHelper->runQuery( 'ASK {}', $config->get( 'WBQualityConstraintsSparqlEndpoint' ) );
 	}
 
 	public function testRunQueryTracksError_http(): void {

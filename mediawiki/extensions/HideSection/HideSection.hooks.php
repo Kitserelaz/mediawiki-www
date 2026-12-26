@@ -4,6 +4,8 @@
  * @ingroup Extensions
  */
 
+use MediaWiki\Html\Html;
+
 class HideSectionHooks {
 
 	private static function shouldHaveHideSection( Skin $skin ): bool {
@@ -22,7 +24,7 @@ class HideSectionHooks {
 
 		if ( $wgHideSectionTitleLink ) {
 
-			$hideelem = Html::Rawelement( 'span',
+			$hideelem = Html::element( 'span',
 				 [ 'class' => 'hidesection-head' ],
 			);
 

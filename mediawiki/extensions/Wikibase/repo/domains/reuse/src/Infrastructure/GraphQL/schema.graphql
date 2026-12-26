@@ -46,6 +46,7 @@ type Item implements LabelProvider & DescriptionProvider {
   aliases(languageCode: LanguageCode!): [String]!
   sitelink(siteId: SiteId!): Sitelink
   statements(propertyId: PropertyId!): [Statement]!
+  bestStatements(propertyId: PropertyId!): [Statement]!
 }
 
 interface LabelProvider {
@@ -230,6 +231,9 @@ input ItemSearchFilter {
 
   "Combine multiple conditions using OR operator. Requires at least two conditions, one of which must match. Cannot be used together with any other field."
   or: [ItemSearchCondition!]
+
+  "Search for items that do not have a certain statement using NOT operator. Supports a single property/value condition. Cannot be used together with any other field."
+  not: ItemSearchCondition
   property: PropertyId
   value: String
 }
@@ -238,6 +242,9 @@ input ItemSearchFilter {
 input AndOperationCondition {
   "Combine multiple conditions using OR operator. Requires at least two conditions, one of which must match. Cannot be used together with any other field."
   or: [ItemSearchCondition!]
+
+  "Search for items that do not have a certain statement using NOT operator. Supports a single property/value condition. Cannot be used together with any other field."
+  not: ItemSearchCondition
   property: PropertyId
   value: String
 }
@@ -260,18 +267,10 @@ type ItemSearchResultConnection {
 "An edge in the search result containing a matched item and its pagination cursor."
 type ItemSearchResultEdge {
   "The matched result item."
-  node: ItemSearchResultNode!
+  node: Item!
 
   "Cursor identifying this result within the result set, used for pagination."
   cursor: String!
-}
-
-"The matched item returned by the search."
-type ItemSearchResultNode implements LabelProvider & DescriptionProvider {
-  id: ItemId!
-  label(languageCode: LanguageCode!): String
-  labelWithLanguageFallback(languageCode: LanguageCode!): LabelWithLanguage
-  description(languageCode: LanguageCode!): String
 }
 
 "Pagination information about the current page of results."

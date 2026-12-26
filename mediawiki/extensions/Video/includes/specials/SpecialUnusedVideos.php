@@ -1,6 +1,5 @@
 <?php
 
-use MediaWiki\Linker\LinksMigration;
 use MediaWiki\Title\Title;
 
 /**
@@ -11,9 +10,7 @@ use MediaWiki\Title\Title;
  * @ingroup Extensions
  */
 class SpecialUnusedVideos extends MediaWiki\SpecialPage\QueryPage {
-	public function __construct(
-		private readonly LinksMigration $linksMigration,
-	) {
+	public function __construct() {
 		parent::__construct( 'UnusedVideos' );
 	}
 
@@ -44,26 +41,24 @@ class SpecialUnusedVideos extends MediaWiki\SpecialPage\QueryPage {
 
 	/** @inheritDoc */
 	public function getQueryInfo() {
-		[ , $titleField ] = $this->linksMigration->getTitleFields( 'pagelinks' );
-		$queryInfo = $this->linksMigration->getQueryInfo( 'pagelinks', 'pagelinks' );
 		return [
-			'tables' => array_merge( $queryInfo['tables'], [ 'video' ] ),
+			'tables' => [ 'video', 'linktarget', 'pagelinks' ],
 			'fields' => [
 				'namespace' => NS_VIDEO,
 				'title' => 'video_name'
 			],
-			'conds' => [ $titleField . ' IS NULL' ],
-			'join_conds' => array_merge(
-				$queryInfo['joins'],
-				[ 'video' => [ 'RIGHT JOIN', $titleField . ' = video_name' ] ]
-			)
+			'conds' => [ 'pl_from' => null ],
+			'join_conds' => [
+				'linktarget' => [ 'LEFT JOIN', [ 'lt_namespace' => NS_VIDEO, 'lt_title = video_name' ] ],
+				'pagelinks' => [ 'LEFT JOIN', 'pl_target_id = lt_id' ],
+			],
 		];
 	}
 
 	/**
 	 * Gotta override this since it's abstract
 	 *
-	 * @param MediaWiki\Skin\Skin $skin
+	 * @param Skin $skin
 	 * @param stdClass $result
 	 * @return string
 	 */

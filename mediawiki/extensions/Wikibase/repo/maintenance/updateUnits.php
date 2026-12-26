@@ -133,9 +133,7 @@ class UpdateUnits extends Maintenance {
 
 		// Sort units by Q-id, as number, to have predictable order
 		uksort( $convertUnits,
-			function ( $x, $y ) {
-				return (int)substr( $x, 1 ) - (int)substr( $y, 1 );
-			}
+			static fn ( $x, $y ) => (int)substr( $x, 1 ) <=> (int)substr( $y, 1 )
 		);
 
 		switch ( strtolower( $format ) ) {
@@ -386,13 +384,10 @@ QUERY;
 
 	/**
 	 * @param string $err
-	 * @param int $die If > 0, go ahead and die out using this int as the code
 	 */
-	protected function error( $err, $die = 0 ) {
+	protected function error( $err ) {
 		if ( !$this->silent ) {
-			parent::error( $err, $die );
-		} elseif ( $die > 0 ) {
-			die( $die );
+			parent::error( $err );
 		}
 	}
 

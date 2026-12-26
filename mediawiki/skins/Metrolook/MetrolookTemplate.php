@@ -1,8 +1,4 @@
 <?php
-
-use MediaWiki\Linker\Linker;
-use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\Parser\Sanitizer;
 /**
  * Metrolook - Metro look for website.
  *
@@ -26,7 +22,11 @@ use MediaWiki\Parser\Sanitizer;
  */
 
 use MediaWiki\Html\Html;
+use MediaWiki\Linker\Linker;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Parser\Sanitizer;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\Title;
 
 /**
@@ -43,7 +43,7 @@ class MetrolookTemplate extends BaseTemplate {
 
 	/**
 	 * @param string $messageName
-	 * @return string
+	 * @return string|void
 	 */
 	private function getTiles( $messageName = 'metrolook-tiles' ) {
 		/**
@@ -70,6 +70,9 @@ class MetrolookTemplate extends BaseTemplate {
 				continue;
 			} else {
 				$line = explode( '|', trim( $line, '* ' ), 3 );
+				if ( count( $line ) < 3 ) {
+					return;
+				}
 				$siteURL = $line[0];
 				$altText = $line[1];
 
@@ -106,7 +109,7 @@ class MetrolookTemplate extends BaseTemplate {
 			'img',
 			[
 				'class' => 'userIcon' . (int)$width,
-				'src' => $skin->getConfig()->get( 'StylePath' ) . '/Metrolook/images/Transparent.gif',
+				'src' => $skin->getConfig()->get( MainConfigNames::StylePath ) . '/Metrolook/images/Transparent.gif',
 				'alt' => ''
 			]
 		);
@@ -129,10 +132,17 @@ class MetrolookTemplate extends BaseTemplate {
 	 */
 	public function execute() {
 		$skin = $this->getSkin();
-		$this->data['namespace_urls'] = $this->data['content_navigation']['namespaces'];
+		$this->data['namespace_urls'] = $this->data['content_navigation']['associated-pages'];
 		$this->data['view_urls'] = $this->data['content_navigation']['views'];
 		$this->data['action_urls'] = $this->data['content_navigation']['actions'];
 		$this->data['variant_urls'] = $this->data['content_navigation']['variants'];
+		$personalTools = array_merge(
+			$this->data['content_navigation']['user-interface-preferences'],
+			$this->data['content_navigation']['notifications'],
+			$this->data['content_navigation']['user-page'],
+			$this->data['content_navigation']['user-menu']
+		);
+		$this->data['personal_tools_urls'] = $personalTools;
 
 		// Move the watch/unwatch star outside of the collapsed "actions" menu to the main "views" menu
 		if ( $this->config->get( 'MetrolookUseIconWatch' ) ) {
@@ -146,8 +156,6 @@ class MetrolookTemplate extends BaseTemplate {
 				unset( $this->data['action_urls'][$mode] );
 			}
 		}
-
-		$personalTools = $this->getPersonalTools();
 
 		$langSelector = '';
 		if ( array_key_exists( 'uls', $personalTools ) ) {
@@ -166,8 +174,7 @@ class MetrolookTemplate extends BaseTemplate {
 			}
 		}
 
-		$this->data['pageLanguage'] =
-			$skin->getTitle()->getPageViewLanguage()->getHtmlCode();
+		$this->data['pageLanguage'] = $skin->getTitle()->getPageLanguage()->getHtmlCode();
 
 		// User name (or "Guest") to be displayed at the top right (on LTR
 		// interfaces) portion of the skin
@@ -312,7 +319,7 @@ class MetrolookTemplate extends BaseTemplate {
 				class="hamburger"
 				alt=""
 				src="<?php echo htmlspecialchars(
-					$skin->getConfig()->get( 'StylePath' ) . '/Metrolook/images/Transparent.gif' ) ?>" />
+					$skin->getConfig()->get( MainConfigNames::StylePath ) . '/Metrolook/images/Transparent.gif' ) ?>" />
 			</div>
 
 			<?php
@@ -366,7 +373,7 @@ class MetrolookTemplate extends BaseTemplate {
 				class="line"
 				alt=""
 				src="<?php echo htmlspecialchars(
-					$skin->getConfig()->get( 'StylePath' ) . '/Metrolook/images/Transparent.gif' ) ?>"
+					$skin->getConfig()->get( MainConfigNames::StylePath ) . '/Metrolook/images/Transparent.gif' ) ?>"
 				/>
 				<?php
 				if ( $this->config->get( 'MetrolookSiteName' ) ) {
@@ -392,7 +399,7 @@ class MetrolookTemplate extends BaseTemplate {
 				class="downarrow"
 				alt=""
 				src="<?php echo htmlspecialchars(
-					$skin->getConfig()->get( 'StylePath' ) . '/Metrolook/images/Transparent.gif' ) ?>"
+					$skin->getConfig()->get( MainConfigNames::StylePath ) . '/Metrolook/images/Transparent.gif' ) ?>"
 				/>
 				<?php
 				if ( $this->config->get( 'MetrolookSiteName' ) ) {
@@ -446,7 +453,7 @@ class MetrolookTemplate extends BaseTemplate {
 							class="uploadbutton"
 							alt=""
 							src="<?php echo htmlspecialchars(
-								$skin->getConfig()->get( 'StylePath' ) . '/Metrolook/images/Transparent.gif' ) ?>" />
+								$skin->getConfig()->get( MainConfigNames::StylePath ) . '/Metrolook/images/Transparent.gif' ) ?>" />
 								<span class="uploadbutton">
 									<?php $this->msg( 'uploadbtn' ) ?>
 								</span>
@@ -465,7 +472,7 @@ class MetrolookTemplate extends BaseTemplate {
 					class="searchbar"
 					alt=""
 					src="<?php echo htmlspecialchars(
-						$skin->getConfig()->get( 'StylePath' ) . '/Metrolook/images/Transparent.gif' ) ?>" />
+						$skin->getConfig()->get( MainConfigNames::StylePath ) . '/Metrolook/images/Transparent.gif' ) ?>" />
 				<?php
 				}
 				?>
@@ -473,7 +480,7 @@ class MetrolookTemplate extends BaseTemplate {
 				class="editbutton"
 				alt=""
 				src="<?php echo htmlspecialchars(
-					$skin->getConfig()->get( 'StylePath' ) . '/Metrolook/images/Transparent.gif' ) ?>" />
+					$skin->getConfig()->get( MainConfigNames::StylePath ) . '/Metrolook/images/Transparent.gif' ) ?>" />
 
 
 			<div id="right-navigation">
@@ -497,7 +504,7 @@ class MetrolookTemplate extends BaseTemplate {
 							Title::newMainPage()->getFullURL()
 						)
 						?>" <?php
-						echo Xml::expandAttributes( Linker::tooltipAndAccesskeyAttribs( 'p-logo' ) )
+						echo Html::expandAttributes( Linker::tooltipAndAccesskeyAttribs( 'p-logo' ) )
 						?>></a></div>
 				<?php
 				}
@@ -763,7 +770,7 @@ class MetrolookTemplate extends BaseTemplate {
 				case 'PERSONAL':
 					?>
 					<div id="p-personal" role="navigation" class="<?php
-					if ( count( $this->data['personal_urls'] ) == 0 ) {
+					if ( count( $this->data['personal_tools_urls'] ) == 0 ) {
 						echo ' emptyPortlet';
 					}
 					?>" aria-labelledby="p-personal-label">
@@ -846,13 +853,13 @@ class MetrolookTemplate extends BaseTemplate {
 			$this->config->get( 'MetrolookUseIconWatch' )
 			&& ( $key === 'watch' || $key === 'unwatch' )
 		) {
-			$item['class'] = rtrim( 'icon ' . $item['class'], ' ' );
+			$item['class'] = rtrim( 'icon ' . ( $item['class'] ?? '' ), ' ' );
 			$item['primary'] = true;
 		}
 		// Add CSS class 'collapsible' to links which are not marked as "primary"
 		if (
 			isset( $options['metrolook-collapsible'] ) && $options['metrolook-collapsible'] ) {
-			$item['class'] = rtrim( 'collapsible ' . $item['class'], ' ' );
+			$item['class'] = rtrim( 'collapsible ' . ( $item['class'] ?? '' ), ' ' );
 		}
 		return $this->getSkin()->makeListItem( $key, $item, $options );
 	}

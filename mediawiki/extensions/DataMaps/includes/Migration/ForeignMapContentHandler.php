@@ -13,7 +13,7 @@ use MediaWiki\Title\Title;
 
 class ForeignMapContentHandler extends JsonContentHandler {
     public function __construct( $modelId = CONTENT_MODEL_DATAMAPS_FANDOM_COMPAT ) {
-        parent::__construct( $modelId, [ CONTENT_MODEL_DATAMAPS_FANDOM_COMPAT ] );
+        parent::__construct( $modelId );
     }
 
     protected function getContentClass() {
@@ -24,7 +24,7 @@ class ForeignMapContentHandler extends JsonContentHandler {
      * Only allow this content handler to be used in the configured data namespace
      * @inheritDoc
      */
-    public function canBeUsedOn( Title $title ) {
+    public function canBeUsedOn( Title $title ): bool {
         $config = MediaWikiServices::getInstance()->get( ExtensionConfig::SERVICE_NAME );
 
         if ( $title->getNamespace() !== $config->getNamespaceId() ) {

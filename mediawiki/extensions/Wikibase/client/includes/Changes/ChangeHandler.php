@@ -3,16 +3,19 @@
 declare( strict_types = 1 );
 namespace Wikibase\Client\Changes;
 
-use InvalidArgumentException;
 use MediaWiki\Page\PageStore;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
 use Psr\Log\LoggerInterface;
 use Wikibase\Client\Hooks\WikibaseClientHookRunner;
+use Wikibase\Client\Usage\EntityUsage;
 use Wikibase\Client\Usage\PageEntityUsages;
 use Wikibase\Lib\Changes\Change;
 use Wikibase\Lib\Changes\ChangeRow;
 use Wikibase\Lib\Changes\EntityChange;
+use Wikibase\Lib\Changes\EntityDiffChangedAspects;
+use Wikibase\Lib\Changes\ItemChange;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * Interface for change handling. Whenever a change is detected,
@@ -25,77 +28,19 @@ use Wikibase\Lib\Changes\EntityChange;
  */
 class ChangeHandler {
 
-	/**
-	 * @var AffectedPagesFinder
-	 */
-	private $affectedPagesFinder;
-
-	/**
-	 * @var TitleFactory
-	 */
-	private $titleFactory;
-
-	/**
-	 * @var PageStore
-	 */
-	private $pageStore;
-
-	/**
-	 * @var PageUpdater
-	 */
-	private $updater;
-
-	/**
-	 * @var ChangeRunCoalescer
-	 */
-	private $changeRunCoalescer;
-
-	/**
-	 * @var LoggerInterface
-	 */
-	private $logger;
-
-	/**
-	 * @var WikibaseClientHookRunner
-	 */
-	private $hookRunner;
-
-	/**
-	 * @var bool
-	 */
-	private $injectRecentChanges;
-
-	/**
-	 * @param AffectedPagesFinder $affectedPagesFinder
-	 * @param TitleFactory $titleFactory
-	 * @param PageStore $pageStore
-	 * @param PageUpdater $updater
-	 * @param ChangeRunCoalescer $changeRunCoalescer
-	 * @param LoggerInterface $logger
-	 * @param WikibaseClientHookRunner $hookRunner
-	 * @param bool $injectRecentChanges
-	 *
-	 * @throws InvalidArgumentException
-	 */
 	public function __construct(
-		AffectedPagesFinder $affectedPagesFinder,
-		TitleFactory $titleFactory,
-		PageStore $pageStore,
-		PageUpdater $updater,
-		ChangeRunCoalescer $changeRunCoalescer,
-		LoggerInterface $logger,
-		WikibaseClientHookRunner $hookRunner,
-		bool $injectRecentChanges = true
-
+		private AffectedPagesFinder $affectedPagesFinder,
+		private TitleFactory $titleFactory,
+		private PageStore $pageStore,
+		private PageUpdater $updater,
+		private ChangeRunCoalescer $changeRunCoalescer,
+		private LoggerInterface $logger,
+		private WikibaseClientHookRunner $hookRunner,
+		private bool $injectRecentChanges,
+		private string $localSiteId,
+		private bool $suppressOtherLanguageLinkUpdates,
+		private StatsFactory $stats
 	) {
-		$this->affectedPagesFinder = $affectedPagesFinder;
-		$this->titleFactory = $titleFactory;
-		$this->pageStore = $pageStore;
-		$this->updater = $updater;
-		$this->changeRunCoalescer = $changeRunCoalescer;
-		$this->logger = $logger;
-		$this->hookRunner = $hookRunner;
-		$this->injectRecentChanges = $injectRecentChanges;
 	}
 
 	/**
@@ -138,6 +83,17 @@ class ChangeHandler {
 			]
 		);
 
+		if ( $this->suppressOtherLanguageLinkUpdates && $this->isOtherWikiLanguageLinkChange( $change ) ) {
+			$this->logger->debug(
+				'{method}: dropping change #{changeId} as an other-language sitelink',
+				[
+					'method' => __METHOD__,
+					'changeId' => $changeId,
+				]
+			);
+			return;
+		}
+
 		$usagesPerPage = $this->affectedPagesFinder->getAffectedUsagesByPage( $change );
 
 		$this->logger->debug(
@@ -153,6 +109,8 @@ class ChangeHandler {
 		if ( $usagesPerPage === [] ) {
 			return;
 		}
+
+		$this->trackUsageMetrics( $usagesPerPage );
 
 		// Run all updates on all affected pages
 		$titlesToUpdate = $this->getTitlesForUsages( $usagesPerPage );
@@ -281,4 +239,60 @@ class ChangeHandler {
 		return (string)$change->getId();
 	}
 
+	/**
+	 * Returns true when the change is a language link update which doesn't
+	 * directly affect the current client wiki.
+	 */
+	private function isOtherWikiLanguageLinkChange( EntityChange $change ): bool {
+		// Only test Item changes.
+		if ( !( $change instanceof ItemChange ) ) {
+			return false;
+		}
+
+		// Don't suppress any change other than sitelinks.
+		$aspects = $change->getCompactDiff();
+		if ( !( $aspects instanceof EntityDiffChangedAspects ) ||
+			$aspects->getAliasChanges() !== [] ||
+			$aspects->getDescriptionChanges() !== [] ||
+			$aspects->getLabelChanges() !== [] ||
+			$aspects->getStatementChanges() !== [] ||
+			$aspects->hasOtherChanges()
+		) {
+			return false;
+		}
+
+		// There must be a sitelink change.
+		$siteLinkDiff = $change->getSiteLinkDiff();
+		if ( $siteLinkDiff->isEmpty() ) {
+			return false;
+		}
+
+		// Now test whether the changes include the sitelink to this wiki, or else
+		// they are "other".
+		$diffOps = $siteLinkDiff->getOperations();
+		return !array_key_exists( $this->localSiteId, $diffOps );
+	}
+
+	private function trackUsageMetrics( array $usages ): void {
+		$countPageByBundledUsage = array_fill_keys( [ 0, 1 ], 0 );
+		foreach ( $usages as $usagesForPage ) {
+			$isAnyUsageBundled = array_any(
+				$usagesForPage->getUsages(),
+				static fn ( EntityUsage $usage ) => $usage->getModifier() === null
+			);
+			$countPageByBundledUsage[(int)$isAnyUsageBundled]++;
+		}
+
+		foreach ( $countPageByBundledUsage as $sense => $count ) {
+			if ( $count > 0 ) {
+				$this->stats
+					->getCounter( 'WikibaseClient_ChangeHandler_page_bundled_usage_total' )
+					->setLabels( [
+						'wiki' => $this->localSiteId,
+						'has_bundled_usage' => $sense ? 'true' : 'false',
+					] )
+					->incrementBy( (float)$count );
+			}
+		}
+	}
 }

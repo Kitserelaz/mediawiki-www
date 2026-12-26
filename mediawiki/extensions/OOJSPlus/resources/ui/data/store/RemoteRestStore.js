@@ -24,13 +24,19 @@ OOJSPlus.ui.data.store.RemoteRestStore = function ( cfg ) {
 
 OO.inheritClass( OOJSPlus.ui.data.store.RemoteRestStore, OOJSPlus.ui.data.store.RemoteStore );
 
+OOJSPlus.ui.data.store.RemoteRestStore.prototype.getRequestUrl = function () {
+	const baseUrl = mw.util.wikiScript( 'rest' ).replace( /\/+$/, '' );
+	const path = String( this.path || '' ).replace( /^\/+/, '' );
+	return `${ baseUrl }/${ path }`;
+};
+
 OOJSPlus.ui.data.store.RemoteRestStore.prototype.doLoadData = function () {
 	const dfd = $.Deferred(),
 		data = this.getRequestData();
 
 	this.request = $.ajax( {
 		method: 'GET',
-		url: mw.util.wikiScript( 'rest' ) + '/' + this.path,
+		url: this.getRequestUrl(),
 		data: data,
 		contentType: 'application/json',
 		dataType: 'json',
@@ -42,9 +48,8 @@ OOJSPlus.ui.data.store.RemoteRestStore.prototype.doLoadData = function () {
 	} ).done( ( response ) => {
 		this.request = null;
 		if ( response.hasOwnProperty( 'results' ) ) {
-			this.total = response.total;
 			this.buckets = response.buckets || {};
-			dfd.resolve( this.indexData( response.results ) );
+			dfd.resolve( this.processResponse( response ) );
 			return;
 		}
 		dfd.reject();
@@ -57,13 +62,9 @@ OOJSPlus.ui.data.store.RemoteRestStore.prototype.doLoadData = function () {
 };
 
 OOJSPlus.ui.data.store.RemoteRestStore.prototype.getRequestData = function () {
-	return {
-		start: this.offset,
-		limit: this.limit,
-		filter: this.getFiltersForRemote(),
-		query: this.getQuery(),
-		sort: this.getSortForRemote()
-	};
+	const data = OOJSPlus.ui.data.store.RemoteRestStore.parent.prototype.getRequestData.call( this );
+	delete data.action; // Not needed for REST API, remove it to avoid confusion on the server side
+	return data;
 };
 
 OOJSPlus.ui.data.store.RemoteRestStore.prototype.getBuckets = function () {

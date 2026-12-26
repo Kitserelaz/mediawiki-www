@@ -1,5 +1,6 @@
 *~
 *.kate-swp
+.*.swp
 
 /composer.phar
 /composer.lock
@@ -28,3 +29,10 @@ cypress/parallel-weights.json
 multi-reporter-config.json
 runner-results
 /.stylelintcache
+
+.api-testing.config.json
+
+/specs/openapi-combined.json
+/specs/openapi.fragment.dereferenced.rebuilt.json
+/src/MediaWiki/RestApi/specs/openapi.fragment.generated.json
+.test-user-credentials.json

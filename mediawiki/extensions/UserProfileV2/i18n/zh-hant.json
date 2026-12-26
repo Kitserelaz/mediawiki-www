@@ -24,7 +24,7 @@
 	"userprofilev2-about-me-help": "告訴我們關於您的事情。（最多200個字元）",
 	"userprofilev2-mastodon-help": "您的Mastodon使用者名稱（含@）",
 	"userprofilev2-twitter-help": "您的Twitter使用者名稱（含@）",
-	"userprofilev2-discord-help": "您的Discord使用者名稱（含#）",
+	"userprofilev2-discord-help": "您的Discord使用者名稱（不含#）",
 	"userprofilev2-showglobalgroups": "顯示我的全域群組？",
 	"userprofilev2-showglobaleditcount": "顯示我的全域編輯次數？",
 	"userprofilev2-showglobalgroupshelp": "顯示我所屬的全域使用者群組（對所有人可見）",

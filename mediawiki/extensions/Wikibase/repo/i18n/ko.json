@@ -138,7 +138,7 @@
 	"wikibase-statementview-rank-normal": "일반 등급",
 	"wikibase-statementview-rank-tooltip-normal": "잠재적으로 역사적이지만 유효한 값",
 	"wikibase-statementview-rank-deprecated": "비사용 등급",
-	"wikibase-statementview-rank-tooltip-deprecated": "현재는 잘못된 값, 과거에는 유효한 값으로 여겨짐",
+	"wikibase-statementview-rank-tooltip-deprecated": "현재는 잘못된 값이지만, 과거에는 유효한 값이었음",
 	"wikibase-statementview-references-counter": "$1 {{PLURAL:$1|개의 참고문헌}}",
 	"wikibase-snakview-property-input-placeholder": "속성",
 	"wikibase-snakview-unsupportedsnaktype": "\"$1\"의 유형의 Snak입니다. Snak의 이 유형에 대한 처리는 아직 지원하지 않습니다.",
@@ -213,6 +213,9 @@
 	"wikibase-item-reference-edit-placeholder": "항목 ID를 입력하십시오 (예: Q10)",
 	"wikibase-item-reference-edit-invalid-format": "입력한 항목의 ID에 유효하지 않은 포맷이 있습니다",
 	"wikibase-item-reference-edit-nonexistent-item": "이 ID의 항목은 존재하지 않습니다",
+	"wikibase-wbui2025-deleted-property-label": "(삭제된 속성)",
+	"wikibase-wbui2025-duplicate-statement-warning": "이 서술을 가진 속성은 이미 존재합니다. 다른 속성을 선택하거나 아래를 클릭해서 편집하세요.",
+	"wikibase-wbui2025-duplicate-statement-edit-button": "$1 편집",
 	"wikibase-wbui2025-editable-snak-value-preview-label": "다음과 같이 표시됩니다:",
 	"wikibase-wbui2025-globecoordinateinput-precision-automatic": "자동",
 	"wikibase-wbui2025-timeinput-precision-automatic": "자동",
@@ -566,5 +569,6 @@
 	"wikibase-stepper-progress": "$1 / $2",
 	"wikibase-indicator-popover-multiple-issue-title": "이슈 및 제안",
 	"wikibase-indicator-popover-multiple-issue-previous": "이전",
-	"wikibase-indicator-popover-multiple-issue-next": "다음"
+	"wikibase-indicator-popover-multiple-issue-next": "다음",
+	"wikibase-wikiprojects-sidebar-section": "위키프로젝트 관련"
 }

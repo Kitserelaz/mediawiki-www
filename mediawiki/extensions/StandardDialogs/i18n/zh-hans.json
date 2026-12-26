@@ -69,5 +69,7 @@
 	"standarddialogs-protect-btn-label": "保护",
 	"standarddialogs-purge-btn-label": "刷新",
 	"standarddialogs-create-subpage-btn-label": "创建子页面",
-	"standarddialogs-create-subpage-btn-title": "创建$1的子页面"
+	"standarddialogs-create-subpage-btn-title": "创建$1的子页面",
+	"standarddialogs-page-info-page-interwiki": "跨wiki链接",
+	"standarddialogs-page-info-page-no-iwlinks-label": "此页面不包含跨wiki链接"
 }

@@ -30,7 +30,7 @@
 	box-shadow: @previewBoxShadow;
 	padding: 0;
 	display: none;
-	font-size: 14px;
+	font-size: @font-size-small;
 	line-height: @lineHeight;
 	min-width: 300px;
 	border-radius: @border-radius-base;
@@ -54,13 +54,15 @@
 		}
 	}
 
+	/* stylelint-disable declaration-no-important */
 	.mwe-popups-settings-button {
 		float: right; // positions icon near bottom right corner
 		pointer-events: auto; // Overrides pointer-events: none on footer to ensure the button is interactive
-		// !important needed to override 'responsive' button styles on smaller viewports defined in Vector's Button.less
-		min-width: 32px !important; /* stylelint-disable-line declaration-no-important */
-		min-height: 32px !important; /* stylelint-disable-line declaration-no-important */
+		/* The !importants are needed to override 'responsive' button styles on smaller viewports defined in Vector's Button.less */
+		min-width: 32px !important;
+		min-height: 32px !important;
 	}
+	/* stylelint-enable declaration-no-important */
 
 	.mwe-popups-extract {
 		// T156800, T139297: 'Pad' the extract horizontally using a margin so the
@@ -75,6 +77,7 @@
 
 		&:hover {
 			text-decoration: none;
+			color: inherit;
 		}
 
 		&::after {
@@ -452,6 +455,14 @@
 			/* @noflip */
 			background-image: linear-gradient( to left, transparent, @background-color-base 50% );
 		}
+
+		@supports ( clip-path: polygon( 1px 1px ) ) {
+			.mwe-popups {
+				.mwe-popups-thumbnail {
+					background-color: #c8ccd1;
+				}
+			}
+		}
 	}
 }
 
@@ -469,6 +480,14 @@
 		.mwe-popups-extract[ dir='rtl' ]::after {
 			/* @noflip */
 			background-image: linear-gradient( to left, transparent, @background-color-base 50% );
+		}
+
+		@supports ( clip-path: polygon( 1px 1px ) ) {
+			.mwe-popups {
+				.mwe-popups-thumbnail {
+					background-color: #c8ccd1;
+				}
+			}
 		}
 	}
 }

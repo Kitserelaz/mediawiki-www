@@ -7,14 +7,14 @@ const { RequestBuilder } = require( '../../../../rest-api/tests/mocha/helpers/Re
 
 async function createItem( item ) {
 	return ( await new RequestBuilder()
-		.withRoute( 'POST', '/v1/entities/items' )
+		.withRoute( 'POST', '/wikibase/v1/entities/items' )
 		.withJsonBodyParam( 'item', item )
 		.makeRequest() ).body;
 }
 
 async function createProperty( property ) {
 	return ( await new RequestBuilder()
-		.withRoute( 'POST', '/v1/entities/properties' )
+		.withRoute( 'POST', '/wikibase/v1/entities/properties' )
 		.withJsonBodyParam( 'property', property )
 		.makeRequest() ).body;
 }
@@ -24,7 +24,7 @@ function queryGraphQL( requestBody ) {
 		.post( config.base_uri + 'api.php?action=wbgraphql&format=json' )
 		.set( 'X-Config-Override', JSON.stringify( {
 			wgSearchType: 'CirrusSearch',
-			wgShowExceptionDetails: false // this is off in prod and makes errors more verbose
+			wgShowExceptionDetails: false // this makes errors more verbose and is off in prod
 		} ) )
 		.type( 'json' )
 		.send( requestBody );
@@ -235,6 +235,13 @@ describe( 'Wikibase GraphQL', () => {
 							node {
 								id
 								label(languageCode: "en")
+								statements(propertyId: "${ property1.id }") {
+									value {
+										... on ItemValue {
+											id
+										}
+									}
+								}
 							}
 						}
 					}
@@ -249,7 +256,14 @@ describe( 'Wikibase GraphQL', () => {
 								{
 									node: {
 										id: item2.id,
-										label: item2label
+										label: item2label,
+										statements: [
+											{
+												value: {
+													id: item1.id
+												}
+											}
+										]
 									}
 								}
 							]
@@ -341,6 +355,28 @@ describe( 'Wikibase GraphQL', () => {
 			assert.lengthOf( results, 2 );
 			expect( results ).to.deep.include( { node: { id: item1.id } } );
 			expect( results ).to.deep.include( { node: { id: item2.id } } );
+		} );
+
+		it( 'property value pair match with "not"', async function () {
+			const response = await queryGraphQL( { query: `
+				{
+					searchItems(
+						query: { and: [
+							# includes item1 and item2
+							{ property: "${ property2.id }" },
+							# excludes item2
+							{ not: { property: "${ property3.id }", value: "${ item2Property3StatementValue }" } }
+						] }
+					) {
+						edges {
+							node { id }
+						}
+					}
+				}` } );
+
+			const results = response.body.data.searchItems.edges;
+			expect( results ).to.deep.include( { node: { id: item1.id } } );
+			expect( results ).to.not.deep.include( { node: { id: item2.id } } );
 		} );
 	} );
 

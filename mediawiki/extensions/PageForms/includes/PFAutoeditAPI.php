@@ -1354,16 +1354,12 @@ END;
 	}
 
 	/**
-	 * Returns a string that identifies the version of the class.
-	 * Includes the class name, the svn revision, timestamp, and
-	 * last author.
+	 * Identify the vendored API version without consulting a nested Git checkout.
 	 *
 	 * @return string
 	 */
 	function getVersion() {
-		global $wgPageFormsIP;
-		$gitSha1 = SpecialVersion::getGitHeadSha1( $wgPageFormsIP );
-		return __CLASS__ . '-' . PF_VERSION . ( $gitSha1 !== false ) ? ' (' . substr( $gitSha1, 0, 7 ) . ')' : '';
+		return __CLASS__ . '-' . PF_VERSION;
 	}
 
 }

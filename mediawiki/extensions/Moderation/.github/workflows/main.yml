@@ -20,6 +20,12 @@ jobs:
         dbtype: [mysql, postgres]
         include:
            - php: 8.3
+             branch: REL1_47
+             dbtype: mysql
+           - php: 8.3
+             branch: REL1_47
+             dbtype: postgres
+           - php: 8.3
              branch: REL1_46
              dbtype: mysql
            - php: 8.3
@@ -28,7 +34,7 @@ jobs:
            - php: 8.3
              branch: REL1_43
              dbtype: mysql
-           - php: 8.1
+           - php: 8.2
              branch: REL1_43
              dbtype: sqlite
     env:
@@ -89,7 +95,7 @@ jobs:
           chmod 0600 ~/.my.cnf ~/.pgpass
           rsync -a --exclude buildcache --exclude mediawiki --exclude .git . mediawiki/extensions/Moderation/
           cd mediawiki && echo 'DELETE FROM recentchanges;' | php maintenance/sql.php
-          ( cd extensions/AbuseFilter && composer update --no-dev )
+          ( cd extensions/AbuseFilter && COMPOSER_POLICY_ADVISORIES_BLOCK=0 composer update --no-dev )
           WITH_ECHO=1 php maintenance/update.php --quick
           php maintenance/createAndPromote.php "$MEDIAWIKI_USER" "$MEDIAWIKI_PASSWORD" --custom-groups moderator,automoderated
           ( cd extensions/Moderation && composer install )
@@ -114,7 +120,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
-            php-version: 8.2
+            php-version: 8.4
             tools: composer
       - uses: actions/cache@v5
         with:
@@ -129,12 +135,12 @@ jobs:
   phan:
     runs-on: ubuntu-24.04
     env:
-      branch: REL1_43
+      branch: REL1_47
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
-            php-version: 8.2
+            php-version: 8.4
             extensions: ast
             tools: composer
       - uses: actions/cache@v5
@@ -162,13 +168,13 @@ jobs:
     if: ${{ github.ref == 'refs/heads/phpunit' }}
     runs-on: ubuntu-24.04
     env:
-      branch: REL1_43
+      branch: REL1_47
       PHAN_CHECK_TESTSUITE: 1
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
         with:
-            php-version: 8.2
+            php-version: 8.4
             extensions: ast
             tools: composer
       - uses: actions/cache@v5

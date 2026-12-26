@@ -5,6 +5,7 @@
     "mediawiki/extensions/Interwiki",
     "mediawiki/extensions/PWA",
     "mediawiki/extensions/RelatedArticles",
+    "mediawiki/extensions/Score",
     "mediawiki/extensions/TwitterTag",
     "mediawiki/extensions/WebAuthn"
   ],

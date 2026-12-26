@@ -7,8 +7,8 @@ namespace Wikibase\Client\Tests\Integration\DataAccess\ParserFunctions;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Title\Title;
-use MediaWiki\User\User;
 use MediaWikiIntegrationTestCase;
+use Psr\Log\NullLogger;
 use Wikibase\Client\ParserOutput\ScopedParserOutputProvider;
 use Wikibase\Client\Tests\Integration\DataAccess\WikibaseDataAccessTestItemSetUpHelper;
 use Wikibase\Client\Tests\Mocks\MockClientStore;
@@ -22,6 +22,7 @@ use Wikibase\DataModel\Entity\NumericPropertyId;
 use Wikibase\DataModel\Services\Lookup\EntityRedirectTargetLookup;
 use Wikibase\DataModel\Services\Term\PropertyLabelResolver;
 use Wikibase\Lib\Tests\Store\MockPropertyInfoLookup;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * Simple integration test for the {{#property:…}} parser function.
@@ -79,7 +80,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 		$this->parserOutputProvider = new ScopedParserOutputProvider( $parserOutput );
 		$factory = new UsageAccumulatorFactory(
 			new EntityUsageFactory( new BasicEntityIdParser() ),
-			new UsageDeduplicator( [] ),
+			new UsageDeduplicator( [], new NullLogger(), StatsFactory::newNull(), 'testwiki' ),
 			$this->createStub( EntityRedirectTargetLookup::class )
 		);
 		return $factory->newFromParserOutputProvider( $this->parserOutputProvider );
@@ -105,7 +106,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 	public function testPropertyParserFunction_byPropertyLabel() {
 		$result = $this->parseWikitextToHtml( '{{#property:LuaTestStringProperty}}' );
 
-		$this->assertSame( "<p>Lua&#160;:)\n</p>", $result->getRawText() );
+		$this->assertSame( "<p>Lua&#160;:)\n</p>", $result->getContentHolderText() );
 
 		$usageAccumulator = $this->newParserOutputUsageAccumulator( $result );
 		$this->assertArrayEquals(
@@ -117,7 +118,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 	public function testPropertyParserFunction_byPropertyId() {
 		$result = $this->parseWikitextToHtml( '{{#property:P342}}' );
 
-		$this->assertSame( "<p>Lua&#160;:)\n</p>", $result->getRawText() );
+		$this->assertSame( "<p>Lua&#160;:)\n</p>", $result->getContentHolderText() );
 
 		$usageAccumulator = $this->newParserOutputUsageAccumulator( $result );
 		$this->assertArrayEquals(
@@ -129,7 +130,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 	public function testPropertyParserFunction_arbitraryAccess() {
 		$result = $this->parseWikitextToHtml( '{{#property:P342|from=Q32488}}' );
 
-		$this->assertSame( "<p>Lua&#160;:)\n</p>", $result->getRawText() );
+		$this->assertSame( "<p>Lua&#160;:)\n</p>", $result->getContentHolderText() );
 
 		$usageAccumulator = $this->newParserOutputUsageAccumulator( $result );
 		$this->assertArrayEquals(
@@ -141,7 +142,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 	public function testPropertyParserFunction_multipleValues() {
 		$result = $this->parseWikitextToHtml( '{{#property:P342|from=Q32489}}' );
 
-		$this->assertSame( "<p>Lua&#160;:), Lua&#160;:)\n</p>", $result->getRawText() );
+		$this->assertSame( "<p>Lua&#160;:), Lua&#160;:)\n</p>", $result->getContentHolderText() );
 
 		$usageAccumulator = $this->newParserOutputUsageAccumulator( $result );
 		$this->assertArrayEquals(
@@ -153,7 +154,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 	public function testPropertyParserFunction_arbitraryAccessNotFound() {
 		$result = $this->parseWikitextToHtml( '{{#property:P342|from=Q1234567}}' );
 
-		$this->assertSame( '', $result->getRawText() );
+		$this->assertSame( '', $result->getContentHolderText() );
 
 		$usageAccumulator = $this->newParserOutputUsageAccumulator( $result );
 		$this->assertArrayEquals(
@@ -167,7 +168,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 
 		$this->assertMatchesRegularExpression(
 			'/<p.*class=".*wikibase-error.*">.*P2147483647.*<\/p>/',
-			$result->getRawText()
+			$result->getContentHolderText()
 		);
 
 		$usageAccumulator = $this->newParserOutputUsageAccumulator( $result );
@@ -183,7 +184,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 			'A page not connected to an item'
 		);
 
-		$this->assertSame( '', $result->getRawText() );
+		$this->assertSame( '', $result->getContentHolderText() );
 
 		$usageAccumulator = $this->newParserOutputUsageAccumulator( $result );
 		$this->assertArrayEquals(
@@ -197,7 +198,7 @@ class PropertyParserFunctionIntegrationTest extends MediaWikiIntegrationTestCase
 		string $title = 'WikibaseClientDataAccessTest'
 	): ParserOutput {
 		$popt = new ParserOptions(
-			User::newFromId( 0 ),
+			$this->getServiceContainer()->getUserFactory()->newFromId( 0 ),
 			$this->getServiceContainer()->getLanguageFactory()->getLanguage( 'en' )
 		);
 		$parser = $this->getServiceContainer()->getParserFactory()->create();

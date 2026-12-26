@@ -40,7 +40,7 @@ class Wbui2025FeatureFlag {
 
 	public static function wbui2025EnabledForParserOutput( ParserOutput $parserOutput ): bool {
 		$wbuiFlag = $parserOutput->getExtensionData( self::EXTENSION_DATA_KEY );
-		return self::wbui2025EnabledForWbMobileValue( $wbuiFlag === null ? false : $wbuiFlag );
+		return self::wbui2025EnabledForWbMobileValue( $wbuiFlag ?? false );
 	}
 
 	public static function wbui2025EnabledForViewOptions( array $viewOptions ): bool {
@@ -54,7 +54,7 @@ class Wbui2025FeatureFlag {
 		return $wbMobile === 'wbui2025';
 	}
 
-	public function shouldRenderAsWbui2025( ?UserIdentity $userIdentity ): bool {
+	public function shouldRenderAsWbui2025( ?UserIdentity $userIdentity = null ): bool {
 		if ( $this->wbui2025Enabled ) {
 			return true;
 		}

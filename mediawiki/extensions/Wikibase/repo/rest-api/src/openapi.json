@@ -15,7 +15,7 @@
   },
   "servers": [
     {
-      "url": "https://wikibase.example/w/rest.php/wikibase"
+      "url": "https://wikibase.example/w/rest.php"
     }
   ],
   "tags": [
@@ -112,7 +112,7 @@
     }
   ],
   "paths": {
-    "/v1/openapi.json": {
+    "/wikibase/v1/openapi.json": {
       "get": {
         "operationId": "getOpenApiDoc",
         "tags": [
@@ -142,7 +142,7 @@
         }
       }
     },
-    "/v1/property-data-types": {
+    "/wikibase/v1/property-data-types": {
       "get": {
         "operationId": "getPropertyDataTypes",
         "tags": [
@@ -169,7 +169,7 @@
         }
       }
     },
-    "/v1/entities/items": {
+    "/wikibase/v1/entities/items": {
       "post": {
         "operationId": "addItem",
         "tags": [
@@ -1311,7 +1311,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}": {
+    "/wikibase/v1/entities/items/{item_id}": {
       "get": {
         "operationId": "getItem",
         "tags": [
@@ -1322,7 +1322,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -2072,7 +2072,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -2081,9 +2081,9 @@
             "example": "Q24"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -2096,9 +2096,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -3199,7 +3199,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/sitelinks": {
+    "/wikibase/v1/entities/items/{item_id}/sitelinks": {
       "get": {
         "operationId": "getSitelinks",
         "tags": [
@@ -3210,7 +3210,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -3511,7 +3511,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -3520,9 +3520,9 @@
             "example": "Q24"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -3535,9 +3535,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -4199,7 +4199,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/sitelinks/{site_id}": {
+    "/wikibase/v1/entities/items/{item_id}/sitelinks/{site_id}": {
       "get": {
         "operationId": "getSitelink",
         "tags": [
@@ -4210,7 +4210,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -4221,7 +4221,7 @@
           {
             "in": "path",
             "name": "site_id",
-            "description": "The ID of the required Site",
+            "description": "The ID of the Site",
             "required": true,
             "schema": {
               "type": "string"
@@ -4511,7 +4511,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -4522,7 +4522,7 @@
           {
             "in": "path",
             "name": "site_id",
-            "description": "The ID of the required Site",
+            "description": "The ID of the Site",
             "required": true,
             "schema": {
               "type": "string"
@@ -4543,16 +4543,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -5143,7 +5133,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -5154,7 +5144,7 @@
           {
             "in": "path",
             "name": "site_id",
-            "description": "The ID of the required Site",
+            "description": "The ID of the Site",
             "required": true,
             "schema": {
               "type": "string"
@@ -5175,16 +5165,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -5569,7 +5549,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/labels": {
+    "/wikibase/v1/entities/items/{item_id}/labels": {
       "get": {
         "operationId": "getItemLabels",
         "tags": [
@@ -5580,7 +5560,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -5855,7 +5835,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -5864,9 +5844,9 @@
             "example": "Q24"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -5879,9 +5859,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -6499,7 +6479,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/labels/{language_code}": {
+    "/wikibase/v1/entities/items/{item_id}/labels/{language_code}": {
       "get": {
         "operationId": "getItemLabel",
         "tags": [
@@ -6510,7 +6490,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -6790,7 +6770,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -6823,16 +6803,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -7361,7 +7331,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -7394,16 +7364,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -7788,7 +7748,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/labels_with_language_fallback/{language_code}": {
+    "/wikibase/v1/entities/items/{item_id}/labels_with_language_fallback/{language_code}": {
       "get": {
         "operationId": "getItemLabelWithFallback",
         "tags": [
@@ -7800,7 +7760,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -8083,7 +8043,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/descriptions": {
+    "/wikibase/v1/entities/items/{item_id}/descriptions": {
       "get": {
         "operationId": "getItemDescriptions",
         "tags": [
@@ -8094,7 +8054,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -8369,7 +8329,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -8378,9 +8338,9 @@
             "example": "Q24"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -8393,9 +8353,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -9013,7 +8973,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/descriptions/{language_code}": {
+    "/wikibase/v1/entities/items/{item_id}/descriptions/{language_code}": {
       "get": {
         "operationId": "getItemDescription",
         "tags": [
@@ -9024,7 +8984,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -9304,7 +9264,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -9337,16 +9297,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -9866,7 +9816,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -9899,16 +9849,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -10293,7 +10233,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/descriptions_with_language_fallback/{language_code}": {
+    "/wikibase/v1/entities/items/{item_id}/descriptions_with_language_fallback/{language_code}": {
       "get": {
         "operationId": "getItemDescriptionWithFallback",
         "tags": [
@@ -10305,7 +10245,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -10588,7 +10528,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/aliases": {
+    "/wikibase/v1/entities/items/{item_id}/aliases": {
       "get": {
         "operationId": "getItemAliases",
         "tags": [
@@ -10599,7 +10539,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -10882,7 +10822,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -10891,9 +10831,9 @@
             "example": "Q24"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -10906,9 +10846,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -11522,7 +11462,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/aliases/{language_code}": {
+    "/wikibase/v1/entities/items/{item_id}/aliases/{language_code}": {
       "get": {
         "operationId": "getItemAliasesInLanguage",
         "tags": [
@@ -11533,7 +11473,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -11819,7 +11759,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -11852,16 +11792,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -12341,7 +12271,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/statements": {
+    "/wikibase/v1/entities/items/{item_id}/statements": {
       "get": {
         "operationId": "getItemStatements",
         "tags": [
@@ -12352,7 +12282,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -12974,13 +12904,28 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
               "pattern": "^Q[1-9]\\d{0,9}$"
             },
             "example": "Q24"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:\".+\"|\\*)$"
+              }
+            },
+            "example": [
+              "\"1276705620\""
+            ]
           },
           {
             "name": "If-Match",
@@ -13006,21 +12951,6 @@
               "format": "http-date"
             },
             "example": "Sat, 06 Jun 2020 16:38:47 GMT"
-          },
-          {
-            "name": "If-None-Match",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "pattern": "^(?:\".+\"|\\*)$"
-              }
-            },
-            "example": [
-              "\"1276705620\""
-            ]
           }
         ],
         "requestBody": {
@@ -13982,7 +13912,7 @@
         }
       }
     },
-    "/v1/entities/items/{item_id}/statements/{statement_id}": {
+    "/wikibase/v1/entities/items/{item_id}/statements/{statement_id}": {
       "get": {
         "operationId": "getItemStatement",
         "tags": [
@@ -13994,7 +13924,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -14559,7 +14489,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -14579,9 +14509,9 @@
             "example": "Q24$9966A1CA-F3F5-4B1D-A534-7CD5953169DA"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -14594,9 +14524,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -15555,7 +15485,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -15575,9 +15505,9 @@
             "example": "Q24$9966A1CA-F3F5-4B1D-A534-7CD5953169DA"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -15590,9 +15520,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -16522,7 +16452,7 @@
           {
             "in": "path",
             "name": "item_id",
-            "description": "The ID of the required Item",
+            "description": "The ID of the Item",
             "required": true,
             "schema": {
               "type": "string",
@@ -16542,9 +16472,9 @@
             "example": "Q24$9966A1CA-F3F5-4B1D-A534-7CD5953169DA"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -16557,9 +16487,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -16895,7 +16825,7 @@
         }
       }
     },
-    "/v1/entities/properties": {
+    "/wikibase/v1/entities/properties": {
       "post": {
         "operationId": "addProperty",
         "tags": [
@@ -17852,7 +17782,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}": {
+    "/wikibase/v1/entities/properties/{property_id}": {
       "get": {
         "operationId": "getProperty",
         "tags": [
@@ -17863,7 +17793,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -18482,7 +18412,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -18491,9 +18421,9 @@
             "example": "P694"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -18506,9 +18436,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -19496,7 +19426,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/labels": {
+    "/wikibase/v1/entities/properties/{property_id}/labels": {
       "get": {
         "operationId": "getPropertyLabels",
         "tags": [
@@ -19507,7 +19437,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -19770,7 +19700,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -19779,9 +19709,9 @@
             "example": "P694"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -19794,9 +19724,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -20405,7 +20335,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/labels/{language_code}": {
+    "/wikibase/v1/entities/properties/{property_id}/labels/{language_code}": {
       "get": {
         "operationId": "getPropertyLabel",
         "tags": [
@@ -20416,7 +20346,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -20684,7 +20614,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -20717,16 +20647,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -21210,7 +21130,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -21243,16 +21163,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -21592,7 +21502,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/labels_with_language_fallback/{language_code}": {
+    "/wikibase/v1/entities/properties/{property_id}/labels_with_language_fallback/{language_code}": {
       "get": {
         "operationId": "getPropertyLabelWithFallback",
         "tags": [
@@ -21604,7 +21514,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -21875,7 +21785,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/descriptions": {
+    "/wikibase/v1/entities/properties/{property_id}/descriptions": {
       "get": {
         "operationId": "getPropertyDescriptions",
         "tags": [
@@ -21886,7 +21796,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -22149,7 +22059,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -22158,9 +22068,9 @@
             "example": "P694"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -22173,9 +22083,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -22784,7 +22694,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/descriptions/{language_code}": {
+    "/wikibase/v1/entities/properties/{property_id}/descriptions/{language_code}": {
       "get": {
         "operationId": "getPropertyDescription",
         "tags": [
@@ -22795,7 +22705,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -23063,7 +22973,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -23096,16 +23006,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -23579,7 +23479,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -23612,16 +23512,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -23961,7 +23851,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/descriptions_with_language_fallback/{language_code}": {
+    "/wikibase/v1/entities/properties/{property_id}/descriptions_with_language_fallback/{language_code}": {
       "get": {
         "operationId": "getPropertyDescriptionWithFallback",
         "tags": [
@@ -23973,7 +23863,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -24244,7 +24134,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/aliases": {
+    "/wikibase/v1/entities/properties/{property_id}/aliases": {
       "get": {
         "operationId": "getPropertyAliases",
         "tags": [
@@ -24255,7 +24145,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -24527,7 +24417,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -24536,9 +24426,9 @@
             "example": "P694"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -24551,9 +24441,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -25159,7 +25049,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/aliases/{language_code}": {
+    "/wikibase/v1/entities/properties/{property_id}/aliases/{language_code}": {
       "get": {
         "operationId": "getPropertyAliasesInLanguage",
         "tags": [
@@ -25170,7 +25060,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -25444,7 +25334,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -25477,16 +25367,6 @@
             "example": [
               "\"1276705620\""
             ]
-          },
-          {
-            "name": "If-Modified-Since",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified after the specified date",
-            "schema": {
-              "type": "string",
-              "format": "http-date"
-            },
-            "example": "Sat, 06 Jun 2020 16:38:47 GMT"
           },
           {
             "name": "If-Match",
@@ -25921,7 +25801,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/statements": {
+    "/wikibase/v1/entities/properties/{property_id}/statements": {
       "get": {
         "operationId": "getPropertyStatements",
         "tags": [
@@ -25932,7 +25812,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -26475,13 +26355,28 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
               "pattern": "^P[1-9]\\d{0,9}$"
             },
             "example": "P694"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?:\".+\"|\\*)$"
+              }
+            },
+            "example": [
+              "\"1276705620\""
+            ]
           },
           {
             "name": "If-Match",
@@ -26507,21 +26402,6 @@
               "format": "http-date"
             },
             "example": "Sat, 06 Jun 2020 16:38:47 GMT"
-          },
-          {
-            "name": "If-None-Match",
-            "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string",
-                "pattern": "^(?:\".+\"|\\*)$"
-              }
-            },
-            "example": [
-              "\"1276705620\""
-            ]
           }
         ],
         "requestBody": {
@@ -27377,7 +27257,7 @@
         }
       }
     },
-    "/v1/entities/properties/{property_id}/statements/{statement_id}": {
+    "/wikibase/v1/entities/properties/{property_id}/statements/{statement_id}": {
       "get": {
         "operationId": "getPropertyStatement",
         "tags": [
@@ -27389,7 +27269,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -27923,7 +27803,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -27943,9 +27823,9 @@
             "example": "P694$B4C349A2-C504-4FC5-B7D5-8B781C719D71"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -27958,9 +27838,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -28858,7 +28738,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -28878,9 +28758,9 @@
             "example": "P694$B4C349A2-C504-4FC5-B7D5-8B781C719D71"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -28893,9 +28773,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -29770,7 +29650,7 @@
           {
             "in": "path",
             "name": "property_id",
-            "description": "The ID of the required Property",
+            "description": "The ID of the Property",
             "required": true,
             "schema": {
               "type": "string",
@@ -29790,9 +29670,9 @@
             "example": "P694$B4C349A2-C504-4FC5-B7D5-8B781C719D71"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -29805,9 +29685,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -30143,7 +30023,7 @@
         }
       }
     },
-    "/v1/statements/{statement_id}": {
+    "/wikibase/v1/statements/{statement_id}": {
       "get": {
         "operationId": "getStatement",
         "tags": [
@@ -30708,9 +30588,9 @@
             "example": "Q24$9966A1CA-F3F5-4B1D-A534-7CD5953169DA"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -30723,9 +30603,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -31683,9 +31563,9 @@
             "example": "Q24$9966A1CA-F3F5-4B1D-A534-7CD5953169DA"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -31698,9 +31578,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -32629,9 +32509,9 @@
             "example": "Q24$9966A1CA-F3F5-4B1D-A534-7CD5953169DA"
           },
           {
-            "name": "If-Match",
+            "name": "If-None-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -32644,9 +32524,9 @@
             ]
           },
           {
-            "name": "If-None-Match",
+            "name": "If-Match",
             "in": "header",
-            "description": "Conditionally perform the request only if the resource has been modified since the specified entity revision numbers",
+            "description": "Conditionally perform the request only if the resource has not been modified since one of the specified entity revision numbers",
             "schema": {
               "type": "array",
               "items": {
@@ -32972,7 +32852,7 @@
         }
       }
     },
-    "/v1/search/items": {
+    "/wikibase/v1/search/items": {
       "get": {
         "operationId": "simpleItemSearch",
         "tags": [
@@ -33205,7 +33085,7 @@
         }
       }
     },
-    "/v1/search/properties": {
+    "/wikibase/v1/search/properties": {
       "get": {
         "operationId": "simplePropertySearch",
         "tags": [
@@ -33438,7 +33318,7 @@
         }
       }
     },
-    "/v1/suggest/items": {
+    "/wikibase/v1/suggest/items": {
       "get": {
         "operationId": "suggestItems",
         "tags": [
@@ -33470,12 +33350,12 @@
           {
             "in": "query",
             "name": "limit",
-            "description": "The maximum number of results to return",
+            "description": "The maximum number of results to return. (Max is 50, for users with apihighlimits max is 500)",
             "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 500,
+              "maximum": 50,
               "default": 10
             },
             "example": 20
@@ -33671,7 +33551,7 @@
         }
       }
     },
-    "/v1/suggest/properties": {
+    "/wikibase/v1/suggest/properties": {
       "get": {
         "operationId": "suggestProperties",
         "tags": [
@@ -33703,12 +33583,12 @@
           {
             "in": "query",
             "name": "limit",
-            "description": "The maximum number of results to return",
+            "description": "The maximum number of results to return. (Max is 50, for users with apihighlimits max is 500)",
             "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 500,
+              "maximum": 50,
               "default": 10
             },
             "example": 20
@@ -33910,7 +33790,7 @@
       "ItemId": {
         "in": "path",
         "name": "item_id",
-        "description": "The ID of the required Item",
+        "description": "The ID of the Item",
         "required": true,
         "schema": {
           "type": "string",
@@ -33921,7 +33801,7 @@
       "PropertyId": {
         "in": "path",
         "name": "property_id",
-        "description": "The ID of the required Property",
+        "description": "The ID of the Property",
         "required": true,
         "schema": {
           "type": "string",
@@ -33976,7 +33856,7 @@
       "SiteId": {
         "in": "path",
         "name": "site_id",
-        "description": "The ID of the required Site",
+        "description": "The ID of the Site",
         "required": true,
         "schema": {
           "type": "string"
@@ -34118,6 +33998,19 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 500,
+          "default": 10
+        },
+        "example": 20
+      },
+      "SuggestLimit": {
+        "in": "query",
+        "name": "limit",
+        "description": "The maximum number of results to return. (Max is 50, for users with apihighlimits max is 500)",
+        "required": false,
+        "schema": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
           "default": 10
         },
         "example": 20

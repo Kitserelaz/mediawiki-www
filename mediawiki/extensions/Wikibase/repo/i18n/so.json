@@ -193,6 +193,9 @@
 	"wikibase-item-reference-edit-placeholder": "Geli Aqoonsiga Shayga tusaale ahaan Q10",
 	"wikibase-item-reference-edit-invalid-format": "Aqoonsiga Shayga la geliyey wuxuu leeyahay qaab aan sax ahayn",
 	"wikibase-item-reference-edit-nonexistent-item": "Shay leh aqoonsigan ma jiro",
+	"wikibase-wbui2025-deleted-property-label": "(Guri la tirtiray)",
+	"wikibase-wbui2025-duplicate-statement-warning": "Bayaan leh sifadan horey ayuu u jiraa. Dooro sifo kale ama guji hoos si aad wax uga beddesho.",
+	"wikibase-wbui2025-duplicate-statement-edit-button": "Wax ka beddel $1",
 	"wikibase-wbui2025-editable-snak-value-preview-label": "Waxaa loo soo bandhigi doonaa sida:",
 	"wikibase-wbui2025-globecoordinateinput-precision-automatic": "Otomaatig ah",
 	"wikibase-wbui2025-timeinput-precision-automatic": "Otomaatig ah",
@@ -546,5 +549,6 @@
 	"wikibase-stepper-progress": "$1 ee $2",
 	"wikibase-indicator-popover-multiple-issue-title": "Arrimaha iyo Talooyinka",
 	"wikibase-indicator-popover-multiple-issue-previous": "Kii hore",
-	"wikibase-indicator-popover-multiple-issue-next": "Xiga"
+	"wikibase-indicator-popover-multiple-issue-next": "Xiga",
+	"wikibase-wikiprojects-sidebar-section": "Mashruucyada Wikiga ee la xiriira"
 }

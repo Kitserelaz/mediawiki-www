@@ -3,14 +3,22 @@
 namespace MWStake\MediaWiki\Component\CommonWebAPIs\Data\UserQueryStore;
 
 use MediaWiki\Config\GlobalVarConfig;
+use MediaWiki\HookContainer\HookContainer;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
+use MediaWiki\Parser\Sanitizer;
 use MWStake\MediaWiki\Component\DataStore\Filter;
+use MWStake\MediaWiki\Component\DataStore\IBucketProvider;
 use MWStake\MediaWiki\Component\DataStore\PrimaryDatabaseDataProvider;
 use MWStake\MediaWiki\Component\DataStore\ReaderParams;
 use MWStake\MediaWiki\Component\DataStore\Schema;
+use MWStake\MediaWiki\Component\Utils\UtilityFactory;
 use Wikimedia\Rdbms\IDatabase;
 
-class PrimaryDataProvider extends PrimaryDatabaseDataProvider {
+/**
+ * @stable to extend
+ */
+class PrimaryDataProvider extends PrimaryDatabaseDataProvider implements IBucketProvider {
 	/** @var array */
 	private $groupLabels = [];
 	/** @var array */
@@ -18,15 +26,32 @@ class PrimaryDataProvider extends PrimaryDatabaseDataProvider {
 
 	/** @var GlobalVarConfig */
 	protected $mwsgConfig;
+	/** @var UtilityFactory */
+	protected $utilityFactory;
+	/** @var HookContainer|null */
+	protected $hookContainer;
 
 	/**
 	 * @param IDatabase $db
 	 * @param Schema $schema
 	 * @param GlobalVarConfig $mwsgConfig
+	 * @param UtilityFactory|null $utilityFactory
+	 * @param HookContainer|null $hookContainer
 	 */
-	public function __construct( IDatabase $db, Schema $schema, GlobalVarConfig $mwsgConfig ) {
+	public function __construct(
+		IDatabase $db, Schema $schema, GlobalVarConfig $mwsgConfig, ?UtilityFactory $utilityFactory = null,
+		?HookContainer $hookContainer = null
+	) {
 		parent::__construct( $db, $schema );
 		$this->mwsgConfig = $mwsgConfig;
+		if ( !$utilityFactory ) {
+			$utilityFactory = MediaWikiServices::getInstance()->getService( 'MWStakeCommonUtilsFactory' );
+		}
+		if ( !$hookContainer ) {
+			$hookContainer = MediaWikiServices::getInstance()->getHookContainer();
+		}
+		$this->hookContainer = $hookContainer;
+		$this->utilityFactory = $utilityFactory;
 	}
 
 	/**
@@ -171,18 +196,23 @@ class PrimaryDataProvider extends PrimaryDatabaseDataProvider {
 			'user_real_name' => 'mui_user_real_name'
 		];
 		$filterValue = str_replace( '_', ' ', $filter->getValue() );
+		$comparison = $filter->getComparison();
+		$field = $filter->getField();
+
 		if (
-			$filter->getComparison() === Filter::COMPARISON_CONTAINS ||
-			$filter->getComparison() === Filter::COMPARISON_LIKE
+			$comparison === Filter::COMPARISON_CONTAINS ||
+			$comparison === Filter::COMPARISON_LIKE
 		) {
-			$field = $fieldMapping[$filter->getField()];
+			$filterValue = mb_strtolower( $filterValue );
+			$field = $fieldMapping[$field];
 			$conds[] = "$field " . $this->db->buildLike(
 				$this->db->anyString(), $filterValue, $this->db->anyString()
 			);
-		} elseif ( $filter->getComparison() === Filter::COMPARISON_EQUALS ) {
-			$conds[$filter->getField()] = $filterValue;
-		} elseif ( $filter->getComparison() === Filter::COMPARISON_NOT_EQUALS ) {
-			$conds[$filter->getField()] = $filterValue;
+		} elseif (
+			$comparison === Filter::COMPARISON_EQUALS ||
+			$comparison === Filter::COMPARISON_NOT_EQUALS
+		) {
+			$conds[$field] = $filterValue;
 		}
 	}
 
@@ -208,9 +238,14 @@ class PrimaryDataProvider extends PrimaryDatabaseDataProvider {
 	 * @return string[]
 	 */
 	protected function getFields() {
+		$groupsField = 'GROUP_CONCAT( ug_group SEPARATOR \'|\' ) AS \'groups\'';
+		if ( $this->db->getType() === 'postgres' ) {
+			$groupsField = "STRING_AGG( ug_group, '|' ) AS groups";
+		}
+
 		return [
 			'user_id', 'user_name', 'user_real_name', 'user_registration', 'user_editcount', 'user_email',
-			'GROUP_CONCAT( ug_group SEPARATOR \'|\' ) AS \'groups\'',
+			$groupsField,
 		];
 	}
 
@@ -220,18 +255,22 @@ class PrimaryDataProvider extends PrimaryDatabaseDataProvider {
 	 * @return void
 	 */
 	protected function appendRowToData( \stdClass $row ) {
+		$realName = $row->user_real_name !== null ? Sanitizer::stripAllTags( $row->user_real_name ?? '' ) : null;
+		$allGroups = explode( '|', $row->groups );
+		$groups = $this->getAllowedGroups( $allGroups );
 		$resultRow = [
 			'user_id' => (int)$row->user_id,
 			'user_name' => $row->user_name,
-			'user_real_name' => $row->user_real_name,
+			'user_real_name' => $realName,
 			'user_registration' => $row->user_registration,
 			'user_editcount' => (int)$row->user_editcount,
 			'user_email' => $row->user_email,
-			'groups' => $this->setGroupLabels( explode( '|', $row->groups ) ),
-			'groups_raw' => explode( '|', $row->groups ),
+			'groups' => $this->setGroupLabels( $groups ),
+			'groups_raw' => $groups,
+			'groups_all' => $allGroups,
 			'enabled' => !$this->isUserBlocked( (int)$row->user_id ),
 			// legacy fields
-			'display_name' => $row->user_real_name == null ? $row->user_name : $row->user_real_name,
+			'display_name' => !$realName ? $row->user_name : $realName,
 		];
 		$this->data[] = new UserRecord( (object)$resultRow );
 	}
@@ -315,5 +354,25 @@ class PrimaryDataProvider extends PrimaryDatabaseDataProvider {
 		}
 
 		return $this->groupLabels[$group];
+	}
+
+	/**
+	 * @param array $groups
+	 * @return array
+	 */
+	private function getAllowedGroups( array $groups ): array {
+		$types = [];
+		$this->hookContainer->run( 'MWStakeUserStoreVisibleGroupsTypeFilter', [ &$types ] );
+		$allowed = $this->utilityFactory->getGroupHelper()->getAvailableGroups( [ 'filter' => $types ] );
+		return array_values( array_intersect( $groups, $allowed ) );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function getBuckets(): array {
+		return [
+			'groups' => $this->getGroupBuckets()
+		];
 	}
 }

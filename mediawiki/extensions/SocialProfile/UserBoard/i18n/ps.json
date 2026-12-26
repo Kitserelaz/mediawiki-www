@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Ahmed-Najib-Biabani-Ibrahimkhel",
-			"شاه زمان پټان",
-			"باران"
+			"باران",
+			"شاه زمان پټان"
 		]
 	},
 	"userboard-desc": "پيغام‌دړې نه پيغام‌دړې ته د پيغامونو لېږلو ته اجازه ورکوي",
@@ -22,6 +22,8 @@
 	"boardnofriends": "تاسې تر اوسه پورې هېڅ کوم ملگری نه لرئ چې پيغام ورولېږئ!",
 	"messagesentsuccess": "ستاسې پيغام په برياليتوب سره ولېږل شو.",
 	"boardblast-js-sending": "پيغامونه لېږل...",
+	"boardblast-error-blacklisted-by-some-users": "که څه هم، ستاسو پيغام {{PLURAL:$1|يو کس|$1 وگړو}} ته و ''نه'' لېږل شو؛ ځکه چې دوی ستاسو د دړې پيغامونو باندې بنديز لگوولی دی.",
+	"boardblast-error-generic": "د پيغام لېږلو کې پاتې راغی.",
 	"boardblast-error-missing-message": "مهرباني وکړئ پيغام دننه کړئ",
 	"boardblast-error-missing-user": "مهرباني وکړئ لږترلږه يو کس وټاکئ",
 	"userboard": "کارن پيغام‌دړې",
@@ -46,6 +48,12 @@
 	"userboard_loggedout": "نورو کارنانو ته د پيغامونو خپرولو لپاره تاسو بايد  [[Special:UserLogin| غونډال ته ننوځئ]]",
 	"userboard_showingmessages": "د {{PLURAL:$1|$1 پيغام|$1 پيغامونو}} څخه {{PLURAL:$4|$3پيغام|$2-$3 پيغامونه}}.",
 	"userboard-delete-success": "پيغام په برياليتوب سره ړنگ‌شوه!",
+	"prefs-user-board": "کارن پيغام‌دړه",
+	"user-board-pref-notifications-blacklist": "دې کارنانو ته اجازه مه ورکوئ چې ماته د کارن پيغام‌دړې پيغامونه ولېږي. ([https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Extension:SocialProfile/User_board#mute نور زده کړئ])",
+	"user-board-you-are-blacklisted": "تاسو نشئ کولی دې کارن ته د کارن دړې پيغامونه ولېږئ؛ ځکه چې دوی پر تاسو د پيغام لېږلو بنديز لگولی دی.",
+	"user-board-label-mute-board-messages": "د دې کارن د پيغام‌دړې پيغامونه چوپ کړئ",
+	"user-board-block-link": "بنديز لگول",
+	"user-board-unblock-link": "بنديز لرې‌کول",
 	"right-userboard-delete": "د نورو د پيغام‌دړو پيغامونه ړنگول",
 	"userboard-time-days": "{{PLURAL:$1|يوه ورځ|$1 ورځې}}",
 	"userboard-time-hours": "{{PLURAL:$1|يو گړۍ|$1 گړۍ}}",
@@ -59,12 +67,18 @@
 	"notification-social-msg-send": "$1 همدا اوس ستاسو پيغام‌دړه کې پيغام پرېښود <br /><br />''$2''",
 	"notification-social-msg-send-bundle": "ستاسو پيغام دړه کې {{PLURAL:$1|يو پيغام|$1 پيغامونه|100=99+ پيغامونه}} ليکل‌شوې دي.",
 	"apierror-socialprofile-send-message-nosend": "تاسو پيغامونه نشئ لېږلای.",
+	"apierror-socialprofile-send-message-anon": "د پيغام دړې د پيغامونو لېږلو لپاره تاسو بايد ننوتلي ياست.",
 	"apihelp-socialprofile-send-message-summary": "د کارن کارن‌پيغام‌دړې ته پيغام لېږل",
 	"apihelp-socialprofile-send-message-param-username": "د ترلاسه کوونکي کارن نوم.",
 	"apihelp-socialprofile-send-message-param-message": "د لېږل‌کېدونکي پيغام د وېبتړ‌کوډشوې بلبڼه.",
 	"apihelp-socialprofile-send-message-param-type": "پيغام ډول: ۰ د ټولگړي پيغام لپاره، ۱ د ځانواله پيغام لپاره.",
 	"apihelp-socialprofile-delete-message-summary": "د کارن‌پيغام‌دړې پيغام ړنگول.",
 	"apihelp-socialprofile-delete-message-param-id": "د پيغام‌دړې پيغام ړنگولو لپاره بې‌سارې پېژندگر.",
+	"apihelp-userboard-mute-summary": "د ځينو کارنانو څخه د کارن دړې پيغامونه چوپ يا ناچوپ کړئ",
+	"apihelp-userboard-mute-param-mute": "کارنان چوپ لړ ته ورگډول",
+	"apihelp-userboard-mute-param-unmute": "کارنان چوپ لړ نه لرې‌کول",
 	"userboard-private-messages-disabled": "دې ويکي کې ځانواله پيغامونه ناچارن دي.",
-	"userboard-private-messages-disabled-title": "ځانگړنه ناچارنه شوې"
+	"userboard-private-messages-disabled-title": "ځانگړنه ناچارنه شوې",
+	"userboard-anon-send": "د پيغام دړې د پيغامونو لېږلو لپاره تاسو بايد ننوتلي ياست.",
+	"userboard-anon-send-title": "ننوتل اړین دي"
 }

@@ -6,6 +6,9 @@
  * @ingroup DataTransfer
  */
 
+use MediaWiki\Html\Html;
+use MediaWiki\Permissions\PermissionStatus;
+
 class DTImportSpreadsheet extends DTImportCSV {
 
 	public function __construct( $name = 'ImportSpreadsheet' ) {
@@ -17,13 +20,20 @@ class DTImportSpreadsheet extends DTImportCSV {
 			return '<div class="error">You must have the PhpSpreadsheet or PHPExcel library installed to run this page.</div>';
 		}
 
+		$status = PermissionStatus::newEmpty();
+		$this->getAuthority()->isDefinitelyAllowed( 'datatransferimport', $status );
+		if ( !$status->isGood() ) {
+			throw new PermissionsError( 'datatransferimport' );
+		}
+
 		$this->getOutput()->enableOOUI();
 
 		$formText = DTUtils::printFileSelector( $this->getFiletype() );
 		$formText .= DTUtils::printExistingPagesHandling();
 		$formText .= DTUtils::printImportSummaryInput( $this->getFiletype() );
+		$formText .= DTUtils::printEditTokenInput( $this->getContext()->getCsrfTokenSet() );
 		$formText .= DTUtils::printSubmitButton();
-		$text = "\t" . Xml::tags( 'form',
+		$text = "\t" . Html::rawElement( 'form',
 			[
 				'enctype' => 'multipart/form-data',
 				'action' => '',
@@ -42,7 +52,7 @@ class DTImportSpreadsheet extends DTImportCSV {
 		}
 
 		if ( $excelFileString == '' ) {
-			return $this->msg( 'emptyfile' )->text();
+			return $this->msg( 'emptyfile' )->escaped();
 		}
 
 		$filename = wfTempDir() . '/' . time() . '.xlsx';
@@ -50,7 +60,7 @@ class DTImportSpreadsheet extends DTImportCSV {
 
 		if ( class_exists( 'PhpOffice\PhpSpreadsheet\Spreadsheet' ) ) {
 			$spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load( $filename );
-		} elseif ( class_exists( 'PHPExcel' ) ) {
+		} else {
 			$spreadsheet = PHPExcel_IOFactory::load( $filename );
 		}
 

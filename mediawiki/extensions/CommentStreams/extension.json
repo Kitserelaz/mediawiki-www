@@ -1,6 +1,6 @@
 {
 	"name": "CommentStreams",
-	"version": "9.0.8",
+	"version": "10.0.1",
 	"author": [
 		"[https://www.mediawiki.org/wiki/User:Jji Jason Ji]",
 		"[https://www.mediawiki.org/wiki/User:Cindy.cicalese Cindy Cicalese]",
@@ -13,7 +13,7 @@
 	"type": "parserhook",
 	"license-name": "MIT",
 	"requires": {
-		"MediaWiki": ">= 1.43.0",
+		"MediaWiki": ">= 1.47.0",
 		"platform": {
 			"php": ">= 8.0"
 		}
@@ -54,7 +54,7 @@
 			"Notifier": {
 				"echo": {
 					"class": "MediaWiki\\Extension\\CommentStreams\\Notifier\\EchoNotifier",
-					"services": [ "PageProps", "CommentStreamsSerializer" ]
+					"services": [ "PageProps", "CommentStreamsSerializer", "NotificationService" ]
 				},
 				"notify-me": {
 					"class": "MediaWiki\\Extension\\CommentStreams\\Notifier\\NotifyMeNotifier",
@@ -96,7 +96,9 @@
 				"Block.js",
 				"Stream.js"
 			],
-			"dependencies": [],
+			"dependencies": [
+				"mediawiki.jqueryMsg"
+			],
 			"targets": [
 				"desktop",
 				"mobile"
@@ -149,6 +151,7 @@
 				"commentstreams-buttontooltip-cancel",
 				"commentstreams-dialog-delete-message",
 				"commentstreams-dialog-anonymous-message",
+				"commentstreams-dialog-tempaccount-message",
 				"commentstreams-dialog-buttontext-ok",
 				"commentstreams-dialog-buttontext-cancel",
 				"commentstreams-dialog-buttontext-yes",
@@ -204,7 +207,9 @@
 				"CommentStreamsStore",
 				"CommentStreamsNotifierInterface",
 				"CommentStreamsLogFactory",
-				"WikiPageFactory"
+				"WikiPageFactory",
+				"TempUserCreator",
+				"AuthManager"
 			]
 		},
 		"cspostreply": {
@@ -213,7 +218,9 @@
 				"CommentStreamsStore",
 				"CommentStreamsNotifierInterface",
 				"CommentStreamsLogFactory",
-				"WikiPageFactory"
+				"WikiPageFactory",
+				"TempUserCreator",
+				"AuthManager"
 			]
 		},
 		"csquerycomment": {
@@ -331,7 +338,7 @@
 		"LoadExtensionSchemaUpdates": "noservice",
 		"BeforeCreateEchoEvent": "MediaWiki\\Extension\\CommentStreams\\Notifier\\EchoNotifier::onBeforeCreateEchoEvent",
 		"SMW::Property::initProperties": "smw",
-		"SMWStore::updateDataBefore": "smw",
+		"SMW::Store::BeforeDataUpdateComplete": "smw",
 		"SMW::Settings::BeforeInitializationComplete": "smw",
 		"MediaWikiServices": "talkPageStore",
 		"BSUsageTrackerRegisterCollectors": "registerUsageTracker",
@@ -372,6 +379,9 @@
 		},
 		"CommentStreamsEnableVoting": {
 			"value": false
+		},
+		"CommentStreamsEnableVisualEditor": {
+			"value": true
 		},
 		"CommentStreamsInitiallyCollapsedNamespaces": {
 			"value": []

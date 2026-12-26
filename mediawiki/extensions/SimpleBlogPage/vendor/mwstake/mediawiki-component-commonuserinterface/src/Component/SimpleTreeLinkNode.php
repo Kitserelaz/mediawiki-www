@@ -2,13 +2,14 @@
 
 namespace MWStake\MediaWiki\Component\CommonUserInterface\Component;
 
-use HtmlArmor;
 use MediaWiki\Language\RawMessage;
 use MediaWiki\Message\Message;
+use MWStake\MediaWiki\Component\CommonUserInterface\ILinkTarget;
 use MWStake\MediaWiki\Component\CommonUserInterface\ITreeLinkNode;
 use MWStake\MediaWiki\Component\CommonUserInterface\ITreeNode;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
-class SimpleTreeLinkNode extends ComponentBase implements ITreeNode, ITreeLinkNode {
+class SimpleTreeLinkNode extends ComponentBase implements ITreeNode, ITreeLinkNode, ILinkTarget {
 
 	/**
 	 * @param array $options
@@ -22,8 +23,11 @@ class SimpleTreeLinkNode extends ComponentBase implements ITreeNode, ITreeLinkNo
 			'text' => '',
 			'title' => '',
 			'href' => '',
+			'target' => '',
 			'expanded' => false,
+			'isLeaf' => true,
 			'preHtml' => new HtmlArmor( '' ),
+			'data' => []
 		], $options );
 	}
 
@@ -66,7 +70,6 @@ class SimpleTreeLinkNode extends ComponentBase implements ITreeNode, ITreeLinkNo
 	}
 
 	/**
-	 *
 	 * @inheritDoc
 	 */
 	public function getSubComponents(): array {
@@ -94,10 +97,29 @@ class SimpleTreeLinkNode extends ComponentBase implements ITreeNode, ITreeLinkNo
 		return $this->options['href'];
 	}
 
+	/** @inheritDoc */
+	public function getTarget(): string {
+		return $this->options['target'];
+	}
+
 	/**
 	 * @return HtmlArmor
 	 */
 	public function getPreHtml(): HtmlArmor {
 		return $this->options['preHtml'];
+	}
+
+	/**
+	 * @return array
+	 */
+	public function getData(): array {
+		return $this->options['data'];
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function getIsLeaf(): bool {
+		return $this->options['isLeaf'];
 	}
 }

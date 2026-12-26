@@ -59,12 +59,12 @@ class ModerationApiHooksTest extends ModerationUnitTestCase {
 		}
 
 		$preload = $this->createMock( ModerationPreload::class );
-		$preload->expects( $this->any() )->method( 'findPendingEdit' )->will( $this->returnCallback(
+		$preload->expects( $this->any() )->method( 'findPendingEdit' )->willReturnCallback(
 			function ( Title $lookupTitle ) use ( $title, $pendingEdit ) {
 				$this->assertSame( $title->getFullText(), $lookupTitle->getFullText() );
 				return $pendingEdit;
 			}
-		) );
+		);
 		$this->setService( 'Moderation.Preload', $preload );
 
 		// Prepare ApiMain object with input parameters.
@@ -74,7 +74,7 @@ class ModerationApiHooksTest extends ModerationUnitTestCase {
 
 		$processor = new ApiMain( $context, true );
 		if ( $opt['expectedUsageException'] ?? false ) {
-			list( $msg, $code ) = $opt['expectedUsageException'];
+			[ $msg, $code ] = $opt['expectedUsageException'];
 			$this->expectExceptionObject( ApiUsageException::newWithMessage( $processor, $msg, $code ) );
 		}
 
@@ -90,6 +90,8 @@ class ModerationApiHooksTest extends ModerationUnitTestCase {
 	 * @return array
 	 */
 	public function dataProviderApiBeforeMain() {
+		global $wgUseParsoidParser;
+
 		return [
 			'not action=edit' => [ [
 				'inputParams' => [ 'action' => 'query' ]
@@ -133,7 +135,13 @@ class ModerationApiHooksTest extends ModerationUnitTestCase {
 					'text' => 'Foxes'
 				],
 				'pendingText' => 'Dogs',
-				'expectedParams' => [ 'text' => "Dogs\n\n== A very new header ==\n\nFoxes" ]
+				'expectedParams' => [
+					'text' => $wgUseParsoidParser ?
+						// MediaWiki 1.47+
+						"Dogs\n\n== A very new header ==\nFoxes" :
+						// MediaWiki 1.43-1.46
+						"Dogs\n\n== A very new header ==\n\nFoxes"
+				]
 			] ],
 			'has section=2 and pending edit, and that pending edit has section #2' => [ [
 				'inputParams' => [ 'section' => '2', 'text' => "==Newheader2==\nNewtext2" ],

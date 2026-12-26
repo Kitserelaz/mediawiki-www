@@ -4,12 +4,13 @@ namespace MWStake\MediaWiki\Component\CommonUserInterface\Component;
 
 use MediaWiki\Language\RawMessage;
 use MediaWiki\Message\Message;
+use MWStake\MediaWiki\Component\CommonUserInterface\ILinkTarget;
 use MWStake\MediaWiki\Component\CommonUserInterface\ITextLink;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
-class SimpleTextLink extends ComponentBase implements ITextLink {
+class SimpleTextLink extends ComponentBase implements ITextLink, ILinkTarget {
 
 	/**
-	 *
 	 * @param array $options
 	 */
 	public function __construct( $options ) {
@@ -19,12 +20,15 @@ class SimpleTextLink extends ComponentBase implements ITextLink {
 				'id' => 'simple-link',
 				'classes' => [],
 				'href' => '',
+				'target' => '',
 				'text' => new RawMessage( 'SimpleLink' ),
 				'title' => new RawMessage( 'SimpleLink' ),
 				'aria-label' => new RawMessage( 'SimpleLink' ),
 				'rel' => '',
 				'data' => [],
-				'aria' => []
+				'aria' => [],
+				'preHtml' => new HtmlArmor( '' ),
+				'postHtml' => new HtmlArmor( '' )
 			],
 			$options
 		);
@@ -93,10 +97,29 @@ class SimpleTextLink extends ComponentBase implements ITextLink {
 		return $this->options['href'];
 	}
 
+	/** @inheritDoc */
+	public function getTarget(): string {
+		return $this->options['target'];
+	}
+
 	/**
 	 * @inheritDoc
 	 */
 	public function getRel(): string {
 		return $this->options['rel'];
+	}
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPreHtml(): HtmlArmor {
+		return $this->options['preHtml'];
+	}
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPostHtml(): HtmlArmor {
+		return $this->options['postHtml'];
 	}
 }

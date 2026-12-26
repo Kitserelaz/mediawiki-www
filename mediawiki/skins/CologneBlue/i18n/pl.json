@@ -4,8 +4,8 @@
 			"Chrumps",
 			"Derbeth",
 			"Devwebtel",
-			"Sp5uhe",
-			"Matma Rex"
+			"Matma Rex",
+			"Sp5uhe"
 		]
 	},
 	"skinname-cologneblue": "Błękit",
@@ -23,9 +23,5 @@
 	"deletethispage": "Usuń tę stronę",
 	"undeletethispage": "Przywróć tę stronę",
 	"protectthispage": "Zabezpiecz tę stronę",
-	"unprotectthispage": "Zmień zabezpieczenie strony",
-	"talkpage": "Dyskusja",
-	"articlepage": "Pokaż zawartość strony",
-	"userpage": "Pokaż stronę użytkownika",
-	"projectpage": "Pokaż stronę projektu"
+	"unprotectthispage": "Zmień zabezpieczenie strony"
 }

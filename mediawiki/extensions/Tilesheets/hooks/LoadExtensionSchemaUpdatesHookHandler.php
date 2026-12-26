@@ -1,4 +1,7 @@
 <?php
+
+namespace Tilesheets\Hooks;
+
 use MediaWiki\Installer\Hook\LoadExtensionSchemaUpdatesHook;
 
 /**
@@ -17,12 +20,10 @@ class LoadExtensionSchemaUpdatesHookHandler implements LoadExtensionSchemaUpdate
 	 * @return	boolean	true
 	 */
 	public function onLoadExtensionSchemaUpdates($updater) {
-		$extDir = __DIR__;
-		
-		$updater->addExtensionUpdate(['addTable', 'ext_tilesheet_items', "{$extDir}/install/sql/ext_tilesheet_items.sql", true]);
-		$updater->addExtensionUpdate(['addTable', 'ext_tilesheet_images', "{$extDir}/install/sql/ext_tilesheet_images.sql", true]);
-		$updater->addExtensionUpdate(['addTable', 'ext_tilesheet_languages', "{$extDir}/install/sql/ext_tilesheet_languages.sql", true]);
-		$updater->addExtensionUpdate(['addTable', 'ext_tilesheet_tilelinks', "{$extDir}/install/sql/ext_tilesheet_tilelinks.sql", true]);
+		foreach ( [ 'items', 'images', 'languages', 'tilelinks' ] as $suffix ) {
+			$table = 'ext_tilesheet_' . $suffix;
+			$updater->addExtensionTable( $table, dirname( __DIR__ ) . "/install/sql/$table.sql" );
+		}
 		return true;
 	}
 }

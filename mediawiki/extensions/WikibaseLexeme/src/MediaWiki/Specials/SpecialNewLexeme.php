@@ -181,7 +181,7 @@ class SpecialNewLexeme extends SpecialPage {
 	 */
 	public function execute( $subPage ): void {
 		$metric = $this->statsFactory->getCounter( 'special_new_lexeme_views_total' );
-		$metric->copyToStatsdAt( 'wikibase.lexeme.special.NewLexeme.views' )->increment();
+		$metric->increment();
 
 		parent::execute( $subPage );
 
@@ -189,11 +189,12 @@ class SpecialNewLexeme extends SpecialPage {
 		$this->checkBlockedOnNamespace();
 		$this->checkReadOnly();
 
+		$config = $this->getConfig();
 		$output = $this->getOutput();
 		$this->setHeaders();
 		$searchUrl = SpecialPage::getTitleFor( 'Search' )
 			->getFullURL( [
-				'ns' . $this->getConfig()->get( 'LexemeNamespace' ) => '',
+				'ns' . $config->get( 'LexemeNamespace' ) => '',
 				'search' => $this->getRequest()->getText( self::FIELD_LEMMA ),
 			] );
 		$searchExisting = $this->msg( 'wikibaselexeme-newlexeme-search-existing' )
@@ -211,7 +212,7 @@ class SpecialNewLexeme extends SpecialPage {
 		$output->addModules( [
 			'wikibase.lexeme.special.NewLexeme',
 			'wikibase.lexeme.special.NewLexeme.legacyBrowserFallback',
-			] );
+		] );
 		$output->addModuleStyles( [
 			'wikibase.lexeme.special.NewLexeme.styles',
 			'wikibase.alltargets', // T322687
@@ -245,6 +246,10 @@ class SpecialNewLexeme extends SpecialPage {
 			return;
 		}
 
+		$output->addJsConfigVars(
+			'LexemeLanguageCodePropertyId',
+			$config->get( 'LexemeLanguageCodePropertyId' )
+		);
 		$output->addJsConfigVars( 'wblSpecialNewLexemeParams',
 			$this->getUrlParamsForConfig()
 		);
@@ -522,7 +527,7 @@ class SpecialNewLexeme extends SpecialPage {
 					}
 
 					$metric = $this->statsFactory->getCounter( 'special_new_lexeme_nojs_create_total' );
-					$metric->copyToStatsdAt( 'wikibase.lexeme.special.NewLexeme.nojs.create' )->increment();
+					$metric->increment();
 
 					return $saveStatus;
 				}

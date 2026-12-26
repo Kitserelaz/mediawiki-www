@@ -28,6 +28,12 @@ class UploadAvatar extends UploadFromFile {
 	];
 
 	/**
+	 * Largest image area (px) accepted when $wgMaxImageArea is disabled (we just mirror Core here)
+	 * @var int
+	 */
+	private const DEFAULT_MAX_AREA = 12500000;
+
+	/**
 	 * Every extension an avatar may have been stored with
 	 * @var array
 	 */
@@ -70,7 +76,10 @@ class UploadAvatar extends UploadFromFile {
 		$ext = self::IMAGE_TYPES[$imageInfo[2]];
 
 		[ $width, $height ] = $imageInfo;
-		if ( $width <= 0 || $height <= 0 || $width * $height > $config->get( 'MaxImageArea' ) ) {
+
+		// some wikis may have disabled MaxImageArea, but we still need to enforce a limit (albeit really high)
+		$maxArea = (int)$config->get( 'MaxImageArea' ) ?: self::DEFAULT_MAX_AREA;
+		if ( $width <= 0 || $height <= 0 || $width * $height > $maxArea ) {
 			return Status::newFatal( 'userprofilev2-apierror-imagetoolarge' );
 		}
 
@@ -80,6 +89,10 @@ class UploadAvatar extends UploadFromFile {
 			// if not. This is the same as the else branch so is redundant really, but keep it here to support
 			// CentralAuth, whilst still allowing the UserProfileV2UseGlobalAvatars flag
 			$userId = $services->getCentralIdLookup()->centralIdFromLocalUser( $user );
+
+			if ( $userId === 0 ) {
+				return Status::newFatal( 'userprofilev2-apierror-noglobalaccount' );
+			}
 		} else {
 			$userId = $user->getId();
 		}

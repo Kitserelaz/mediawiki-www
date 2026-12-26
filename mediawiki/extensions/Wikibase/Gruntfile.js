@@ -22,12 +22,12 @@ module.exports = function ( grunt ) {
 				'**/*.{css,less}',
 				'!view/resources/jquery/ui/**',
 				'!view/lib/**',
+				'!view/packages/wikibase-data-values-value-view/**',
 				'!node_modules/**',
 				'!vendor/**',
 				'!extensions/**',
 				'!client/data-bridge/**',
 				'!docs/**',
-				'!lib/resources/wikibase-api/**',
 				'!repo/rest-api/**'
 			]
 		},

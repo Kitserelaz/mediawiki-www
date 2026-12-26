@@ -76,7 +76,7 @@ class LinkerMakeExternalLinkHookHandlerTest extends TestCase {
 			$this->isRepoEntityNamespaceMain,
 			$this->mockLookup,
 			parse_url( $this->settings->getSetting( 'repoUrl' ), PHP_URL_HOST ),
-			$this->context->getTitle()
+			$this->context->getTitle(),
 		);
 	}
 

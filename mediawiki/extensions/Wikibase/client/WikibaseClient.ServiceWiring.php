@@ -45,6 +45,7 @@ use Wikibase\Client\Store\DescriptionLookup;
 use Wikibase\Client\Store\Sql\DirectSqlStore;
 use Wikibase\Client\Store\Sql\PagePropsEntityIdLookup;
 use Wikibase\Client\Usage\EntityUsageFactory;
+use Wikibase\Client\Usage\Sql\EntityUsageDomainDb;
 use Wikibase\Client\Usage\UsageAccumulatorFactory;
 use Wikibase\Client\Usage\UsageDeduplicator;
 use Wikibase\Client\WikibaseClient;
@@ -135,6 +136,7 @@ use Wikibase\Lib\TermFallbackCache\TermFallbackCacheServiceFactory;
 use Wikibase\Lib\TermFallbackCacheFactory;
 use Wikibase\Lib\WikibaseContentLanguages;
 use Wikibase\Lib\WikibaseSettings;
+use Wikimedia\ArrayUtils\ArrayUtils;
 
 /** @phpcs-require-sorted-array */
 return [
@@ -167,11 +169,12 @@ return [
 
 	'WikibaseClient.ChangeHandler' => function ( MediaWikiServices $services ): ChangeHandler {
 		$logger = WikibaseClient::getLogger( $services );
+		$statsFactory = $services->getStatsFactory();
 
 		$pageUpdater = new WikiPageUpdater(
 			$services->getJobQueueGroup(),
 			$logger,
-			$services->getStatsFactory()
+			$statsFactory
 		);
 
 		$settings = WikibaseClient::getSettings( $services );
@@ -194,7 +197,10 @@ return [
 			$changeListTransformer,
 			$logger,
 			WikibaseClient::getHookRunner( $services ),
-			$settings->getSetting( 'injectRecentChanges' )
+			$settings->getSetting( 'injectRecentChanges' ),
+			$settings->getSetting( 'siteGlobalID' ),
+			$settings->getSetting( 'suppressOtherLanguageLinkUpdates' ),
+			$statsFactory
 		);
 	},
 
@@ -257,7 +263,7 @@ return [
 		$baseDataTypes = require __DIR__ . '/../lib/WikibaseLib.datatypes.php';
 		$clientDataTypes = require __DIR__ . '/WikibaseClient.datatypes.php';
 
-		$dataTypes = wfArrayPlus2d(
+		$dataTypes = ArrayUtils::arrayPlus2d(
 			$clientDataTypes,
 			$baseDataTypes
 		);
@@ -338,7 +344,7 @@ return [
 			$entityTitleLookup,
 			WikibaseClient::getKartographerEmbeddingHandler( $services ),
 			$settings->getSetting( 'useKartographerMaplinkInWikitext' ),
-			$services->getMainConfig()->get( 'ThumbLimits' )
+			$services->getMainConfig()->get( MainConfigNames::ThumbLimits )
 		);
 	},
 
@@ -455,7 +461,7 @@ return [
 		$baseEntityTypes = require __DIR__ . '/../lib/WikibaseLib.entitytypes.php';
 		$clientEntityTypes = require __DIR__ . '/WikibaseClient.entitytypes.php';
 
-		$entityTypes = wfArrayPlus2d(
+		$entityTypes = ArrayUtils::arrayPlus2d(
 			$clientEntityTypes,
 			$baseEntityTypes
 		);
@@ -463,6 +469,10 @@ return [
 		WikibaseClient::getHookRunner( $services )->onWikibaseClientEntityTypes( $entityTypes );
 
 		return new EntityTypeDefinitions( $entityTypes );
+	},
+
+	'WikibaseClient.EntityUsageDomainDb' => function ( MediaWikiServices $services ): EntityUsageDomainDb {
+		return new EntityUsageDomainDb( $services->getConnectionProvider() );
 	},
 
 	'WikibaseClient.ExternalUserNames' => function ( MediaWikiServices $services ): ?ExternalUserNames {
@@ -872,6 +882,7 @@ return [
 	},
 
 	'WikibaseClient.SidebarLinkBadgeDisplay' => function ( MediaWikiServices $services ): SidebarLinkBadgeDisplay {
+		// phpcs:ignore MediaWiki.Usage.DeprecatedGlobalVariables.Deprecated$wgLang
 		global $wgLang; // TODO don’t use user language in a service (cf. T344050)
 		StubObject::unstub( $wgLang );
 
@@ -977,7 +988,8 @@ return [
 			WikibaseClient::getTermBuffer( $services ),
 			WikibaseClient::getRepoDomainDbFactory( $services )
 				->newForEntitySource( WikibaseClient::getItemAndPropertySource( $services ) ),
-			WikibaseClient::getClientDomainDbFactory( $services )->newLocalDb()
+			WikibaseClient::getClientDomainDbFactory( $services )->newLocalDb(),
+			WikibaseClient::getEntityUsageDomainDb( $services )
 		);
 	},
 
@@ -1002,7 +1014,7 @@ return [
 			$settings->getSetting( 'sharedCacheType' ),
 			WikibaseClient::getLogger( $services ),
 			$services->getStatsFactory()->withComponent( 'WikibaseClient' ),
-			hash( 'sha256', $services->getMainConfig()->get( 'SecretKey' ) ),
+			hash( 'sha256', $services->getMainConfig()->get( MainConfigNames::SecretKey ) ),
 			new TermFallbackCacheServiceFactory(),
 			$settings->getSetting( 'termFallbackCacheVersion' ),
 			$services->getObjectCacheFactory()
@@ -1043,7 +1055,12 @@ return [
 		);
 		return new UsageAccumulatorFactory(
 			new EntityUsageFactory( WikibaseClient::getEntityIdParser( $services ) ),
-			new UsageDeduplicator( $usageModifierLimits ),
+			new UsageDeduplicator(
+				$usageModifierLimits,
+				WikibaseClient::getLogger( $services ),
+				$services->getStatsFactory(),
+				WikiMap::getCurrentWikiId()
+			),
 			new RevisionBasedEntityRedirectTargetLookup(
 				WikibaseClient::getEntityRevisionLookup( $services )
 			)

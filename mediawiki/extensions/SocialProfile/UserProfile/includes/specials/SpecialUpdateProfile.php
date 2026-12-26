@@ -21,8 +21,8 @@ use MediaWiki\User\UserIdentity;
 
 class SpecialUpdateProfile extends UnlistedSpecialPage {
 
-	public function __construct() {
-		parent::__construct( 'UpdateProfile' );
+	public function __construct( ?string $name = null ) {
+		parent::__construct( $name ?? 'UpdateProfile' );
 	}
 
 	/**
@@ -36,7 +36,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 			$user = $this->getUser();
 		}
 
-		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 		$s = $dbw->selectRow(
 			'user_profile',
 			[ 'up_actor' ],
@@ -161,7 +161,10 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 			'ext.socialprofile.userprofile.tabs.css',
 			'ext.socialprofile.special.updateprofile.css'
 		] );
-		$out->addModules( 'ext.userProfile.updateProfile' );
+		$out->addModules( [
+			'ext.userProfile.updateProfile',
+			'ext.userProfile.updateProfile.confirmClose'
+		] );
 
 		if ( $request->wasPosted() && $user->matchEditToken( $request->getVal( 'wpEditToken' ) ) ) {
 			// NoJS support
@@ -205,19 +208,17 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 			if ( $status->isGood() ) {
 				UserProfile::clearCache( $user );
 
-				$log = new LogPage( 'profile' );
-				if ( !$wgUpdateProfileInRecentChanges ) {
-					$log->updateRecentChanges = false;
+				$log = new ManualLogEntry( 'profile', 'changedsection' );
+				$log->setPerformer( $user );
+				$log->setTarget( $user->getUserPage() );
+				$log->setParameters( [
+					'4::section' => $section
+				] );
+				$logId = $log->insert();
+				if ( $wgUpdateProfileInRecentChanges ) {
+					$log->publish( $logId );
 				}
-				$log->addEntry(
-					'profile',
-					$user->getUserPage(),
-					$this->msg( 'user-profile-update-log-section' )
-						->inContentLanguage()->text() .
-						" '{$section}'",
-					[],
-					$user
-				);
+
 				$out->addHTML(
 					'<span class="profile-on">' .
 					$this->msg( 'user-profile-update-saved' )->escaped() .
@@ -363,7 +364,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 		}
 
 		$this->initProfile( $user );
-		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 		$request = $this->getRequest();
 
 		// As for why the rest of the fields are done below instead of here...that's got to do with T373265
@@ -483,7 +484,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 		if ( $spammyFields !== [] ) {
 			return Status::newFatal( 'user-profile-error-spam' );
 		} else {
-			$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+			$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 			$dbw->update(
 				'user_profile',
 				/* SET */$customProfileData,
@@ -539,7 +540,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 		if ( $spammyFields !== [] ) {
 			return Status::newFatal( 'user-profile-error-spam' );
 		} else {
-			$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+			$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 
 			$dbw->update(
 				'user_profile',
@@ -564,7 +565,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 	 * @return string
 	 */
 	function displayBasicForm( $user ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow( 'user_profile',
 			[
 				'up_location_city', 'up_location_state', 'up_location_country',
@@ -775,7 +776,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 	 * @return string
 	 */
 	function displayPersonalForm( $user ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow(
 			'user_profile',
 			[
@@ -878,7 +879,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 	function displayPreferencesForm() {
 		$user = $this->getUser();
 
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow(
 			'user_profile',
 			[ 'up_birthday' ],
@@ -949,7 +950,7 @@ class SpecialUpdateProfile extends UnlistedSpecialPage {
 	 * @return string HTML
 	 */
 	function displayCustomForm( $user ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 		$s = $dbr->selectRow(
 			'user_profile',
 			[

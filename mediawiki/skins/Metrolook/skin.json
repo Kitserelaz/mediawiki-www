@@ -13,16 +13,42 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "skin",
 	"requires": {
-		"MediaWiki": ">= 1.41.0"
+		"MediaWiki": ">= 1.43.0"
 	},
 	"DefaultUserOptions": {
 		"skinmetrolook-collapsiblenav": 1
 	},
 	"ConfigRegistry": {
-		"metrolook": "GlobalVarConfig::newInstance"
+		"metrolook": "MediaWiki\\Config\\GlobalVarConfig::newInstance"
 	},
 	"ValidSkinNames": {
-		"metrolook": "Metrolook"
+		"metrolook": {
+			"class": "SkinMetrolook",
+			"services": [
+				"ConfigFactory",
+				"HookContainer"
+			],
+			"args": [ {
+				"name": "metrolook",
+				"template": "MetrolookTemplate",
+				"bodyClasses": [
+					"metrolook-nav-directionality"
+				],
+				"scripts": [
+					"skins.metrolook.js"
+				],
+				"menus": [
+					"associated-pages",
+					"views",
+					"actions",
+					"variants",
+					"user-page",
+					"user-interface-preferences",
+					"notifications",
+					"user-menu"
+				]
+			} ]
+		}
 	},
 	"MessagesDirs": {
 		"Metrolook": [
@@ -41,8 +67,7 @@
 	"Hooks": {
 		"BeforePageDisplay": "main",
 		"GetPreferences": "main",
-		"ResourceLoaderGetConfigVars": "main",
-		"MakeGlobalVariablesScript": "main"
+		"ResourceLoaderGetConfigVars": "main"
 	},
 	"AutoloadClasses": {
 		"SkinMetrolookHooks": "SkinMetrolookHooks.php",
@@ -57,11 +82,9 @@
 			"features": {
 				"content-links": true,
 				"content-media": true,
-				"interface-message-box": true,
 				"interface-category": true,
 				"content-tables": true,
 				"i18n-ordered-lists": true,
-				"i18n-all-lists-margins": true,
 				"i18n-headings": true,
 				"elements": true,
 				"interface": true,

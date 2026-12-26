@@ -6,14 +6,14 @@ const { expect } = require( '../../../../../rest-api/tests/mocha/helpers/chaiHel
 
 async function createItem( item ) {
 	return ( await new RequestBuilder()
-		.withRoute( 'POST', '/v1/entities/items' )
+		.withRoute( 'POST', '/wikibase/v1/entities/items' )
 		.withJsonBodyParam( 'item', item )
 		.makeRequest() ).body;
 }
 
 function newSearchRequest( language, searchTerm ) {
 	return new RequestBuilder()
-		.withRoute( 'GET', '/v1/search/items' )
+		.withRoute( 'GET', '/wikibase/v1/search/items' )
 		.withQueryParam( 'language', language )
 		.withQueryParam( 'q', searchTerm );
 }
@@ -38,7 +38,7 @@ describe( 'Simple item search', () => {
 
 		expect( response ).to.have.status( 200 );
 		assert.lengthOf( response.body.results, 1 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '200 - empty search response', async () => {
@@ -48,7 +48,7 @@ describe( 'Simple item search', () => {
 
 		expect( response ).to.have.status( 200 );
 		assert.lengthOf( response.body.results, 0 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '200 - search response by ID (without language match)', async () => {
@@ -58,7 +58,7 @@ describe( 'Simple item search', () => {
 
 		expect( response ).to.have.status( 200 );
 		assert.lengthOf( response.body.results, 1 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '400 - invalid language code', async () => {
@@ -67,6 +67,6 @@ describe( 'Simple item search', () => {
 			.makeRequest();
 
 		expect( response ).to.have.status( 400 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 } );

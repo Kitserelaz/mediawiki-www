@@ -110,16 +110,21 @@ class RemoveAvatar extends SpecialPage {
 
 		// If the request was POSTed, then delete the avatar
 		if ( $request->wasPosted() ) {
-			$this->onSubmit();
-			$out->wrapWikiMsg( '<div class="successbox">$1</div>', 'avatarupload-removesuccess' );
-			if ( $userIsPrivileged ) {
-				// No point in showing this message to mortals, they can't
-				// remove others' avatars anyway
-				$out->addHTML(
-					'<div><a href="' . htmlspecialchars( $this->getPageTitle()->getFullURL() ) . '">' .
-						$this->msg( 'avatarupload-removeanother' )->escaped() .
-					'</a></div>'
-				);
+			if ( !$this->getContext()->getCsrfTokenSet()->matchToken( $request->getVal( 'wpEditToken' ) ) ) {
+				$out->wrapWikiMsg( '<div class="errorbox">$1</div>', 'sessionfailure' );
+				$out->addReturnTo( $this->getPageTitle() );
+			} else {
+				$this->onSubmit();
+				$out->wrapWikiMsg( '<div class="successbox">$1</div>', 'avatarupload-removesuccess' );
+				if ( $userIsPrivileged ) {
+					// No point in showing this message to mortals, they can't
+					// remove others' avatars anyway
+					$out->addHTML(
+						'<div><a href="' . htmlspecialchars( $this->getPageTitle()->getFullURL() ) . '">' .
+							$this->msg( 'avatarupload-removeanother' )->escaped() .
+						'</a></div>'
+					);
+				}
 			}
 		} else {
 			// "0" is a valid user name
@@ -160,35 +165,15 @@ class RemoveAvatar extends SpecialPage {
 		self::deleteImage( $user_id, 'l' );
 		self::deleteImage( $user_id, 'ml' );
 
-		$log = new LogPage( 'avatar' );
-
-		if ( !$wgUploadAvatarInRecentChanges ) {
-			$log->updateRecentChanges = false;
-		}
-
 		$reason = $request->getText( 'wpReason' );
 
-		if ( $this->isUserPrivileged() && $reason !== '' ) {
-			$log->addEntry(
-				'avatar',
-				$user->getUserPage(),
-				$this->msg(
-					'user-profile-picture-log-delete-entry-with-reason',
-					$user_deleted->getName(),
-					$reason
-				)->inContentLanguage()->text(),
-				[],
-				$user
-			);
-		} else {
-			$log->addEntry(
-				'avatar',
-				$user->getUserPage(),
-				$this->msg( 'user-profile-picture-log-delete-entry', $user_deleted->getName() )
-					->inContentLanguage()->text(),
-				[],
-				$user
-			);
+		$log = new ManualLogEntry( 'avatar', 'remove' );
+		$log->setPerformer( $user );
+		$log->setComment( $reason );
+		$log->setTarget( $user_deleted->getUserPage() );
+		$logId = $log->insert();
+		if ( $wgUploadAvatarInRecentChanges ) {
+			$log->publish( $logId );
 		}
 	}
 

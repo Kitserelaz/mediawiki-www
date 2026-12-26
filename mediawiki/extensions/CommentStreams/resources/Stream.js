@@ -148,8 +148,7 @@ module.exports = ( function () {
 
 		this.block.$bodyField.trigger( 'focus' );
 
-		if ( $.fn.applyVisualEditor ) {
-		// VEForAll is installed.
+		if ( this.block.useVisualEditor() ) {
 			this.block.$bodyField.applyVisualEditor();
 		}
 	};
@@ -181,6 +180,8 @@ module.exports = ( function () {
 		if ( commentData.parentid === undefined ) {
 			const $title = $( '<div>' )
 				.addClass( 'cs-comment-title' )
+				.attr( 'role', 'heading' )
+				.attr( 'aria-level', '2' )
 				.text( commentData.commenttitle );
 			$centerDiv.append( $title );
 		}
@@ -303,7 +304,7 @@ module.exports = ( function () {
 		$votingSpan.append( this.upButton.$element );
 		$votingSpan.append( this.downButton.$element );
 
-		if ( this.env.isLoggedIn ) {
+		if ( this.env.isNamed ) {
 			this.upButton.onClick = function () {
 				self.vote( $votingSpan, commentData.id, true,
 					commentData.created_timestamp );
@@ -917,8 +918,7 @@ module.exports = ( function () {
 						} else {
 							self.block.$bodyField.trigger( 'focus' );
 						}
-						if ( $.fn.applyVisualEditor ) {
-							// VEForAll is installed.
+						if ( self.block.useVisualEditor() ) {
 							self.block.$bodyField.applyVisualEditor();
 						}
 
@@ -978,8 +978,7 @@ module.exports = ( function () {
 						} else {
 							self.block.$bodyField.trigger( 'focus' );
 						}
-						if ( $.fn.applyVisualEditor ) {
-							// VEForAll is installed.
+						if ( self.block.useVisualEditor() ) {
 							self.block.$bodyField.applyVisualEditor();
 						}
 

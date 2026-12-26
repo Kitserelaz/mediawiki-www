@@ -38,6 +38,8 @@ OOJSPlus.ui.data.store.Store = function ( cfg ) {
 
 	this.offset = 0;
 	this.limit = cfg.pageSize || 25;
+
+	this.suppressEvents = false;
 };
 
 OO.initClass( OOJSPlus.ui.data.store.Store );
@@ -45,13 +47,19 @@ OO.mixinClass( OOJSPlus.ui.data.store.Store, OO.EventEmitter );
 
 OOJSPlus.ui.data.store.Store.prototype.load = function () {
 	const dfd = $.Deferred();
-	this.emit( 'loading' );
+	if ( !this.suppressEvents ) {
+		this.emit( 'loading' );
+	}
 	this.doLoadData().done( ( data ) => {
 		this.data = Object.assign( {}, this.data, data );
-		this.emit( 'loaded', this.data );
+		if ( !this.suppressEvents ) {
+			this.emit( 'loaded', this.data );
+		}
 		dfd.resolve( this.data );
 	} ).fail( ( e ) => {
-		this.emit( 'loadFailed', e );
+		if ( !this.suppressEvents ) {
+			this.emit( 'loadFailed', e );
+		}
 		dfd.reject( e );
 	} );
 
@@ -61,18 +69,34 @@ OOJSPlus.ui.data.store.Store.prototype.load = function () {
 OOJSPlus.ui.data.store.Store.prototype.reload = function () {
 	this.data = {};
 	this.offset = 0;
+	if ( !this.suppressEvents ) {
+		this.emit( 'beforeReload' );
+	}
 	const loadPromise = this.load();
 	loadPromise.done( ( data ) => {
-		this.emit( 'reload', data );
+		if ( !this.suppressEvents ) {
+			this.emit( 'reload', data );
+		}
 	} );
 
 	return loadPromise;
 };
 
 OOJSPlus.ui.data.store.Store.prototype.doLoadData = function () {
-	let data = this.filterIfLocal( this.originalData.concat( [] ) );
+	let data = this.filterIfLocal( this.originalData.slice() );
 	data = this.sortIfLocal( data );
-	return $.Deferred().resolve( this.indexData( data ) ).promise();
+	const pagedData = data.slice( this.offset, this.offset + this.limit );
+
+	const indexed = this.indexData( pagedData );
+	if ( !this.suppressEvents ) {
+		this.emit( 'metadataChange', {
+			total: this.getTotal(),
+			continue: null,
+			totalApproximated: false,
+			pageSize: this.limit
+		} );
+	}
+	return $.Deferred().resolve( indexed ).promise();
 };
 
 OOJSPlus.ui.data.store.Store.prototype.setData = function ( data ) {
@@ -102,15 +126,20 @@ OOJSPlus.ui.data.store.Store.prototype.sortIfLocal = function ( data ) {
 OOJSPlus.ui.data.store.Store.prototype.indexData = function ( data ) {
 	const indexed = {},
 		initIndex = $.isEmptyObject( this.data ) ? -1 : Math.max( ...Object.keys( this.data ) );
+	let finalIndex = initIndex + 1;
 	for ( let i = 0; i < data.length; i++ ) {
 		indexed[ i + initIndex + 1 ] = data[ i ];
+		finalIndex = i + initIndex + 1;
+	}
+	if ( !this.suppressEvents ) {
+		this.emit( 'dataAppended', indexed, initIndex + 1, finalIndex );
 	}
 
 	return indexed;
 };
 
 OOJSPlus.ui.data.store.Store.prototype.getTotal = function () {
-	return Object.values( this.data ).length;
+	return Object.values( this.originalData ).length;
 };
 
 OOJSPlus.ui.data.store.Store.prototype.getData = function () {
@@ -241,4 +270,38 @@ OOJSPlus.ui.data.store.Store.prototype.sort = function ( sorter, field ) {
 		this.sorters[ field ] = sorter;
 	}
 	return this.reload();
+};
+
+OOJSPlus.ui.data.store.Store.prototype.setLimit = function ( limit ) {
+	this.offset = 0;
+	this.limit = limit;
+};
+
+/**
+ * Create a copy of this store with the same configuration, filters, query and sorting,
+ * but with its own data and paging state and without listeners.
+ * Loading the copy does not affect this store or any grid connected to it
+ *
+ * @return {OOJSPlus.ui.data.store.Store}
+ */
+OOJSPlus.ui.data.store.Store.prototype.createDetachedCopy = function () {
+	const copy = Object.create( this );
+	OO.EventEmitter.call( copy );
+	copy.data = {};
+	copy.offset = 0;
+	copy.filters = Object.assign( {}, this.filters );
+	copy.sorters = Object.assign( {}, this.sorters );
+	return copy;
+};
+
+/**
+ * Load all records matching the current filters, query and sorting, ignoring pagination.
+ * Does not change the state of this store
+ *
+ * @return {jQuery.Promise} Resolves with records, indexed in sort order
+ */
+OOJSPlus.ui.data.store.Store.prototype.loadAllMatching = function () {
+	const copy = this.createDetachedCopy();
+	copy.limit = Infinity;
+	return copy.load();
 };

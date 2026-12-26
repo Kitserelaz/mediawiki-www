@@ -92,8 +92,9 @@ module.exports = ( function ( mw, wb, $ ) {
 		return null;
 	};
 
-	// It's on mobile and WBUI2025 is loaded
-	if ( mw.config.get( 'wgMFMode' ) && mw.loader.getModuleNames().includes( 'wikibase.wbui2025.lib' ) ) {
+	// It's on mobile and wbui2025 is active for this page (entityViewInit is being loaded)
+	const entityViewInitState = mw.loader.getState( 'wikibase.wbui2025.entityViewInit' );
+	if ( mw.config.get( 'wgMFMode' ) && [ 'loading', 'loaded', 'executing', 'ready' ].includes( entityViewInitState ) ) {
 
 		SELF.prototype.defaultBehavior = function () {
 			const entityId = mw.config.get( 'wbEntityId' );
@@ -104,13 +105,9 @@ module.exports = ( function ( mw, wb, $ ) {
 
 			mw.loader.using( [
 				'mediawiki.api',
-				'pinia',
-				'wikibase.quality.constraints.icon',
-				'wikibase.quality.constraints.ui',
 				'wikibase.EntityInitializer',
 				'wikibase.wbui2025.lib'
-			] ).done( () => {
-				const Pinia = require( 'pinia' );
+			] ).done( ( require ) => {
 				const wbui2025 = require( 'wikibase.wbui2025.lib' );
 				const api = new mw.Api(),
 					lang = mw.config.get( 'wgUserLanguage' );
@@ -125,17 +122,18 @@ module.exports = ( function ( mw, wb, $ ) {
 					} );
 				} );
 
-				const pinia = Pinia.getActivePinia();
-				const editStatementStore = wbui2025.store.useEditStatementsStore( pinia );
-				editStatementStore.$onAction(
-					( { name, after } ) => {
-						after( () => {
-							if ( name === 'saveChangedStatements' ) {
-								this.fullCheck( api, lang );
-							}
-						} );
-					}
-				);
+				mw.hook( 'wikibase.wbui2025.piniaCreated' ).add( ( pinia ) => {
+					const editStatementStore = wbui2025.store.useEditStatementsStore( pinia );
+					editStatementStore.$onAction(
+						( { name, after } ) => {
+							after( () => {
+								if ( name === 'saveChangedStatements' ) {
+									this.fullCheck( api, lang );
+								}
+							} );
+						}
+					);
+				} );
 			} );
 		};
 
@@ -207,6 +205,13 @@ module.exports = ( function ( mw, wb, $ ) {
 		};
 
 		SELF.prototype._renderWbcheckconstraintsResult = async function ( data ) {
+			// Ensure pinia is active before calling store functions. mw.hook.add fires
+			// immediately if the hook already fired, so this only waits when entityViewInit
+			// hasn't executed yet.
+			await new Promise( ( resolve ) => {
+				mw.hook( 'wikibase.wbui2025.piniaCreated' ).add( resolve );
+			} );
+
 			const require = await mw.loader.using( [
 				'wikibase.wbui2025.lib'
 			] );
@@ -402,10 +407,10 @@ module.exports = ( function ( mw, wb, $ ) {
 		 * @param {string} [flags] Optional custom flags the {@link OO.ui.PopupButtonWidget} can understand.
 		 */
 		SELF.prototype._buildPopup = function ( $content, $container, icon, titleMessageKey, classes, flags /* = '' */ ) {
-			// eslint-disable-next-line mediawiki/class-doc
+
 			const widget = new OO.ui.PopupButtonWidget( {
 				icon: icon,
-				// eslint-disable-next-line mediawiki/msg-doc
+
 				title: mw.message( titleMessageKey ).text(),
 				flags: flags || '',
 				framed: false,

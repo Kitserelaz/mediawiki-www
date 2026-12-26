@@ -2,17 +2,17 @@
     "packages": [
         {
             "name": "composer/installers",
-            "version": "v2.3.0",
-            "version_normalized": "2.3.0.0",
+            "version": "v2.4.0",
+            "version_normalized": "2.4.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/composer/installers.git",
-                "reference": "12fb2dfe5e16183de69e784a7b84046c43d97e8e"
+                "reference": "d4ed731e9e1a7c13de31273d536a718f3dffcb16"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/composer/installers/zipball/12fb2dfe5e16183de69e784a7b84046c43d97e8e",
-                "reference": "12fb2dfe5e16183de69e784a7b84046c43d97e8e",
+                "url": "https://api.github.com/repos/composer/installers/zipball/d4ed731e9e1a7c13de31273d536a718f3dffcb16",
+                "reference": "d4ed731e9e1a7c13de31273d536a718f3dffcb16",
                 "shasum": ""
             },
             "require": {
@@ -20,14 +20,15 @@
                 "php": "^7.2 || ^8.0"
             },
             "require-dev": {
-                "composer/composer": "^1.10.27 || ^2.7",
-                "composer/semver": "^1.7.2 || ^3.4.0",
-                "phpstan/phpstan": "^1.11",
-                "phpstan/phpstan-phpunit": "^1",
-                "symfony/phpunit-bridge": "^7.1.1",
-                "symfony/process": "^5 || ^6 || ^7"
+                "composer/composer": "^1.10.27 || ^2.7.8",
+                "composer/semver": "^1.7.2 || ^3.4.2",
+                "phpstan/phpstan": "^1.11.11",
+                "phpstan/phpstan-phpunit": "^1.4",
+                "phpunit/phpunit": "^8.5.39 || ^9.6.20",
+                "symfony/process": "^5 || ^6 || ^7.1.3"
             },
-            "time": "2024-06-24T20:46:46+00:00",
+            "time": "2026-12-14T08:57:49+00:00",
+            "published-time": "2026-12-14T08:58:49+00:00",
             "type": "composer-plugin",
             "extra": {
                 "class": "Composer\\Installers\\Plugin",
@@ -54,7 +55,6 @@
                 }
             ],
             "description": "A multi-framework Composer library installer",
-            "homepage": "https://composer.github.io/installers/",
             "keywords": [
                 "Dolibarr",
                 "Eliasis",
@@ -131,7 +131,7 @@
             ],
             "support": {
                 "issues": "https://github.com/composer/installers/issues",
-                "source": "https://github.com/composer/installers/tree/v2.3.0"
+                "source": "https://github.com/composer/installers/tree/v2.4.0"
             },
             "funding": [
                 {
@@ -141,42 +141,40 @@
                 {
                     "url": "https://github.com/composer",
                     "type": "github"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/composer/composer",
-                    "type": "tidelift"
                 }
             ],
             "install-path": "./installers"
         },
         {
             "name": "mwstake/mediawiki-component-commonwebapis",
-            "version": "3.0.18",
-            "version_normalized": "3.0.18.0",
+            "version": "6.0.10",
+            "version_normalized": "6.0.10.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/hallowelt/mwstake-mediawiki-component-commonwebapis.git",
-                "reference": "7f9c954da27ea56201a28c72db1cb119412d6df8"
+                "reference": "5e70baedf2f4cb398eb4bb66f7c560e43f0f2bc1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-commonwebapis/zipball/7f9c954da27ea56201a28c72db1cb119412d6df8",
-                "reference": "7f9c954da27ea56201a28c72db1cb119412d6df8",
+                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-commonwebapis/zipball/5e70baedf2f4cb398eb4bb66f7c560e43f0f2bc1",
+                "reference": "5e70baedf2f4cb398eb4bb66f7c560e43f0f2bc1",
                 "shasum": ""
             },
             "require": {
-                "mwstake/mediawiki-component-datastore": "~2",
-                "mwstake/mediawiki-component-utils": "~3",
+                "composer/installers": "~1.0|~2",
+                "mwstake/mediawiki-component-datastore": "~4",
+                "mwstake/mediawiki-component-utils": "~4",
                 "mwstake/mediawiki-componentloader": "~1"
             },
             "require-dev": {
-                "mediawiki/mediawiki-codesniffer": "39.0.0",
-                "mediawiki/minus-x": "1.1.1",
+                "mediawiki/mediawiki-codesniffer": "52.0.0",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
                 "php-parallel-lint/php-console-highlighter": "1.0.0",
-                "php-parallel-lint/php-parallel-lint": "1.3.2",
-                "phpunit/phpunit": "^8.5"
+                "php-parallel-lint/php-parallel-lint": "1.4.0"
             },
-            "time": "2025-06-10T01:56:18+00:00",
+            "time": "2026-12-14T13:12:14+00:00",
+            "published-time": "2026-12-14T13:12:45+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -185,7 +183,7 @@
                 ],
                 "psr-4": {
                     "MWStake\\MediaWiki\\Component\\CommonWebAPIs\\": "src/",
-                    "MWStake\\MediaWiki\\Component\\CommonWebAPIs\\Tests\\": "tests/phpunit/"
+                    "MWStake\\MediaWiki\\Component\\FileStorageUtilities\\Tests\\Unit\\": "tests/phpunit/unit/"
                 }
             },
             "notification-url": "https://packagist.org/downloads/",
@@ -196,39 +194,40 @@
                 {
                     "name": "HalloWelt! GmbH",
                     "email": "info@hallowelt.com",
-                    "homepage": "http://www.hallowelt.com"
+                    "homepage": "https://www.hallowelt.com"
                 }
             ],
             "description": "Provides various web APIs (Action API and REST)",
             "support": {
                 "issues": "https://github.com/hallowelt/mwstake-mediawiki-component-commonwebapis/issues",
-                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-commonwebapis/tree/3.0.18"
+                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-commonwebapis/tree/6.0.10"
             },
             "install-path": "../mwstake/mediawiki-component-commonwebapis"
         },
         {
             "name": "mwstake/mediawiki-component-datastore",
-            "version": "2.0.0",
-            "version_normalized": "2.0.0.0",
+            "version": "4.0.0",
+            "version_normalized": "4.0.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/hallowelt/mwstake-mediawiki-component-datastore.git",
-                "reference": "ebb4a6224fd89bd8ebe347733da04d2b1cf8de65"
+                "reference": "c96483dbfdef1320818c034b02e5ce3c6d784570"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-datastore/zipball/ebb4a6224fd89bd8ebe347733da04d2b1cf8de65",
-                "reference": "ebb4a6224fd89bd8ebe347733da04d2b1cf8de65",
+                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-datastore/zipball/c96483dbfdef1320818c034b02e5ce3c6d784570",
+                "reference": "c96483dbfdef1320818c034b02e5ce3c6d784570",
                 "shasum": ""
             },
             "require-dev": {
-                "mediawiki/mediawiki-codesniffer": "45.0.0",
-                "mediawiki/mediawiki-phan-config": "0.14.0",
-                "mediawiki/minus-x": "1.1.3",
+                "mediawiki/mediawiki-codesniffer": "52.0.0",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
                 "php-parallel-lint/php-console-highlighter": "1.0.0",
                 "php-parallel-lint/php-parallel-lint": "1.4.0"
             },
-            "time": "2025-05-07T08:45:42+00:00",
+            "time": "2026-10-29T17:59:36+00:00",
+            "published-time": "2026-10-29T18:00:21+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -237,7 +236,8 @@
                 ],
                 "psr-4": {
                     "MWStake\\MediaWiki\\Component\\DataStore\\": "src/",
-                    "MWStake\\MediaWiki\\Component\\DataStore\\Tests\\": "tests/phpunit/"
+                    "MWStake\\MediaWiki\\Component\\DataStore\\Tests\\Unit\\": "tests/phpunit/unit/",
+                    "MWStake\\MediaWiki\\Component\\DataStore\\Tests\\Integration\\": "tests/phpunit/integration/"
                 }
             },
             "notification-url": "https://packagist.org/downloads/",
@@ -248,29 +248,29 @@
                 {
                     "name": "HalloWelt! GmbH",
                     "email": "info@hallowelt.com",
-                    "homepage": "http://www.hallowelt.com"
+                    "homepage": "https://www.hallowelt.com"
                 }
             ],
             "description": "datastore",
             "support": {
                 "issues": "https://github.com/hallowelt/mwstake-mediawiki-component-datastore/issues",
-                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-datastore/tree/2.0.0"
+                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-datastore/tree/4.0.0"
             },
             "install-path": "../mwstake/mediawiki-component-datastore"
         },
         {
             "name": "mwstake/mediawiki-component-formengine",
-            "version": "3.0.6",
-            "version_normalized": "3.0.6.0",
+            "version": "3.1.5",
+            "version_normalized": "3.1.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/hallowelt/mwstake-mediawiki-component-formengine.git",
-                "reference": "7dbfea1ca982121fbcf501195eaab3328dbd2155"
+                "reference": "e419a010f21aa73950ca28f59846b8e1fe0ca120"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-formengine/zipball/7dbfea1ca982121fbcf501195eaab3328dbd2155",
-                "reference": "7dbfea1ca982121fbcf501195eaab3328dbd2155",
+                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-formengine/zipball/e419a010f21aa73950ca28f59846b8e1fe0ca120",
+                "reference": "e419a010f21aa73950ca28f59846b8e1fe0ca120",
                 "shasum": ""
             },
             "require": {
@@ -278,13 +278,14 @@
                 "mwstake/mediawiki-componentloader": "~1"
             },
             "require-dev": {
-                "mediawiki/mediawiki-codesniffer": "41.0.0",
-                "mediawiki/minus-x": "1.1.1",
+                "mediawiki/mediawiki-codesniffer": "52.0.0",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
                 "php-parallel-lint/php-console-highlighter": "1.0.0",
-                "php-parallel-lint/php-parallel-lint": "1.3.2",
-                "phpunit/phpunit": "^8.5"
+                "php-parallel-lint/php-parallel-lint": "1.4.0"
             },
-            "time": "2025-05-21T12:56:07+00:00",
+            "time": "2026-09-23T09:52:29+00:00",
+            "published-time": "2026-09-23T09:52:51+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -304,41 +305,44 @@
                 {
                     "name": "Hallo Welt! GmbH",
                     "email": "info@hallowelt.com",
-                    "homepage": "http://www.hallowelt.com"
+                    "homepage": "https://www.hallowelt.com"
                 }
             ],
+            "description": "Provides a OOJS based form engine for MediaWiki",
             "support": {
                 "issues": "https://github.com/hallowelt/mwstake-mediawiki-component-formengine/issues",
-                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-formengine/tree/3.0.6"
+                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-formengine/tree/3.1.5"
             },
             "install-path": "../mwstake/mediawiki-component-formengine"
         },
         {
             "name": "mwstake/mediawiki-component-utils",
-            "version": "3.0.1",
-            "version_normalized": "3.0.1.0",
+            "version": "4.0.0",
+            "version_normalized": "4.0.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/hallowelt/mwstake-mediawiki-component-utils.git",
-                "reference": "adca79be446de2d4a84e4ce63527b513e730849f"
+                "reference": "05073545ed9db45c5535e5b9eb58b0114770fa10"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-utils/zipball/adca79be446de2d4a84e4ce63527b513e730849f",
-                "reference": "adca79be446de2d4a84e4ce63527b513e730849f",
+                "url": "https://api.github.com/repos/hallowelt/mwstake-mediawiki-component-utils/zipball/05073545ed9db45c5535e5b9eb58b0114770fa10",
+                "reference": "05073545ed9db45c5535e5b9eb58b0114770fa10",
                 "shasum": ""
             },
             "require": {
+                "composer/installers": "~1.0|~2",
                 "mwstake/mediawiki-componentloader": "~1"
             },
             "require-dev": {
-                "mediawiki/mediawiki-codesniffer": "41.0.0",
-                "mediawiki/minus-x": "1.1.1",
+                "mediawiki/mediawiki-codesniffer": "52.0.0",
+                "mediawiki/mediawiki-phan-config": "0.20.0",
+                "mediawiki/minus-x": "2.0.1",
                 "php-parallel-lint/php-console-highlighter": "1.0.0",
-                "php-parallel-lint/php-parallel-lint": "1.3.2",
-                "phpunit/phpunit": "^8.5"
+                "php-parallel-lint/php-parallel-lint": "1.4.0"
             },
-            "time": "2025-02-25T08:10:31+00:00",
+            "time": "2026-10-29T18:04:13+00:00",
+            "published-time": "2026-10-29T18:05:01+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -347,7 +351,7 @@
                 ],
                 "psr-4": {
                     "MWStake\\MediaWiki\\Component\\Utils\\": "src/",
-                    "MWStake\\MediaWiki\\Component\\Utils\\Tests\\": "tests/phpunit/"
+                    "MWStake\\MediaWiki\\Component\\Utils\\Tests\\Unit\\": "tests/phpunit/unit/"
                 }
             },
             "notification-url": "https://packagist.org/downloads/",
@@ -358,12 +362,12 @@
                 {
                     "name": "HalloWelt! GmbH",
                     "email": "info@hallowelt.com",
-                    "homepage": "http://www.hallowelt.com"
+                    "homepage": "https://www.hallowelt.com"
                 }
             ],
             "support": {
                 "issues": "https://github.com/hallowelt/mwstake-mediawiki-component-utils/issues",
-                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-utils/tree/3.0.1"
+                "source": "https://github.com/hallowelt/mwstake-mediawiki-component-utils/tree/4.0.0"
             },
             "install-path": "../mwstake/mediawiki-component-utils"
         },
@@ -389,6 +393,7 @@
                 "mediawiki/minus-x": "1.0.0"
             },
             "time": "2025-02-13T15:46:19+00:00",
+            "published-time": "2025-02-13T15:49:08+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {

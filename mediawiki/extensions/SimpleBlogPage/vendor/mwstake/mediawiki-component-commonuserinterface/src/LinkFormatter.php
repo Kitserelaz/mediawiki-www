@@ -3,21 +3,35 @@
 namespace MWStake\MediaWiki\Component\CommonUserInterface;
 
 use MediaWiki\Linker\Linker;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Message\Message;
+use MWStake\MediaWiki\Component\Utils\MessageHelper;
+use Wikimedia\Message\MessageSpecifier;
 
 class LinkFormatter {
 
 	/**
-	 *
 	 * @var string|bool
 	 */
 	private $externalLinkTarget = false;
 
 	/**
-	 *
 	 * @var bool
 	 */
 	private $noFollowLinks = true;
+
+	/**
+	 * @var MessageHelper|null
+	 */
+	private $messageHelper = null;
+
+	/**
+	 * Cache for resolved message text, keyed by message key.
+	 * Avoids redundant Message::newFromKey() instantiations for the same key.
+	 *
+	 * @var array [ key => string|false ]
+	 */
+	private $messageCache = [];
 
 	/**
 	 * See:
@@ -26,11 +40,65 @@ class LinkFormatter {
 	 *
 	 * @param string|bool $externalLinkTarget
 	 * @param bool $noFollowLinks
-	 * @return LinkFormatter
+	 * @param MessageHelper|null $messageHelper
 	 */
-	public function __construct( $externalLinkTarget = false, $noFollowLinks = true ) {
+	public function __construct( $externalLinkTarget = false, $noFollowLinks = true,
+		?MessageHelper $messageHelper = null
+	) {
 		$this->externalLinkTarget = $externalLinkTarget;
 		$this->noFollowLinks = $noFollowLinks;
+		$this->messageHelper = $messageHelper;
+	}
+
+	/**
+	 * Check if a message key exists, using MessageHelper for fast lookup.
+	 *
+	 * @param string $key
+	 * @return bool
+	 */
+	private function messageExists( string $key ): bool {
+		if ( !isset( $this->messageCache[$key] ) ) {
+			if ( $this->messageHelper ) {
+				$exists = $this->messageHelper->msgExistsQuick( $key );
+			} else {
+				$exists = Message::newFromKey( $key )->exists();
+			}
+			$this->messageCache[$key] = $exists ? null : false;
+		}
+		return $this->messageCache[$key] !== false;
+	}
+
+	/**
+	 * Get the text of a message key, with caching.
+	 *
+	 * @param string $key
+	 * @return string
+	 */
+	private function messageText( string $key ): string {
+		if ( !isset( $this->messageCache[$key] ) || $this->messageCache[$key] === null ) {
+			$this->messageCache[$key] = Message::newFromKey( $key )->text();
+		}
+		return $this->messageCache[$key];
+	}
+
+	/**
+	 * Resolve a link label that is either a message key or a message object.
+	 * Message objects are resolved directly. Casting them to a string would
+	 * fully parse them and then use the result as a message key.
+	 *
+	 * @param string|MessageSpecifier $label
+	 * @return string|MessageSpecifier Message text, or $label if there is no
+	 *  such message
+	 */
+	private function resolveLabel( $label ) {
+		if ( $label instanceof MessageSpecifier ) {
+			$msg = Message::newFromSpecifier( $label );
+			return $msg->exists() ? $msg->text() : $label;
+		}
+		if ( $this->messageExists( $label ) ) {
+			return $this->messageText( $label );
+		}
+		return $label;
 	}
 
 	/**
@@ -47,35 +115,23 @@ class LinkFormatter {
 			}
 
 			if ( isset( $link['text'] ) && $link['text'] !== '' ) {
-				$msg = Message::newFromKey( $link['text'] );
-				if ( $msg->exists() ) {
-					$link['text'] = $msg->text();
-				}
+				$link['text'] = $this->resolveLabel( $link['text'] );
 			} elseif ( isset( $link['msg'] ) && $link['msg'] === '' ) {
-				$msg = Message::newFromKey( $link['msg'] );
-				if ( $msg->exists() ) {
-					$link['text'] = $msg->text();
+				if ( $this->messageExists( $link['msg'] ) ) {
+					$link['text'] = $this->messageText( $link['msg'] );
 				}
-			} elseif ( is_string( $key ) && Message::newFromKey( $key )->exists() ) {
-				$msg = Message::newFromKey( $key );
-				$link['text'] = $msg->text();
-			} elseif ( is_string( $key ) && Message::newFromKey( $subKey )->exists() ) {
-				$msg = Message::newFromKey( $subKey );
-				$link['text'] = $msg->text();
+			} elseif ( is_string( $key ) && $this->messageExists( $key ) ) {
+				$link['text'] = $this->messageText( $key );
+			} elseif ( is_string( $key ) && $this->messageExists( $subKey ) ) {
+				$link['text'] = $this->messageText( $subKey );
 			} else {
 				continue;
 			}
 
 			if ( isset( $link['title'] ) && $link['title'] !== '' ) {
-				$msg = Message::newFromKey( $link['title'] );
-				if ( $msg->exists() ) {
-					$link['title'] = $msg->text();
-				}
-			} elseif ( is_string( $key ) && Message::newFromKey( $key )->exists() ) {
-				$msg = Message::newFromKey( $key );
-				if ( $msg->exists() ) {
-					$link['title'] = $msg->text();
-				}
+				$link['title'] = $this->resolveLabel( $link['title'] );
+			} elseif ( is_string( $key ) && $this->messageExists( $key ) ) {
+				$link['title'] = $this->messageText( $key );
 			} elseif ( isset( $link['id'] ) && $link['id'] !== '' ) {
 				$tooltip = Linker::titleAttrib( $link['id'] );
 				if ( $tooltip ) {
@@ -107,7 +163,7 @@ class LinkFormatter {
 				&& ( $link['href'] !== '' )
 				&& ( strpos( $link['href'], '#' ) !== 0 );
 			if ( $validHref ) {
-				$parsedUrl = wfParseUrl( $link['href'] );
+				$parsedUrl = MediaWikiServices::getInstance()->getUrlUtils()->parse( $link['href'] );
 				if ( $parsedUrl && $this->externalLinkTarget ) {
 					if ( !isset( $link['target'] ) ) {
 						$link['target'] = $this->externalLinkTarget;

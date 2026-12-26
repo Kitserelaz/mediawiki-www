@@ -5,13 +5,11 @@ namespace MWStake\MediaWiki\Component\CommonUserInterface;
 class RendererDataTreeBuilder {
 
 	/**
-	 *
 	 * @var ComponentRendererFactory
 	 */
 	private $rendererFactory = null;
 
 	/**
-	 *
 	 * @param ComponentRendererFactory $rendererFactory
 	 */
 	public function __construct( $rendererFactory ) {
@@ -61,6 +59,7 @@ class RendererDataTreeBuilder {
 	 * @return array
 	 */
 	public function getRendererDataTree( $componentTreeNodes ) {
+		$componentTreeNodes = $componentTreeNodes ?? [];
 		$templateDataTreeNodes = [];
 		foreach ( $componentTreeNodes as $componentTreeNode ) {
 			$templateDataTreeNodes[] = $this->getDataTreeNode( $componentTreeNode );
@@ -70,7 +69,6 @@ class RendererDataTreeBuilder {
 	}
 
 	/**
-	 *
 	 * @param array $componentTreeNode
 	 * @return array
 	 */

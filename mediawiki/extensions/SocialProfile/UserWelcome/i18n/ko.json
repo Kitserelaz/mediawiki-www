@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Klutzy",
-			"Yknok29",
-			"Tensama0415"
+			"Tensama0415",
+			"Yknok29"
 		]
 	},
 	"userwelcome-desc": "<code>&lt;welcomeUser&gt;</code> 태그를 통해 로그인한 사용자에게 개별적인 정보를 보여주는 기능",

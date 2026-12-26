@@ -1,6 +1,6 @@
 {
 	"name": "Dusk To Dawn",
-	"version": "1.4.3",
+	"version": "1.5",
 	"author": [
 		"[http://automattic.com/ Automattic]",
 		"Jack Phoenix",
@@ -8,10 +8,11 @@
 	],
 	"url": "https://www.mediawiki.org/wiki/Skin:DuskToDawn",
 	"descriptionmsg": "dusktodawn-desc",
+	"namemsg": "skinname-dusktodawn",
 	"license-name": "GPL-2.0-or-later",
 	"type": "skin",
 	"requires": {
-		"MediaWiki": ">= 1.39.0"
+		"MediaWiki": ">= 1.43.0"
 	},
 	"ValidSkinNames": {
 		"dusktodawn": {
@@ -49,11 +50,9 @@
 				"content-links": true,
 				"content-links-external": true,
 				"content-media": true,
-				"interface-message-box": true,
 				"interface-category": true,
 				"content-tables": true,
 				"i18n-ordered-lists": true,
-				"i18n-all-lists-margins": true,
 				"i18n-headings": true,
 				"elements": true,
 				"interface": true,

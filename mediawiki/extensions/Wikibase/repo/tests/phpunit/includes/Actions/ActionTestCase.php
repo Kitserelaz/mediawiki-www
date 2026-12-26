@@ -160,22 +160,14 @@ class ActionTestCase extends MediaWikiIntegrationTestCase {
 	 * @return Action
 	 */
 	protected function createAction( string $actionName, WikiPage $page, ?array $params = null, $wasPosted = false ) {
-		global $wgLang;
-
 		$params ??= [];
 
 		$context = new RequestContext();
 		$context->setRequest( new FauxRequest( $params, $wasPosted ) );
 		$context->setUser( $this->user );     // determined by setUser()
-		$context->setLanguage( $wgLang ); // qqx as per setUp()
+		$context->setLanguage( RequestContext::getMain()->getLanguage() ); // as set via setUserLang()
 		$context->setWikiPage( $page );
 		$article = Article::newFromWikiPage( $page, $context );
-
-		// Must be set separately, similar to what MediaWiki::performRequest() does.
-		// Currently used in ViewEntityActionTest.
-		if ( !empty( $params['printable'] ) ) {
-			$context->getOutput()->setPrintable();
-		}
 
 		return Action::factory( $actionName, $article, $context );
 	}

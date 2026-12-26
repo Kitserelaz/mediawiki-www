@@ -6,9 +6,10 @@ Provides various web APIs (Action API and REST).
 **This code is meant to be executed within the MediaWiki application context. No standalone usage is intended.**
 
 ## Compatibility
-- `3.0.x` -> MediaWiki 1.43
-- `2.0.x` -> MediaWiki 1.39
-- `1.0.x` -> MediaWiki 1.35
+- \>= `6.0.x` -> MediaWiki 1.47
+- \>= `3.0.x` -> MediaWiki 1.43
+- `2.0.x` -> MediaWiki 1.35
+- `1.0.x` -> MediaWiki 1.39
 
 ## Prerequisites
 
@@ -19,7 +20,7 @@ Require this component in the `composer.json` of your extension:
 ```json
 {
 	"require": {
-		"mwstake/mediawiki-component-commonwebapis": "~2"
+		"mwstake/mediawiki-component-commonwebapis": "~6"
 	}
 }
 ```

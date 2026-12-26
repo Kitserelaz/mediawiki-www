@@ -32,11 +32,9 @@ class UserStatsUpdater {
 			$additionalConds['page_namespace'] = $wgNamespacesForEditPoints;
 		}
 
-		$MW139orEarlier = version_compare( MW_VERSION, '1.39', '<' );
-
-		$lb = MediaWikiServices::getInstance()->getDBLoadBalancer();
-		$dbr = $lb->getConnection( DB_REPLICA );
-		$dbw = $lb->getConnection( DB_PRIMARY );
+		$dbProvider = MediaWikiServices::getInstance()->getConnectionProvider();
+		$dbr = $dbProvider->getReplicaDatabase();
+		$dbw = $dbProvider->getPrimaryDatabase();
 
 		// Traverse the user list. This means anons will be skipped
 		$resUsers = $dbr->select(
@@ -48,7 +46,6 @@ class UserStatsUpdater {
 			[
 				'actor' => [ 'INNER JOIN', 'actor_user = user_id' ]
 			]
-
 		);
 
 		$cache = MediaWikiServices::getInstance()->getMainWANObjectCache();
@@ -64,34 +61,17 @@ class UserStatsUpdater {
 			if ( (int)$rowUser->user_editcount === 0 || $user->isBot() ) {
 				$editCount = 0;
 			} else {
-				if ( $MW139orEarlier ) {
-					$whereConds = [
-						'revactor_actor' => $actorId,
-					];
-					$editCount = (int)$dbr->selectField(
-						[ 'revision_actor_temp', 'revision', 'page' ],
-						'COUNT(*) AS the_count',
-						array_merge( $whereConds, $additionalConds ),
-						__METHOD__,
-						[],
-						[
-							'revision_actor_temp' => [ 'INNER JOIN', 'revactor_rev = rev_id' ],
-							'page' => [ 'INNER JOIN', 'page_id = revactor_page' ]
-						]
-					);
-				} else {
-					$whereConds = [ 'rev_actor' => $actorId ];
-					$editCount = (int)$dbr->selectField(
-						[ 'revision', 'page' ],
-						'COUNT(*) AS the_count',
-						array_merge( $whereConds, $additionalConds ),
-						__METHOD__,
-						[],
-						[
-							'page' => [ 'INNER JOIN', 'page_id = rev_page' ]
-						]
-					);
-				}
+				$whereConds = [ 'rev_actor' => $actorId ];
+				$editCount = (int)$dbr->selectField(
+					[ 'revision', 'page' ],
+					'COUNT(*) AS the_count',
+					array_merge( $whereConds, $additionalConds ),
+					__METHOD__,
+					[],
+					[
+						'page' => [ 'INNER JOIN', 'page_id = rev_page' ]
+					]
+				);
 
 				$s = $dbw->selectRow(
 					'user_stats',
@@ -135,7 +115,7 @@ class UserStatsUpdater {
 	 * @return int Amount of users whose records were updated
 	 */
 	public function updateTotalPoints() {
-		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 		$res = $dbw->select(
 			[ 'user_stats', 'actor' ],
 			[ 'stats_actor', 'stats_total_points' ],

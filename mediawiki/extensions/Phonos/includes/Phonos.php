@@ -1,30 +1,4 @@
 <?php
-namespace MediaWiki\Extension\Phonos;
-
-use File;
-use JobQueueGroup;
-use Wikimedia\Stats\StatsFactory;
-use MediaWiki\Config\Config;
-use MediaWiki\Extension\Phonos\Engine\AudioParams;
-use MediaWiki\Extension\Phonos\Engine\Engine;
-use MediaWiki\Extension\Phonos\Exception\PhonosException;
-use MediaWiki\Extension\Phonos\Job\PhonosIPAFilePersistJob;
-use MediaWiki\Extension\Phonos\Wikibase\WikibaseEntityAndLexemeFetcher;
-use MediaWiki\Hook\ParserFirstCallInitHook;
-use MediaWiki\Html\Html;
-use MediaWiki\Linker\Linker;
-use MediaWiki\Linker\LinkRenderer;
-use MediaWiki\Logger\LoggerFactory;
-use MediaWiki\Output\OutputPage;
-use MediaWiki\Page\PageReferenceValue;
-use MediaWiki\Parser\Parser;
-use MediaWiki\Registration\ExtensionRegistry;
-use MediaWiki\TimedMediaHandler\TimedMediaHandler;
-use MediaWiki\TimedMediaHandler\WebVideoTranscode\WebVideoTranscode;
-use MediaWiki\Title\Title;
-use OOUI\HtmlSnippet;
-use Psr\Log\LoggerInterface;
-use RepoGroup;
 
 /**
  * Phonos extension
@@ -33,34 +7,50 @@ use RepoGroup;
  * @ingroup Extensions
  * @license GPL-2.0-or-later
  */
+
+namespace MediaWiki\Extension\Phonos;
+
+use MediaWiki\Config\Config;
+use MediaWiki\Extension\Phonos\Engine\AudioParams;
+use MediaWiki\Extension\Phonos\Engine\Engine;
+use MediaWiki\Extension\Phonos\Exception\PhonosException;
+use MediaWiki\Extension\Phonos\Job\PhonosIPAFilePersistJob;
+use MediaWiki\Extension\Phonos\Wikibase\WikibaseEntityAndLexemeFetcher;
+use MediaWiki\FileRepo\File\File;
+use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Html\Html;
+use MediaWiki\JobQueue\JobQueueGroup;
+use MediaWiki\Linker\Linker;
+use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MediaWikiServices;
+use MediaWiki\Output\OutputPage;
+use MediaWiki\Page\PageReferenceValue;
+use MediaWiki\Parser\Hook\ParserFirstCallInitHook;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\ParserOutput;
+use MediaWiki\Registration\ExtensionRegistry;
+use MediaWiki\TimedMediaHandler\TimedMediaHandler;
+use MediaWiki\TimedMediaHandler\WebVideoTranscode\WebVideoTranscode;
+use MediaWiki\Title\Title;
+use OOUI\HtmlSnippet;
+use Psr\Log\LoggerInterface;
+
 class Phonos implements ParserFirstCallInitHook {
 
-	protected RepoGroup $repoGroup;
-	protected LinkRenderer $linkRenderer;
-	protected Engine $engine;
-	protected WikibaseEntityAndLexemeFetcher $wikibaseEntityAndLexemeFetcher;
-	private StatsFactory $statsFactory;
-	private JobQueueGroup $jobQueueGroup;
-	private bool $renderingEnabled;
-	protected LoggerInterface $logger;
-	private bool $inlineAudioPlayerMode;
-	private array $wikibaseProperties;
+	private readonly bool $renderingEnabled;
+	protected readonly LoggerInterface $logger;
+	private readonly bool $inlineAudioPlayerMode;
+	private readonly array $wikibaseProperties;
 
 	public function __construct(
-		RepoGroup $repoGroup,
-		Engine $engine,
-		WikibaseEntityAndLexemeFetcher $wikibaseEntityAndLexemeFetcher,
-		StatsFactory $statsFactory,
-		JobQueueGroup $jobQueueGroup,
-		LinkRenderer $linkRenderer,
-		Config $config
+		protected readonly RepoGroup $repoGroup,
+		protected readonly Engine $engine,
+		protected readonly WikibaseEntityAndLexemeFetcher $wikibaseEntityAndLexemeFetcher,
+		private readonly JobQueueGroup $jobQueueGroup,
+		protected readonly LinkRenderer $linkRenderer,
+		Config $config,
 	) {
-		$this->repoGroup = $repoGroup;
-		$this->engine = $engine;
-		$this->wikibaseEntityAndLexemeFetcher = $wikibaseEntityAndLexemeFetcher;
-		$this->statsFactory = $statsFactory;
-		$this->jobQueueGroup = $jobQueueGroup;
-		$this->linkRenderer = $linkRenderer;
 		$this->renderingEnabled = $config->get( 'PhonosIPARenderingEnabled' );
 		$this->logger = LoggerFactory::getInstance( 'Phonos' );
 		$this->inlineAudioPlayerMode = $config->get( 'PhonosInlineAudioPlayerMode' );
@@ -72,22 +62,18 @@ class Phonos implements ParserFirstCallInitHook {
 	 * @param Parser $parser
 	 */
 	public function onParserFirstCallInit( $parser ) {
-		$parser->setHook( 'phonos', [ $this, 'renderPhonos' ] );
+		$parser->setHook( 'phonos', $this->renderPhonos( ... ) );
 	}
 
 	/**
 	 * Convert phonos magic word to HTML
 	 * <phonos ipa="/həˈləʊ/" text="hello" file="foo.ogg" language="en" wikibase="Q23501">Hello!</phonos>
-	 *
-	 * @param string|null $label
-	 * @param array $args
-	 * @param Parser $parser
-	 * @return string
 	 */
 	public function renderPhonos( ?string $label, array $args, Parser $parser ): string {
 		// Add the CSS and JS
-		$parser->getOutput()->addModuleStyles( [ 'ext.phonos.styles', 'ext.phonos.icons' ] );
-		$parser->getOutput()->addModules( [ 'ext.phonos.init' ] );
+		$parserOutput = $parser->getOutput();
+		$parserOutput->addModuleStyles( [ 'ext.phonos.styles', 'ext.phonos.icons' ] );
+		$parserOutput->addModules( [ 'ext.phonos.init' ] );
 		$parser->addTrackingCategory( 'phonos-tracking-category' );
 
 		// Get the named parameters and merge with defaults.
@@ -98,6 +84,7 @@ class Phonos implements ParserFirstCallInitHook {
 			'label' => $label ?: '',
 			'ipa' => '',
 			'wikibase' => '',
+			'class' => wfMessage( 'phonos-button-classes' )->inContentLanguage()->parse(),
 		];
 		// Don't allow a label= attribute; see T340905#8983499
 		unset( $args['label'] );
@@ -109,6 +96,10 @@ class Phonos implements ParserFirstCallInitHook {
 			// Strip out the <p> tag that might have been added by the parser.
 			$buttonLabel = new HtmlSnippet( Parser::stripOuterParagraph( $content ) );
 		}
+		// Split the class attribute into an array of classes and drop any empty classes.
+		$buttonClasses = explode( ' ', $options['class'] );
+		$buttonClasses = array_values( array_filter( $buttonClasses, 'strlen' ) );
+
 		$buttonConfig = [
 			'label' => $buttonLabel,
 			'data' => [
@@ -117,6 +108,7 @@ class Phonos implements ParserFirstCallInitHook {
 				'lang' => $options['lang'],
 				'wikibase' => $options['wikibase']
 			],
+			'classes' => $buttonClasses,
 		];
 
 		try {
@@ -131,22 +123,23 @@ class Phonos implements ParserFirstCallInitHook {
 			}
 
 			if ( $options['file'] ) {
-				$this->handleExistingFile( $options, $buttonConfig, $parser );
+				$this->handleExistingFile( $options, $buttonConfig, $parserOutput );
 			} elseif ( $options['wikibase'] ) {
-				$this->handleWikibaseEntity( $options, $buttonConfig, $parser );
+				$this->handleWikibaseEntity( $options, $buttonConfig, $parserOutput );
 			}
 
 			// If there's not yet an audio file, and no error, fetch audio from the engine.
 			if ( !isset( $buttonConfig['href'] ) && !isset( $buttonConfig['data']['error'] )
 				&& is_string( $options['ipa'] ) && $options['ipa']
 			) {
-				$this->handleNewFile( $options, $buttonConfig, $parser );
+				$this->handleNewFile( $options, $buttonConfig, $parserOutput );
 			}
 
 			// Add aria-label for screenreaders. This is also used as the tooltip.
 			$buttonConfig['aria-label'] = wfMessage( 'phonos-player-aria-description' )->parse();
 		} catch ( PhonosException $e ) {
-			$this->recordError( $e );
+			MediaWikiServices::getInstance()->getStatsFactory()->withComponent( 'Phonos' )
+				->getCounter( 'error_total' )->setLabel( 'type', $e->getStatsdKey() )->increment();
 			$buttonConfig['data']['error'] = $e->getMessageKeyAndArgs();
 			// Tell screenreaders that there's an error, but we can't add the actual error message because it's in the
 			// client-side popup which doesn't exist here.
@@ -199,9 +192,6 @@ class Phonos implements ParserFirstCallInitHook {
 
 	/**
 	 * Return an attribution link if required.
-	 *
-	 * @param array $buttonConfig
-	 * @return string
 	 */
 	private function addAttributionLink( array $buttonConfig ): string {
 		if ( !isset( $buttonConfig['data']['file'] ) ) {
@@ -221,9 +211,10 @@ class Phonos implements ParserFirstCallInitHook {
 	 *
 	 * @param array $options
 	 * @param array &$buttonConfig
-	 * @param Parser $parser
+	 * @param ParserOutput $parserOutput
+	 * @throws PhonosException
 	 */
-	private function handleNewFile( array $options, array &$buttonConfig, Parser $parser ): void {
+	private function handleNewFile( array $options, array &$buttonConfig, ParserOutput $parserOutput ): void {
 		if ( $this->inlineAudioPlayerMode ) {
 			throw new PhonosException(
 				'phonos-inline-audio-player-mode',
@@ -252,10 +243,10 @@ class Phonos implements ParserFirstCallInitHook {
 		// We append to the existing page prop, if it exists, since we can have multiple files per page.
 		// The database transaction shouldn't happen until the request finishes.
 		$propFiles = json_decode(
-			$parser->getOutput()->getPageProperty( 'phonos-files' ) ?? '[]'
+			$parserOutput->getPageProperty( 'phonos-files' ) ?? '[]'
 		);
 		$propFiles[] = basename( $this->engine->getFileName( $audioParams ), '.mp3' );
-		$parser->getOutput()->setPageProperty( 'phonos-files', json_encode( array_unique( $propFiles ) ) );
+		$parserOutput->setPageProperty( 'phonos-files', json_encode( array_unique( $propFiles ) ) );
 
 		$previousError = $this->engine->getError( $audioParams );
 		if ( $previousError ) {
@@ -271,10 +262,10 @@ class Phonos implements ParserFirstCallInitHook {
 	 *
 	 * @param array $options
 	 * @param array &$buttonConfig
-	 * @param Parser $parser
+	 * @param ParserOutput $parserOutput
 	 * @throws PhonosException
 	 */
-	private function handleExistingFile( array $options, array &$buttonConfig, Parser $parser ): void {
+	private function handleExistingFile( array $options, array &$buttonConfig, ParserOutput $parserOutput ): void {
 		$buttonConfig['data']['file'] = $options['file'];
 		$file = $this->repoGroup->findFile( $options['file'] );
 		$title = Title::makeTitleSafe( NS_FILE, $options['file'] );
@@ -289,7 +280,7 @@ class Phonos implements ParserFirstCallInitHook {
 			] );
 		}
 		$buttonConfig['data']['file'] = $file->getTitle()->getText();
-		$parser->getOutput()->addImage( $file->getTitle()->getDBkey() );
+		$parserOutput->addImage( $file->getTitle()->getDBkey() );
 		if ( $file->getMediaType() !== MEDIATYPE_AUDIO ) {
 			throw new PhonosException( 'phonos-file-not-audio', [
 				$title->getPrefixedText(),
@@ -304,10 +295,10 @@ class Phonos implements ParserFirstCallInitHook {
 	 *
 	 * @param array &$options
 	 * @param array &$buttonConfig
-	 * @param Parser $parser
+	 * @param ParserOutput $parserOutput
 	 * @throws PhonosException
 	 */
-	private function handleWikibaseEntity( array &$options, array &$buttonConfig, Parser $parser ): void {
+	private function handleWikibaseEntity( array &$options, array &$buttonConfig, ParserOutput $parserOutput ): void {
 		// If a wikibase attribute has been provided, fetch from Wikibase.
 		$wikibaseEntity = $this->wikibaseEntityAndLexemeFetcher->fetch(
 			$options['wikibase'],
@@ -320,7 +311,7 @@ class Phonos implements ParserFirstCallInitHook {
 		if ( $audioFile ) {
 			$buttonConfig['data']['file'] = $audioFile->getTitle()->getText();
 			$buttonConfig['href'] = $this->getFileUrl( $audioFile );
-			$parser->getOutput()->addImage( $audioFile->getTitle()->getDBkey() );
+			$parserOutput->addImage( $audioFile->getTitle()->getDBkey() );
 		}
 
 		// Set the IPA option and button config, if available.
@@ -344,9 +335,6 @@ class Phonos implements ParserFirstCallInitHook {
 	 *
 	 * If TimeMediaHandler can't find an MP3 source, the original non-MP3
 	 * file URL will be returned instead.
-	 *
-	 * @param File $file
-	 * @return string
 	 */
 	public function getFileUrl( File $file ): string {
 		$isAlreadyMP3 = $file->getMimeType() === 'audio/mpeg';
@@ -368,12 +356,6 @@ class Phonos implements ParserFirstCallInitHook {
 
 	/**
 	 * Push a job into the job queue
-	 *
-	 * @param string $ipa
-	 * @param string $text
-	 * @param string $lang
-	 *
-	 * @return void
 	 */
 	private function pushJob( string $ipa, string $text, string $lang ): void {
 		$jobParams = [
@@ -389,19 +371,7 @@ class Phonos implements ParserFirstCallInitHook {
 			]
 		);
 
-		$job = new PhonosIPAFilePersistJob( $jobParams, $this->engine, $this->statsFactory );
+		$job = new PhonosIPAFilePersistJob( $jobParams, $this->engine );
 		$this->jobQueueGroup->push( $job );
-	}
-
-	/**
-	 * Record exceptions that we capture and their types into statsd.
-	 *
-	 * @param PhonosException $e
-	 * @return void
-	 */
-	private function recordError( PhonosException $e ): void {
-		$key = $e->getStatsdKey();
-		$this->statsFactory
-			->withComponent( 'Phonos' )->getCounter( 'error_total' )->setLabel( 'type', $key )->increment();
 	}
 }

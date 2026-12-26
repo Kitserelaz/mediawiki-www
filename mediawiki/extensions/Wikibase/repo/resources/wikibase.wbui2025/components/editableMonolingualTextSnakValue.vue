@@ -15,18 +15,21 @@
 			:class="className"
 			:status="status"
 			@blur="onBlur"
+			@focus="resizeTextarea"
 			@input="removeNewLines"
 			@keydown.enter.prevent
 		></cdx-text-area>
 
 		<template #secondary-input>
 			<div>
-				<p>{{ $i18n( 'wikibase-monolingualtextcode-mandatory' ) }}:</p>
+				<div class="wikibase-wbui2025-secondary-input-label">
+					{{ $i18n( 'wikibase-monolingualtextcode-mandatory' ) }}:
+				</div>
+				<wikibase-wbui2025-api-item-lookup
+					:lookup-source="lookupSource"
+					:class-name="className"
+				></wikibase-wbui2025-api-item-lookup>
 			</div>
-			<wikibase-wbui2025-api-item-lookup
-				:lookup-source="lookupSource"
-				:class-name="className"
-			></wikibase-wbui2025-api-item-lookup>
 		</template>
 	</wikibase-wbui2025-editable-no-value-some-value-snak-value>
 </template>
@@ -38,6 +41,7 @@ const wbui2025 = require( 'wikibase.wbui2025.lib' );
 const { CdxTextArea } = require( '../../../codex.js' );
 const WikibaseWbui2025EditableNoValueSomeValueSnakValue = require( './editableNoValueSomeValueSnakValue.vue' );
 const WikibaseWbui2025ApiItemLookup = require( './apiItemLookup.vue' );
+const resizeTextareaMixin = require( '../mixins/resizeTextareaMixin.js' );
 
 // @vue/component
 module.exports = exports = defineComponent( {
@@ -47,6 +51,7 @@ module.exports = exports = defineComponent( {
 		WikibaseWbui2025ApiItemLookup,
 		WikibaseWbui2025EditableNoValueSomeValueSnakValue
 	},
+	mixins: [ resizeTextareaMixin ],
 	props: {
 		removable: {
 			type: Boolean,
@@ -128,7 +133,19 @@ module.exports = exports = defineComponent( {
 	},
 	computed: {
 		status() {
-			return this.inputHadFocus && this.isIncomplete ? 'error' : 'default';
+			if ( this.inputHadFocus && this.isIncomplete ) {
+				/* We don't want to show the text input as error if it has a value and no language
+				 * is currently set. Because no language is set, the parse of any string will fail,
+				 * and `isIncomplete` will be set, but we will ignore this until a language has
+				 * been selected.
+				 */
+				if ( this.textvalue !== '' && this.lookupSource.lookupSelection.value === null ) {
+					return 'default';
+				}
+				// If the language has been set, we treat parse errors as issue with this text field.
+				return 'error';
+			}
+			return 'default';
 		}
 	},
 	methods: {
@@ -143,6 +160,8 @@ module.exports = exports = defineComponent( {
 
 		removeNewLines( inputEvent ) {
 			this.textvalue = inputEvent.target.value.replace( /\r?\n/g, '' );
+			// eslint-disable-next-line vue/no-undef-properties
+			this.resizeTextarea();
 		}
 	},
 	watch: {
@@ -159,10 +178,8 @@ module.exports = exports = defineComponent( {
 	},
 	mounted() {
 		if ( this.textvalue ) {
-			// when editing an existing value, fix the height to show the full text
-			const textarea = this.$refs.inputElement.$refs.textarea;
-			textarea.style.height = `${ textarea.scrollHeight }px`;
+			this.resizeTextarea();
 		}
-	} }
-);
+	}
+} );
 </script>

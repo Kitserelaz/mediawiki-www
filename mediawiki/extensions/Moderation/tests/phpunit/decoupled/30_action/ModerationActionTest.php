@@ -2,7 +2,7 @@
 
 /*
 	Extension:Moderation - MediaWiki extension.
-	Copyright (C) 2018-2025 Edward Chernenko.
+	Copyright (C) 2018-2026 Edward Chernenko.
 
 	This program is free software; you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
@@ -826,7 +826,7 @@ class ModerationActionTest extends ModerationTestCase {
 			$t->setMwConfig( 'ModerationEnableEditChange', true );
 		}
 
-		if ( $this->existing && $this->filename && $this->expectApproved ) {
+		if ( $this->filename && $this->expectApproved ) {
 			/* Wait up to 1 second to avoid archived name collision */
 			$t->sleepUntilNextSecond();
 		}
@@ -872,9 +872,15 @@ class ModerationActionTest extends ModerationTestCase {
 		}
 
 		if ( $this->expectedOutputHtml ) {
+			$actualHtml = $html->saveHTML( $html->getMainContent() );
+
+			// Parsoid (used by default in MediaWiki 1.47+) adds random id= parameters to tags like <b>.
+			// We need to strip these id= parameters before comparing the output with expected output.
+			$actualHtml = preg_replace( '/<(b|i) id="[^">]+">/', '<$1>', $actualHtml );
+
 			$this->assertStringContainsString(
 				$this->expectedOutputHtml,
-				$html->saveHTML( $html->getMainContent() ),
+				$actualHtml,
 				"modaction={$this->modaction}: unexpected HTML output."
 			);
 		}
@@ -961,7 +967,7 @@ class ModerationActionTest extends ModerationTestCase {
 
 		$returnLinks = $html->getElementsByXPath( '//*[@id="mw-returnto"]/a' . '|' .
 			'//*[@class="mw-returnto-extra"]/a' );
-		$this->assertCount( count( $expectedReturnTo ), $returnLinks,
+		$this->assertSameSize( $expectedReturnTo, $returnLinks,
 			'Unexpected number of "Return to" links.' );
 
 		foreach ( $returnLinks as $idx => $link ) {
@@ -999,15 +1005,15 @@ class ModerationActionTest extends ModerationTestCase {
 				[ $testedMetric => ( $origFile == $downloadedFile ) ]
 			);
 
-			if ( isset( $this->expectedImageWidth ) ) {
+			if ( $this->expectedImageWidth ) {
 				// Determine width/height of image in $req->getContent().
-				list( $width, $height ) = $this->getImageSize( $downloadedFile );
+				[ $width, $height ] = $this->getImageSize( $downloadedFile );
 
 				$this->assertSame( $this->expectedImageWidth, $width,
 					"modaction={$this->modaction}: thumbnail's width doesn't match expected" );
 
 				// Has the ratio been preserved?
-				list( $origWidth, $origHeight ) = $this->getImageSize( $origFile );
+				[ $origWidth, $origHeight ] = $this->getImageSize( $origFile );
 
 				$this->assertSame(
 					round( $origWidth / $origHeight, 2 ),
@@ -1078,7 +1084,11 @@ class ModerationActionTest extends ModerationTestCase {
 		$rcQueryFields = [ 'rc_timestamp' ];
 
 		$changeTagsStore = $this->getServiceContainer()->getChangeTagsStore();
-		$rcQueryFields['ts_tags'] = $changeTagsStore->makeTagSummarySubquery( 'recentchanges' );
+		// @phan-suppress-next-line PhanParamTooMany
+		$rcQueryFields['ts_tags'] = $changeTagsStore->makeTagSummarySubquery(
+			'recentchanges',
+			$this->getModerator()
+		);
 
 		$dbw = ModerationCompatTools::getDB( DB_PRIMARY );
 		$rcRow = $dbw->selectRow( 'recentchanges',

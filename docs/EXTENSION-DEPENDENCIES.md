@@ -4,7 +4,7 @@ The manifest and Composer requirements of every supplied extension/skin are reco
 
 | Feature / extensions | Container support or prerequisite |
 | --- | --- |
-| Core, CreateWiki, ManageWiki, CentralAuth, CheckUser, OAuth | PHP 8.4.27, mysqli/PDO, intl, mbstring, GMP, OpenSSL, sodium, XML, ZIP; shared database schemas and mounted OAuth keys are initialized explicitly. |
+| Core, CreateWiki, ManageWiki, CentralAuth, CheckUser, OAuth | PHP 8.5, mysqli/PDO, intl, mbstring, GMP, OpenSSL, sodium, XML and ZIP. Shared database schemas and mounted OAuth keys are initialized explicitly. |
 | ResourceLoader asset processing | APCu 5.1.28, 128 MB; FPM cache persistence is checked by `docker/tests/local-cache.py`. |
 | Scribunto | Lua 5.1 at `/usr/bin/lua5.1`; exercised by browser acceptance tests. |
 | Thumbnails, NativeSvgHandler, SVG | ImageMagick, GD, librsvg, Ghostscript and fonts; uploaded PNG thumbnails are exercised by acceptance tests. |
@@ -15,8 +15,7 @@ The manifest and Composer requirements of every supplied extension/skin are reco
 | CirrusSearch / Elastica | Optional internal Elasticsearch 7.10.2 profile, matching the bundled CirrusSearch README. Explicit index configuration and backfill are required. |
 | LDAP extensions | PHP LDAP is installed; supply an LDAP server, TLS trust and credentials. |
 | Math | Bundled modes include source, native and MathJax. Configure local rendering deliberately; the bundled README describes external Wikimedia REST rendering. Do not enable external rendering on restored development data without opting in. |
-| Score | Requires a separate isolated Shellbox renderer with LilyPond, FluidSynth, a SoundFont and LAME, as described in the bundled Score README. These are not installed in the PHP image. |
-| Phonos | Default engine is eSpeak; provision its speech binaries in a custom renderer image, or explicitly configure a TTS service and credentials. It is outside the baseline acceptance tests. |
+| Phonos | The default renderer uses eSpeak and LAME. The PHP image and native installer include both programs. |
 | Maps / geocoding / external data / remote repositories | Require separately configured tile, geocoding, API or repository endpoints. These services are not provisioned by Compose. |
 | hCaptcha, Matomo, Discord, Cloudflare | Disabled locally; production credentials and endpoints must be supplied explicitly. |
 | Mail | Local SMTP is Mailpit; production needs an inventoried SMTP service. |

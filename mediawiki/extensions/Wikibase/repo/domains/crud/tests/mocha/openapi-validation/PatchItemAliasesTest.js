@@ -15,15 +15,15 @@ describe( newPatchItemAliasesRequestBuilder().getRouteDescription(), () => {
 	function makeAddNewAliasOp() {
 		return {
 			op: 'add',
-			path: `/${langWithExistingAliases}/-`,
-			value: `test-alias-${utils.uniq()}`
+			path: `/${ langWithExistingAliases }/-`,
+			value: `test-alias-${ utils.uniq() }`
 		};
 	}
 
 	before( async () => {
 		const createItemResponse = await newCreateItemRequestBuilder( {
 			aliases: {
-				[ langWithExistingAliases ]: [ `test-aliases-${utils.uniq()}`, `test-aliases-${utils.uniq()}` ]
+				[ langWithExistingAliases ]: [ `test-aliases-${ utils.uniq() }`, `test-aliases-${ utils.uniq() }` ]
 			}
 		} ).makeRequest();
 
@@ -35,7 +35,7 @@ describe( newPatchItemAliasesRequestBuilder().getRouteDescription(), () => {
 			.makeRequest();
 
 		expect( response ).to.have.status( 200 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '400 - invalid patch', async () => {
@@ -43,7 +43,7 @@ describe( newPatchItemAliasesRequestBuilder().getRouteDescription(), () => {
 			.makeRequest();
 
 		expect( response ).to.have.status( 400 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '404 - item not found', async () => {
@@ -51,7 +51,7 @@ describe( newPatchItemAliasesRequestBuilder().getRouteDescription(), () => {
 			.makeRequest();
 
 		expect( response ).to.have.status( 404 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '409 - patch test failed', async () => {
@@ -61,7 +61,7 @@ describe( newPatchItemAliasesRequestBuilder().getRouteDescription(), () => {
 		).makeRequest();
 
 		expect( response ).to.have.status( 409 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '412 - precondition failed', async () => {
@@ -72,17 +72,17 @@ describe( newPatchItemAliasesRequestBuilder().getRouteDescription(), () => {
 		).withHeader( 'If-Unmodified-Since', yesterday ).makeRequest();
 
 		expect( response ).to.have.status( 412 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '422 - empty alias', async () => {
 		const response = await newPatchItemAliasesRequestBuilder(
 			itemId,
-			[ { op: 'add', path: `/${langWithExistingAliases}/-`, value: '' } ]
+			[ { op: 'add', path: `/${ langWithExistingAliases }/-`, value: '' } ]
 		).makeRequest();
 
 		expect( response ).to.have.status( 422 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 } );

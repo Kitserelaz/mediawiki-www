@@ -135,24 +135,8 @@ class AddSense extends ApiBase {
 	 *
 	 * @throws ApiUsageException
 	 */
-	public function execute(): void { // phpcs:ignore Generic.Metrics.CyclomaticComplexity.TooHigh
-		/*
-		 * {
-			  "glosses": [
-				"en-GB": {
-				  "value": "colour",
-				  "language": "en-gb"
-				},
-				"en-US": {
-				  "value": "color",
-				  "language": "en-us"
-				}
-			  ]
-			}
-		 *
-		 */
-
-		//TODO: Documenting response structure. Is it possible?
+	public function execute(): void {
+		// TODO: Documenting response structure. Is it possible?
 
 		$params = $this->extractRequestParams();
 		$request = $this->requestParser->parse( $params );
@@ -168,7 +152,8 @@ class AddSense extends ApiBase {
 			if ( !$lexemeRevision ) {
 				$error = new LexemeNotFound( $lexemeId );
 				$this->dieWithError( $error->asApiMessage( AddSenseRequestParser::PARAM_LEXEME_ID,
-					[] ) );
+					[]
+				) );
 			}
 		} catch ( StorageException $e ) {
 			// TODO Test it

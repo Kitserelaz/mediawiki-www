@@ -2,7 +2,7 @@
 
 /*
 	Extension:Moderation - MediaWiki extension.
-	Copyright (C) 2017-2025 Edward Chernenko.
+	Copyright (C) 2017-2026 Edward Chernenko.
 
 	This program is free software; you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
@@ -145,7 +145,7 @@ class ModerationTestsuiteCliEngine extends ModerationTestsuiteEngine {
 			$descriptor['_GET'] = wfCgiToArray( $bits['query'] );
 		}
 
-		list( $scriptName, $pathInfo ) = $this->safelyExtractPathInfo( $bits['path'] );
+		[ $scriptName, $pathInfo ] = $this->safelyExtractPathInfo( $bits['path'] );
 
 		$descriptor['isApi'] = ( $scriptName == wfScript( 'api' ) );
 
@@ -209,7 +209,7 @@ class ModerationTestsuiteCliEngine extends ModerationTestsuiteEngine {
 		$output = $ret->getStdout();
 		try {
 			$result = unserialize( $output );
-		} catch ( Exception $_ ) {
+		} catch ( Exception ) {
 			$this->getLogger()->error( '[CliEngine] Non-serialized text printed by cliInvoke.php', [
 				'printedOutput' => $output
 			] );
@@ -237,8 +237,8 @@ class ModerationTestsuiteCliEngine extends ModerationTestsuiteEngine {
 
 		/* Call any postfactum callbacks that were requested by trackHook() */
 		foreach ( $this->trackedHooks as $hook => $callback ) {
-			foreach ( $result['capturedHooks'][$hook] as $invocation ) {
-				list( $paramTypes, $paramsJson ) = $invocation;
+			foreach ( ( $result['capturedHooks'][$hook] ?? [] ) as $invocation ) {
+				[ $paramTypes, $paramsJson ] = $invocation;
 				$params = FormatJson::decode( $paramsJson, true );
 
 				$callback( $paramTypes, $params );
@@ -280,7 +280,7 @@ class ModerationTestsuiteCliEngine extends ModerationTestsuiteEngine {
 	protected function safelyExtractPathInfo( $relPath ) {
 		$allowedScripts = array_map( 'wfScript', [ 'index', 'api' ] );
 
-		list( $scriptName, ) = preg_split( '/(?<=\.php)/', $relPath );
+		[ $scriptName, ] = preg_split( '/(?<=\.php)/', $relPath );
 		if ( !in_array( $scriptName, $allowedScripts ) ) {
 			/* If the script isn't whitelisted,
 				whole $relPath is treated as PATH_INFO */

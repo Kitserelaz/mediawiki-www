@@ -18,12 +18,14 @@ use Wikibase\Lib\Formatters\OutputFormatSnakFormatterFactory;
 use Wikibase\Lib\Formatters\SnakFormatter;
 use Wikibase\Lib\LanguageNameLookupFactory;
 use Wikibase\Lib\SettingsArray;
+use Wikibase\Lib\Store\EntityExistenceChecker;
 use Wikibase\Repo\EntityIdHtmlLinkFormatterFactory;
 use Wikibase\Repo\EntityIdLabelFormatterFactory;
 use Wikibase\Repo\LocalizedTextProviderFactory;
 use Wikibase\Repo\Tests\Unit\ServiceWiringTestCase;
 use Wikibase\View\LanguageDirectionalityLookup;
 use Wikibase\View\ViewFactory;
+use Wikibase\View\Wbui2025ComponentsFactory;
 use Wikibase\View\Wbui2025FeatureFlag;
 use Wikimedia\ObjectCache\BagOStuff;
 
@@ -47,6 +49,8 @@ class ViewFactoryTest extends ServiceWiringTestCase {
 			] ) );
 		$this->mockService( 'WikibaseRepo.PropertyDataTypeLookup',
 			new InMemoryDataTypeLookup() );
+		$this->mockService( 'WikibaseRepo.EntityExistenceChecker',
+			$this->createMock( EntityExistenceChecker::class ) );
 		$this->mockService( 'WikibaseRepo.StatementGuidParser',
 			new StatementGuidParser( new ItemIdParser() ) );
 		$this->mockService( 'WikibaseRepo.BaseDataModelSerializerFactory',
@@ -103,6 +107,10 @@ class ViewFactoryTest extends ServiceWiringTestCase {
 		$this->mockService(
 			'WikibaseRepo.Wbui2025FeatureFlag',
 			$this->createMock( Wbui2025FeatureFlag::class ),
+		);
+		$this->mockService(
+			'WikibaseRepo.Wbui2025ComponentsFactory',
+			$this->createMock( Wbui2025ComponentsFactory::class ),
 		);
 		$this->serviceContainer->expects( $this->once() )
 			->method( 'getLanguageFactory' );

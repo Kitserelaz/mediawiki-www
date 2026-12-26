@@ -1293,9 +1293,9 @@
             'dev_requirement' => true,
         ),
         'webonyx/graphql-php' => array(
-            'pretty_version' => 'v15.39.0',
-            'version' => '15.39.0.0',
-            'reference' => 'efa6b239d48f9ebe37ac0407d04a091b3685a869',
+            'pretty_version' => 'v15.54.6',
+            'version' => '15.54.6.0',
+            'reference' => '870d7bc33ddcf11f1bd91d1a45a5548fa5f2b86b',
             'type' => 'library',
             'install_path' => __DIR__ . '/../webonyx/graphql-php',
             'aliases' => array(),

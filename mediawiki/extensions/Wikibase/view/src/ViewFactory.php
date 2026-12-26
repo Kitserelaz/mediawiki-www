@@ -15,6 +15,7 @@ use Wikibase\Lib\Formatters\NumberLocalizerFactory;
 use Wikibase\Lib\Formatters\SnakFormat;
 use Wikibase\Lib\Formatters\SnakFormatter;
 use Wikibase\Lib\LanguageNameLookupFactory;
+use Wikibase\Lib\Store\EntityExistenceChecker;
 use Wikibase\Lib\Store\PropertyOrderProvider;
 use Wikibase\Lib\TermLanguageFallbackChain;
 use Wikibase\Repo\LocalizedTextProviderFactory;
@@ -60,6 +61,11 @@ class ViewFactory {
 	 * @var PropertyDataTypeLookup
 	 */
 	private $propertyDataTypeLookup;
+
+	/**
+	 * @var EntityExistenceChecker
+	 */
+	private $entityExistenceChecker;
 
 	/**
 	 * @var PropertyOrderProvider
@@ -136,6 +142,8 @@ class ViewFactory {
 	 */
 	private Wbui2025FeatureFlag $wbui2025FeatureFlag;
 
+	private Wbui2025ComponentsFactory $wbui2025ComponentsFactory;
+
 	/**
 	 * @param EntityIdFormatterFactory $htmlIdFormatterFactory
 	 * @param EntityIdFormatterFactory $plainTextIdFormatterFactory
@@ -143,6 +151,7 @@ class ViewFactory {
 	 * @param StatementGrouper $statementGrouper
 	 * @param SerializerFactory $serializerFactory
 	 * @param PropertyDataTypeLookup $propertyDataTypeLookup
+	 * @param EntityExistenceChecker $entityExistenceChecker
 	 * @param PropertyOrderProvider $propertyOrderProvider
 	 * @param SiteLookup $siteLookup
 	 * @param DataTypeFactory $dataTypeFactory
@@ -158,6 +167,7 @@ class ViewFactory {
 	 * @param LanguageFactory $languageFactory
 	 * @param EntityIdParser $entityIdParser
 	 * @param Wbui2025FeatureFlag $wbui2025FeatureFlag
+	 * @param Wbui2025ComponentsFactory $wbui2025ComponentsFactory
 	 *
 	 * @throws InvalidArgumentException
 	 */
@@ -168,6 +178,7 @@ class ViewFactory {
 		StatementGrouper $statementGrouper,
 		SerializerFactory $serializerFactory,
 		PropertyDataTypeLookup $propertyDataTypeLookup,
+		EntityExistenceChecker $entityExistenceChecker,
 		PropertyOrderProvider $propertyOrderProvider,
 		SiteLookup $siteLookup,
 		DataTypeFactory $dataTypeFactory,
@@ -183,6 +194,7 @@ class ViewFactory {
 		LanguageFactory $languageFactory,
 		EntityIdParser $entityIdParser,
 		Wbui2025FeatureFlag $wbui2025FeatureFlag,
+		Wbui2025ComponentsFactory $wbui2025ComponentsFactory,
 	) {
 		if ( !$this->hasValidOutputFormat( $htmlIdFormatterFactory, 'text/html' )
 			|| !$this->hasValidOutputFormat( $plainTextIdFormatterFactory, 'text/plain' )
@@ -195,6 +207,7 @@ class ViewFactory {
 		$this->htmlSnakFormatterFactory = $htmlSnakFormatterFactory;
 		$this->statementGrouper = $statementGrouper;
 		$this->propertyDataTypeLookup = $propertyDataTypeLookup;
+		$this->entityExistenceChecker = $entityExistenceChecker;
 		$this->serializerFactory = $serializerFactory;
 		$this->propertyOrderProvider = $propertyOrderProvider;
 		$this->siteLookup = $siteLookup;
@@ -211,6 +224,7 @@ class ViewFactory {
 		$this->languageFactory = $languageFactory;
 		$this->entityIdParser = $entityIdParser;
 		$this->wbui2025FeatureFlag = $wbui2025FeatureFlag;
+		$this->wbui2025ComponentsFactory = $wbui2025ComponentsFactory;
 	}
 
 	/**
@@ -351,9 +365,11 @@ class ViewFactory {
 			$language,
 			$textProvider,
 			$this->propertyDataTypeLookup,
+			$this->entityExistenceChecker,
 			$this->serializerFactory,
 			$snakFormatter,
 			$this->wbui2025FeatureFlag,
+			$this->wbui2025ComponentsFactory,
 		);
 
 		return new StatementSectionsView(

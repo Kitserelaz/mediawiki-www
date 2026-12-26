@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Adriendelucca",
+			"Ar choler",
 			"Dishual",
 			"Fohanno",
 			"Fulup",
@@ -12,8 +13,7 @@
 			"MuratTheTurkish",
 			"Pymouss",
 			"VIGNERON",
-			"Y-M D",
-			"Ar choler"
+			"Y-M D"
 		]
 	},
 	"wikibase-desc": "Kavlec'h roadennoù frammet",
@@ -204,6 +204,9 @@
 	"wikibase-item-reference-edit-placeholder": "Merkañ anaouder an elfenn, da skouer Q10",
 	"wikibase-item-reference-edit-invalid-format": "Direizh eo furmad anaouder an elfenn bet skrivet",
 	"wikibase-item-reference-edit-nonexistent-item": "N'eus elfenn ebet gant an anaouder-mañ",
+	"wikibase-wbui2025-deleted-property-label": "(Perzh dilamet)",
+	"wikibase-wbui2025-duplicate-statement-warning": "Bez' ez eus c'hoazh eus un disklêriadenn gant ar pezh-mañ. Diuzit ur perzh disheñvel pe klikit amañ a-is evit e gemmañ.",
+	"wikibase-wbui2025-duplicate-statement-edit-button": "Kemmañ $1",
 	"wikibase-wbui2025-editable-snak-value-preview-label": "a vo diskwelet evel :",
 	"wikibase-wbui2025-globecoordinateinput-precision-automatic": "Emgefre",
 	"wikibase-wbui2025-timeinput-precision-automatic": "emgefre",
@@ -556,5 +559,6 @@
 	"wikibase-stepper-progress": "$1 diwar $2",
 	"wikibase-indicator-popover-multiple-issue-title": "Kudennoù ha Kinnigoù",
 	"wikibase-indicator-popover-multiple-issue-previous": "A-raok",
-	"wikibase-indicator-popover-multiple-issue-next": "War-lerc'h"
+	"wikibase-indicator-popover-multiple-issue-next": "War-lerc'h",
+	"wikibase-wikiprojects-sidebar-section": "WikiRaktresoù kar"
 }

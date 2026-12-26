@@ -9,7 +9,6 @@ use MWStake\MediaWiki\Component\CommonUserInterface\IButton;
 class SimpleButton extends ComponentBase implements IButton {
 
 	/**
-	 *
 	 * @param string $options
 	 */
 	public function __construct( $options ) {
@@ -17,8 +16,10 @@ class SimpleButton extends ComponentBase implements IButton {
 			'id' => 'simple-button',
 			'aria-label' => new RawMessage( 'SimpleButton' ),
 			'text' => new RawMessage( 'SimpleButton' ),
+			'title' => new RawMessage( 'SimpleButton' ),
 			'classes' => [],
-			'disabled' => false
+			'disabled' => false,
+			'aria' => []
 		], $options );
 	}
 
@@ -30,11 +31,17 @@ class SimpleButton extends ComponentBase implements IButton {
 	}
 
 	/**
-	 *
 	 * @return Message
 	 */
 	public function getAriaLabel(): Message {
 		return $this->options['aria-label'];
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getAriaAttributes(): array {
+		return $this->options['aria'];
 	}
 
 	/**
@@ -45,6 +52,13 @@ class SimpleButton extends ComponentBase implements IButton {
 	}
 
 	/**
+	 * @return Message
+	 */
+	public function getTitle(): Message {
+		return $this->options['title'];
+	}
+
+	/**
 	 * @inheritDoc
 	 */
 	public function getClasses(): array {
@@ -52,7 +66,6 @@ class SimpleButton extends ComponentBase implements IButton {
 	}
 
 	/**
-	 *
 	 * @return bool
 	 */
 	public function isDisabled(): bool {

@@ -26,6 +26,9 @@ class ArchitectureTest {
 	private const VALIDATION = 'Wikibase\Repo\Domains\Crud\Application\Validation';
 	private const USE_CASES = 'Wikibase\Repo\Domains\Crud\Application\UseCases';
 	private const USE_CASE_REQUEST_VALIDATION = 'Wikibase\Repo\Domains\Crud\Application\UseCaseRequestValidation';
+	private const STATEMENTS_READMODEL = 'Wikibase\Repo\Domains\Statements\Domain\ReadModel';
+	private const STATEMENTS_SERIALIZATION = 'Wikibase\Repo\Domains\Statements\Application\Serialization';
+	private const STATEMENTS_VALIDATION = 'Wikibase\Repo\Domains\Statements\Application\Validation';
 
 	public function testDomainModel(): Rule {
 		return PHPat::rule()
@@ -33,13 +36,15 @@ class ArchitectureTest {
 				Selector::inNamespace( self::DOMAIN_MODEL ),
 				Selector::inNamespace( self::DOMAIN_READMODEL )
 			)
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedDomainModelDependencies() );
 	}
 
 	/**
 	 * Domain models may depend on:
 	 *  - DataModel namespaces containing entities and their parts
+	 *  - the shared Statements domain read models
 	 *  - other classes from their own namespace
 	 */
 	private function allowedDomainModelDependencies(): array {
@@ -47,13 +52,15 @@ class ArchitectureTest {
 			...$this->dataModelNamespaces(),
 			Selector::inNamespace( self::DOMAIN_MODEL ),
 			Selector::inNamespace( self::DOMAIN_READMODEL ),
+			Selector::inNamespace( self::STATEMENTS_READMODEL ),
 		];
 	}
 
 	public function testDomainServices(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::DOMAIN_SERVICES ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedDomainServicesDependencies() );
 	}
 
@@ -74,7 +81,8 @@ class ArchitectureTest {
 	public function testSerialization(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::SERIALIZATION ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedSerializationDependencies() );
 	}
 
@@ -82,38 +90,44 @@ class ArchitectureTest {
 	 * Serialization may depend on:
 	 *  - the domain services namespace and everything it depends on
 	 *  - the DataValues namespace
+	 *  - the shared Statements domain serializers
 	 *  - other classes from its own namespace
 	 */
 	private function allowedSerializationDependencies(): array {
 		return [
 			...$this->allowedDomainServicesDependencies(),
 			Selector::inNamespace( self::SERIALIZATION ),
+			Selector::inNamespace( self::STATEMENTS_SERIALIZATION ),
 		];
 	}
 
 	public function testValidation(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::VALIDATION ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedValidationDependencies() );
 	}
 
 	/**
 	 * Validation may depend on:
 	 *  - the serialization namespace and everything it depends on
+	 *  - the shared Statements domain validators
 	 *  - other classes from its own namespace
 	 */
 	private function allowedValidationDependencies(): array {
 		return [
 			...$this->allowedSerializationDependencies(),
 			Selector::inNamespace( self::VALIDATION ),
+			Selector::inNamespace( self::STATEMENTS_VALIDATION ),
 		];
 	}
 
 	public function testUseCases(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::USE_CASES ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedUseCasesDependencies() );
 	}
 
@@ -134,7 +148,8 @@ class ArchitectureTest {
 	public function testUseCaseRequestValidation(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::USE_CASE_REQUEST_VALIDATION ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedUseCaseRequestValidationDependencies() );
 	}
 

@@ -2,9 +2,9 @@
 	"@metadata": {
 		"authors": [
 			"Afalau",
+			"Ceirios",
 			"Lloffiwr",
-			"Xxglennxx",
-			"Ceirios"
+			"Xxglennxx"
 		]
 	},
 	"skinname-cologneblue": "Glas Cwlen",
@@ -20,9 +20,5 @@
 	"deletethispage": "Dileu'r dudalen hon",
 	"undeletethispage": "Adfer y dudalen hon",
 	"protectthispage": "Diogelu'r dudalen hon",
-	"unprotectthispage": "Newid gosodiadau diogelwch y dudalen hon",
-	"talkpage": "Trafod y dudalen hon",
-	"articlepage": "Gweld tudalen gynnwys",
-	"userpage": "Gweld tudalen defnyddiwr",
-	"projectpage": "Gweld tudalen brosiect"
+	"unprotectthispage": "Newid gosodiadau diogelwch y dudalen hon"
 }

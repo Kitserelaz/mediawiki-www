@@ -29,7 +29,7 @@ class DebugControl extends MapControl {
         for ( const event of [
             'backgroundChange',
             'markerVisibilityUpdate',
-            'chunkStreamed',
+            'chunkStreamed'
         ] ) {
             this.map.on(
                 event,
@@ -47,15 +47,15 @@ class DebugControl extends MapControl {
             contentBounds = this.map.getCurrentContentBounds(),
             viewportBounds = leaflet.getBounds();
         this.element.innerHTML = [
-            `zoom: [${leaflet.getMinZoom()}; ${leaflet.getMaxZoom()}] ${leaflet.getZoom()}`,
-            `content NE: (${contentBounds._northEast.lat}, ${contentBounds._northEast.lng})`,
-            `content SW: (${contentBounds._southWest.lat}, ${contentBounds._southWest.lng})`,
-            `viewport NE: (${viewportBounds._northEast.lat}, ${viewportBounds._northEast.lng})`,
-            `viewport SW: (${viewportBounds._southWest.lat}, ${viewportBounds._southWest.lng})`,
-            `offset width: ${this.map.getMapOffsetWidth()}`,
-            `popup zoom: ${viewport.getPopupZoom()}`,
-            `coordinate scale: (${this.map.crs.scaleX}, ${this.map.crs.scaleY})`,
-            `marker scale: v${leaflet.options.vecMarkerScale}, i${leaflet.options.iconMarkerScale}`
+            `zoom: [${ leaflet.getMinZoom() }; ${ leaflet.getMaxZoom() }] ${ leaflet.getZoom() }`,
+            `content NE: (${ contentBounds._northEast.lat }, ${ contentBounds._northEast.lng })`,
+            `content SW: (${ contentBounds._southWest.lat }, ${ contentBounds._southWest.lng })`,
+            `viewport NE: (${ viewportBounds._northEast.lat }, ${ viewportBounds._northEast.lng })`,
+            `viewport SW: (${ viewportBounds._southWest.lat }, ${ viewportBounds._southWest.lng })`,
+            `offset width: ${ this.map.getMapOffsetWidth() }`,
+            `popup zoom: ${ viewport.getPopupZoom() }`,
+            `coordinate scale: (${ this.map.crs.scaleX }, ${ this.map.crs.scaleY })`,
+            `marker scale: v${ leaflet.options.vecMarkerScale }, i${ leaflet.options.iconMarkerScale }`
         ].join( '<br/>' );
     }
 
@@ -69,10 +69,10 @@ class DebugControl extends MapControl {
                     color: '#f0f',
                     weight: 1,
                     dashArray: '8',
-                    fill: false,
+                    fill: false
                 }
             );
-            this._rect.addTo( getNonNull( this.map.viewport ).getLeafletMap() )
+            this._rect.addTo( getNonNull( this.map.viewport ).getLeafletMap() );
         }
 
         this._rect.setBounds( this.map.getCurrentContentBounds() );

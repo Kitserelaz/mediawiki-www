@@ -2,8 +2,8 @@
 
 namespace MediaWiki\Skins\Mirage\ResourceLoader;
 
-use ExtensionRegistry;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\ResourceLoader\Context as ResourceLoaderContext;
 use MediaWiki\ResourceLoader\FilePath;
 use MediaWiki\ResourceLoader\SkinModule;
@@ -89,12 +89,17 @@ CSS;
 
 		$preloadLinks[$logo['icon']] = [ 'as' => 'image' ];
 
-		if ( isset( $logo['wordmark'] ) ) {
-			$preloadLinks[$logo['wordmark']] = [ 'as' => 'image' ];
+		// Substitute the src variant for the 1x wordmark if it is not defined.
+		if ( !isset( $logo['wordmark']['1x'] ) && isset( $logo['wordmark']['src'] ) ) {
+			$logo['wordmark']['1x'] = $logo['wordmark']['src'];
 		}
 
-		if ( isset( $logo['tagline'] ) ) {
-			$preloadLinks[$logo['tagline']] = [ 'as' => 'image' ];
+		if ( isset( $logo['wordmark']['1x'] ) ) {
+			$preloadLinks[$logo['wordmark']['1x']] = [ 'as' => 'image' ];
+		}
+
+		if ( isset( $logo['tagline']['src'] ) ) {
+			$preloadLinks[$logo['tagline']['src']] = [ 'as' => 'image' ];
 		}
 
 		return $preloadLinks;

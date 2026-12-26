@@ -13,6 +13,9 @@ use Wikibase\Lib\ContentLanguages;
 use Wikibase\Lib\Interactors\TermSearchResult;
 use Wikibase\Lib\SettingsArray;
 use Wikibase\Lib\Store\EntityTitleLookup;
+use Wikibase\Repo\Domains\Search\Domain\Model\User;
+use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\WbSearchEntitiesControllerDispatcher;
+use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\WbSearchEntitiesRequest;
 use Wikimedia\Assert\InvariantException;
 use Wikimedia\ParamValidator\ParamValidator;
 
@@ -26,7 +29,7 @@ class QuerySearchEntities extends ApiQueryGeneratorBase {
 
 	private LinkBatchFactory $linkBatchFactory;
 
-	private EntitySearchHelper $entitySearchHelper;
+	private WbSearchEntitiesControllerDispatcher $searchControllerDispatcher;
 
 	private EntityTitleLookup $titleLookup;
 
@@ -50,7 +53,7 @@ class QuerySearchEntities extends ApiQueryGeneratorBase {
 		ApiQuery $apiQuery,
 		string $moduleName,
 		LinkBatchFactory $linkBatchFactory,
-		EntitySearchHelper $entitySearchHelper,
+		WbSearchEntitiesControllerDispatcher $searchControllerDispatcher,
 		EntityTitleLookup $titleLookup,
 		ContentLanguages $termsLanguages,
 		array $entityTypes,
@@ -59,7 +62,7 @@ class QuerySearchEntities extends ApiQueryGeneratorBase {
 		parent::__construct( $apiQuery, $moduleName, 'wbs' );
 
 		$this->linkBatchFactory = $linkBatchFactory;
-		$this->entitySearchHelper = $entitySearchHelper;
+		$this->searchControllerDispatcher = $searchControllerDispatcher;
 		$this->titleLookup = $titleLookup;
 		$this->termsLanguages = $termsLanguages;
 		$this->entityTypes = $entityTypes;
@@ -70,8 +73,8 @@ class QuerySearchEntities extends ApiQueryGeneratorBase {
 		ApiQuery $apiQuery,
 		string $moduleName,
 		LinkBatchFactory $linkBatchFactory,
+		WbSearchEntitiesControllerDispatcher $searchControllerDispatcher,
 		array $enabledEntityTypes,
-		array $entitySearchHelperCallbacks,
 		EntityTitleLookup $entityTitleLookup,
 		SettingsArray $repoSettings,
 		ContentLanguages $termsLanguages
@@ -80,10 +83,7 @@ class QuerySearchEntities extends ApiQueryGeneratorBase {
 			$apiQuery,
 			$moduleName,
 			$linkBatchFactory,
-			new TypeDispatchingEntitySearchHelper(
-				$entitySearchHelperCallbacks,
-				$apiQuery->getRequest()
-			),
+			$searchControllerDispatcher,
 			$entityTitleLookup,
 			$termsLanguages,
 			$enabledEntityTypes,
@@ -148,14 +148,17 @@ class QuerySearchEntities extends ApiQueryGeneratorBase {
 	 */
 	private function getSearchResults( array $params ): array {
 		try {
-			return $this->entitySearchHelper->getRankedSearchResults(
-				$params['search'],
-				$params['language'] ?: $this->getLanguage()->getCode(),
-				$params['type'],
-				$params['limit'],
-				$params['strictlanguage'],
-				$this->searchProfiles[$params['profile']]
-			);
+			return $this->searchControllerDispatcher
+				->getControllerForEntityType( $params['type'] )
+				->search( new WbSearchEntitiesRequest(
+					$params['search'],
+					$params['language'] ?: $this->getLanguage()->getCode(),
+					$this->getLanguage()->getCode(),
+					$params['limit'],
+					$params['strictlanguage'],
+					$this->searchProfiles[$params['profile']],
+					$this->getApiUser()
+				) )->results;
 		} catch ( EntitySearchException $ese ) {
 			$this->dieStatus( $ese->getStatus() );
 
@@ -226,6 +229,11 @@ class QuerySearchEntities extends ApiQueryGeneratorBase {
 			'action=query&list=wbsearch&wbssearch=alphabet&wbslanguage=en&wbstype=property' => 'apihelp-query+wbsearch-example-3',
 			'action=query&generator=wbsearch&gwbssearch=alphabet&gwbslanguage=en' => 'apihelp-query+wbsearch-example-4',
 		];
+	}
+
+	private function getApiUser(): User {
+		$mwUser = $this->getAuthority()->getUser();
+		return $mwUser->isRegistered() ? User::withUsername( $mwUser->getName() ) : User::newAnonymous();
 	}
 
 }

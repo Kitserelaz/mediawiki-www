@@ -36,6 +36,8 @@
 		]
 	},
 	"Hooks": {
+		"ParserFirstCallInit": "TreeAndMenu::onParserFirstCallInit",
+		"BeforePageDisplay": "TreeAndMenu::onBeforePageDisplay",
 		"SkinBuildSidebar": [
 			"TreeAndMenu::onSkinBuildSidebar"
 		]

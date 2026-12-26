@@ -2,6 +2,7 @@
 
 namespace ParamProcessor;
 
+use MediaWiki\Title\Title;
 use ValueParsers\ParseException;
 use ValueParsers\StringValueParser;
 
@@ -24,7 +25,7 @@ class TitleParser extends StringValueParser {
 	 * @throws ParseException
 	 */
 	protected function stringParse( $value ) {
-		$value = \Title::newFromText( $value );
+		$value = Title::newFromText( $value );
 
 		if ( is_null( $value ) ) {
 			throw new ParseException( 'Not a title' );

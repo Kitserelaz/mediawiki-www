@@ -1,12 +1,10 @@
 <?php
 
-
 use MediaWiki\Html\Html;
-use MediaWiki\Title\Title;
 use MediaWiki\Linker\Linker;
-use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\ResourceLoader\SkinModule;
+use MediaWiki\Title\Title;
 
 /**
  * @ingroup Skins
@@ -80,7 +78,11 @@ class SkinWMAU extends SkinMustache {
 			]
 			: false;
 		$talkPage = $this->getTitle()->getTalkPageIfDefined();
-		if ( !$this->getTitle()->isTalkPage() && $talkPage && !$this->getTitle()->isMainPage() ) {
+		if ( !$this->getTitle()->isTalkPage()
+			&& $talkPage
+			&& $talkPage->exists()
+			&& !$this->getTitle()->isMainPage()
+		) {
 			$out['data-talk-page'] = [
 				'text' => $this->msg( 'wmau-talk-link' )->text(),
 				'icon' => 'message-square',
@@ -101,8 +103,8 @@ class SkinWMAU extends SkinMustache {
 		] );
 		$out['array-footer-menu'] = $this->getMenu( 'footer_menu' );
 		$logInOut = $this->getUser()->isRegistered()
-			? $this->getMenuItem( [ 'page' => 'Special:UserLogout', 'text' => $this->msg( 'logout' )->plain() ] )
-			: $this->getMenuItem( [ 'page' => 'Special:UserLogin', 'text' => $this->msg( 'login' )->plain() ] );
+			? $this->getMenuItem( [ 'page' => 'Special:UserLogout', 'text' => $this->msg( 'logout' )->escaped() ] )
+			: $this->getMenuItem( [ 'page' => 'Special:UserLogin', 'text' => $this->msg( 'login' )->escaped() ] );
 		$out['array-footer-menu'][] = $logInOut;
 		$out['html-footer-blurb'] = $this->msg( 'wmau-footer-blurb' )->parse();
 		$out['is-user-registered'] = $this->getUser()->isRegistered();
@@ -153,7 +155,7 @@ class SkinWMAU extends SkinMustache {
 		$variantsLogos = $logoData['variants'] ?? null;
 		if ( $variantsLogos ) {
 			$preferred = $this->getOutput()->getTitle()
-				->getPageViewLanguage()->getCode();
+				->getPageLanguage()->getCode();
 			$variantOverrides = $variantsLogos[$preferred] ?? null;
 			// Overrides the logo
 			if ( $variantOverrides ) {
@@ -194,9 +196,12 @@ class SkinWMAU extends SkinMustache {
 		// icon
 		$displayBoth = isset( $menuItem['display'] ) && $menuItem['display'] === 'both';
 		if ( isset( $menuItem['icon'] ) ) {
-			$iconUrl = $this->getWikiFileIcon( $menuItem );
+			$iconWidth = isset( $menuItem['icon_width'] ) && is_numeric( $menuItem['icon_width'] )
+				? intval( $menuItem['icon_width'] )
+				: 24;
+			$iconUrl = $this->getWikiFileIcon( $menuItem, $iconWidth );
 			if ( $iconUrl ) {
-				$iconHtml = Html::element( 'img', [ 'src' => $iconUrl ] );
+				$iconHtml = Html::element( 'img', [ 'src' => $iconUrl, 'width' => $iconWidth ] );
 			} else {
 				$iconHtml = $this->getFeatherIcon( $menuItem['icon'], $contents );
 			}
@@ -211,15 +216,15 @@ class SkinWMAU extends SkinMustache {
 
 	/**
 	 * @param array $menuItem The menu item details array.
+	 * @param int $iconWidth Icon width in pixels. The image may be rendered at the next size up.
 	 * @return string|null The URL to the icon thumbnail, or null if the file could not be found.
 	 */
-	private function getWikiFileIcon( array $menuItem ): ?string {
+	private function getWikiFileIcon( array $menuItem, int $iconWidth ): ?string {
 		if ( !isset( $menuItem['icon'] ) ) {
 			return null;
 		}
 		$repoGroup = $this->repoGroup;
 		$filename = $menuItem['icon'];
-		$iconWidth = $menuItem['icon_width'] ?? 24;
 		return $this->cache->getWithSetCallback(
 			$this->cache->makeKey( 'skin-WMAU-icon', $filename, $iconWidth ),
 			WANObjectCache::TTL_MONTH,

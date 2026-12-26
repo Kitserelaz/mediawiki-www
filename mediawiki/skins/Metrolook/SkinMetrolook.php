@@ -21,32 +21,25 @@
  * @ingroup Skins
  */
 
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Config\Config;
+use MediaWiki\Config\ConfigFactory;
+use MediaWiki\HookContainer\HookContainer;
+use MediaWiki\Output\OutputPage;
 
 /**
  * SkinTemplate class for Metrolook skin
  * @ingroup Skins
  */
 class SkinMetrolook extends SkinTemplate {
-	/** @var string */
-	public $skinname = 'metrolook';
-	/** @var string */
-	public $stylename = 'Metrolook';
-	/** @var string */
-	public $template = 'MetrolookTemplate';
-	/**
-	 * @var Config
-	 */
-	private $metrolookConfig;
+	private readonly Config $metrolookConfig;
 
-	/**
-	 * @inheritDoc
-	 */
-	public function __construct( $options ) {
-		$options['bodyOnly'] = true;
+	public function __construct(
+		ConfigFactory $configFactory,
+		private readonly HookContainer $hookContainer,
+		array $options,
+	) {
 		parent::__construct( $options );
-		$this->metrolookConfig = \MediaWiki\MediaWikiServices::getInstance()->getConfigFactory()
-			->makeConfig( 'metrolook' );
+		$this->metrolookConfig = $configFactory->makeConfig( 'metrolook' );
 	}
 
 	/** @inheritDoc */
@@ -55,7 +48,6 @@ class SkinMetrolook extends SkinTemplate {
 		if ( $this->metrolookConfig->get( 'MetrolookExperimentalPrintStyles' ) ) {
 			$className .= ' metrolook-experimental-print-styles';
 		}
-		$className .= ' metrolook-nav-directionality';
 		return $className;
 	}
 
@@ -77,8 +69,6 @@ class SkinMetrolook extends SkinTemplate {
 			// skins.metrolook.styles and remove this module altogether.
 			$out->addModuleStyles( 'skins.metrolook.styles.experimental.print' );
 		}
-
-		$out->addModules( [ 'skins.metrolook.js' ] );
 	}
 
 	/**
@@ -123,7 +113,7 @@ class SkinMetrolook extends SkinTemplate {
 				'skins.metrolook.styles.theme.custom',
 			];
 		}
-		MediaWikiServices::getInstance()->getHookContainer()->run( 'SkinMetrolookStyleModules', [ $this, &$styles ] );
+		$this->hookContainer->run( 'SkinMetrolookStyleModules', [ $this, &$styles ] );
 		$modules['styles']['skin'] = $styles;
 		return $modules;
 	}

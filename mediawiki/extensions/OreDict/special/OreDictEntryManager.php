@@ -1,4 +1,7 @@
 <?php
+
+use MediaWiki\Html\FormOptions;
+use MediaWiki\Html\Html;
 use Wikimedia\Rdbms\ILoadBalancer;
 
 /**
@@ -16,11 +19,6 @@ class OreDictEntryManager extends SpecialPage {
 		parent::__construct('OreDictEntryManager');
 	}
 
-	/** @inheritDoc */
-	public function getRestriction(): string {
-		return 'editoredict';
-	}
-
 	/**
 	 * Return the group name for this special page.
 	 *
@@ -29,6 +27,11 @@ class OreDictEntryManager extends SpecialPage {
 	 */
 	protected function getGroupName() {
 		return 'oredict';
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'editoredict';
 	}
 
 	public function execute($par) {
@@ -102,7 +105,7 @@ class OreDictEntryManager extends SpecialPage {
 			->from('ext_oredict_items')
 			->where(array('entry_id' => $opts->getValue('entry_id')))
 			->fetchResultSet();
-		
+
 		// todo: refactor
 		if ($results->numRows() == 0 && $opts->getValue('entry_id') != -1 && $opts->getValue('entry_id') != -2) {
 			$out->addWikiTextAsInterface(wfMessage('oredict-manager-fail-norows')->text());
@@ -128,7 +131,7 @@ class OreDictEntryManager extends SpecialPage {
 			return -2;
 		}
 
-		$result = OreDict::addEntry($mod, $item, $tag, $this->getUser(), $params);
+		$result = OreDict::addEntry($mod, $item, $tag, $this->getUser(), $this->dbLoadBalancer, $params);
 		return ($result === false ? -2 : $result);
 	}
 
@@ -166,7 +169,7 @@ class OreDictEntryManager extends SpecialPage {
 		return OreDict::editEntry($ary, $entryId, $this->getUser(), $this->dbLoadBalancer);
 	}
 
-	private function displayUpdateForm(stdClass $opts = NULL) {
+	private function displayUpdateForm(?stdClass $opts = null) {
 		$vEntryId = is_object($opts) ? $opts->entry_id : -1;
 		$vTagName = is_object($opts) ? $opts->tag_name : '';
 		$vTagReadonly = is_object($opts);

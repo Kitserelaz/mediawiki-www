@@ -106,12 +106,33 @@ The following dependencies should be ignored:
   ESLint v9 requires flat config, which is currently incompatible with some MediaWiki repos.
   Migration to ESLint v9 is tracked in [T364065](https://phabricator.wikimedia.org/T364065).
   Until this migration is complete, we can't update to versions of dependencies that require v9 or higher.
-  
+  This also blocks `@wmde/eslint-config-wikimedia-typescript` above 0.2.12, since 0.2.14 requires `eslint-config-wikimedia` `^0.32.3`,
+  which pulls in a newer `@typescript-eslint/eslint-plugin` that drops several rules now moved to `eslint-stylistic`;
+  fixing that is tracked in [T436626](https://phabricator.wikimedia.org/T436626).
 
 All other dependencies should generally be updated to the latest version.
 If you discover that a dependency should not be updated for some reason, please add it to the above list.
 If a dependency can only be updated with substantial manual work,
 you can create a new task for it and skip it in the context of the current chore.
+
+As of the chore task [T435630](https://phabricator.wikimedia.org/T435630), the following had only a major-version update
+available and were left on their current major version rather than attempting the
+migration as part of that chore; a future round should check whether these can be
+picked up:
+
+- `jest`, `jest-environment-jsdom`, `@types/jest` (29.x to 30.x).
+- `typescript` (5.x to 7.x, the new Go-based compiler).
+- `@wikimedia/codex`, `@wikimedia/codex-design-tokens` (1.x to 2.x).
+- `cypress` (13.x to 15.x), `start-server-and-test` (2.x to 3.x).
+- `vite` (6.x  to 8.x), `@vitejs/plugin-vue` (5.x to 6.x).
+- `stylelint-config-standard-scss` (needs `stylelint` 17.x, we're still on 16.x),
+  `stylelint-config-recommended-vue` (1.x to 2.x), `@namics/stylelint-bem` (10.x to 11.x).
+  Note: wikidata-query-builder already did this migration
+  ([commit](https://gitlab.wikimedia.org/repos/wmde/wikidata-query-builder/-/commit/eb1148cd)), worth reusing those learnings here.
+- `lint-staged` (15.x to 16.x).
+- `eslint-plugin-vue` (9.x to 10.x; also needs `vue-eslint-parser` 10.x, which conflicts
+  with the still-pinned `@vue/eslint-config-typescript`).
+- `vue-tsc` (2.x to 3.x).
 
 The recommended way to update dependencies is to collect related dependency updates into grouped commits;
 this keeps the number of commits to review manageable (compared to having one commit for every update),
@@ -125,11 +146,6 @@ For example, this can be one commit for each of:
 - `npm update` for all other dependency updates
 
 Make sure that all checks still pass for every commit.
-
-If you’re working with dependabot,
-and it ran into the limit of open pull requests or its PRs are otherwise outdated,
-you can trigger a new run at
-[Insights > Dependency graph > Dependabot](https://github.com/wmde/new-lexeme-special-page/network/updates) > Recent update jobs > Check for updates.
 
 Once all dependency updates are merged, update the submodule version in WikibaseLexeme (see below).
 

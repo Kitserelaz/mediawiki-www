@@ -31,12 +31,12 @@ class UserSystemMessage {
 	 * Adds the message into the database
 	 *
 	 * @param User $user The user (object) related to the message (i.e. user who advanced to a new level etc.)
-	 * @param int $type One of the TYPE_* constants; 0/TYPE_DEFAULT by default
+	 * @param int $type One of the TYPE_* constants
 	 * @param string $message Message to be sent out
 	 */
-	public function addMessage( $user, $type = 0, $message ) {
+	public function addMessage( $user, $type, $message ) {
 		$actorId = $user->getActorId();
-		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 
 		$dbw->insert(
 			'user_system_messages',
@@ -55,7 +55,7 @@ class UserSystemMessage {
 	 * @param int $um_id Internal ID number of the message to delete
 	 */
 	public static function deleteMessage( $um_id ) {
-		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 		$dbw->delete(
 			'user_system_messages',
 			[ 'um_id' => $um_id ],

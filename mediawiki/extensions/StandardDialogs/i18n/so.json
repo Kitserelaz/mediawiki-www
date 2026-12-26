@@ -67,5 +67,7 @@
 	"standarddialogs-protect-btn-label": "Ilaali",
 	"standarddialogs-purge-btn-label": "Cusbooneysii",
 	"standarddialogs-create-subpage-btn-label": "Abuur bogg hoosaad",
-	"standarddialogs-create-subpage-btn-title": "Abuur bog hoosaadka $1"
+	"standarddialogs-create-subpage-btn-title": "Abuur bog hoosaadka $1",
+	"standarddialogs-page-info-page-interwiki": "Xiriiriyeyaasha wiki-yada kale",
+	"standarddialogs-page-info-page-no-iwlinks-label": "Boggan kuma jiraan xiriiriyeyaal wiki-yo kale"
 }

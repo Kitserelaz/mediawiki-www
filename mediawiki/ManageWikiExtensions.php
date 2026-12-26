@@ -38,6 +38,14 @@ use Miraheze\MirahezeMagic\Maintenance\CreateCargoDB;
 use Miraheze\MirahezeMagic\Maintenance\PopulateWikibaseSitesTable;
 use Miraheze\MirahezeMagic\Maintenance\ResetWikiCaches;
 
+// Both extensions load the same OOJSPlus index writers, even when enabled alone.
+$commonWebApiSql = "$IP/extensions/OOJSPlus/vendor/mwstake/mediawiki-component-commonwebapis/sql/mysql";
+$commonWebApiTables = [
+	'mws_title_index' => "$commonWebApiSql/mws_title_index.sql",
+	'mws_user_index' => "$commonWebApiSql/mws_user_index.sql",
+	'mws_category_index' => "$commonWebApiSql/mws_category_index.sql",
+];
+
 $wgManageWikiExtensions = [
 	// API
 	'pageimages' => [
@@ -326,6 +334,7 @@ $wgManageWikiExtensions = [
 		'install' => [
 			'sql' => [
 				'cs_comments' => "$IP/extensions/CommentStreams/sql/mysql/cs_comments.sql",
+				'cs_associated_pages' => "$IP/extensions/CommentStreams/sql/mysql/cs_associated_pages.sql",
 				'cs_replies' => "$IP/extensions/CommentStreams/sql/mysql/cs_replies.sql",
 				'cs_votes' => "$IP/extensions/CommentStreams/sql/mysql/cs_votes.sql",
 				'cs_watchlist' => "$IP/extensions/CommentStreams/sql/mysql/cs_watchlist.sql",
@@ -911,13 +920,6 @@ $wgManageWikiExtensions = [
 	'sanecase' => [
 		'name' => 'SaneCase',
 		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:SaneCase',
-		'conflicts' => false,
-		'requires' => [],
-		'section' => 'parserhooks',
-	],
-	'score' => [
-		'name' => 'Score',
-		'linkPage' => 'https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:Score',
 		'conflicts' => false,
 		'requires' => [],
 		'section' => 'parserhooks',
@@ -2923,6 +2925,7 @@ $wgManageWikiExtensions = [
 		'conflicts' => 'blogpage',
 		'requires' => [],
 		'install' => [
+			'sql' => $commonWebApiTables,
 			'namespaces' => [
 				'User_blog' => [
 					'id' => 502,
@@ -3025,10 +3028,7 @@ $wgManageWikiExtensions = [
 		'requires' => [],
 		'section' => 'other',
 		'install' => [
-			'sql' => [
-				'mws_title_index' => "$IP/extensions/OOJSPlus/vendor/mwstake/mediawiki-component-commonwebapis/sql/mws_title_index.sql",
-				'mws_user_index' => "$IP/extensions/OOJSPlus/vendor/mwstake/mediawiki-component-commonwebapis/sql/mws_user_index.sql",
-			],
+			'sql' => $commonWebApiTables,
 		],
 	],
 	'flow' => [

@@ -4,6 +4,7 @@ namespace Telepedia\UserProfileV2\Api;
 
 use ApiMain;
 use ManualLogEntry;
+use MediaWiki\Api\ApiUsageException;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\User\User;
@@ -28,6 +29,7 @@ class DeleteUserProfileV2Avatar extends \ApiBase {
 
 	/**
 	 * @inheritDoc
+	 * @throws ApiUsageException
 	 */
 	public function execute() {
 		$params = $this->extractRequestParams();
@@ -57,6 +59,10 @@ class DeleteUserProfileV2Avatar extends \ApiBase {
 		if ( $config->get( 'UserProfileV2UseGlobalAvatars' ) ) {
 			$lookup = MediaWikiServices::getInstance()->getCentralIdLookup();
 			$userId = $lookup->centralIdFromLocalUser( $targetUser );
+
+			if ( $userId === 0 ) {
+				$this->dieWithError( 'userprofilev2-apierror-noglobalaccount' );
+			}
 		} else {
 			$userId = $targetUser->getId();
 		}

@@ -32,20 +32,18 @@ $wgHooks['ArticleUndelete'][] = 'restoreDeletedEdits';
 function incEditCount( WikiPage $wikiPage, $revision, $baseRevId, $user ) {
 	global $wgNamespacesForEditPoints;
 
+	// Skip anons entirely, they should not have any social stats whatsoever
+	if ( !$user->isRegistered() ) {
+		return;
+	}
+
 	// only keep tally for allowable namespaces
 	if (
 		!is_array( $wgNamespacesForEditPoints ) ||
 		in_array( $wikiPage->getTitle()->getNamespace(), $wgNamespacesForEditPoints )
 	) {
-		if ( method_exists( $user, 'getActorId' ) ) {
-			// MediaWiki 1.35
-			// @phan-suppress-next-line PhanUndeclaredMethod Removed in MW 1.41
-			$actorId = $user->getActorId();
-		} else {
-			// MediaWiki 1.36+
-			$userObj = User::newFromName( $user->getName() );
-			$actorId = $userObj->getActorId();
-		}
+		$userObj = User::newFromName( $user->getName() );
+		$actorId = $userObj->getActorId();
 		$stats = new UserStatsTrack( $actorId );
 		$stats->incStatField( 'edit' );
 	}
@@ -63,48 +61,34 @@ function incEditCount( WikiPage $wikiPage, $revision, $baseRevId, $user ) {
 function removeDeletedEdits( WikiPage $article, $user, $reason ) {
 	global $wgNamespacesForEditPoints;
 
+	// Skip anons entirely, they should not have any social stats whatsoever
+	if ( !$user->isRegistered() ) {
+		return true;
+	}
+
 	// only keep tally for allowable namespaces
 	if (
 		!is_array( $wgNamespacesForEditPoints ) ||
 		in_array( $article->getTitle()->getNamespace(), $wgNamespacesForEditPoints )
 	) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 
-		$MW139orEarlier = version_compare( MW_VERSION, '1.39', '<' );
-		if ( $MW139orEarlier ) {
-			$res = $dbr->select(
-				[ 'revision_actor_temp', 'revision', 'actor' ],
-				[ 'COUNT(*) AS the_count', 'revactor_actor' ],
-				[
-					'revactor_page' => $article->getID(),
-					'actor_user IS NOT NULL'
-				],
-				__FUNCTION__,
-				[ 'GROUP BY' => 'actor_name' ],
-				[
-					'actor' => [ 'JOIN', 'actor_id = revactor_actor' ],
-					'revision_actor_temp' => [ 'JOIN', 'revactor_rev = rev_id' ]
-				]
-			);
-		} else {
-			$res = $dbr->select(
-				[ 'revision', 'actor' ],
-				[ 'COUNT(*) AS the_count', 'rev_actor' ],
-				[
-					'rev_page' => $article->getID(),
-					'actor_user IS NOT NULL'
-				],
-				__FUNCTION__,
-				[ 'GROUP BY' => 'actor_name' ],
-				[
-					'actor' => [ 'JOIN', 'actor_id = rev_actor' ]
-				]
-			);
-		}
+		$res = $dbr->select(
+			[ 'revision', 'actor' ],
+			[ 'COUNT(*) AS the_count', 'rev_actor' ],
+			[
+				'rev_page' => $article->getID(),
+				'actor_user IS NOT NULL'
+			],
+			__FUNCTION__,
+			[ 'GROUP BY' => 'actor_name' ],
+			[
+				'actor' => [ 'JOIN', 'actor_id = rev_actor' ]
+			]
+		);
 
 		foreach ( $res as $row ) {
-			$columnName = $MW139orEarlier ? 'revactor_actor' : 'rev_actor';
-			$stats = new UserStatsTrack( $row->$columnName );
+			$stats = new UserStatsTrack( $row->rev_actor );
 			$stats->decStatField( 'edit', $row->the_count );
 		}
 	}
@@ -117,6 +101,11 @@ function removeDeletedEdits( WikiPage $article, $user, $reason ) {
  * $wgNamespacesForEditPoints array that they've edited has been restored after
  * it was originally deleted.
  *
+ * @todo FIXME: This should probably skip anons the same way the other two hooks
+ * above do, but we don't have access to a sensible User object here.
+ * This probably doesn't matter much/at all now that the previous two methods ensure
+ * that we do not store any social statistics data about anons.
+ *
  * @param Title $title
  * @param bool $new
  * @return bool true
@@ -127,45 +116,26 @@ function restoreDeletedEdits( Title $title, $new ) {
 	// only keep tally for allowable namespaces
 	if (
 		!is_array( $wgNamespacesForEditPoints ) ||
-		in_array( $title->getNamespace(), $wgNamespacesForEditPoints )
+		$title->inNamespaces( $wgNamespacesForEditPoints )
 	) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 
-		$MW139orEarlier = version_compare( MW_VERSION, '1.39', '<' );
-		if ( $MW139orEarlier ) {
-			$res = $dbr->select(
-				[ 'revision_actor_temp', 'revision', 'actor' ],
-				[ 'COUNT(*) AS the_count', 'revactor_actor' ],
-				[
-					'revactor_page' => $title->getArticleID(),
-					'actor_user IS NOT NULL'
-				],
-				__FUNCTION__,
-				[ 'GROUP BY' => 'actor_name' ],
-				[
-					'actor' => [ 'JOIN', 'actor_id = revactor_actor' ],
-					'revision_actor_temp' => [ 'JOIN', 'revactor_rev = rev_id' ]
-				]
-			);
-		} else {
-			$res = $dbr->select(
-				[ 'revision', 'actor' ],
-				[ 'COUNT(*) AS the_count', 'rev_actor' ],
-				[
-					'rev_page' => $title->getArticleID(),
-					'actor_user IS NOT NULL'
-				],
-				__FUNCTION__,
-				[ 'GROUP BY' => 'actor_name' ],
-				[
-					'actor' => [ 'JOIN', 'actor_id = rev_actor' ]
-				]
-			);
-		}
+		$res = $dbr->select(
+			[ 'revision', 'actor' ],
+			[ 'COUNT(*) AS the_count', 'rev_actor' ],
+			[
+				'rev_page' => $title->getArticleID(),
+				'actor_user IS NOT NULL'
+			],
+			__FUNCTION__,
+			[ 'GROUP BY' => 'actor_name' ],
+			[
+				'actor' => [ 'JOIN', 'actor_id = rev_actor' ]
+			]
+		);
 
 		foreach ( $res as $row ) {
-			$columnName = $MW139orEarlier ? 'revactor_actor' : 'rev_actor';
-			$stats = new UserStatsTrack( $row->$columnName );
+			$stats = new UserStatsTrack( $row->rev_actor );
 			$stats->incStatField( 'edit', $row->the_count );
 		}
 	}

@@ -7,7 +7,8 @@ StandardDialogs.ui.AddSubPageItemAction = function ( cfg ) {
 		icon: 'add',
 		label: mw.msg( 'standarddialogs-create-subpage-btn-label' ),
 		invisibleLabel: true,
-		classes: [ 'create-subpage-item' ]
+		classes: [ 'create-subpage-item' ],
+		requiredRight: 'createpage'
 	}, cfg || {} );
 
 	StandardDialogs.ui.AddSubPageItemAction.parent.call( this, cfg );

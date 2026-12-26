@@ -10,7 +10,7 @@
 	"descriptionmsg": "popups-desc",
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"AutoloadNamespaces": {
 		"Popups\\": "includes/"
@@ -30,8 +30,7 @@
 			"services": [
 				"Popups.Config",
 				"Popups.Context",
-				"Popups.Logger",
-				"UserOptionsManager"
+				"Popups.Logger"
 			]
 		}
 	},
@@ -101,14 +100,6 @@
 		}
 	},
 	"ResourceModules": {
-		"ext.popups.icons": {
-			"class": "MediaWiki\\ResourceLoader\\OOUIIconPackModule",
-			"selectorWithoutVariant": ".popups-icon--{name}",
-			"icons": [
-				"infoFilled",
-				"settings"
-			]
-		},
 		"ext.popups": {
 			"packageFiles": [
 				{

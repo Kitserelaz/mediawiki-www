@@ -8,6 +8,7 @@ use Wikibase\Repo\Domains\Search\Application\UseCases\ItemPrefixSearch\ItemPrefi
 use Wikibase\Repo\Domains\Search\Application\UseCases\ItemPrefixSearch\ItemPrefixSearchValidator;
 use Wikibase\Repo\Domains\Search\Application\UseCases\UseCaseError;
 use Wikibase\Repo\Domains\Search\Domain\Model\ItemSearchResults;
+use Wikibase\Repo\Domains\Search\Domain\Model\User;
 use Wikibase\Repo\Domains\Search\Domain\Services\ItemPrefixSearchEngine;
 
 /**
@@ -22,6 +23,7 @@ class ItemPrefixSearchTest extends TestCase {
 	public function testCanExecute(): void {
 		$query = 'potat';
 		$language = 'en';
+		$user = User::newAnonymous();
 		$limit = 10;
 		$offset = 0;
 		$resultLanguage = 'de';
@@ -42,6 +44,7 @@ class ItemPrefixSearchTest extends TestCase {
 			)->execute( new ItemPrefixSearchRequest(
 				$query,
 				$language,
+				$user,
 				$limit,
 				$offset,
 				$disableLanguageFallback,
@@ -65,7 +68,7 @@ class ItemPrefixSearchTest extends TestCase {
 			$this->newUseCase(
 				$this->createStub( ItemPrefixSearchValidator::class ),
 				$searchEngine,
-			)->execute( new ItemPrefixSearchRequest( 'potat', 'en', 10, 0, false, 'en', 'custom' ) )->results
+			)->execute( new ItemPrefixSearchRequest( 'potat', 'en', User::newAnonymous(), 10, 0, false, 'en', 'custom' ) )->results
 		);
 	}
 

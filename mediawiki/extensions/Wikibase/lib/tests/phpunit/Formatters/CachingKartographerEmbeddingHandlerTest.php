@@ -90,12 +90,13 @@ class CachingKartographerEmbeddingHandlerTest extends MediaWikiIntegrationTestCa
 		$language = $this->getServiceContainer()->getLanguageFactory()->getLanguage( 'qqx' );
 		$value = $this->newSampleCoordinate();
 
-		$plainHtml = $handler->getHtml( $value, $language, new FormatterOptions( [] ) );
 		$result = $handler->getPreviewHtml( $value, $language, new FormatterOptions( [] ) );
 
 		// Preview HTML should contain the regular html
-		$this->assertStringContainsString( $plainHtml, $result );
+		$this->assertStringContainsString( 'data-mw-kartographer="mapframe"', $result );
 		$this->assertStringStartsWith( '<div id="wb-globeCoordinateValue-preview-', $result );
+		// T440285: No extra wrapper, only the <div class="mw-parser-output">
+		$this->assertSame( 1, substr_count( $result, '<div' ) );
 		$this->assertStringContainsString( 'wgKartographerLiveData', $result );
 		$this->assertStringContainsString( 'initMapframeFromElement', $result );
 	}
@@ -106,19 +107,12 @@ class CachingKartographerEmbeddingHandlerTest extends MediaWikiIntegrationTestCa
 		$language = $this->getServiceContainer()->getLanguageFactory()->getLanguage( 'qqx' );
 		$value = $this->newSampleCoordinate();
 
-		$plainHtml = $handler->getHtml( $value, $language, new FormatterOptions( [
-			CachingKartographerEmbeddingHandler::OPT_KARTOGRAPHER_VARIABLE_WIDTH => true,
-		] ) );
 		$result = $handler->getPreviewHtml( $value, $language, new FormatterOptions( [
 			CachingKartographerEmbeddingHandler::OPT_KARTOGRAPHER_VARIABLE_WIDTH => true,
 		] ) );
 
-		// Preview HTML should contain the regular html
-		$this->assertStringContainsString( $plainHtml, $result );
 		$this->assertStringStartsWith( '<div id="wb-globeCoordinateValue-preview-', $result );
 		$this->assertStringContainsString( 'width: 100%;', $result );
-		$this->assertStringContainsString( 'wgKartographerLiveData', $result );
-		$this->assertStringContainsString( 'initMapframeFromElement', $result );
 	}
 
 	public function testGetPreviewHtml_marsCoordinate() {
@@ -151,7 +145,6 @@ class CachingKartographerEmbeddingHandlerTest extends MediaWikiIntegrationTestCa
 
 		$this->assertInstanceOf( ParserOutput::class, $parserOutput );
 		$this->assertNotNull( $parserOutput->getExtensionData( 'kartographer' ) );
-		$this->assertNotNull( $parserOutput->getPageProperty( 'kartographer_frames' ) );
 
 		// This is sometimes an object, see \Kartographer\Tag\TagHandler::finalParseStep()
 		$this->assertCount( 2, (array)$parserOutput->getJsConfigVars()['wgKartographerLiveData'] );
@@ -197,7 +190,6 @@ class CachingKartographerEmbeddingHandlerTest extends MediaWikiIntegrationTestCa
 
 		$this->assertInstanceOf( ParserOutput::class, $parserOutput );
 		$this->assertNull( $parserOutput->getExtensionData( 'kartographer' ) );
-		$this->assertNull( $parserOutput->getPageProperty( 'kartographer_frames' ) );
 	}
 
 	public function testGetMapframeInitJS() {
@@ -218,7 +210,7 @@ class CachingKartographerEmbeddingHandlerTest extends MediaWikiIntegrationTestCa
 			$html
 		);
 		$this->assertStringContainsString( '["rl-module-1","another-rl-module","ext.kartographer.frame"]', $html );
-		$this->assertStringContainsString( '( "#foo" )', $html );
+		$this->assertStringContainsString( '( "#foo .mw-kartographer-map[data-mw-kartographer]" )', $html );
 	}
 
 	public function testGetMapframeInitJS_escaping() {
@@ -235,12 +227,17 @@ class CachingKartographerEmbeddingHandlerTest extends MediaWikiIntegrationTestCa
 		$this->assertStringStartsWith( '<script>', $html );
 		$this->assertStringEndsWith( '</script>', $html );
 
-		$stringsToEscape = [ '#f"o"o', 'rl-"mo"dule', 'm"a"ps', 'awe"s"ome' ];
+		$stringsToEscape = [ 'rl-"mo"dule', 'm"a"ps', 'awe"s"ome' ];
 
 		foreach ( $stringsToEscape as $str ) {
 			$this->assertStringNotContainsString( $str, $html );
 			$this->assertStringContainsString( Html::encodeJsVar( $str ), $html );
 		}
+		$this->assertStringNotContainsString( 'f"o"o', $html );
+		$this->assertStringContainsString(
+			Html::encodeJsVar( '#f"o"o .mw-kartographer-map[data-mw-kartographer]' ),
+			$html
+		);
 	}
 
 	private function newSampleCoordinate() {

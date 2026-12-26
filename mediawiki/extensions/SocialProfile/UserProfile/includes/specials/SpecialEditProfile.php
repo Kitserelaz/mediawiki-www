@@ -22,8 +22,9 @@ class SpecialEditProfile extends SpecialUpdateProfile {
 	// MW 1.46+ compatibility, remove comparison with 1.47 LTS release
 	public function __construct() {
 		if ( version_compare( MW_VERSION, '1.46', '>=' ) ) {
-			SpecialPage::__construct( 'EditProfile' );
+			parent::__construct( 'EditProfile' );
 		} else {
+			// @phan-suppress-next-line PhanParamTooMany
 			SpecialPage::__construct( 'EditProfile', 'editothersprofiles' );
 		}
 	}
@@ -133,19 +134,14 @@ class SpecialEditProfile extends SpecialUpdateProfile {
 
 			UserProfile::clearCache( $target );
 
-			$log = new LogPage( 'profile' );
-			if ( !$wgUpdateProfileInRecentChanges ) {
-				$log->updateRecentChanges = false;
+			$log = new ManualLogEntry( 'profile', 'changedprofile' );
+			$log->setPerformer( $user );
+			$log->setTarget( $target->getUserPage() );
+			$logId = $log->insert();
+			if ( $wgUpdateProfileInRecentChanges ) {
+				$log->publish( $logId );
 			}
-			$log->addEntry(
-				'profile',
-				$target->getUserPage(),
-				$this->msg( 'user-profile-edit-profile',
-					[ '[[User:' . $target->getName() . ']]' ] )
-				->inContentLanguage()->text(),
-				[],
-				$user
-			);
+
 			$out->addHTML(
 				'<span class="profile-on">' .
 				$this->msg( 'user-profile-edit-profile-update-saved' )->escaped() .
@@ -219,7 +215,7 @@ class SpecialEditProfile extends SpecialUpdateProfile {
 	}
 
 	function displayBasicForm( $tar ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow(
 			'user_profile',
 			[
@@ -411,7 +407,7 @@ class SpecialEditProfile extends SpecialUpdateProfile {
 	}
 
 	function displayPersonalForm( $tar ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow(
 			'user_profile',
 			[
@@ -503,7 +499,7 @@ class SpecialEditProfile extends SpecialUpdateProfile {
 	 * @return string HTML
 	 */
 	function displayCustomForm( $tar ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow(
 			'user_profile',
 			[

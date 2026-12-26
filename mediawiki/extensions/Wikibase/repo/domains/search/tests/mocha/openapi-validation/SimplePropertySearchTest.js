@@ -6,14 +6,14 @@ const { expect } = require( '../../../../../rest-api/tests/mocha/helpers/chaiHel
 
 async function createProperty( property ) {
 	return ( await new RequestBuilder()
-		.withRoute( 'POST', '/v1/entities/properties' )
+		.withRoute( 'POST', '/wikibase/v1/entities/properties' )
 		.withJsonBodyParam( 'property', property )
 		.makeRequest() ).body;
 }
 
 function newSearchRequest( language, searchTerm ) {
 	return new RequestBuilder()
-		.withRoute( 'GET', '/v1/search/properties' )
+		.withRoute( 'GET', '/wikibase/v1/search/properties' )
 		.withQueryParam( 'language', language )
 		.withQueryParam( 'q', searchTerm );
 }
@@ -41,7 +41,7 @@ describe( 'Simple property search', () => {
 
 		expect( response ).to.have.status( 200 );
 		assert.lengthOf( response.body.results, 1 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '200 - empty search response', async () => {
@@ -51,7 +51,7 @@ describe( 'Simple property search', () => {
 
 		expect( response ).to.have.status( 200 );
 		assert.lengthOf( response.body.results, 0 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '200 - search response by ID (without language match)', async () => {
@@ -61,7 +61,7 @@ describe( 'Simple property search', () => {
 
 		expect( response ).to.have.status( 200 );
 		assert.lengthOf( response.body.results, 1 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '400 - invalid language code', async () => {
@@ -70,6 +70,6 @@ describe( 'Simple property search', () => {
 			.makeRequest();
 
 		expect( response ).to.have.status( 400 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 } );

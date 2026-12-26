@@ -1,6 +1,6 @@
 {
 	"name": "Data Transfer",
-	"version": "1.6.1",
+	"version": "1.8.3",
 	"author": [
 		"Yaron Koren",
 		"..."
@@ -10,7 +10,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "specialpage",
 	"requires": {
-		"MediaWiki": ">= 1.37.0"
+		"MediaWiki": ">= 1.42"
 	},
 	"GroupPermissions": {
 		"sysop": {
@@ -61,8 +61,13 @@
 		"localBasePath": "",
 		"remoteExtPath": "DataTransfer"
 	},
+	"HookHandlers": {
+		"adminlinks": {
+			"class": "DTHooks"
+		}
+	},
 	"Hooks": {
-		"AdminLinks": "DTHooks::addToAdminLinks"
+		"AdminLinks": "adminlinks"
 	},
 	"config": {
 		"DataTransferViewXMLParseFields": false,

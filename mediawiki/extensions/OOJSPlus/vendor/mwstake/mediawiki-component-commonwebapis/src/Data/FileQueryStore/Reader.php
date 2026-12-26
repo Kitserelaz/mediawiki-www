@@ -2,6 +2,7 @@
 
 namespace MWStake\MediaWiki\Component\CommonWebAPIs\Data\FileQueryStore;
 
+use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Language\Language;
 use MediaWiki\Page\PageProps;
 use MediaWiki\Title\NamespaceInfo;
@@ -9,7 +10,7 @@ use MediaWiki\Title\TitleFactory;
 use MWStake\MediaWiki\Component\DataStore\ReaderParams;
 use Wikimedia\Rdbms\ILoadBalancer;
 
-class Reader extends \MWStake\MediaWiki\Component\DataStore\Reader {
+class Reader extends \MWStake\MediaWiki\Component\CommonWebAPIs\Data\TitleQueryStore\Reader {
 	/** @var ILoadBalancer */
 	protected $lb;
 	/** @var TitleFactory */
@@ -20,7 +21,7 @@ class Reader extends \MWStake\MediaWiki\Component\DataStore\Reader {
 	protected $nsInfo;
 	/** @var PageProps */
 	protected $pageProps;
-	/** @var \RepoGroup */
+	/** @var RepoGroup */
 	protected $repoGroup;
 
 	/**
@@ -29,18 +30,13 @@ class Reader extends \MWStake\MediaWiki\Component\DataStore\Reader {
 	 * @param Language $language
 	 * @param NamespaceInfo $nsInfo
 	 * @param PageProps $pageProps
-	 * @param \RepoGroup $repoGroup
+	 * @param RepoGroup $repoGroup
 	 */
 	public function __construct(
 		ILoadBalancer $lb, TitleFactory $titleFactory, Language $language,
-		NamespaceInfo $nsInfo, PageProps $pageProps, \RepoGroup $repoGroup
+		NamespaceInfo $nsInfo, PageProps $pageProps, RepoGroup $repoGroup
 	) {
-		parent::__construct();
-		$this->lb = $lb;
-		$this->titleFactory = $titleFactory;
-		$this->language = $language;
-		$this->nsInfo = $nsInfo;
-		$this->pageProps = $pageProps;
+		parent::__construct( $lb, $titleFactory, $language, $nsInfo, $pageProps );
 		$this->repoGroup = $repoGroup;
 	}
 
@@ -58,7 +54,8 @@ class Reader extends \MWStake\MediaWiki\Component\DataStore\Reader {
 	 */
 	public function makePrimaryDataProvider( $params ) {
 		return new PrimaryDataProvider(
-			$this->lb->getConnection( DB_REPLICA ), $this->getSchema(), $this->language, $this->nsInfo
+			$this->lb->getConnection( DB_REPLICA ), $this->getSchema(), $this->language,
+			$this->nsInfo
 		);
 	}
 

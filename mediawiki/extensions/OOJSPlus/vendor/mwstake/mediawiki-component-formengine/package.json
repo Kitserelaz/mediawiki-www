@@ -1,12 +1,18 @@
 {
+	"name": "mwstake-mediawiki-component-formengine",
 	"private": true,
 	"scripts": {
 		"test": "grunt test"
 	},
 	"devDependencies": {
-		"eslint-config-wikimedia": "0.22.1",
-		"grunt": "1.5.3",
-		"grunt-banana-checker": "0.9.0",
-		"grunt-eslint": "23.0.0"
-	}
+		"eslint-config-wikimedia": "0.32.4",
+		"grunt": "1.6.2",
+		"grunt-banana-checker": "0.13.0",
+		"grunt-eslint": "24.3.0",
+		"grunt-stylelint": "0.21.0",
+		"stylelint-config-wikimedia": "0.19.2"
+	},
+	"eslintIgnore": [
+		"vendor/**"
+	]
 }

@@ -1,4 +1,9 @@
 {
+	"@metadata": {
+		"authors": [
+			"Hallo Welt! GmbH"
+		]
+	},
 	"mwstake-formengine-error-invalid-form": "Error message",
 	"mwstake-formengine-form-loading-label": "Input field label",
 	"mwstake-formengine-form-submit-label": "Input field label",
@@ -87,8 +92,6 @@
 	"mwstake-formengine-type": "Input field label",
 	"mwstake-formengine-type-message": "Field label",
 	"mwstake-formengine-label-indicator": "Input field label",
-	"mwstake-formengine-type-combobox": "Selection option label",
-	"mwstake-formengine-type-tag": "Selection option label",
 	"mwstake-formengine-label-input-position": "Input field label",
 	"mwstake-formengine-label-allow-arbitrary": "Input field label",
 	"mwstake-formengine-label-allowed-values": "Input field label",
@@ -99,5 +102,9 @@
 	"mwstake-formengine-edit-password-strength-indicator-stong": "Indicator message",
 	"mwstake-formengine-edit-password-strength-indicator-medium": "Indicator message",
 	"mwstake-formengine-edit-password-strength-indicator-weak": "Indicator message",
-	"mwstake-formengine-edit-password-error-mismatch": "Error message"
+	"mwstake-formengine-edit-password-error-mismatch": "Error message",
+	"mwstake-formengine-edit-title-wikitext-input-toggle-btn-label": "Button label for switch to wikitext button",
+	"mwstake-formengine-edit-title-wikitext-no-valid-title-error": "Label for error if input is no valid page title",
+	"mwstake-formengine-edit-number-wikitext-input-toggle-btn-label": "Button label for switch to wikitext button",
+	"mwstake-formengine-edit-number-wikitext-no-valid-number-error": "Label for error if input is no valid number."
 }

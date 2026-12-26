@@ -125,33 +125,37 @@ module.exports = class MarkerPopup {
      * @param {HTMLElement} element
      */
     buildButtons( element ) {
-        const createButton = ( id, labelMsg, svgIcon, clickHandler ) => {
-            return createDomElement( 'button', {
-                classes: [
-                    'cdx-button',
-                    'cdx-button--action-default',
-                    'cdx-button--weight-quiet',
-                    'cdx-button--size-medium',
-                    'cdx-button--icon-only',
-                    `ext-datamaps-popup-button`,
-                    `ext-datamaps-popup-button--${id}`,
-                    `ext-datamaps-popup-${id}`
-                ],
-                attributes: {
-                    type: 'button',
-                    title: mw.msg( labelMsg ),
-                    'aria-label': mw.msg( labelMsg )
-                },
-                events: {
-                    click: event => {
-                        event.preventDefault();
-                        clickHandler();
-                    }
-                },
-                html: Util.createCdxIconElement( svgIcon ),
-                appendTo: element
-            } );
-        };
+        const createButton = ( id, labelMsg, svgIcon, clickHandler ) => createDomElement( 'button', {
+            classes: [
+                'cdx-button',
+                'cdx-button--action-default',
+                'cdx-button--weight-quiet',
+                'cdx-button--size-medium',
+                'cdx-button--icon-only',
+                'ext-datamaps-popup-button',
+                // Following classes used here:
+                // * ext-datamaps-popup-button--link
+                // * ext-datamaps-popup-button--close
+                `ext-datamaps-popup-button--${ id }`,
+                // Following classes used here:
+                // * ext-datamaps-popup-link
+                // * ext-datamaps-popup-close
+                `ext-datamaps-popup-${ id }`
+            ],
+            attributes: {
+                type: 'button',
+                title: mw.msg( labelMsg ),
+                'aria-label': mw.msg( labelMsg )
+            },
+            events: {
+                click: event => {
+                    event.preventDefault();
+                    clickHandler();
+                }
+            },
+            html: Util.createCdxIconElement( svgIcon ),
+            appendTo: element
+        } );
 
         if ( this.map.canModifyUriAddress() ) {
             createButton(
@@ -160,7 +164,7 @@ module.exports = class MarkerPopup {
                 CodexIcon.cdxIconLink,
                 () => {
                     const /** @type {string} */ href = Util.makeUrlWithParams( this.map, { marker: this.uid }, true );
-                    // eslint-disable-next-line compat/compat
+
                     navigator.clipboard.writeText( href )
                         .then( () => mw.notify( mw.msg( 'datamap-popup-marker-link-copied' ) ) );
                 }
@@ -217,7 +221,7 @@ module.exports = class MarkerPopup {
         // Reformat if coordinates are to be shown
         if ( this.map.checkFeatureFlag( MapFlags.ShowCoordinates ) ) {
             const coordText = this.map.crs.makeLabel( this.leafletMarker.apiInstance );
-            detailText = detailText ? `${coordText} (${detailText})` : coordText;
+            detailText = detailText ? `${ coordText } (${ detailText })` : coordText;
         }
         // Push onto the contents
         this.location = createDomElement( 'div', {
@@ -236,7 +240,7 @@ module.exports = class MarkerPopup {
         // Description
         if ( this.slots.desc ) {
             if ( !this.slots.desc.startsWith( '<p>' ) ) {
-                this.slots.desc = `<p>${this.slots.desc}</p>`;
+                this.slots.desc = `<p>${ this.slots.desc }</p>`;
             }
             this.description = createDomElement( 'div', {
                 classes: [ 'ext-datamaps-popup-description' ],
@@ -291,7 +295,7 @@ module.exports = class MarkerPopup {
                 buttonElement.prepend( Util.createCdxIconElement( svgIcon, 'small' ) );
             }
 
-            if ( typeof( clickHandler ) === 'string' ) {
+            if ( typeof ( clickHandler ) === 'string' ) {
                 return createDomElement( 'a', {
                     attributes: {
                         href: clickHandler
@@ -307,14 +311,14 @@ module.exports = class MarkerPopup {
                 element.append( buttonElement );
             }
 
-            return buttonElement
+            return buttonElement;
         };
 
         // Related article
         let article = this.slots.article || this.markerGroup.article;
         if ( article ) {
             let msg = mw.msg( 'datamap-popup-related-article' );
-            if ( article.indexOf( '|' ) >= 0 ) {
+            if ( article.includes( '|' ) ) {
                 const split = article.split( '|', 2 );
                 msg = split[ 1 ];
                 article = split[ 0 ];
@@ -406,7 +410,7 @@ module.exports = class MarkerPopup {
                 const title = mw.Title.newFromImg( $image );
                 let caption = this.markerGroup.name;
                 if ( this.map.checkFeatureFlag( MapFlags.ShowCoordinates ) ) {
-                    caption += ` (${this.map.crs.makeLabel( this.leafletMarker.apiInstance )})`;
+                    caption += ` (${ this.map.crs.makeLabel( this.leafletMarker.apiInstance ) })`;
                 }
 
                 $image.on( 'click', event => {

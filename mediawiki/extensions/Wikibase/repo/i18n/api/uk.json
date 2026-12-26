@@ -6,12 +6,12 @@
 			"DDPAT",
 			"Ice bulldog",
 			"Macofe",
+			"Movses",
 			"Piramidion",
 			"SaldırganSincap",
 			"Vlad5250",
 			"Ypryima",
-			"Ата",
-			"Movses"
+			"Ата"
 		]
 	},
 	"apihelp-wbavailablebadges-summary": "Подає запити щодо доступних елементів значків.",
@@ -99,6 +99,7 @@
 	"apihelp-wbgetentities-example-11": "Отримати елемент для сторінки «<var>Berlin</var>» на сайті «<var>enwiki</var>» після нормалізації назви з «<var>berlin</var>»",
 	"apihelp-wbgetentities-example-12": "Отримати посилання на сайти для елемента <samp>Q42</samp>",
 	"apihelp-wbgetentities-example-13": "Отримати сутності з ідентифікатором <samp>Q42</samp>, показуючи лише посилання з «<var>enwiki</var>»",
+	"apihelp-wbgraphql-summary": "Модуль GraphQL.",
 	"apihelp-wblinktitles-summary": "Пов'язує дві сторінки в двох різних вікі з елементом Вікібази.",
 	"apihelp-wblinktitles-param-tosite": "Ідентифікатор сайту, на якому розміщена сторінка.\nВикористовуйте разом із <var>totitle</var>, аби створити повноцінне посилання.",
 	"apihelp-wblinktitles-param-totitle": "Назва сторінки, яку треба прив'язати.\nВикористовуйте разом із <var>tosite</var>, аби створити повноцінне посилання.",

@@ -4,6 +4,7 @@ namespace MediaWiki\Extension\StandardDialogs;
 
 use MediaWiki\Config\Config;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\ResourceLoader\Context as ResourceLoaderContext;
 
 class ClientConfig {
@@ -39,5 +40,19 @@ class ClientConfig {
 		$msg = [];
 		$msg['confirmdeletetext'] = $context->msg( 'confirmdeletetext' )->parse();
 		return $msg;
+	}
+
+	/**
+	 * @param ResourceLoaderContext $context
+	 * @param Config $config
+	 * @param array $param
+	 * @return string[]
+	 */
+	public static function makeDialogPluginModulesJson(
+		ResourceLoaderContext $context,
+		Config $config,
+		$param
+	) {
+		return ExtensionRegistry::getInstance()->getAttribute( 'StandardDialogsDialogPluginModules' );
 	}
 }

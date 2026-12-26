@@ -5,6 +5,7 @@ namespace Wikibase\Repo\Tests\Domains\Search\Architecture;
 use PHPat\Selector\Selector;
 use PHPat\Test\Builder\Rule;
 use PHPat\Test\PHPat;
+use Wikibase\Repo\Api\EntitySearchException;
 
 /**
  * @coversNothing
@@ -22,7 +23,8 @@ class ArchitectureTest {
 	public function testDomainModel(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::DOMAIN_MODEL ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedDomainModelDependencies() );
 	}
 
@@ -63,7 +65,8 @@ class ArchitectureTest {
 	public function testDomainServices(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::DOMAIN_SERVICES ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedDomainServicesDependencies() );
 	}
 
@@ -71,18 +74,21 @@ class ArchitectureTest {
 	 * Domain services may depend on:
 	 *  - the domain model namespace and everything it depends on
 	 *  - other classes from their own namespace
+	 *  - EntitySearchException
 	 */
 	private function allowedDomainServicesDependencies(): array {
 		return [
 			...$this->allowedDomainModelDependencies(),
 			Selector::inNamespace( self::DOMAIN_SERVICES ),
+			Selector::classname( EntitySearchException::class ), // T400715
 		];
 	}
 
 	public function testValidation(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::VALIDATION ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedValidationDependencies() );
 	}
 
@@ -101,7 +107,8 @@ class ArchitectureTest {
 	public function testUseCases(): Rule {
 		return PHPat::rule()
 			->classes( Selector::inNamespace( self::USE_CASES ) )
-			->canOnlyDependOn()
+			->canOnly()
+			->dependOn()
 			->classes( ...$this->allowedUseCasesDependencies() );
 	}
 

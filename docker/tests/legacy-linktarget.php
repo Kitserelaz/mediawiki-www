@@ -48,11 +48,12 @@ class VerifyLegacyLinkTargets extends MediaWiki\Maintenance\Maintenance {
             throw new RuntimeException('Recursive category export selection or depth changed');
         }
         $GLOBALS['wgHighlightLinksInCategory'] = ['Upgrade_schema_146_child' => 'upgrade-category-class'];
+        $highlighter = new HighlightLinksInCategory($services->getConnectionProvider());
         foreach ([false, true] as $follow) {
             $GLOBALS['wgHighlightLinksInCategoryFollowRedirects'] = $follow;
             $name = $follow ? 'Upgrade_schema_146_redirect' : 'Upgrade_schema_146_article';
             $colours = ['fixture' => ''];
-            HighlightLinksInCategory::onGetLinkColours([$titles[$name]->getArticleID() => 'fixture'], $colours);
+            $highlighter->onGetLinkColours([$titles[$name]->getArticleID() => 'fixture'], $colours, $titles[$name]);
             if (trim($colours['fixture']) !== 'upgrade-category-class') {
                 throw new RuntimeException('Category highlighting or redirect preference changed');
             }

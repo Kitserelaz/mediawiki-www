@@ -1,10 +1,4 @@
 <?php
-
-use MediaWiki\Html\Html;
-use MediaWiki\Title\Title;
-use MediaWiki\Linker\Linker;
-use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\Parser\Sanitizer;
 /**
  * Mask skin stuff.
  *
@@ -16,7 +10,10 @@ use MediaWiki\Parser\Sanitizer;
  * @date 2013
  */
 
+use MediaWiki\Html\Html;
+use MediaWiki\Linker\Linker;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Title\Title;
 
 /**
  * Main skin class
@@ -34,7 +31,7 @@ class MaskTemplate extends BaseTemplate {
 		global $wgMaskSkinHostLink;
 
 		$skin = $this->getSkin();
-		$this->data['pageLanguage'] = $skin->getTitle()->getPageViewLanguage()->getHtmlCode();
+		$this->data['pageLanguage'] = $skin->getTitle()->getPageLanguage()->getHtmlCode();
 
 	?><div id="globalWrapper">
 		<div id="top-container">
@@ -141,7 +138,7 @@ class MaskTemplate extends BaseTemplate {
 		<div id="bottom-nav-container">
 			<div id="bottom-coin" role="banner">
 				<?php
-				if ( isset( $wgMaskSkinHostLink ) ) {
+				if ( $wgMaskSkinHostLink !== null ) {
 					$url = $wgMaskSkinHostLink;
 				} else {
 					$title = Title::newFromText( $this->getMsg( 'aboutpage' )->inContentLanguage()->parse() );
@@ -215,7 +212,9 @@ class MaskTemplate extends BaseTemplate {
 			if ( $this->getMsg( $line_temp[0] )->isDisabled() ) {
 				$link = $line_temp[0];
 			}
-			if ( preg_match( '/^(?:' . \MediaWiki\MediaWikiServices::getInstance()->getUrlUtils()->validProtocols() . ')/', $link ) ) {
+
+			$urlProtocols = MediaWikiServices::getInstance()->getUrlUtils()->validProtocols();
+			if ( preg_match( '/^(?:' . $urlProtocols . ')/', $link ) ) {
 				$href = $link;
 			} else {
 				$title = Title::newFromText( $link );

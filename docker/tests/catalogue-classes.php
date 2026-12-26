@@ -77,6 +77,12 @@ function catalogueRuntimeClasses( string $manifestPath, array $manifest ): array
             $absent = [
                 'MediaWiki\\Extension\\UserMerge\\' => 'UserMerge',
                 'MediaWiki\\Extension\\CommunityConfiguration\\' => 'CommunityConfiguration',
+                'MediaWiki\\Extension\\NotifyMe\\' => 'NotifyMe',
+                'MediaWiki\\Extension\\PersonalDashboard\\' => 'PersonalDashboard',
+                'MediaWiki\\Extension\\XAnalytics\\' => 'XAnalytics',
+                'MediaWiki\\Extension\\Produnto\\' => 'Produnto',
+                'BlueSpice\\ConfigDefinition\\' => 'BlueSpiceFoundation',
+                'BS\\UsageTracker\\' => 'BlueSpiceUsageTracker',
                 'BlueSpice\\Discovery\\' => 'BlueSpiceDiscovery',
                 'BlueSpice\\Bookshelf\\' => 'BlueSpiceBookshelf',
             ];

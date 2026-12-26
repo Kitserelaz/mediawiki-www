@@ -4,7 +4,6 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\Language\Language;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\MediaWikiServices;
-use MediaWiki\Request\WebRequest;
 use MediaWiki\Site\SiteLookup;
 use Wikibase\DataModel\Deserializers\TermDeserializer;
 use Wikibase\DataModel\Entity\EntityDocument;
@@ -95,7 +94,6 @@ return [
 			TermLanguageFallbackChain $termFallbackChain,
 			EntityDocument $entity
 		) {
-
 			$factory = new LexemeViewFactory(
 				$language,
 				$termFallbackChain
@@ -119,9 +117,7 @@ return [
 			$requestContext = RequestContext::getMain();
 			return LexemeHandler::factory( $services, $requestContext );
 		},
-		Def::ENTITY_FACTORY_CALLBACK => static function () {
-			return new Lexeme();
-		},
+		Def::ENTITY_FACTORY_CALLBACK => static fn () => new Lexeme(),
 		Def::CHANGEOP_DESERIALIZER_CALLBACK => static function () {
 			$services = MediaWikiServices::getInstance();
 			$changeOpFactoryProvider = WikibaseRepo::getChangeOpFactoryProvider( $services );
@@ -274,9 +270,6 @@ return [
 				)
 			);
 		},
-		Def::ENTITY_SEARCH_CALLBACK => static function ( WebRequest $request ) {
-			return WikibaseLexemeServices::getLexemeSearchHelper();
-		},
 		Def::LINK_FORMATTER_CALLBACK => static function ( Language $language ) {
 			$requestContext = RequestContext::getMain();
 			$linkFormatter = WikibaseRepo::getEntityLinkFormatterFactory()->getDefaultLinkFormatter( $language );
@@ -346,9 +339,6 @@ return [
 			$requestContext = RequestContext::getMain();
 			return LexemeHandler::factory( $services, $requestContext );
 		},
-		Def::ENTITY_SEARCH_CALLBACK => static function ( WebRequest $request ) {
-			return WikibaseLexemeServices::getFormSearchHelper();
-		},
 		DEF::CHANGEOP_DESERIALIZER_CALLBACK => static function () {
 			$formChangeOpDeserializer = new FormChangeOpDeserializer(
 				WikibaseRepo::getEntityLookup(),
@@ -360,9 +350,7 @@ return [
 			);
 			return $formChangeOpDeserializer;
 		},
-		Def::ENTITY_FACTORY_CALLBACK => static function () {
-			return new BlankForm();
-		},
+		Def::ENTITY_FACTORY_CALLBACK => static fn () => new BlankForm(),
 		Def::RDF_BUILDER_FACTORY_CALLBACK => static function (
 			$flavorFlags,
 			RdfVocabulary $vocabulary,
@@ -481,9 +469,6 @@ return [
 			$requestContext = RequestContext::getMain();
 			return LexemeHandler::factory( $services, $requestContext );
 		},
-		Def::ENTITY_SEARCH_CALLBACK => static function ( WebRequest $request ) {
-			return WikibaseLexemeServices::getSenseSearchHelper();
-		},
 		Def::CHANGEOP_DESERIALIZER_CALLBACK => static function () {
 			$senseChangeOpDeserializer = new SenseChangeOpDeserializer(
 				WikibaseRepo::getEntityLookup(),
@@ -507,9 +492,7 @@ return [
 			);
 			return $senseChangeOpDeserializer;
 		},
-		Def::ENTITY_FACTORY_CALLBACK => static function () {
-			return new BlankSense();
-		},
+		Def::ENTITY_FACTORY_CALLBACK => static fn () => new BlankSense(),
 		Def::RDF_BUILDER_FACTORY_CALLBACK => static function (
 			$flavorFlags,
 			RdfVocabulary $vocabulary,

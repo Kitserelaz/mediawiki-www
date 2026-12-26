@@ -9,12 +9,11 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Output\Hook\BeforePageDisplayHook;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\ResourceLoader\Context as ResourceLoaderContext;
-use Skin;
+use MediaWiki\Skin\Skin;
 
 class Setup implements SkinAfterContentHook, SiteNoticeAfterHook, BeforePageDisplayHook {
 
 	/**
-	 *
 	 * @param string &$data
 	 * @param Skin $skin
 	 * @return bool
@@ -31,7 +30,6 @@ class Setup implements SkinAfterContentHook, SiteNoticeAfterHook, BeforePageDisp
 	}
 
 	/**
-	 *
 	 * @param string &$siteNotice
 	 * @param Skin $skin
 	 * @return bool
@@ -48,7 +46,6 @@ class Setup implements SkinAfterContentHook, SiteNoticeAfterHook, BeforePageDisp
 	}
 
 	/**
-	 *
 	 * @param OutputPage $out
 	 * @param Skin $skin
 	 * @return bool

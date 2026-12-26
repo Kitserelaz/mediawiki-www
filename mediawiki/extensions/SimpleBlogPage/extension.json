@@ -1,6 +1,6 @@
 {
 	"name": "SimpleBlogPage",
-	"version": "4.1.0-alpha",
+	"version": "5.0.0-alpha",
 	"author": [
 		"Universal Omega",
 		"David Pean",
@@ -12,7 +12,7 @@
 	"url": "https://www.mediawiki.org/wiki/Extension:SimpleBlogPage",
 	"descriptionmsg": "simpleblogpage-desc",
 	"requires": {
-		"MediaWiki": ">= 1.43.0",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"OOJSPlus": ">= 2.1.0"
 		}
@@ -34,6 +34,13 @@
 			"ConfigDefinitionRegistry": {
 				"SimpleBlogPageShowInMainLinks": "\\MediaWiki\\Extension\\SimpleBlogPage\\Integration\\ConfigDefinition\\MainLinksBlog::getInstance"
 			}
+		},
+		"BlueSpiceDiscovery": {
+			"BreadcrumbDataProviderRegistry": {
+				"blogs-overview": {
+					"class": "MediaWiki\\Extension\\SimpleBlogPage\\BreadcrumbDataProvider\\BlogsOverviewProvider"
+				}
+			}
 		}
 	},
 	"ExtensionMessagesFiles": {
@@ -48,6 +55,11 @@
 	"AvailableRights": [
 		"createblogpost"
 	],
+	"GrantPermissions": {
+		"editpage": {
+			"createblogpost": true
+		}
+	},
 	"callback": "MediaWiki\\Extension\\SimpleBlogPage\\Setup::callback",
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\SimpleBlogPage\\": "src/"
@@ -162,6 +174,9 @@
 			"styles": [
 				"ext.simpleBlogPage.blogList.less"
 			],
+			"skinStyles": {
+				"bluespiceeclipse": "ext.simpleBlogPage.blogList.eclipse.css"
+			},
 			"messages": [
 				"simpleblogpage-create-entry",
 				"simpleblogpage-filter-all",

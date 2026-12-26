@@ -17,6 +17,7 @@ use Wikibase\Lib\Formatters\NumberLocalizerFactory;
 use Wikibase\Lib\Formatters\SnakFormatter;
 use Wikibase\Lib\LanguageNameLookup;
 use Wikibase\Lib\LanguageNameLookupFactory;
+use Wikibase\Lib\Store\EntityExistenceChecker;
 use Wikibase\Lib\Store\PropertyOrderProvider;
 use Wikibase\Lib\TermLanguageFallbackChain;
 use Wikibase\Repo\LocalizedTextProviderFactory;
@@ -32,6 +33,7 @@ use Wikibase\View\StatementSectionsView;
 use Wikibase\View\Template\TemplateFactory;
 use Wikibase\View\Template\TemplateRegistry;
 use Wikibase\View\ViewFactory;
+use Wikibase\View\Wbui2025ComponentsFactory;
 use Wikibase\View\Wbui2025FeatureFlag;
 
 /**
@@ -81,6 +83,7 @@ class ViewFactoryTest extends \PHPUnit\Framework\TestCase {
 			new NullStatementGrouper(),
 			$this->createMock( SerializerFactory::class ),
 			$this->createMock( PropertyDataTypeLookup::class ),
+			$this->createMock( EntityExistenceChecker::class ),
 			$this->createMock( PropertyOrderProvider::class ),
 			new HashSiteStore(),
 			new DataTypeFactory( [] ),
@@ -96,6 +99,7 @@ class ViewFactoryTest extends \PHPUnit\Framework\TestCase {
 			$this->createMock( LanguageFactory::class ),
 			$this->createMock( EntityIdParser::class ),
 			$this->createMock( Wbui2025FeatureFlag::class ),
+			new Wbui2025ComponentsFactory(),
 		);
 	}
 

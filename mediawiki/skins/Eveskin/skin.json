@@ -50,8 +50,7 @@
 				"legacy.css": true,
 				"main.css": {
 					"media": "screen"
-				},
-				"a11y.less": true
+				}
 			}
 		}
 	},
@@ -66,7 +65,7 @@
 	},
 	"ResourceFileModulePaths": {
 		"localBasePath": "",
-		"remoteSkinPath": "eveskin"
+		"remoteSkinPath": "Eveskin"
 	},
 	"ResourceModuleSkinStyles": {
 		"eveskin": {

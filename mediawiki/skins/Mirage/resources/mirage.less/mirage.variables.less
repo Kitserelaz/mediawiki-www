@@ -1,5 +1,5 @@
 // This file contains all shared variables used in the stylesheets used by Mirage.
-@import 'mediawiki.skin.variables';
+@import 'mediawiki.skin.variables.less';
 
 // These are taken from the now-defunct WikimediaUI library.
 // Codex doesn't specify these, but Mirage is built around these tokens.
@@ -33,7 +33,7 @@
 @mirage-header-underline: 3px solid @mirage-color-base80;
 
 @mirage-header-font-family: @font-family-serif;
-@mirage-content-font-family: @font-family-sans;
+@mirage-content-font-family: @font-family-base;
 @mirage-default-border-color: @mirage-color-base70;
 @mirage-default-border: @border-width-base solid @mirage-default-border-color;
 @mirage-header-underline: 3px solid @mirage-color-base80;
@@ -44,7 +44,7 @@
 // This is 959px with 1rem = 14px, and 1096px with 1rem = 16px, ensuring the effective
 // content width is the same no matter the font-size used.
 @max-content-width: 68.5rem;
-@max-content-width-with-right-rail: @max-content-width + @standard-margin + @right-rail-space;
+@max-content-width-with-right-rail: (@max-content-width + @standard-margin + @right-rail-space);
 
 // Keep this synchronized with skin.json!
 @width-breakpoint-mirage-desktop-small: 1280px;

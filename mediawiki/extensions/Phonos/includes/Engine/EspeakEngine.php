@@ -13,11 +13,14 @@ use Wikimedia\ObjectCache\WANObjectCache;
 class EspeakEngine extends Engine {
 
 	protected string $espeakPath;
-	protected BoxedCommand $espeakCommand;
 
 	protected function register(): void {
 		$this->espeakPath = $this->config->get( 'PhonosEspeak' );
-		$this->espeakCommand = $this->commandFactory
+	}
+
+	// Shellbox appends parameters. Never reuse the voice-list command for synthesis.
+	private function newEspeakCommand(): BoxedCommand {
+		return $this->commandFactory
 			->createBoxed( 'phonos' )
 			->disableNetwork()
 			->firejailDefaultSeccomp()
@@ -45,7 +48,7 @@ class EspeakEngine extends Engine {
 			// Write speech output to stdout
 			'--stdout',
 		];
-		$out = $this->espeakCommand
+		$out = $this->newEspeakCommand()
 			->params( $cmdArgs )
 			->stdin( $this->getSsml( $params ) )
 			->execute();
@@ -75,13 +78,13 @@ class EspeakEngine extends Engine {
 		$speakNode = $ssmlDoc->createElement( 'speak' );
 		$speakNode->setAttribute( 'xmlns', 'http://www.w3.org/2001/10/synthesis' );
 		$speakNode->setAttribute( 'version', '1.1' );
-		$speakNode->setAttribute( 'xml:lang', $params->getLang() );
+		$speakNode->setAttribute( 'xml:lang', $params->lang );
 		$ssmlDoc->appendChild( $speakNode );
 
 		// phoneme element spec: https://www.w3.org/TR/speech-synthesis/#S3.1.10
-		$phoneme = $ssmlDoc->createElement( 'phoneme', $params->getText() );
+		$phoneme = $ssmlDoc->createElement( 'phoneme', $params->text );
 		$phoneme->setAttribute( 'alphabet', 'ipa' );
-		$phoneme->setAttribute( 'ph', $params->getIpa() );
+		$phoneme->setAttribute( 'ph', $params->ipa );
 
 		$speakNode->appendChild( $phoneme );
 
@@ -95,8 +98,9 @@ class EspeakEngine extends Engine {
 		return $this->wanCache->getWithSetCallback(
 			$this->wanCache->makeKey( 'phonos-espeak-langs', $this->espeakPath ),
 			WANObjectCache::TTL_MONTH,
+			/** @throws PhonosException */
 			function () {
-				$out = $this->espeakCommand
+				$out = $this->newEspeakCommand()
 					->params( [ $this->espeakPath, '--voices' ] )
 					->execute();
 				if ( $out->getExitCode() !== 0 ) {

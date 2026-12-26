@@ -58,7 +58,7 @@ class ApiQueryModerationPreloadTest extends ApiTestCase {
 		if ( !$notFound ) {
 			$pendingEdit = $this->createMock( PendingEdit::class );
 			$pendingEdit->expects( $this->once() )->method( 'getSectionText' )->with(
-				$this->equalTo( $extraParams['mpsection'] ?? '' )
+				$extraParams['mpsection'] ?? ''
 			)->willReturn( $text );
 
 			$pendingEdit->expects( $this->any() )->method( 'getComment' )
@@ -67,11 +67,11 @@ class ApiQueryModerationPreloadTest extends ApiTestCase {
 
 		// Mock ModerationPreload service.
 		$preload = $this->createMock( ModerationPreload::class );
-		$preload->expects( $this->any() )->method( 'findPendingEdit' )->will(
-			$this->returnCallback( function ( $target ) use ( $title, $pendingEdit ) {
+		$preload->expects( $this->any() )->method( 'findPendingEdit' )->willReturnCallback(
+			function ( $target ) use ( $title, $pendingEdit ) {
 				$this->assertSame( $title->getFullText(), $target->getFullText() );
 				return $pendingEdit;
-			} )
+			}
 		);
 		$this->setService( 'Moderation.Preload', $preload );
 
@@ -80,7 +80,7 @@ class ApiQueryModerationPreloadTest extends ApiTestCase {
 			'prop' => 'moderationpreload',
 			'mptitle' => $title->getFullText()
 		];
-		list( $result ) = $this->doApiRequest( $query, null, false, $user );
+		[ $result ] = $this->doApiRequest( $query, null, false, $user );
 
 		$this->assertArrayHasKey( 'query', $result );
 		$this->assertArrayHasKey( 'moderationpreload', $result['query'] );
@@ -98,19 +98,19 @@ class ApiQueryModerationPreloadTest extends ApiTestCase {
 			'title' => $title->getFullText(),
 			'pageid' => $articleId
 		];
+		$expectedParsedText = '';
+
 		if ( $notFound ) {
 			$expectedResult['missing'] = '';
 		} else {
 			if ( ( $extraParams['mpmode'] ?? 'wikitext' ) === 'wikitext' ) {
 				$expectedResult['wikitext'] = $text;
 			} else {
-				$expectedText = '<div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><p>' .
-					"$text\n</p></div>";
+				$expectedParsedText = $text;
 				$mwInterfaceParameter = version_compare( MW_VERSION, '1.46-alpha', '<' ) ?
 					'data-mw="interface"' : 'data-mw-interface=""';
 
 				$expectedResult['parsed'] = [
-					'text' => $expectedText,
 					'categorieshtml' => '<div id="catlinks" class="catlinks catlinks-allhidden" ' .
 						$mwInterfaceParameter . '></div>',
 					'displaytitle' => $title->getFullText()
@@ -119,6 +119,16 @@ class ApiQueryModerationPreloadTest extends ApiTestCase {
 
 			$expectedResult['comment'] = $comment;
 		}
+
+		if ( $expectedParsedText ) {
+			$this->assertStringContainsString(
+				$expectedParsedText,
+				$actualResult['parsed']['text'] ?? '',
+				"Preloaded text in the API response doesn't match expected."
+			);
+			unset( $actualResult['parsed']['text'] );
+		}
+
 		$this->assertSame( $expectedResult, $actualResult, "API response doesn't match expected." );
 	}
 

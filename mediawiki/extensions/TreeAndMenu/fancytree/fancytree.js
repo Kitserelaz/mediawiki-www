@@ -24,7 +24,7 @@ $(document).ready(function(){
 			var div = $('div.opts', $(this));
 			var opts = {};
 			if(div.length > 0) {
-				opts = $.parseJSON(div.text());
+				opts = JSON.parse(div.text());
 				div.remove();
 			}
 
@@ -48,8 +48,8 @@ $(document).ready(function(){
 		});
 	};
 
-	// Prepare any trees and menus loaded in page that need preparing now
-	window.prepareTAM();
+	// MediaWiki fires this hook for both the initial page and live previews.
+	mw.hook('wikipage.content').add(window.prepareTAM);
 
 });
 

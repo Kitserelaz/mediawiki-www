@@ -1,4 +1,4 @@
-const CoordinateSystemNew = require('./CoordinateSystemNew.js');
+const CoordinateSystemNew = require( './CoordinateSystemNew.js' );
 const
     MapStorage = require( './MapStorage.js' ),
     { MapFlags, MarkerGroupFlags, PresentationFlags } = require( './enums.js' ),
@@ -71,6 +71,7 @@ class DataMap extends EventEmitter {
         this._flags = config.flags | ( this._embedConfig.presentationFlags || 0 );
         /**
          * Coordinate system specification.
+         *
          * @type {CoordinateSystem}
          */
         this.crs = this.checkFeatureFlag( MapFlags.Coordinates3 )
@@ -187,8 +188,7 @@ class DataMap extends EventEmitter {
         // Set up internal event handlers
         this.on( 'linkedEvent', this._onLinkedEventReceived, this );
         this.on( 'legendManager', this._initialiseFiltersPanel, this );
-        if ( !this.checkFeatureFlag( MapFlags.VisualEditor ) && Object.values( this.config.groups ).some( x =>
-            Util.Groups.getCollectibleType( x ) ) ) {
+        if ( !this.checkFeatureFlag( MapFlags.VisualEditor ) && Object.values( this.config.groups ).some( x => Util.Groups.getCollectibleType( x ) ) ) {
             this.on( 'legendManager', this._initialiseCollectiblesPanel, this );
         }
 
@@ -286,24 +286,29 @@ class DataMap extends EventEmitter {
             return;
         }
 
-        // If in a tabber and TabberNeue is not loaded yet, wait for it. We can't efficiently make any guarantees about
-        // the ID until then.
         const tabberId = Util.TabberNeue.getOwningId( this.rootElement );
-        if ( tabberId !== null && mw.loader.getState( Util.TabberNeue.module ) !== 'ready' ) {
-            mw.loader.using( Util.TabberNeue.module, () => this._setUpUriMarkerHandler() );
-            return;
-        }
-
-        // If in a tabber, check if the hash location matches
-        if ( tabberId && tabberId !== window.location.hash.slice( 1 ) ) {
-            return;
+        if ( tabberId !== null ) {
+            // If in a tabber and TabberNeue is not loaded yet, wait for it.
+            // We can't efficiently make any guarantees about the ID until then.
+            if ( mw.loader.getState( Util.TabberNeue.module ) !== 'ready' ) {
+                mw.loader.using( Util.TabberNeue.module, () => this._setUpUriMarkerHandler() );
+                return;
+            }
+            // If in a tabber, check if current tab is selected
+            const selectedTab = window.location.hash.slice( 1 );
+            const isCurrentTabSelected = selectedTab
+                ? ( tabberId === selectedTab )
+                : Util.TabberNeue.inFirstTab( this.rootElement );
+            if ( !isCurrentTabSelected ) {
+                return;
+            }
         }
 
         // Listen to incoming markers and wait for a matching one
         const handler = /** @type {DataMaps.EventHandling.MapListenerSignatures['markerReady']} */ ( leafletMarker => {
             const mId = Util.getMarkerId( leafletMarker );
             // Check both exact match and match with an `M` prefix for legacy pre-v0.16 link support
-            if ( mId === idToOpen || `M${mId}` === idToOpen ) {
+            if ( mId === idToOpen || `M${ mId }` === idToOpen ) {
                 this.navigateToMarker( leafletMarker, {
                     centreOver: true,
                     skipAnimations: true,
@@ -324,7 +329,7 @@ class DataMap extends EventEmitter {
      * @return {boolean} Whether a layer is used.
      */
     isLayerUsed( name ) {
-        return this.config.layerIds.indexOf( name ) >= 0;
+        return this.config.layerIds.includes( name );
     }
 
 
@@ -333,12 +338,12 @@ class DataMap extends EventEmitter {
      * @return {boolean}
      */
     isLayerFilteredOut( name ) {
-        return this.dataSetFilters && this.dataSetFilters.indexOf( name ) < 0 || false;
+        return this.dataSetFilters && !this.dataSetFilters.includes( name ) || false;
     }
 
 
     /**
-     * @param {boolean} value 
+     * @param {boolean} value
      */
     setFullScreen( value ) {
         if ( value && this._fullScreenAnchor === null ) {
@@ -755,7 +760,7 @@ class DataMap extends EventEmitter {
 
     /**
      * @private
-     * @fires markerFilteringPanel
+     * @fires MarkerFilteringPanel
      */
     _initialiseFiltersPanel() {
         // Determine if we'll need a layer dropdown

@@ -8,7 +8,7 @@
 	"url": "https://en.wiki.bluespice.com/wiki/Reference:StandardDialogs",
 	"descriptionmsg": "standarddialogs-desc",
 	"requires": {
-		"MediaWiki": ">= 1.43.0",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"OOJSPlus": ">= 3.0.0"
 		}
@@ -62,10 +62,22 @@
 				"oojs-ui"
 			]
 		},
+		"ext.standardDialogs.ui.plugins": {
+			"packageFiles": [
+				"StandardDialogs.ui/plugins.js",
+				{
+					"name": "StandardDialogs.ui/pluginModules.json",
+					"callback": "MediaWiki\\Extension\\StandardDialogs\\ClientConfig::makeDialogPluginModulesJson"
+				}
+			]
+		},
 		"ext.standardDialogs.ui.DeleteDialog": {
 			"scripts": [
 				"StandardDialogs.ui/BaseDialog.js",
 				"StandardDialogs.ui/DeleteDialog.js"
+			],
+			"styles": [
+				"StandardDialogs.ui/warnings.css"
 			],
 			"messages": [
 				"standarddialogs-delete-btn",
@@ -87,6 +99,7 @@
 				"standarddialogs-delete-btn-label"
 			],
 			"dependencies": [
+				"ext.standardDialogs.ui.plugins",
 				"oojs-ui-windows"
 			]
 		},
@@ -94,6 +107,9 @@
 			"scripts": [
 				"StandardDialogs.ui/BaseDialog.js",
 				"StandardDialogs.ui/MoveDialog.js"
+			],
+			"styles": [
+				"StandardDialogs.ui/warnings.css"
 			],
 			"messages": [
 				"standarddialogs-move-btn",
@@ -112,6 +128,7 @@
 				"standarddialogs-move-btn-label"
 			],
 			"dependencies": [
+				"ext.standardDialogs.ui.plugins",
 				"oojs-ui-windows",
 				"mediawiki.widgets",
 				"ext.oOJSPlus.widgets"
@@ -226,6 +243,7 @@
 				"standarddialogs-page-info-page-categories",
 				"standarddialogs-page-info-page-internal",
 				"standarddialogs-page-info-page-external",
+				"standarddialogs-page-info-page-interwiki",
 				"standarddialogs-page-info-page-images",
 				"standarddialogs-btn-done",
 				"standarddialogs-btn-cancel",
@@ -233,7 +251,8 @@
 				"standarddialogs-page-info-page-no-templates-label",
 				"standarddialogs-page-info-page-no-categories-label",
 				"standarddialogs-page-info-page-no-links-label",
-				"standarddialogs-page-info-page-no-extlinks-label"
+				"standarddialogs-page-info-page-no-extlinks-label",
+				"standarddialogs-page-info-page-no-iwlinks-label"
 			],
 			"dependencies": [
 				"oojs-ui-windows",

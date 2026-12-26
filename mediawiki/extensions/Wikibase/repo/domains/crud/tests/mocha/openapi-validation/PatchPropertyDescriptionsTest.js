@@ -15,15 +15,15 @@ describe( newPatchPropertyDescriptionsRequestBuilder().getRouteDescription(), ()
 	function makeReplaceExistingDescriptionOp() {
 		return {
 			op: 'replace',
-			path: `/${langWithExistingDescription}`,
-			value: `test-description-${utils.uniq()}`
+			path: `/${ langWithExistingDescription }`,
+			value: `test-description-${ utils.uniq() }`
 		};
 	}
 
 	before( async () => {
 		const createPropertyResponse = await newCreatePropertyRequestBuilder( {
 			data_type: 'string',
-			descriptions: { [ langWithExistingDescription ]: `test-description-${utils.uniq()}`
+			descriptions: { [ langWithExistingDescription ]: `test-description-${ utils.uniq() }`
 			}
 		} ).makeRequest();
 		propertyId = createPropertyResponse.body.id;
@@ -36,7 +36,7 @@ describe( newPatchPropertyDescriptionsRequestBuilder().getRouteDescription(), ()
 		).makeRequest();
 
 		expect( response ).to.have.status( 200 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '400 - invalid patch', async () => {
@@ -46,7 +46,7 @@ describe( newPatchPropertyDescriptionsRequestBuilder().getRouteDescription(), ()
 		).makeRequest();
 
 		expect( response ).to.have.status( 400 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '404 - property not found', async () => {
@@ -56,7 +56,7 @@ describe( newPatchPropertyDescriptionsRequestBuilder().getRouteDescription(), ()
 		).makeRequest();
 
 		expect( response ).to.have.status( 404 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '409 - patch test failed', async () => {
@@ -66,7 +66,7 @@ describe( newPatchPropertyDescriptionsRequestBuilder().getRouteDescription(), ()
 		).makeRequest();
 
 		expect( response ).to.have.status( 409 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '412 - precondition failed', async () => {
@@ -77,17 +77,17 @@ describe( newPatchPropertyDescriptionsRequestBuilder().getRouteDescription(), ()
 		).withHeader( 'If-Unmodified-Since', yesterday ).makeRequest();
 
 		expect( response ).to.have.status( 412 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '422 - empty description', async () => {
 		const response = await newPatchPropertyDescriptionsRequestBuilder(
 			propertyId,
-			[ { op: 'replace', path: `/${langWithExistingDescription}`, value: '' } ]
+			[ { op: 'replace', path: `/${ langWithExistingDescription }`, value: '' } ]
 		).makeRequest();
 
 		expect( response ).to.have.status( 422 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 } );

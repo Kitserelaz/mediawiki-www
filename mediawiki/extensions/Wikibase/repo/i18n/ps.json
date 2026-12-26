@@ -81,7 +81,7 @@
 	"wikibase-diffview-label": "نښکه",
 	"wikibase-diffview-alias": "بل‌نومونه",
 	"wikibase-diffview-description": "څرگندونه",
-	"wikibase-diffview-link": "تړنې",
+	"wikibase-diffview-link": "تړوني",
 	"wikibase-diffview-link-name": "نوم",
 	"wikibase-diffview-link-badges": "مټ‌تړوني",
 	"wikibase-sitelink-site-edit-placeholder": "ويکي",
@@ -177,6 +177,8 @@
 	"wikibase-item-reference-edit-placeholder": "توکي پېژند دننه کړئ د بېلگې په توگه Q10",
 	"wikibase-item-reference-edit-invalid-format": "د دننه شوي توکي پېژند ناسمه بڼه لري",
 	"wikibase-item-reference-edit-nonexistent-item": "د دې پېژند سره هيڅ توکی نشته",
+	"wikibase-wbui2025-deleted-property-label": "(ړنگه شوې ځانتيا)",
+	"wikibase-wbui2025-duplicate-statement-edit-button": "$1 سمول",
 	"wikibase-wbui2025-editable-snak-value-preview-label": "په لاندې توگه ښودل کېږي:",
 	"wikibase-wbui2025-globecoordinateinput-precision-automatic": "خپلکاره",
 	"wikibase-wbui2025-timeinput-precision-automatic": "خپلکاره",
@@ -385,5 +387,6 @@
 	"wikibase-stepper-progress": "$1 د $2",
 	"wikibase-indicator-popover-multiple-issue-title": "ستونزې او وړانديزونه",
 	"wikibase-indicator-popover-multiple-issue-previous": "پخوانی",
-	"wikibase-indicator-popover-multiple-issue-next": "راتلونکی"
+	"wikibase-indicator-popover-multiple-issue-next": "راتلونکی",
+	"wikibase-wikiprojects-sidebar-section": "اړوند ويکي‌پروژې"
 }

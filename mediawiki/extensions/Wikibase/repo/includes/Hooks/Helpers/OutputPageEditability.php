@@ -23,18 +23,12 @@ class OutputPageEditability {
 	 * @see \Wikibase\Repo\Actions\ViewEntityAction::isEditable()
 	 */
 	private function isEditView( OutputPage $out ): bool {
-		return $this->isLatestRevision( $out )
-			&& !$this->isDiff( $out )
-			&& !$out->isPrintable();
+		return $out->isRevisionCurrent()
+			&& !$this->isDiff( $out );
 	}
 
 	private function isDiff( OutputPage $out ): bool {
 		return $out->getRequest()->getCheck( 'diff' );
-	}
-
-	private function isLatestRevision( OutputPage $out ): bool {
-		return !$out->getRevisionId() // the revision id can be null on a ParserCache hit, but only for the latest revision
-			|| $out->getRevisionId() === $out->getTitle()->getLatestRevID();
 	}
 
 }

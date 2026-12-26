@@ -9,7 +9,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "skin",
 	"requires": {
-		"MediaWiki": ">= 1.40.0"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"ValidSkinNames": {
 		"splash": {
@@ -20,6 +20,16 @@
 					"name": "splash",
 					"bodyOnly": true,
 					"responsive": "true",
+					"menus": [
+						"associated-pages",
+						"views",
+						"actions",
+						"variants",
+						"user-page",
+						"user-interface-preferences",
+						"notifications",
+						"user-menu"
+					],
 					"styles": [
 						"skins.splash"
 					],
@@ -73,14 +83,11 @@
 				"content-media": false,
 				"content-links": true,
 				"content-links-external": true,
-				"content-parser-output": false,
 				"content-tables": false,
 				"interface": false,
 				"interface-category": false,
-				"interface-message-box": false,
 				"elements": false,
 				"i18n-ordered-lists": true,
-				"i18n-all-lists-margins": true,
 				"i18n-headings": true,
 				"toc": true
 			},
@@ -141,6 +148,7 @@
 			"+mediawiki.action.view.filepage": "resources/modules/filepage.less",
 			"+mediawiki.action.edit.styles": "resources/modules/edit.less",
 			"+mediawiki.special.preferences.styles.ooui": "resources/modules/preferences.less",
+			"+oojs-ui-windows": "resources/modules/oojs-ui-windows.less",
 			"+ext.screenplay": "resources/extensions/Screenplay.less",
 			"+ext.CodeMirror": "resources/extensions/CodeMirror.less",
 			"+ext.wikiEditor.styles": "resources/extensions/WikiEditor.less"

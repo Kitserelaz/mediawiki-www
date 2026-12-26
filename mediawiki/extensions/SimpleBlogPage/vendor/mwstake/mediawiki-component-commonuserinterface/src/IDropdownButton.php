@@ -3,6 +3,7 @@
 namespace MWStake\MediaWiki\Component\CommonUserInterface;
 
 use MediaWiki\Message\Message;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
 interface IDropdownButton extends IComponent {
 
@@ -37,8 +38,17 @@ interface IDropdownButton extends IComponent {
 	public function getAriaLabel(): Message;
 
 	/**
-	 *
 	 * @return bool
 	 */
 	public function isDisabled(): bool;
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPreHtml(): HtmlArmor;
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPostHtml(): HtmlArmor;
 }

@@ -30,30 +30,30 @@ describe( newGetPropertyStatementsRequestBuilder().getRouteDescription(), () => 
 		const response = await newGetPropertyStatementsRequestBuilder( id ).makeRequest();
 
 		expect( response ).to.have.status( 200 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '304 Not Modified response is valid', async () => {
 		const response = await newGetPropertyStatementsRequestBuilder( propertyId )
-			.withHeader( 'If-None-Match', `"${lastRevisionId}"` )
+			.withHeader( 'If-None-Match', `"${ lastRevisionId }"` )
 			.makeRequest();
 
 		expect( response ).to.have.status( 304 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '400 Bad Request response is valid for an invalid property ID', async () => {
 		const response = await newGetPropertyStatementsRequestBuilder( 'X123' ).makeRequest();
 
 		expect( response ).to.have.status( 400 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 	it( '404 Not Found response is valid for a non-existing property', async () => {
 		const response = await newGetPropertyStatementsRequestBuilder( 'P99999' ).makeRequest();
 
 		expect( response ).to.have.status( 404 );
-		expect( response ).to.satisfyApiSchema;
+		expect( response ).to.satisfyApiSchema();
 	} );
 
 } );

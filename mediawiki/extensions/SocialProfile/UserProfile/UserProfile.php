@@ -97,6 +97,16 @@ $wgResourceModules['ext.userProfile.updateProfile'] = [
 	'remoteExtPath' => 'SocialProfile/UserProfile'
 ];
 
+// Only used on Special:UpdateProfile for the current user
+$wgResourceModules['ext.userProfile.updateProfile.confirmClose'] = [
+	'scripts' => 'resources/js/UpdateProfile-confirmClose.js',
+	'dependencies' => [
+		'mediawiki.confirmCloseWindow'
+	],
+	'localBasePath' => __DIR__,
+	'remoteExtPath' => 'SocialProfile/UserProfile'
+];
+
 // CSS for user avatars in page diffs
 $wgResourceModules['ext.socialprofile.userprofile.diff'] = [
 	'styles' => 'resources/css/AvatarsInDiffs.css',
@@ -141,6 +151,12 @@ $wgLogTypes[]                    = 'profile';
 $wgLogNames['profile']           = 'profilelogpage';
 $wgLogHeaders['profile']         = 'profilelogpagetext';
 $wgLogActions['profile/profile'] = 'profilelogentry';
+$wgLogActionsHandlers[] = [
+	'profile/changedsection' => 'LogFormatter',
+	'profile/changedprofile' => 'LogFormatter',
+	'avatar/upload' => 'LogFormatter',
+	'avatar/remove' => 'LogFormatter',
+];
 
 $wgLogTypes[]                    = 'avatar';
 $wgLogNames['avatar']            = 'avatarlogpage';

@@ -4,78 +4,88 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit23f42d78a058920d91d4dbf7008bad08
+class ComposerStaticInit6613ebb6335cd9511217919ca17b231b
 {
     public static $files = array (
         'ef0a3cc8d59aacc0241af9c20bb29c47' => __DIR__ . '/..' . '/mwstake/mediawiki-componentloader/bootstrap.php',
         '23c5449715806cf29062abde4a042613' => __DIR__ . '/..' . '/mwstake/mediawiki-component-utils/bootstrap.php',
         '10a542061c80b3639afb5868667e9583' => __DIR__ . '/..' . '/mwstake/mediawiki-component-datastore/bootstrap.php',
-        'e88301dfa829b6392faf3213d53f4383' => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonwebapis/bootstrap.php',
         '54b5b4fa498e570138b0c96a5a5c74f1' => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonuserinterface/bootstrap.php',
+        'e88301dfa829b6392faf3213d53f4383' => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonwebapis/bootstrap.php',
     );
 
     public static $prefixLengthsPsr4 = array (
-        'M' => 
+        'M' =>
         array (
-            'MWStake\\MediaWiki\\Component\\Utils\\Tests\\' => 40,
+            'MWStake\\MediaWiki\\Component\\Utils\\Tests\\Unit\\' => 45,
             'MWStake\\MediaWiki\\Component\\Utils\\' => 34,
-            'MWStake\\MediaWiki\\Component\\DataStore\\Tests\\' => 44,
+            'MWStake\\MediaWiki\\Component\\FileStorageUtilities\\Tests\\Unit\\' => 60,
+            'MWStake\\MediaWiki\\Component\\DataStore\\Tests\\Unit\\' => 49,
+            'MWStake\\MediaWiki\\Component\\DataStore\\Tests\\Integration\\' => 56,
             'MWStake\\MediaWiki\\Component\\DataStore\\' => 38,
-            'MWStake\\MediaWiki\\Component\\CommonWebAPIs\\Tests\\' => 48,
             'MWStake\\MediaWiki\\Component\\CommonWebAPIs\\' => 42,
-            'MWStake\\MediaWiki\\Component\\CommonUserInterface\\Tests\\' => 54,
+            'MWStake\\MediaWiki\\Component\\CommonUserInterface\\Tests\\Unit\\' => 59,
+            'MWStake\\MediaWiki\\Component\\CommonUserInterface\\Tests\\Integration\\' => 66,
             'MWStake\\MediaWiki\\Component\\CommonUserInterface\\' => 48,
             'MWStake\\MediaWiki\\ComponentLoader\\Tests\\' => 40,
             'MWStake\\MediaWiki\\ComponentLoader\\' => 34,
         ),
-        'C' => 
+        'C' =>
         array (
             'Composer\\Installers\\' => 20,
         ),
     );
 
     public static $prefixDirsPsr4 = array (
-        'MWStake\\MediaWiki\\Component\\Utils\\Tests\\' => 
+        'MWStake\\MediaWiki\\Component\\Utils\\Tests\\Unit\\' =>
         array (
-            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-utils/tests/phpunit',
+            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-utils/tests/phpunit/unit',
         ),
-        'MWStake\\MediaWiki\\Component\\Utils\\' => 
+        'MWStake\\MediaWiki\\Component\\Utils\\' =>
         array (
             0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-utils/src',
         ),
-        'MWStake\\MediaWiki\\Component\\DataStore\\Tests\\' => 
+        'MWStake\\MediaWiki\\Component\\FileStorageUtilities\\Tests\\Unit\\' =>
         array (
-            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-datastore/tests/phpunit',
+            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonwebapis/tests/phpunit/unit',
         ),
-        'MWStake\\MediaWiki\\Component\\DataStore\\' => 
+        'MWStake\\MediaWiki\\Component\\DataStore\\Tests\\Unit\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-datastore/tests/phpunit/unit',
+        ),
+        'MWStake\\MediaWiki\\Component\\DataStore\\Tests\\Integration\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-datastore/tests/phpunit/integration',
+        ),
+        'MWStake\\MediaWiki\\Component\\DataStore\\' =>
         array (
             0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-datastore/src',
         ),
-        'MWStake\\MediaWiki\\Component\\CommonWebAPIs\\Tests\\' => 
-        array (
-            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonwebapis/tests/phpunit',
-        ),
-        'MWStake\\MediaWiki\\Component\\CommonWebAPIs\\' => 
+        'MWStake\\MediaWiki\\Component\\CommonWebAPIs\\' =>
         array (
             0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonwebapis/src',
         ),
-        'MWStake\\MediaWiki\\Component\\CommonUserInterface\\Tests\\' => 
+        'MWStake\\MediaWiki\\Component\\CommonUserInterface\\Tests\\Unit\\' =>
         array (
-            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonuserinterface/tests/phpunit',
+            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonuserinterface/tests/phpunit/unit',
         ),
-        'MWStake\\MediaWiki\\Component\\CommonUserInterface\\' => 
+        'MWStake\\MediaWiki\\Component\\CommonUserInterface\\Tests\\Integration\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonuserinterface/tests/phpunit/integration',
+        ),
+        'MWStake\\MediaWiki\\Component\\CommonUserInterface\\' =>
         array (
             0 => __DIR__ . '/..' . '/mwstake/mediawiki-component-commonuserinterface/src',
         ),
-        'MWStake\\MediaWiki\\ComponentLoader\\Tests\\' => 
+        'MWStake\\MediaWiki\\ComponentLoader\\Tests\\' =>
         array (
             0 => __DIR__ . '/..' . '/mwstake/mediawiki-componentloader/tests',
         ),
-        'MWStake\\MediaWiki\\ComponentLoader\\' => 
+        'MWStake\\MediaWiki\\ComponentLoader\\' =>
         array (
             0 => __DIR__ . '/..' . '/mwstake/mediawiki-componentloader/src',
         ),
-        'Composer\\Installers\\' => 
+        'Composer\\Installers\\' =>
         array (
             0 => __DIR__ . '/..' . '/composer/installers/src/Composer/Installers',
         ),
@@ -88,9 +98,9 @@ class ComposerStaticInit23f42d78a058920d91d4dbf7008bad08
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit23f42d78a058920d91d4dbf7008bad08::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit23f42d78a058920d91d4dbf7008bad08::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit23f42d78a058920d91d4dbf7008bad08::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit6613ebb6335cd9511217919ca17b231b::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit6613ebb6335cd9511217919ca17b231b::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit6613ebb6335cd9511217919ca17b231b::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Smoke-test the ManageWiki extension catalog on a disposable development Test Wiki."""
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -15,6 +16,8 @@ def main():
     parser.add_argument('--extension', action='append', default=[], metavar='KEY',
                         help='ManageWiki key to test. Repeat to select multiple cases.')
     parser.add_argument('--search', action='store_true', help='Include the optional CirrusSearch profile')
+    parser.add_argument('--repairs', action='store_true',
+                        help='Also exercise page saves, import summaries, comments, video and speech')
     args = parser.parse_args()
 
     env = os.environ.copy()
@@ -56,7 +59,30 @@ def main():
             'init', 'php', 'maintenance/run.php', f'/opt/{fixture}', '--wiki=testwiki',
             *['--extension=' + key for key in args.extension],
         ])
-        return result.returncode
+        if result.returncode or not args.repairs:
+            return result.returncode
+
+        # CommentStreams and Moderation are mutually exclusive in ManageWiki.
+        # Load each configuration in a separate process, with its own schema hooks.
+        for target, extra, check in [
+            ('Tilesheets', ['Moderation', 'AutoCreatePage', 'EmbedSpotify', 'LinkCards', 'Preloader',
+                            'TreeAndMenu', 'Video', 'Phonos'], 'extension-repairs.php'),
+            ('CommentStreams', [], 'extension-repairs.php'),
+            ('SimpleBlogPage', ['StandardDialogs', 'DataMaps', 'Data Transfer'], 'extension-repairs.php'),
+            ('DataTransfer', ['Highlight Links in Category'], 'legacy-linktarget.php'),
+        ]:
+            options = [
+                'run', '--rm', '-T', '--no-deps', '--user', 'www-data',
+                '-e', 'MW_TESTWIKI_EXTENSION_SUITE=1', '-e', 'MW_CONFIG_FILE=/opt/catalogue-settings.php',
+                '-e', f'MW_CATALOGUE_COMPONENT=extensions/{target}/extension.json',
+                '-e', 'MW_CATALOGUE_EXTRA_COMPONENTS_JSON=' + json.dumps(extra),
+                '-v', f'{ROOT / "docker/tests/catalogue-settings.php"}:/opt/catalogue-settings.php:ro',
+                '-v', f'{ROOT / "docker/tests" / check}:/opt/{check}:ro',
+                'init', 'php', 'maintenance/run.php',
+            ]
+            run(options + ['update', '--quick', '--wiki=testwiki'], check=True)
+            run(options + [f'/opt/{check}', '--wiki=testwiki'], check=True)
+        return 0
     finally:
         run(['down', '-v', '--remove-orphans'], check=True)
 

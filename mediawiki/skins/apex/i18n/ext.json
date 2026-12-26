@@ -1,0 +1,17 @@
+{
+	"@metadata": {
+		"authors": [
+			"HackerPunki"
+		]
+	},
+	"apex-action-addsection": "Añidil tema",
+	"apex-action-delete": "Aborral",
+	"apex-action-move": "Mual",
+	"apex-action-protect": "Afial",
+	"apex-action-unprotect": "Mual afíu",
+	"apex-view-create": "Crial",
+	"apex-view-edit": "Adital",
+	"apex-view-history": "Vél estorial",
+	"apex-view-view": "Leyel",
+	"apex-view-viewsource": "Vél cóigu huenti"
+}

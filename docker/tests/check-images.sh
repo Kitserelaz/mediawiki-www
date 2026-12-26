@@ -24,7 +24,7 @@ docker run --rm --entrypoint php "${MW_IMAGE:-cloudwiki-php:local}" \
 docker run --rm --entrypoint sh "${MW_IMAGE:-cloudwiki-php:local}" -ec '
   php-fpm --test
   python3 -c "import aiohttp, redis, pygments"
-  for tool in convert ffmpeg lua5.1 zip unzip diff rsvg-convert gs dot ploticus \
+  for tool in convert ffmpeg espeak lame lua5.1 zip unzip diff rsvg-convert gs dot ploticus \
       curl mariadb tini kakasi pdftoppm ddjvu tiffinfo 7z zstd; do
     command -v "$tool" > /dev/null
   done
@@ -37,6 +37,7 @@ docker run --rm --entrypoint sh "${MW_IMAGE:-cloudwiki-php:local}" -ec '
   test ! -e cw_cache/databases.php
   test ! -e images/metawiki
   test ! -e extensions_old
+  test ! -e extensions/Score
   ! grep -q "wgDBpassword = '\''" PrivateSettings.php
 '
 docker run --rm --entrypoint sh "${COUNTER_IMAGE:-cloudwiki-counter:local}" -ec '

@@ -28,7 +28,7 @@ class EntityUsageFactory {
 	 * @throws InvalidArgumentException
 	 */
 	public function newFromIdentity( string $identity ): EntityUsage {
-		if ( strpos( $identity, '#' ) === false ) {
+		if ( !str_contains( $identity, '#' ) ) {
 			throw new InvalidArgumentException(
 				'Invalid identity string passed, must be obtained from EntityUsage::getIdentityString.'
 			);
@@ -37,12 +37,9 @@ class EntityUsageFactory {
 		[ $entityIdSerialization, $aspectKey ] = explode( '#', $identity, 2 );
 		$entityId = $this->entityIdParser->parse( $entityIdSerialization );
 
-		if ( strpos( $aspectKey, '.' ) !== false ) {
-			[ $aspect, $modifier ] = explode( '.', $aspectKey, 2 );
-		} else {
-			$aspect = $aspectKey;
-			$modifier = null;
-		}
+		$parts = explode( '.', $aspectKey, 2 );
+		$aspect = $parts[0];
+		$modifier = $parts[1] ?? null;
 
 		return new EntityUsage( $entityId, $aspect, $modifier );
 	}

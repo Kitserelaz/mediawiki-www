@@ -2,7 +2,6 @@
 
 namespace Wikibase\Client\Tests\Integration;
 
-use HamcrestPHPUnitIntegration;
 use MediaWiki\Language\Language;
 use MediaWiki\Language\LanguageFactory;
 use PHPUnit\Framework\TestCase;
@@ -19,8 +18,6 @@ use Wikibase\DataModel\Entity\ItemId;
  * @license GPL-2.0-or-later
  */
 class ClientEntityLinkFormatterTest extends TestCase {
-	use HamcrestPHPUnitIntegration;
-
 	/**
 	 * @var LanguageFactory
 	 */
@@ -39,23 +36,15 @@ class ClientEntityLinkFormatterTest extends TestCase {
 
 	public function testGetHtmlWithoutLabel() {
 		$id = new ItemId( 'Q42' );
-		$this->assertThatHamcrest(
-			$this->getNewClientEntityLinkFormatter()->getHtml( $id, $this->getNewEnLanguageMock() ),
-			is( htmlPiece( havingChild(
-				havingTextContents( containsString( $id->getSerialization() ) )
-			) ) )
-		);
+		$html = $this->getNewClientEntityLinkFormatter()->getHtml( $id, $this->getNewEnLanguageMock() );
+		$this->assertSame( ' (Q42)', strip_tags( $html ) );
 	}
 
 	public function testGetHtmlWithLabel() {
 		$labelData = [ 'language' => 'en', 'value' => 'foobar' ];
 
-		$this->assertThatHamcrest(
-			$this->getNewClientEntityLinkFormatter()->getHtml( new ItemId( 'Q42' ), $this->getNewEnLanguageMock(), $labelData ),
-			is( htmlPiece( havingChild(
-				havingTextContents( containsString( $labelData['value'] ) )
-			) ) )
-		);
+		$html = $this->getNewClientEntityLinkFormatter()->getHtml( new ItemId( 'Q42' ), $this->getNewEnLanguageMock(), $labelData );
+		$this->assertSame( $labelData['value'] . ' (Q42)', strip_tags( $html ) );
 	}
 
 	public static function getTitleAttributeProvider(): \Generator {

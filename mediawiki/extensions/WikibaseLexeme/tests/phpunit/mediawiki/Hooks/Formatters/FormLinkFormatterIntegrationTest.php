@@ -25,20 +25,19 @@ class FormLinkFormatterIntegrationTest extends WikibaseLexemeIntegrationTestCase
 		$representationLanguage = 'de';
 		$lexeme = NewLexeme::havingId( 'L321' )
 			->withForm( NewForm::havingId( $formId )
-				->andRepresentation( $representationLanguage, $representation ) )
+				->andRepresentation( $representationLanguage, $representation )
+			)
 			->build();
 		$this->saveEntity( $lexeme );
 
-		$this->assertThatHamcrest(
-			$this->getLinkFormatter( $formId->getEntityType() )->getHtml( $formId ),
-			is( htmlPiece( both( havingChild( allOf(
-				withTagName( 'span' ),
-				withAttribute( 'lang' )->havingValue( $representationLanguage ),
-				withAttribute( 'dir' )->havingValue( 'ltr' ),
-				havingTextContents( $representation )
-			) ) )->andAlso(
-				havingChild( havingTextContents( containsString( $formId->getSerialization() ) ) )
-			) ) )
+		$html = $this->getLinkFormatter( $formId->getEntityType() )->getHtml( $formId );
+		$this->assertStringContainsString(
+			"<span class=\"mw-content-ltr\" dir=\"ltr\" lang=\"$representationLanguage\">$representation</span>",
+			$html
+		);
+		$this->assertStringContainsString(
+			"<span class=\"wb-itemlink-id\">($formId)</span>",
+			$html
 		);
 	}
 

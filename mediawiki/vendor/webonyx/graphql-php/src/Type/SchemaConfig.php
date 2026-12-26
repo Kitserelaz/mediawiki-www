@@ -3,6 +3,7 @@
 namespace GraphQL\Type;
 
 use GraphQL\Error\InvariantViolation;
+use GraphQL\Language\AST\DirectiveNode;
 use GraphQL\Language\AST\SchemaDefinitionNode;
 use GraphQL\Language\AST\SchemaExtensionNode;
 use GraphQL\Type\Definition\Directive;
@@ -15,8 +16,7 @@ use GraphQL\Utils\Utils;
 /**
  * Configuration options for schema construction.
  *
- * The options accepted by the **create** method are described
- * in the [schema definition docs](schema-definition.md#configuration-options).
+ * The options accepted by the **create** method are described in the [schema definition docs](schema-definition.md#configuration-options).
  *
  * Usage example:
  *
@@ -39,6 +39,7 @@ use GraphQL\Utils\Utils;
  *   types?: Types|null,
  *   scalarOverrides?: array<ScalarType>|null,
  *   directives?: array<Directive>|null,
+ *   schemaDirectives?: array<DirectiveNode>|null,
  *   typeLoader?: TypeLoader|null,
  *   assumeValid?: bool|null,
  *   astNode?: SchemaDefinitionNode|null,
@@ -68,10 +69,8 @@ class SchemaConfig
     /**
      * Replacements for built-in scalar types, keyed by their name.
      *
-     * When null, they are discovered by scanning **types**, which requires
-     * resolving it fully even when it is given as a lazy callable.
-     * Pass replacement scalars explicitly (or an empty array for none)
-     * to skip the scan and keep lazy type loading lazy.
+     * When null, they are discovered by scanning **types**, which requires resolving it fully even when it is given as a lazy callable.
+     * Pass replacement scalars explicitly (or an empty array for none) to skip the scan and keep lazy type loading lazy.
      *
      * @var array<string, ScalarType>|null
      */
@@ -79,6 +78,9 @@ class SchemaConfig
 
     /** @var array<Directive>|null */
     public ?array $directives = null;
+
+    /** @var array<DirectiveNode> */
+    public array $schemaDirectives = [];
 
     /**
      * @var callable|null
@@ -95,8 +97,7 @@ class SchemaConfig
     public array $extensionASTNodes = [];
 
     /**
-     * Converts an array of options to instance of SchemaConfig
-     * (or just returns empty config when array is not passed).
+     * Converts an array of options to instance of SchemaConfig (or just returns empty config when array is not passed).
      *
      * @phpstan-param SchemaConfigOptions $options
      *
@@ -134,6 +135,10 @@ class SchemaConfig
 
             if (isset($options['directives'])) {
                 $config->setDirectives($options['directives']);
+            }
+
+            if (isset($options['schemaDirectives'])) {
+                $config->setSchemaDirectives($options['schemaDirectives']);
             }
 
             if (isset($options['typeLoader'])) {
@@ -282,8 +287,8 @@ class SchemaConfig
     }
 
     /**
-     * Deeper validation (that each override is a ScalarType named after a built-in scalar)
-     * runs during schema validation, see SchemaValidationContext::validateScalarOverrides().
+     * Deeper validation (that each override is a ScalarType named after a built-in scalar) runs during schema validation.
+     * See SchemaValidationContext::validateScalarOverrides().
      *
      * @param array<ScalarType>|null $scalarOverrides
      *
@@ -299,10 +304,8 @@ class SchemaConfig
 
         $this->scalarOverrides = [];
         foreach ($scalarOverrides as $scalarOverride) {
-            // Deeper validation (correct scalar names, actually being a ScalarType) happens
-            // during schema validation, see SchemaValidationContext::validateScalarOverrides().
-            // This assertion just catches basic misuse at development time and narrows the type
-            // for the name-keyed map below.
+            // Deeper validation (correct scalar names, actually being a ScalarType) happens during schema validation, see SchemaValidationContext::validateScalarOverrides().
+            // This assertion just catches basic misuse at development time and narrows the type for the name-keyed map below.
             // @phpstan-ignore-next-line not strictly enforceable unless PHP gets generics
             assert($scalarOverride instanceof ScalarType, 'Expected instanceof ' . ScalarType::class . ', got: ' . Utils::printSafe($scalarOverride));
 
@@ -330,6 +333,28 @@ class SchemaConfig
     public function setDirectives(?array $directives): self
     {
         $this->directives = $directives;
+
+        return $this;
+    }
+
+    /**
+     * @return array<DirectiveNode>
+     *
+     * @api
+     */
+    public function getSchemaDirectives(): array
+    {
+        return $this->schemaDirectives;
+    }
+
+    /**
+     * @param array<DirectiveNode>|null $directives
+     *
+     * @api
+     */
+    public function setSchemaDirectives(?array $directives): self
+    {
+        $this->schemaDirectives = $directives ?? [];
 
         return $this;
     }
@@ -391,7 +416,7 @@ class SchemaConfig
     /** @param array<SchemaExtensionNode> $extensionASTNodes */
     public function setExtensionASTNodes(array $extensionASTNodes): self
     {
-        $this->extensionASTNodes = $extensionASTNodes;
+        $this->extensionASTNodes = array_values($extensionASTNodes);
 
         return $this;
     }

@@ -1,6 +1,6 @@
 {
 	"name": "Tweeki",
-	"version": "4.39.2",
+	"version": "5.43.2",
 	"author": "Tobias Haider",
 	"url": "https://tweeki.kollabor.at",
 	"descriptionmsg": "tweeki-skin-desc",
@@ -8,10 +8,10 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "skin",
 	"requires": {
-		"MediaWiki": ">= 1.39.0"
+		"MediaWiki": ">= 1.43.0"
 	},
 	"ConfigRegistry": {
-		"tweeki": "GlobalVarConfig::newInstance"
+		"tweeki": "MediaWiki\\Config\\GlobalVarConfig::newInstance"
 	},
 	"ValidSkinNames": {
 		"tweeki": "Tweeki"
@@ -79,17 +79,18 @@
 		},
 		"skins.tweeki.mediawiki.styles": {
 			"class": "MediaWiki\\ResourceLoader\\SkinModule",
-		    "features": {
-		        "content-links": true,
-		        "content-media": true,
-		        "interface-message-box": true,
-		        "interface-category": true,
-		        "content-tables": true,
-		        "i18n-ordered-lists": true,
-		        "i18n-all-lists-margins": true,
-		        "i18n-headings": true,
-		        "toc": false
-		    },
+			"features": {
+				"content-links": true,
+				"content-links-external": true,
+				"content-media": true,
+				"interface-message-box": true,
+				"interface-category": true,
+				"content-tables": true,
+				"i18n-ordered-lists": true,
+				"i18n-all-lists-margins": true,
+				"i18n-headings": true,
+				"toc": false
+			},
 			"position": "top",
 			"styles": {
 				"public/legacy/mediawiki/mediawiki.less": {}

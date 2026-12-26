@@ -63,6 +63,7 @@ $ mw dev mediawiki fresh npm install
 ## New Lexeme Special Page
 
 The code for the Special:NewLexeme special page lives in a separate Git repository,
+[wikibase/new-lexeme-special-page](https://gerrit.wikimedia.org/r/plugins/gitiles/wikibase/new-lexeme-special-page),
 included as a submodule under `resources/special/new-lexeme/`.
 That directory is not directly used at runtime,
 but rather the build results from it are stored in this repository under `resources/special/new-lexeme-dist/`.
@@ -72,17 +73,6 @@ npm run bump-special-new-lexeme
 ```
 This command should be run from time to time (but not necessarily for every new commit in the submodule).
 Note: this command must be run outside a container.
-
-If you try to update the submodule right after merging a commit on GitHub, you might see the following error message in CI:
-```
-error: Server does not allow request for unadvertised object <commit hash>
-Fetched in submodule path 'resources/special/new-lexeme', but it did not contain <commit hash>. Direct fetching of that commit failed.
-```
-In that case, just try again a bit later.
-
-The background is, that due to operational reasons, CI will not pull the code from a GitHub remote.
-Therefore [a mirror in Phabricator's Diffusion](https://phabricator.wikimedia.org/diffusion/NLSP/repository/main/) is used instead (see [T301273](https://phabricator.wikimedia.org/T301273)).
-Its update frequency is dynamic and can be seen on its [status page](https://phabricator.wikimedia.org/diffusion/NLSP/manage/).
 
 When you are working with the submodule,
 and want to see the current status of your work,
@@ -96,6 +86,50 @@ Historical note: during development, the current special page was called Special
 and Special:NewLexeme was a separate (older) implementation of similar functionality,
 which was eventually replaced with the new implementation.
 You might come across the NewLexemeAlpha name in git logs or similar.
+
+## REST API
+
+To enable routes in development (not recommended for production use), add:
+
+```php
+$wgRestAPIAdditionalRouteFiles[] = 'extensions/WikibaseLexeme/src/MediaWiki/RestApi/routes.dev.json';
+```
+
+### REST API doc fragment
+
+This extension's REST routes are documented as an OpenAPI fragment, authored
+as JS modules under `src/MediaWiki/RestApi/specs/` (mirroring Wikibase's
+`repo/domains/*/specs/` layout): `index.fragment.js` assembles the fragment
+from `global/` (tags, shared components) and `resources/` (one module per
+route). `$ref`s point into the sibling `Wikibase` checkout's committed OpenAPI
+doc (`repo/rest-api/src/openapi.json`) by relative path, so building the
+combined document requires `Wikibase` to be checked out next to this
+extension in the standard extensions-directory layout.
+
+After editing the spec modules, rebuild the committed, self-contained build
+(in the container: `mw dev mw fresh -- npm run spec:fragment`):
+
+```
+npm run spec:fragment
+```
+
+This prints the fragment to the gitignored
+`src/MediaWiki/RestApi/specs/openapi.fragment.generated.json` and dereferences
+it into
+`src/MediaWiki/RestApi/specs/openapi.fragment.dereferenced.json`, which is
+committed and must be kept in sync with its sources — a test in `tests/spec/`
+fails when it is stale. A hook handler registers that artifact through
+Wikibase's `WikibaseRepoOpenApiDocFragments` hook; Wikibase merges only the
+paths the wiki's REST router can actually serve into
+`/wikibase/v1/openapi.json`, so the lexeme route is documented exactly when
+the dev routes are enabled.
+
+For linting and docs, `npm run spec:combine` joins the committed artifact with
+the sibling Wikibase checkout's spec into the gitignored
+`specs/openapi-combined.json` (`npm run lint:spec-combined` lints it). Tests
+for this tooling live in `tests/spec/`.
+
+The fragment documents the route as `/wikibaselexeme/v0/entities/lexemes/{lexeme_id}`: paths in Wikibase's spec are relative to its `…/rest.php` server, so they include the route's module prefix.
 
 ## Running tests
 
@@ -155,8 +189,10 @@ The following dependencies are special cases that should potentially be ignored:
   so we should use the same versions for testing.
   The current versions shipped by MediaWiki core are listed in [foreign-resources.yaml](https://gerrit.wikimedia.org/g/mediawiki/core/+/master/resources/lib/foreign-resources.yaml).
 - [grunt-eslint](https://github.com/sindresorhus/grunt-eslint) no longer supports "flat" eslint config files (i.e. `.eslintrc.json`) since version 25.0.0 because of changes since eslint 9 (see issue [#176](https://github.com/sindresorhus/grunt-eslint/issues/176)). See [T364065](https://phabricator.wikimedia.org/T364065) for progress with our eslint 9 migration.
-- Any dependencies that are not compatible with Node 20, which we use in CI.
-  <!-- Ticket TBC [see T343827 for Node 20] tracks the upgrade to Node 22. -->
+- other eslint plugins that depend on eslint 10 (for example, eslint-jsonc after version 3 or eslint-plugin-cypress after 3.6.0)
+- typescript beyond 5.9.3 - newer versions conflict with the typescript-eslint plugin, which is pinned for the above compatibility reasons
+- Any dependencies that are not compatible with Node 24, which we use in CI.
+- api-testing must stay at 1.7.3 since 1.8.0 introduces a dependency on the nodeJs Filesystem module, causing browser tests that use the libary to fail
 
 All other dependencies should generally be updated to the latest version.
 If you discover that a dependency should not be updated for some reason, please add it to the above list.
@@ -180,5 +216,3 @@ Make sure your local dependencies are up-to-date by running `composer update`,
 then run `composer outdated --direct` to check that direct dependencies are up to date.
 Most of the time, there are few enough libraries to upgrade that no grouping is necessary.
 The following dependencies are special cases that should potentially be ignored:
-
-- giorgiosironi/eris: Needs to stay on 0.14 until we use PHPUnit 10 (required by Eris 1.0.0; see [T328919](https://phabricator.wikimedia.org/T328919) and [T406470](https://phabricator.wikimedia.org/T406470)).

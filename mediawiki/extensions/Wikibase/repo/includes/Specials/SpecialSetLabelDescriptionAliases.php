@@ -8,6 +8,7 @@ use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Language\LanguageNameUtils;
 use MediaWiki\Logger\LoggerFactory;
+use MediaWiki\MainConfigNames;
 use Wikibase\DataModel\Entity\EntityDocument;
 use Wikibase\DataModel\Term\Fingerprint;
 use Wikibase\DataModel\Term\FingerprintProvider;
@@ -145,7 +146,7 @@ class SpecialSetLabelDescriptionAliases extends SpecialModifyEntity {
 			$termsLanguages,
 			$entityPermissionChecker,
 			$languageNameUtils,
-			$mwConfig->get( 'EditSubmitButtonLabelPublish' ) ? self::BUTTON_MESSAGE_PUBLISH : self::BUTTON_MESSAGE_SAVE
+			$mwConfig->get( MainConfigNames::EditSubmitButtonLabelPublish ) ? self::BUTTON_MESSAGE_PUBLISH : self::BUTTON_MESSAGE_SAVE
 		);
 	}
 
@@ -425,14 +426,10 @@ class SpecialSetLabelDescriptionAliases extends SpecialModifyEntity {
 	 * @return bool
 	 */
 	private function assertNoPipeCharacterInAliases( Fingerprint $fingerprint ) {
-		if ( $this->aliases ) {
-			if ( $fingerprint->hasAliasGroup( $this->languageCode ) ) {
-				$aliasesInLang = $fingerprint->getAliasGroup( $this->languageCode )->getAliases();
-				foreach ( $aliasesInLang as $alias ) {
-					if ( strpos( $alias, '|' ) !== false ) {
-						return true;
-
-					}
+		if ( $this->aliases && $fingerprint->hasAliasGroup( $this->languageCode ) ) {
+			foreach ( $fingerprint->getAliasGroup( $this->languageCode )->getAliases() as $alias ) {
+				if ( str_contains( $alias, '|' ) ) {
+					return true;
 				}
 			}
 		}

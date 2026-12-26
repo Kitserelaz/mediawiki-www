@@ -1,54 +1,52 @@
 <template>
-	<div class="wikibase-wbui2025-references">
-		<p :class="{ 'wikibase-wbui2025-clickable': hasReferences }" @click="showReferences = !showReferences">
-			<span v-if="hasReferences" :class="{ 'wikibase-wbui2025-icon-expand-x-small': !showReferences, 'wikibase-wbui2025-icon-collapse-x-small': showReferences }"></span>
-			<a
-				v-if="hasReferences"
-				href="javascript: void(0)"
-				class="wikibase-wbui2025-link">{{ referencesMessage }}</a>
-			<span v-else>{{ referencesMessage }}</span>
+	<div
+		class="wikibase-wbui2025-references"
+		:data-references="referencesDataString"
+		:data-statement-id="statementId"
+	>
+		<details v-if="hasReferences" class="cdx-accordion">
+			<summary>
+				<h3 class="cdx-accordion__header">
+					<span class="cdx-accordion__header__title">
+						{{ referencesMessage }}
+					</span>
+				</h3>
+			</summary>
+			<div class="cdx-accordion__content">
+				<template v-for="reference in references" :key="reference">
+					<wbui2025-reference-view-content :reference="reference" :show-indicators="false">
+					</wbui2025-reference-view-content>
+				</template>
+			</div>
+		</details>
+		<p v-else class="wikibase-wbui2025-no-references">
+			<span>{{ referencesMessage }}</span>
 		</p>
-		<div
-			v-if="hasReferences"
-			class="wikibase-wbui2025-reference-list"
-			:class="{ 'wikibase-wbui2025-references-visible': showReferences }">
-			<template v-for="reference in references" :key="reference">
-				<div class="wikibase-wbui2025-reference">
-					<template v-for="propertyId in reference['snaks-order']" :key="propertyId">
-						<div
-							v-for="snak in reference.snaks[propertyId]"
-							:key="snak"
-							class="wikibase-wbui2025-reference-snak"
-						>
-							<wbui2025-property-name :property-id="propertyId"></wbui2025-property-name>
-							<wbui2025-snak-value
-								:snak="snak"
-								:statement-id="statementId"
-								:reference-hash="reference.hash"
-							></wbui2025-snak-value>
-						</div>
-					</template>
-				</div>
-			</template>
-		</div>
 	</div>
 </template>
 
 <script>
 const { defineComponent } = require( 'vue' );
-const Wbui2025PropertyName = require( './propertyName.vue' );
-const Wbui2025SnakValue = require( './snakValue.vue' );
+
+const Wbui2025ReferenceViewContent = require( './referenceViewContent.vue' );
 
 // @vue/component
 module.exports = exports = defineComponent( {
 	name: 'WikibaseWbui2025References',
 	components: {
-		Wbui2025PropertyName,
-		Wbui2025SnakValue
+		Wbui2025ReferenceViewContent
 	},
 	props: {
+		referencesDataString: {
+			type: String,
+			required: true
+		},
+		referenceCount: {
+			type: Number,
+			required: true
+		},
 		references: {
-			type: Array,
+			type: Object,
 			required: true
 		},
 		statementId: {
@@ -56,15 +54,9 @@ module.exports = exports = defineComponent( {
 			required: true
 		}
 	},
-	data() {
-		return { showReferences: false };
-	},
 	computed: {
-		referenceCount() {
-			return this.references.length;
-		},
 		hasReferences() {
-			return this.references.length > 0;
+			return this.referenceCount > 0;
 		},
 		referencesMessage() {
 			return mw.msg( 'wikibase-statementview-references-counter', [ this.referenceCount ] );
@@ -72,3 +64,74 @@ module.exports = exports = defineComponent( {
 	}
 } );
 </script>
+
+<style lang="less">
+@import 'mediawiki.skin.variables.less';
+
+.wikibase-wbui2025-references {
+	summary {
+		color: @color-progressive;
+		&::before {
+			background-color: @color-progressive;
+		}
+
+		&:active, &:hover, &:focus {
+			background: inherit;
+		}
+	}
+
+	.cdx-accordion__header {
+		font-weight: @font-weight-normal;
+	}
+
+	.cdx-accordion__content {
+		padding: 0;
+	}
+}
+
+.wikibase-wbui2025-reference {
+	background-color: @background-color-neutral-subtle;
+
+	&:not( :last-child ) {
+		margin-bottom: @spacing-125;
+	}
+}
+
+.wikibase-wbui2025-reference-snak {
+	display: flex;
+	padding: @spacing-75 @spacing-75 @spacing-75 @spacing-100;
+	align-items: flex-start;
+	gap: @spacing-75;
+	align-self: stretch;
+
+	&:has(.wikibase-wbui2025-indicators) {
+		padding-right: 0;
+	}
+
+	.wikibase-wbui2025-property-name-link {
+		padding: 0;
+		width: @size-800;
+		display: flex;
+		align-items: flex-end;
+		gap: 6px;
+
+		& > a {
+			overflow: hidden;
+			text-overflow: @text-overflow-ellipsis;
+			white-space: nowrap;
+		}
+	}
+}
+
+p.wikibase-wbui2025-no-references {
+	color: @color-subtle;
+	padding-top: @spacing-35;
+	padding-bottom: @spacing-35;
+	margin: 0;
+
+	span {
+		display: block;
+		padding: @spacing-35 @spacing-30 @spacing-35 @spacing-75;
+	}
+}
+</style>

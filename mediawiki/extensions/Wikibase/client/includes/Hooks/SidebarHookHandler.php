@@ -122,8 +122,7 @@ class SidebarHookHandler implements
 	 */
 	public function onSidebarBeforeOutput( $skin, &$sidebar ): void {
 		// Add the 'In other projects' section
-		$otherProjectsSidebar = $this->buildOtherProjectsSidebar( $skin );
-		$sidebar['wikibase-otherprojects'] = $otherProjectsSidebar === null ? [] : $otherProjectsSidebar;
+		$sidebar['wikibase-otherprojects'] = $this->buildOtherProjectsSidebar( $skin ) ?? [];
 
 		// Add 'Wikidata item' to the toolbox
 		$wikidataItemLink = $this->buildWikidataItemLink( $skin );
@@ -149,7 +148,7 @@ class SidebarHookHandler implements
 	 *
 	 * @return null|array[] Array of 'In other projects' contents or null if there are none
 	 */
-	public function buildOtherProjectsSidebar( Skin $skin ): ?array {
+	private function buildOtherProjectsSidebar( Skin $skin ): ?array {
 		$outputPage = $skin->getContext()->getOutput();
 
 		$otherProjectsSidebar = $outputPage->getProperty( 'wikibase-otherprojects-sidebar' );

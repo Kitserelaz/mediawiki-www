@@ -14,6 +14,7 @@ class RemoveMasterGift extends UnlistedSpecialPage {
 		if ( version_compare( MW_VERSION, '1.46', '>=' ) ) {
 			parent::__construct( 'RemoveMasterGift' );
 		} else {
+			// @phan-suppress-next-line PhanParamTooMany
 			parent::__construct( 'RemoveMasterGift', 'giftadmin' );
 		}
 	}
@@ -120,7 +121,7 @@ class RemoveMasterGift extends UnlistedSpecialPage {
 		) {
 			$session->set( 'alreadysubmitted', true );
 
-			$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+			$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 			$gift = Gifts::getGift( $this->gift_id );
 
 			$dbw->delete(

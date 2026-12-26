@@ -138,12 +138,12 @@ use Wikibase\Repo\Domains\Crud\Domain\ReadModel\Property;
 use Wikibase\Repo\Domains\Crud\Domain\ReadModel\PropertyPartsBuilder;
 use Wikibase\Repo\Domains\Crud\Domain\ReadModel\Sitelink;
 use Wikibase\Repo\Domains\Crud\Domain\ReadModel\Sitelinks;
-use Wikibase\Repo\Domains\Crud\Domain\ReadModel\Statement;
-use Wikibase\Repo\Domains\Crud\Domain\ReadModel\StatementList;
 use Wikibase\Repo\Domains\Crud\Infrastructure\DataAccess\StatementSubjectRetriever;
-use Wikibase\Repo\Domains\Crud\RouteHandlers\Middleware\PreconditionMiddlewareFactory;
 use Wikibase\Repo\Domains\Crud\RouteHandlers\Middleware\StatementRedirectMiddleware;
 use Wikibase\Repo\Domains\Crud\RouteHandlers\Middleware\StatementRedirectMiddlewareFactory;
+use Wikibase\Repo\Domains\Statements\Domain\ReadModel\Statement;
+use Wikibase\Repo\Domains\Statements\Domain\ReadModel\StatementList;
+use Wikibase\Repo\RestApi\Middleware\PreconditionMiddlewareFactory;
 use Wikibase\Repo\RestApi\Middleware\UnexpectedErrorHandlerMiddleware;
 use Wikibase\Repo\Tests\Domains\Crud\Domain\ReadModel\NewStatementReadModel;
 use Wikibase\Repo\WikibaseRepo;
@@ -164,17 +164,33 @@ class RouteHandlersTest extends MediaWikiIntegrationTestCase {
 
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
-		$crudRoutes = fn( $route ) => str_starts_with( $route['path'], '/wikibase/v1/entities' )
+		$isCrudRoute = fn( $route ) => str_starts_with( $route['path'], '/wikibase/v1/entities' )
 			|| str_starts_with( $route['path'], '/wikibase/v1/statements' );
+		$getFlattenedRoutes = static function( array $moduleInfo ) {
+			$routes = [];
+			foreach ( $moduleInfo['paths'] as $path => $infoByMethod ) {
+				foreach ( $infoByMethod as $method => $routeInfo ) {
+					$routes[] = array_merge(
+						[
+							'path' => '/' . $moduleInfo['moduleId'] . $path,
+							'method' => strtoupper( $method ),
+						],
+						$routeInfo['handler']
+					);
+				}
+			}
+
+			return $routes;
+		};
 		self::$prodRoutesData = array_filter(
-			json_decode( file_get_contents( __DIR__ . '/../../../../../../extension-repo.json' ), true )[ 'RestRoutes' ],
-			$crudRoutes
+			$getFlattenedRoutes( json_decode( file_get_contents( __DIR__ . '/../../../../../rest-api/wikibase.v1.json' ), true ) ),
+			$isCrudRoute
 		);
 		self::$routesData = array_merge(
 			self::$prodRoutesData,
 			array_filter(
 				json_decode( file_get_contents( __DIR__ . '/../../../../../rest-api/routes.dev.json' ), true ),
-				$crudRoutes
+				$isCrudRoute
 			)
 		);
 	}

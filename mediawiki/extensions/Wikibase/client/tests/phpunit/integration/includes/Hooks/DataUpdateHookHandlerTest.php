@@ -13,6 +13,7 @@ use MediaWiki\Permissions\Authority;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
+use Psr\Log\NullLogger;
 use Wikibase\Client\Hooks\DataUpdateHookHandler;
 use Wikibase\Client\ParserOutput\ParserOutputProvider;
 use Wikibase\Client\ParserOutput\ScopedParserOutputProvider;
@@ -25,6 +26,7 @@ use Wikibase\Client\Usage\UsageLookup;
 use Wikibase\DataModel\Entity\BasicEntityIdParser;
 use Wikibase\DataModel\Entity\ItemId;
 use Wikibase\DataModel\Services\Lookup\EntityRedirectTargetLookup;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * @covers \Wikibase\Client\Hooks\DataUpdateHookHandler
@@ -174,7 +176,7 @@ class DataUpdateHookHandlerTest extends MediaWikiIntegrationTestCase {
 	private function newUsageAccumulatorFactory(): UsageAccumulatorFactory {
 		return new UsageAccumulatorFactory(
 			new EntityUsageFactory( new BasicEntityIdParser() ),
-			new UsageDeduplicator( [] ),
+			new UsageDeduplicator( [], new NullLogger(), StatsFactory::newNull(), 'testwiki' ),
 			$this->createStub( EntityRedirectTargetLookup::class )
 		);
 	}

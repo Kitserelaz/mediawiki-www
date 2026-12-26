@@ -256,7 +256,7 @@ class HtmlPageLinkRendererEndHookHandler implements HtmlPageLinkRendererEndHook 
 		?string &$html = null
 	): bool {
 		$foreignEntityId = $this->parseForeignEntityId( $target );
-		$isLocalEntityNamespace = $target->getInterwiki() === ''
+		$isLocalEntityNamespace = !$target->isExternal()
 			&& $this->localEntityNamespaceLookup->isEntityNamespace( $target->getNamespace() );
 		if ( !$foreignEntityId && !$isLocalEntityNamespace ) {
 			return true;
@@ -343,12 +343,7 @@ class HtmlPageLinkRendererEndHookHandler implements HtmlPageLinkRendererEndHook 
 	 * Remove the new class from a space separated list of classes.
 	 */
 	private function removeNewClass( string $classes ): string {
-		return implode( ' ', array_filter(
-			preg_split( '/\s+/', $classes ),
-			function ( $class ) {
-				return $class !== 'new';
-			}
-		) );
+		return implode( ' ', array_diff( preg_split( '/\s+/', $classes ), [ 'new' ] ) );
 	}
 
 	/**
@@ -410,11 +405,10 @@ class HtmlPageLinkRendererEndHookHandler implements HtmlPageLinkRendererEndHook 
 	private function extractForeignIdStringSpecialNs( LinkTarget $linkTarget ): ?string {
 		// FIXME: This encodes knowledge from EntityContentFactory::getTitleForId
 		$prefix = 'EntityPage/';
-		$prefixLength = strlen( $prefix );
 		$pageName = $linkTarget->getText();
 
-		if ( $linkTarget->getNamespace() === NS_SPECIAL && strncmp( $pageName, $prefix, $prefixLength ) === 0 ) {
-			return substr( $pageName, $prefixLength );
+		if ( $linkTarget->getNamespace() === NS_SPECIAL && str_starts_with( $pageName, $prefix ) ) {
+			return substr( $pageName, strlen( $prefix ) );
 		}
 
 		return null;

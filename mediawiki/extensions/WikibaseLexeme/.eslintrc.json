@@ -1,5 +1,9 @@
 {
 	"root": true,
+	"ignorePatterns": [
+		"specs/openapi-combined.json",
+		"specs/openapi.fragment.dereferenced.rebuilt.json"
+	],
 	"extends": [
 		"wikimedia/client",
 		"wikimedia/jquery",
@@ -58,7 +62,7 @@
 				"cypress/**/*.ts"
 			],
 			"extends": [
-				"@wmde/wikimedia-typescript"
+				"eslint-config-wikimedia"
 			],
 			"rules": {
 				"max-len": [

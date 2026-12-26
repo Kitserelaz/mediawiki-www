@@ -11,18 +11,8 @@ abstract class OOJSSpecialPage extends SpecialPage {
 	/** @var TemplateParser */
 	protected $templateParser;
 
-	/**
-	 * @param string $name
-	 * @param string $restriction
-	 * @param bool $listed
-	 * @param bool $function
-	 * @param string $file
-	 * @param bool $includable
-	 */
-	public function __construct( $name = '', $restriction = '', $listed = true,
-	$function = false, $file = '', $includable = false ) {
-		parent::__construct( $name, $restriction, $listed,
-		$function, $file, $includable );
+	public function __construct( string $name = '' ) {
+		parent::__construct( $name );
 
 		$this->templateParser = new TemplateParser(
 			dirname( __DIR__, 2 ) . '/resources/templates'
@@ -39,7 +29,6 @@ abstract class OOJSSpecialPage extends SpecialPage {
 	}
 
 	/**
-	 *
 	 * @return void
 	 */
 	protected function buildSkeleton() {
@@ -49,12 +38,11 @@ abstract class OOJSSpecialPage extends SpecialPage {
 			$this->getTemplateName(),
 			[]
 		);
-		$skeletonCnt = Html::openElement( 'div', [
-			'id' => 'oojsplus-skeleton-cnt'
-		] );
-		$skeletonCnt .= $skeleton;
-		$skeletonCnt .= Html::closeElement( 'div' );
-		$this->getOutput()->addHTML( $skeletonCnt );
+		$this->getOutput()->addHTML(
+			Html::rawElement( 'div', [ 'id' => 'oojsplus-skeleton-cnt' ],
+				$skeleton
+			)
+		);
 	}
 
 	/**

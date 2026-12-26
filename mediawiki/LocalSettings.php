@@ -206,12 +206,12 @@ $wgManageWikiExtensions += [
         ],
 ];
 
-$wi::$disabledExtensions = [
-	'video' => 'broken',
-	'commentstreams' => 'broken',
-];
+$wi::$disabledExtensions = [];
 if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) ) {
-    if (getenv('MW_SEARCH') !== '1') { $wi::$disabledExtensions['cirrussearch'] = 'Enable the Docker search profile first'; }
+    if (getenv('MW_SEARCH') !== '1') {
+        $wi::$disabledExtensions['cirrussearch'] = 'Enable the search service first';
+        $wi::$disabledExtensions['advancedsearch'] = 'Requires CirrusSearch and the search service';
+    }
     farmSiteConfiguration();
 }
 $globals = MirahezeFunctions::getConfigGlobals();

@@ -1,12 +1,13 @@
 <?php
 
 use MediaWiki\Installer\DatabaseUpdater;
+use MWStake\MediaWiki\Component\CommonWebAPIs\TitleIndexUpdater;
 
 if ( defined( 'MWSTAKE_MEDIAWIKI_COMPONENT_COMMONWEBAPIS_VERSION' ) ) {
 	return;
 }
 
-define( 'MWSTAKE_MEDIAWIKI_COMPONENT_COMMONWEBAPIS_VERSION', '3.0.18' );
+define( 'MWSTAKE_MEDIAWIKI_COMPONENT_COMMONWEBAPIS_VERSION', '6.0.10' );
 
 MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 	->register( 'commonwebapis', static function () {
@@ -17,7 +18,9 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 		$GLOBALS['wgExtensionFunctions'][] = static function () {
 			$lb = \MediaWiki\MediaWikiServices::getInstance()->getDBLoadBalancer();
 			$pageProps = \MediaWiki\MediaWikiServices::getInstance()->getPageProps();
-			$titleIndexUpdater = new \MWStake\MediaWiki\Component\CommonWebAPIs\TitleIndexUpdater( $lb, $pageProps );
+			$collationFactory = \MediaWiki\MediaWikiServices::getInstance()->getCollationFactory();
+			$contentLanguage = \MediaWiki\MediaWikiServices::getInstance()->getContentLanguage();
+			$titleIndexUpdater = new TitleIndexUpdater( $lb, $pageProps, $collationFactory, $contentLanguage );
 			$userIndexUpdater = new \MWStake\MediaWiki\Component\CommonWebAPIs\UserIndexUpdater( $lb );
 			$categoryIndexUpdater = new \MWStake\MediaWiki\Component\CommonWebAPIs\CategoryIndexUpdater( $lb );
 			$hookContainer = \MediaWiki\MediaWikiServices::getInstance()->getHookContainer();
@@ -51,6 +54,26 @@ MWStake\MediaWiki\ComponentLoader\Bootstrapper::getInstance()
 					'mws_category_index',
 					'mci_page_title',
 					__DIR__ . "/sql/$dbType/mws_category_index_patch_page_title.sql"
+				);
+				$updater->addExtensionField(
+					'mws_title_index',
+					'mti_leaf_title',
+					__DIR__ . "/sql/$dbType/mws_title_index_leafpage_patch.sql"
+				);
+				$updater->addExtensionField(
+					'mws_title_index',
+					'mti_first_letter',
+					__DIR__ . "/sql/$dbType/mws_title_index_first_letter_patch.sql"
+				);
+				$updater->addExtensionField(
+					'mws_title_index',
+					'mti_wiki_id',
+					__DIR__ . "/sql/$dbType/mws_title_index_wiki_id_patch.sql"
+				);
+				$updater->addExtensionField(
+					'mws_title_index',
+					'mti_content_model',
+					__DIR__ . "/sql/$dbType/mws_title_index_local_fields_patch.sql"
 				);
 
 				$updater->addPostDatabaseUpdateMaintenance(

@@ -37,7 +37,6 @@ use MediaWiki\ResourceLoader\Context;
 use MediaWiki\ResourceLoader\Hook\ResourceLoaderRegisterModulesHook;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\SlotRecord;
-use MediaWiki\Skin\Hook\SidebarBeforeOutputHook;
 use MediaWiki\Skin\Hook\SkinPageReadyConfigHook;
 use MediaWiki\Skin\Hook\SkinTemplateNavigation__UniversalHook;
 use MediaWiki\Skin\Skin;
@@ -64,12 +63,12 @@ use Wikibase\Repo\Domains\Reuse\Infrastructure\GraphQL\ActionWikibaseGraphQL;
 use Wikibase\Repo\Hooks\Helpers\OutputPageEntityViewChecker;
 use Wikibase\Repo\Hooks\InfoActionHookHandler;
 use Wikibase\Repo\Hooks\OutputPageEntityIdReader;
-use Wikibase\Repo\Hooks\SidebarBeforeOutputHookHandler;
 use Wikibase\Repo\ParserOutput\PlaceholderEmittingEntityTermsView;
 use Wikibase\Repo\ParserOutput\TermboxFlag;
 use Wikibase\Repo\ParserOutput\TermboxView;
 use Wikibase\Repo\Store\RateLimitingIdGenerator;
 use Wikibase\Repo\Store\Sql\SqlSubscriptionLookup;
+use Wikibase\Repo\View\VueStylesModule;
 use Wikibase\View\ViewHooks;
 use Wikibase\View\Wbui2025FeatureFlag;
 use Wikimedia\Rdbms\IDBAccessObject;
@@ -101,7 +100,6 @@ final class RepoHooks implements
 	ParserOptionsRegisterHook,
 	ResourceLoaderRegisterModulesHook,
 	RevisionFromEditCompleteHook,
-	SidebarBeforeOutputHook,
 	SkinPageReadyConfigHook,
 	SkinTemplateNavigation__UniversalHook,
 	TitleGetRestrictionTypesHook,
@@ -169,7 +167,7 @@ final class RepoHooks implements
 		}
 
 		if ( $isEntityTitle && WikibaseRepo::getMobileSite() ) {
-			$out->addModules( 'wikibase.mobile' );
+			$out->addModuleStyles( 'wikibase.mobile' );
 
 			$useNewTermbox = $settings->getSetting( 'termboxEnabled' );
 			$entityType = $entityNamespaceLookup->getEntityType( $namespace );
@@ -180,6 +178,13 @@ final class RepoHooks implements
 				$out->addModules( 'wikibase.termbox' );
 				$out->addModuleStyles( [ 'wikibase.termbox.styles' ] );
 			}
+		}
+
+		if ( $isEntityTitle
+			&& !WikibaseRepo::getMobileSite()
+			&& $settings->getSetting( 'tmpWikiProjectsLinking' )
+		) {
+			$out->addModules( 'wikibase.wikiprojects.tracking' );
 		}
 	}
 
@@ -372,7 +377,7 @@ final class RepoHooks implements
 				$content->getEntity(),
 				$revision->getId(),
 				$revision->getTimestamp()
-			) );
+			), $revision->getParentId() );
 		}
 	}
 
@@ -834,29 +839,6 @@ final class RepoHooks implements
 		}
 	}
 
-	/**
-	 * Add Concept URI link to the toolbox section of the sidebar.
-	 *
-	 * @inheritDoc
-	 */
-	public function onSidebarBeforeOutput( $skin, &$sidebar ): void {
-		$hookHandler = new SidebarBeforeOutputHookHandler(
-			WikibaseRepo::getLocalEntitySource()->getConceptBaseUri(),
-			WikibaseRepo::getEntityIdLookup(),
-			WikibaseRepo::getEntityLookup(),
-			WikibaseRepo::getEntityNamespaceLookup(),
-			WikibaseRepo::getLogger()
-		);
-
-		$conceptUriLink = $hookHandler->buildConceptUriLink( $skin );
-
-		if ( $conceptUriLink === null ) {
-			return;
-		}
-
-		$sidebar['TOOLBOX']['wb-concept-uri'] = $conceptUriLink;
-	}
-
 	/** @inheritDoc */
 	public function onResourceLoaderRegisterModules( $rl ): void {
 		$moduleTemplate = [
@@ -967,15 +949,17 @@ final class RepoHooks implements
 			$settings->getSetting( 'tmpEnableMobileEditingUIBetaFeature' )
 		) {
 			$modules['wikibase.wbui2025.entityView.styles'] = $moduleTemplate + [
+				'class' => VueStylesModule::class,
 				'styles' => [
-					'resources/wikibase.wbui2025/components/qualifiers.less',
-					'resources/wikibase.wbui2025/components/statementSections.less',
-					'resources/wikibase.wbui2025/components/statementGroupView.less',
-					'resources/wikibase.wbui2025/components/references.less',
-					'resources/wikibase.wbui2025/components/snakValue.less',
-					'resources/wikibase.wbui2025/components/mainSnak.less',
 					'../view/resources/jquery/wikibase/snakview/themes/default/snakview.SnakTypeSelector.css',
 				],
+			];
+			$modules['wikibase.wbui2025.entityView.codexStyles'] = $moduleTemplate + [
+					'class' => CodexModule::class,
+					'codexStyleOnly' => true,
+					'codexComponents' => [
+						'CdxAccordion',
+					],
 			];
 			$modules['wikibase.wbui2025.lib'] = $moduleTemplate + [
 				'packageFiles' => [
@@ -1013,6 +997,8 @@ final class RepoHooks implements
 					'resources/wikibase.wbui2025/entityViewInit.js',
 					'resources/wikibase.wbui2025/components/qualifiers.vue',
 					'resources/wikibase.wbui2025/components/references.vue',
+					'resources/wikibase.wbui2025/components/hydratedReferences.vue',
+					'resources/wikibase.wbui2025/components/referenceViewContent.vue',
 					'resources/wikibase.wbui2025/components/snakValue.vue',
 					'resources/wikibase.wbui2025/components/statementView.vue',
 					'resources/wikibase.wbui2025/components/statementSections.vue',
@@ -1020,6 +1006,8 @@ final class RepoHooks implements
 					'resources/wikibase.wbui2025/components/statusMessage.vue',
 					'resources/wikibase.wbui2025/components/propertyName.vue',
 					'resources/wikibase.wbui2025/components/addStatementButton.vue',
+					'resources/wikibase.wbui2025/components/addStatementFloatingButton.vue',
+					'resources/wikibase.wbui2025/components/addStatementModal.vue',
 					'resources/wikibase.wbui2025/components/addStatementValue.vue',
 					'resources/wikibase.wbui2025/components/addQualifier.vue',
 					'resources/wikibase.wbui2025/components/addReference.vue',
@@ -1027,6 +1015,7 @@ final class RepoHooks implements
 					'resources/wikibase.wbui2025/components/propertyLookup.vue',
 					'resources/wikibase.wbui2025/components/propertySelector.vue',
 					'resources/wikibase.wbui2025/components/modalOverlay.vue',
+					'resources/wikibase.wbui2025/components/indicators.vue',
 					'resources/wikibase.wbui2025/components/indicatorPopover.vue',
 					'resources/wikibase.wbui2025/components/editableQualifiers.vue',
 					'resources/wikibase.wbui2025/components/editableReference.vue',
@@ -1046,6 +1035,7 @@ final class RepoHooks implements
 					'resources/wikibase.wbui2025/components/newReferenceSnak.vue',
 					'resources/wikibase.wbui2025/components/stepper.vue',
 					'resources/wikibase.wbui2025/mixins/saveStatementsFormMixin.js',
+					'resources/wikibase.wbui2025/mixins/resizeTextareaMixin.js',
 					[
 						'name' => 'resources/wikibase.wbui2025/icons.json',
 						'callback' => CodexModule::getIcons( ... ),
@@ -1054,6 +1044,7 @@ final class RepoHooks implements
 							'cdxIconArrowPrevious',
 							'cdxIconCheck',
 							'cdxIconClose',
+							'cdxIconEdit',
 							'cdxIconNext',
 							'cdxIconPrevious',
 							'cdxIconTrash',
@@ -1124,6 +1115,9 @@ final class RepoHooks implements
 					'wikibase-statementview-rank-preferred',
 					'wikibase-statementview-rank-deprecated',
 					'wikibase-statementview-references-counter',
+					'wikibase-wbui2025-deleted-property-label',
+					'wikibase-wbui2025-duplicate-statement-warning',
+					'wikibase-wbui2025-duplicate-statement-edit-button',
 					'wikibase-wbui2025-editable-snak-value-preview-label',
 					'wikibase-wbui2025-globecoordinateinput-precision-automatic',
 					'wikibase-wbui2025-timeinput-precision-automatic',
@@ -1145,6 +1139,7 @@ final class RepoHooks implements
 					'CdxSelect',
 					'CdxTextArea',
 					'CdxTextInput',
+					'CdxToggleButton',
 					'CdxProgressBar',
 				],
 			];
@@ -1152,6 +1147,14 @@ final class RepoHooks implements
 				'WikibaseRepoWbui2025InitResourceDependenciesHook',
 				[ &$modules['wikibase.wbui2025.entityViewInit']['dependencies'] ]
 			);
+		}
+
+		if ( $settings->getSetting( 'tmpWikiProjectsLinking' ) ) {
+			$modules['wikibase.wikiprojects.tracking'] = $moduleTemplate + [
+				'packageFiles' => [
+					'resources/wikibase.wikiprojects.tracking.js',
+				],
+			];
 		}
 
 		$rl->register( $modules );
@@ -1204,9 +1207,7 @@ final class RepoHooks implements
 	public function onParserOptionsRegister( &$defaults, &$inCacheKey, &$lazyLoad ) {
 		$defaults['wb'] = null;
 		$inCacheKey['wb'] = true;
-		$lazyLoad['wb'] = function () {
-			return EntityHandler::PARSER_VERSION;
-		};
+		$lazyLoad['wb'] = static fn () => EntityHandler::PARSER_VERSION;
 		$defaults['termboxVersion'] = null;
 		$inCacheKey['termboxVersion'] = true;
 		$lazyLoad['termboxVersion'] = function () {

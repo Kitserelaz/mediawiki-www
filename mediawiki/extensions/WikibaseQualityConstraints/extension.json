@@ -11,7 +11,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "wikibase",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"MessagesDirs": {
 		"WikibaseQualityConstraints": [
@@ -51,9 +51,7 @@
 	"SpecialPages": {
 		"ConstraintReport": {
 			"class": "WikibaseQuality\\ConstraintReport\\Specials\\SpecialConstraintReport",
-			"factory": "WikibaseQuality\\ConstraintReport\\Specials\\SpecialConstraintReport::factory",
 			"services": [
-				"MainConfig",
 				"StatsFactory",
 				"WikibaseRepo.EntityIdHtmlLinkFormatterFactory",
 				"WikibaseRepo.EntityIdLabelFormatterFactory",
@@ -128,6 +126,29 @@
 				"jquery.makeCollapsible",
 				"wikibase"
 			],
+			"scripts": [
+				"ui/module.js",
+				"ui/ConstraintReportPanel.js",
+				"ui/ConstraintReportGroup.js",
+				"ui/ConstraintReportList.js"
+			],
+			"styles": [
+				"ui/ConstraintReportPanel.less",
+				"ui/ConstraintReportGroup.less"
+			],
+			"messages": [
+				"wbqc-constraintdiscuss-short",
+				"wbqc-constraintdiscuss-long",
+				"wbqc-constrainttypehelp-short",
+				"wbqc-constrainttypehelp-long"
+			]
+		},
+		"wikibase.quality.constraints.gadget": {
+			"scripts": "gadget.js",
+			"styles": [
+				"gadget.less",
+				"wbui2025-gadget.less"
+			],
 			"messages": [
 				"wbqc-issue-heading",
 				"wbqc-issues-short",
@@ -152,30 +173,8 @@
 				"wbqc-cached-hours",
 				"wbqc-cached-days"
 			],
-			"scripts": [
-				"ui/module.js",
-				"ui/ConstraintReportPanel.js",
-				"ui/ConstraintReportGroup.js",
-				"ui/ConstraintReportList.js"
-			],
-			"styles": [
-				"ui/ConstraintReportPanel.less",
-				"ui/ConstraintReportGroup.less"
-			]
-		},
-		"wikibase.quality.constraints.gadget": {
-			"scripts": "gadget.js",
-			"styles": [
-				"gadget.less",
-				"wbui2025-gadget.less"
-			],
 			"dependencies": [
-				"mediawiki.api",
-				"oojs-ui-core",
-				"oojs-ui-widgets",
-				"oojs-ui.styles.icons-alerts",
-				"wikibase.quality.constraints.icon",
-				"wikibase.quality.constraints.ui"
+				"mediawiki.api"
 			]
 		},
 		"wikibase.quality.constraints.suggestions": {
@@ -255,30 +254,22 @@
 		},
 		"WBQualityConstraintsSparqlEndpoint": {
 			"value": "",
-			"description": "The URL of the primary SPARQL endpoint. Should accept the URL parameters 'query', 'format' and 'maxQueryTimeMillis'. Set to '' (empty string, default) to disable SPARQL functionality.",
+			"description": "The URL of the primary SPARQL endpoint. Should accept the URL parameters 'query' and 'format', plus either 'maxQueryTimeMillis' (Blazegraph) or 'timeout' (WDQS proxy); both are sent. Set to '' (empty string, default) to disable SPARQL functionality.",
 			"public": true
 		},
 		"WBQualityConstraintsAdditionalSparqlEndpoints": {
 			"value": [],
-			"description": "The URLs of SPARQL endpoints to query in addition to the primary one. Should accept the URL parameters 'query', 'format' and 'maxQueryTimeMillis'. Set to [] (empty array, default) to only use the primary endpoint.",
+			"description": "The URLs of SPARQL endpoints to query in addition to the primary one. Should accept the URL parameters 'query' and 'format', plus either 'maxQueryTimeMillis' (Blazegraph) or 'timeout' (WDQS proxy); both are sent. Set to [] (empty array, default) to only use the primary endpoint.",
 			"public": true
 		},
 		"WBQualityConstraintsSparqlMaxMillis": {
 			"value": 10000,
-			"description": "The maximum runtime for queries on the configured SPARQL endpoint, in milliseconds.",
+			"description": "The maximum runtime for queries on the configured SPARQL endpoint, in milliseconds. Sent as both 'maxQueryTimeMillis' and 'timeout'.",
 			"public": true
 		},
 		"WBQualityConstraintsSparqlThrottlingFallbackDuration": {
 			"value": 10,
 			"description": "The default duration in seconds, which prevents requests to the SPARQL endpoint, if the endpoint response with a 'try-later' (Responsecode 429). This field will only be used, if the endpoint sends a incorrect or incomplete response. The value must be a integer, which is greater than zero.",
-			"public": true
-		},
-		"WBQualityConstraintsSparqlTimeoutExceptionClasses": {
-			"value": [
-				"com.bigdata.bop.engine.QueryTimeoutException",
-				"java.util.concurrent.TimeoutException"
-			],
-			"description": "Strings that, when they occur inside an error response of the SPARQL endpoint, indicate that the error is a query timeout. On the Wikidata Query Service, these are fully qualified names of exception classes.",
 			"public": true
 		},
 		"WBQualityConstraintsSparqlHasWikibaseSupport": {

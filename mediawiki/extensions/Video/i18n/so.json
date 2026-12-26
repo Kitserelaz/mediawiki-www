@@ -15,6 +15,7 @@
 	"video-addvideo-title": "Ku dar fiidiyow",
 	"video-addvideo-dest": "Ku dar fiidiyowga $1",
 	"video-addvideo-button": "Ku dar fiidiyow",
+	"video-addvideo-instructions": "Ku darista fiidiyow {{SITENAME}} waa sahlan tahay.\nKaliya ku dheji koodhka dhex-gelinta fiidiyowga ''ama'' URL-ka fiidiyowga foomka soo socda, ku dar magac fiidiyowga, kadibna riix badhanka \"{{int:video-addvideo-button}}\".\nHaddii aad rabto inaad fiidiyowga ku dhex geliso bog, isticmaal qaabka soo socda: '''<nowiki>[[</nowiki>{{ns:video}}:Cinwaanka Fiidiyowga<nowiki>]]</nowiki>'''.\nWaxaad fiidiyow ka soo dari kartaa bixiyeyaasha soo socda:\n{{int:video-provider-list}}\n===Tusaale Koodhka Dhex-gelinta Fiidiyowga===\nKani waa tusaale koodhka dhex-gelinta fiidiyowga ee YouTube:\n\n$1\n\n===Tusaale URL-ka Fiidiyowga===\nHoos waxaa ku qoran tusaale URL-ka fiidiyowga ee YouTube:\n$2",
 	"video-addvideo-invalidcode": "Koodhka ama URL-ka aad ku dhejisay waa mid aan ansax ahayn. Fadlan mar kale isku day.",
 	"video-addvideo-exists": "Cinwaanka fiidiyowga aad dooratay hore ayuu u jiray. Fadlan fiidiyowga u dooro cinwaan kale.",
 	"video-addvideo-title-label": "Cinwaanka fiidiyowga:",

@@ -3,6 +3,7 @@
 namespace MWStake\MediaWiki\Component\CommonUserInterface;
 
 use MediaWiki\Message\Message;
+use Wikimedia\HtmlArmor\HtmlArmor;
 
 interface ITextLink {
 
@@ -52,5 +53,15 @@ interface ITextLink {
 	 * @return string
 	 */
 	public function getRel(): string;
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPreHtml(): HtmlArmor;
+
+	/**
+	 * @return HtmlArmor
+	 */
+	public function getPostHtml(): HtmlArmor;
 
 }

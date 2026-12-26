@@ -7,8 +7,7 @@ import { AddQualifierFormPage } from '../../support/pageObjects/AddQualifierForm
 import { interceptCommonsSearch } from '../../support/apiMockHelpers';
 import { ValueForm } from '../../support/pageObjects/ValueForm';
 
-// Flaky since March 2026. https://phabricator.wikimedia.org/T418778
-describe.skip( 'wbui2025 add qualifiers', () => {
+describe( 'wbui2025 add qualifiers', () => {
 	let testUsername: string;
 	let testPassword: string;
 
@@ -87,7 +86,7 @@ describe.skip( 'wbui2025 add qualifiers', () => {
 			editStatementFormPage.publishButton().click();
 
 			/* Wait for the form to close, and check the value is changed */
-			editStatementFormPage.formRoot().should( 'not.exist' );
+			editStatementFormPage.root().should( 'not.exist' );
 			itemViewPage.qualifiersSections().first().then( ( element ) => {
 				itemViewPage.qualifiers( element ).should( 'contain.text', qualifierSnakValue );
 			} );
@@ -102,13 +101,14 @@ describe.skip( 'wbui2025 add qualifiers', () => {
 
 			/* The publish button should be visible right away - it should not
 			 * be covered by, for example, the success message from the previous publish.
-			 * We give it 1000ms to be ready because we still need parseValue to run
-			 * (until which time the button is in the disabled state)
+			 * We give the visibility check only 1000ms: if it is not visible quickly, something is wrong.
+			 * The click() uses the default timeout, and Cypress will wait for the button to be enabled.
 			 */
-			editStatementFormPage.publishButton().click( { timeout: 1000 } );
+			editStatementFormPage.publishButton().should( 'be.visible', { timeout: 1000 } );
+			editStatementFormPage.publishButton().click();
 
 			/* Wait for the form to close, and check the value is changed */
-			editStatementFormPage.formRoot().should( 'not.exist' );
+			editStatementFormPage.root().should( 'not.exist' );
 			itemViewPage.qualifiersSections().first().then( ( element ) => {
 				itemViewPage.qualifiers( element ).should( 'contain.text', updatedQualifierSnakValue );
 			} );
@@ -121,7 +121,7 @@ describe.skip( 'wbui2025 add qualifiers', () => {
 			} );
 			editStatementFormPage.publishButton().click();
 			/* Wait for the form to close, and check the value is gone */
-			editStatementFormPage.formRoot().should( 'not.exist' );
+			editStatementFormPage.root().should( 'not.exist' );
 			itemViewPage.qualifiersSections().should( 'not.exist' );
 
 			/*

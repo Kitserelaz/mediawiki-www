@@ -1,9 +1,10 @@
+@import 'mediawiki.skin.variables.less';
+
 .oojsplus-data-gridWidget {
-	background-color: white;
+	background-color: @background-color-base;
 	position: relative;
 
 	.grid-container {
-		padding-bottom: 10px;
 		width: 100%;
 		overflow-x: auto;
 
@@ -30,6 +31,14 @@
 					}
 				}
 
+				&:hover {
+					background-color: @background-color-interactive-subtle--hover;
+				}
+
+				&:hover:has( .oojsplus-data-gridWidget-no-results ) {
+					background-color: transparent;
+				}
+
 				.oojsplus-data-gridWidget-cell {
 					padding: 8px 5px;
 
@@ -38,9 +47,9 @@
 					}
 
 					&.sticky-col {
-						background-color: white;
-						position: -webkit-sticky;
-						position: sticky;
+						background-color: @background-color-base;
+						position: -webkit-sticky; /* stylelint-disable-line plugin/no-unsupported-browser-features */
+						position: sticky; /* stylelint-disable-line plugin/no-unsupported-browser-features */
 						/* Needed to accommodate the border, padding below increased as to not change the layout */
 						left: -2px;
 						padding: 10px 5px;
@@ -53,10 +62,25 @@
 							white-space: break-spaces;
 						}
 					}
+
+					&.user-cell {
+						.oojsplus-user-widget.multi-view-control {
+							width: unset;
+							min-width: unset;
+
+							&::after {
+								content: ',';
+							}
+
+							&:last-of-type::after {
+								content: '';
+							}
+						}
+					}
 				}
 
 				&.row-selected td {
-					background-color: #e3e3e3 !important;
+					background-color: @background-color-progressive-subtle !important;
 				}
 
 				.oojsplus-data-gridWidget-no-results {
@@ -65,6 +89,10 @@
 					text-align: center;
 					background-color: transparent !important;
 					margin-bottom: 20px;
+
+					.oojsplus-widget-no-content-placeholder {
+						margin-bottom: 2rem;
+					}
 				}
 
 				.oo-ui-icon-grid-no-entries {
@@ -72,54 +100,60 @@
 					background-color: rgba( 62, 83, 137, 0.1 );
 					background-repeat: no-repeat;
 					border-radius: 100%;
-					margin: 30px auto 15px;
+					margin: 2rem auto 1rem;
 					height: 120px;
 					width: 120px;
 				}
 			}
 
 			.oojsplus-data-gridWidget-header {
-				tr th {
-					.oo-ui-labelElement-label {
-						font-weight: normal;
-					}
-					position: relative;
-					border-bottom: 1px solid #e3e3e3;
-					border-right: 1px solid #e3e3e3 !important;
-
-					&:last-of-type,
-					&.oojsplus-data-gridWidget-action-column-header {
-						border-right: none !important; // stylelint-disable-line declaration-property-value-disallowed-list
+				tr {
+					&:hover {
+						background-color: transparent;
 					}
 
-					.header-button {
-						font-size: 1em;
-						margin-right: 4px;
-						white-space: break-spaces;
+					th {
+						.oo-ui-labelElement-label {
+							font-weight: normal;
+						}
+						position: relative;
+						border-bottom: 1px solid @border-color-subtle;
+						border-right: 1px solid @border-color-subtle !important;
 
-						&.filterable {
-							margin-right: 23px;
+						&:last-of-type,
+						&.oojsplus-data-gridWidget-action-column-header {
+							border-right: none !important; // stylelint-disable-line declaration-property-value-disallowed-list
 						}
 
-						a {
+						.header-button {
+							font-size: 1em;
+							margin-right: 4px;
 							white-space: break-spaces;
+
+							&.filterable {
+								margin-right: 23px;
+							}
+
+							a {
+								white-space: break-spaces;
+							}
 						}
-					}
 
-					.filter-button {
-						position: absolute;
-						top: 0;
-						height: 100%;
-						right: 0;
-
-						a {
+						.filter-button {
+							position: absolute;
+							top: 0;
 							height: 100%;
-							vertical-align: middle;
-						}
-					}
+							right: 0;
 
-					.ui-resizable-handle {
-						right: 0 !important;
+							a {
+								height: 100%;
+								vertical-align: middle;
+							}
+						}
+
+						.ui-resizable-handle {
+							right: 0 !important;
+						}
 					}
 				}
 			}
@@ -127,36 +161,40 @@
 			&.style-differentiate-rows {
 				.oojsplus-data-gridWidget-row {
 					&:nth-child( odd ) td {
-						background-color: #f0f0f0;
+						background-color: @background-color-interactive-subtle;
+					}
+
+					&:nth-child( odd ):hover td {
+						background-color: @background-color-interactive-subtle--hover;
 					}
 
 					&.row-selected td {
-						background-color: #e3e3e3 !important;
+						background-color: @background-color-progressive-subtle !important;
 					}
 				}
 			}
 
 			&.border-all {
-				border: 1px solid #e3e3e3 !important;
+				border: 1px solid @border-color-subtle !important;
 
 				th,
 				td {
-					border: 1px solid #e3e3e3 !important;
+					border: 1px solid @border-color-subtle !important;
 				}
 			}
 
 			&.border-vertical {
 				th,
 				td {
-					border-left: 1px solid #e3e3e3 !important;
-					border-right: 1px solid #e3e3e3 !important;
+					border-left: 1px solid @border-color-subtle !important;
+					border-right: 1px solid @border-color-subtle !important;
 				}
 			}
 
 			&.border-horizontal {
 				td {
-					border-top: 1px solid #e3e3e3 !important;
-					border-bottom: 1px solid #e3e3e3 !important;
+					border-top: 1px solid @border-color-subtle !important;
+					border-bottom: 1px solid @border-color-subtle !important;
 				}
 			}
 
@@ -177,7 +215,7 @@
 			}
 
 			.oojsplus-data-gridWidget-group-header {
-				background-color: #f0f0f0;
+				background-color: @background-color-interactive-subtle;
 				font-weight: bold;
 
 				.oo-ui-horizontalLayout {
@@ -199,7 +237,7 @@
 		left: 0;
 		width: 100%;
 		height: 100%;
-		background-color: #ffffffa3;
+		background-color: #ffffffa3; /* stylelint-disable-line plugin/no-unsupported-browser-features */
 
 		.oo-ui-progressBarWidget {
 			margin: auto;
@@ -233,7 +271,7 @@
 }
 
 .grid-col-resizable-helper {
-	border-right: 2px solid grey;
+	border-right: 2px solid @border-color-emphasized;
 	z-index: 10000 !important;
 	background-color: rgba( 255, 255, 255, 0.55 );
 }
@@ -241,4 +279,61 @@
 /* Menus in filters */
 .oo-ui-defaultOverlay .oo-ui-floatableElement-floatable.oo-ui-menuSelectWidget {
 	z-index: 2001;
+}
+
+.oojsplus-data-grid-filter-button-popup .oo-ui-popupWidget-body-padded {
+	margin: 15px;
+}
+
+.oojsplus-ExternalFilter {
+	display: flex;
+	flex-wrap: nowrap;
+	padding: 10px 0;
+
+	.oojsplus-data-gridWidget-filter-section {
+		& > :last-child {
+			padding-right: 10px;
+			margin-right: 10px;
+		}
+		display: flex;
+		flex-wrap: wrap;
+		row-gap: 8px;
+
+		&.auto-size {
+			flex-grow: 1;
+
+			& > :last-child {
+				padding-right: 0;
+			}
+		}
+
+		.oo-ui-textInputWidget-type-search {
+			max-width: unset;
+			flex-grow: 1;
+
+			input {
+				width: 100%;
+			}
+		}
+
+		.oojsplus-data-sorter-item,
+		.oojsplus-data-filter-item {
+			.oo-ui-buttonWidget a {
+				min-height: 35px;
+			}
+		}
+	}
+
+	.oojsplus-data-filter-sorter-options {
+		.oojsplus-data-filter-sorter-options-label {
+			padding: 5px;
+			border-bottom: 1px solid @border-color-subtle;
+			width: 100%;
+		}
+	}
+
+	.oojsplus-data-filter-item,
+	.oojsplus-data-sorter-item {
+		display: flex;
+	}
 }

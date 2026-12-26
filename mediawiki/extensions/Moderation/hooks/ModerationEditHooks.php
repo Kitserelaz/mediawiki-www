@@ -48,6 +48,7 @@ use Status;
 use TextContentHandler;
 use User;
 use WikiPage;
+use Wikimedia\Rdbms\IDBAccessObject;
 
 class ModerationEditHooks implements
 	BeforePageDisplayHook,
@@ -105,6 +106,17 @@ class ModerationEditHooks implements
 		$title = $page->getTitle();
 		if ( $this->canSkip->canEditSkip( $user, $title->getNamespace() ) ) {
 			return;
+		}
+
+		// ImportReporter records an already imported revision with a silent dummy edit.
+		// Queueing it leaves the import half-finished. Never exempt a content change.
+		$dummyFlags = EDIT_UPDATE | EDIT_INTERNAL | EDIT_IMPLICIT | EDIT_SILENT | EDIT_MINOR;
+		if ( ( $flags & $dummyFlags ) === $dummyFlags ) {
+			$current = MediaWikiServices::getInstance()->getRevisionStore()
+				->getRevisionByTitle( $title, 0, IDBAccessObject::READ_LATEST );
+			if ( $current && $rev->getSlots()->hasSameContent( $current->getSlots() ) ) {
+				return;
+			}
 		}
 
 		$summary = mb_strcut( $storedSummary->text, 0, 250 );

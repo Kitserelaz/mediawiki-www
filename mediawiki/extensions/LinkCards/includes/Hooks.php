@@ -2,11 +2,11 @@
 
 namespace MediaWiki\Extension\LinkCards;
 
-use Html;
 use MediaWiki\Hook\ParserFirstCallInitHook;
+use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
-use Parser;
-use Title;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Title\Title;
 
 class Hooks implements ParserFirstCallInitHook {
 
@@ -104,7 +104,8 @@ class Hooks implements ParserFirstCallInitHook {
 		$main = Html::rawElement( 'span', [ 'class' => 'ext-linkcards-main' ], $title . ' ' . $args['body'] );
 		$anchor = Html::rawElement( 'a', $anchorParams,  $this->getImageHtml( $args ) . ' ' . $main );
 		// Set per-row count to account for the gutter set in link-cards.less (of 1em).
-		$cardStyle = $args['perrow'] ? 'flex-basis: calc(' . ( 100 / $args['perrow'] ) . '% - 1em)' : null;
+		$perRow = (int)( $args['perrow'] ?? 0 );
+		$cardStyle = $perRow > 0 ? 'flex-basis: calc(' . ( 100 / $perRow ) . '% - 1em)' : null;
 		$card = Html::rawElement( 'div', [ 'class' => 'ext-linkcards-card', 'style' => $cardStyle ], $anchor );
 		return $card;
 	}
@@ -140,6 +141,9 @@ class Hooks implements ParserFirstCallInitHook {
 			return '';
 		}
 		$imageTitle = Title::newFromText( 'File:' . $args[ 'image' ] );
+		if ( !$imageTitle ) {
+			return '';
+		}
 		$file = MediaWikiServices::getInstance()
 			->getRepoGroup()
 			->findFile( $imageTitle );

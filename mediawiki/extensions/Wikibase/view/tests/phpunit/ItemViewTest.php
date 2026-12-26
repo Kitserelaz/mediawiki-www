@@ -26,6 +26,7 @@ use Wikibase\DataModel\Snak\SnakList;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\Lib\Formatters\SnakFormatter;
+use Wikibase\Lib\Store\EntityExistenceChecker;
 use Wikibase\View\CacheableEntityTermsView;
 use Wikibase\View\EntityIdFormatterFactory;
 use Wikibase\View\ItemView;
@@ -36,6 +37,7 @@ use Wikibase\View\StatementGroupListView;
 use Wikibase\View\StatementSectionsView;
 use Wikibase\View\Template\TemplateFactory;
 use Wikibase\View\VueNoScriptRendering;
+use Wikibase\View\Wbui2025ComponentsFactory;
 use Wikibase\View\Wbui2025FeatureFlag;
 
 /**
@@ -275,8 +277,9 @@ class ItemViewTest extends EntityViewTestCase {
 
 	/** @dataProvider provideTestVueStatementsView */
 	public function testVueRankClass( callable $viewFactory, Item $item, bool $vueStatementsExpected ) {
+		/** @var ItemView $view */
 		$view = $viewFactory( $this );
-		$output = $view->getContent( $item, null );
+		$output = $view->getContent( $item, 0 );
 		$html = $output->getHtml();
 		if ( $vueStatementsExpected ) {
 			foreach ( $item->getStatements()->getByRank( Statement::RANK_PREFERRED ) as $statement ) {
@@ -357,9 +360,11 @@ class ItemViewTest extends EntityViewTestCase {
 			MediaWikiServices::getInstance()->getLanguageFactory()->getLanguage( 'en' ),
 			$textProvider,
 			$propertyDataTypeLookup,
+			$this->createMock( EntityExistenceChecker::class ),
 			new SerializerFactory( new DataValueSerializer(), SerializerFactory::OPTION_DEFAULT ),
 			$snakFormatter,
 			$this->createMock( Wbui2025FeatureFlag::class ),
+			new Wbui2025ComponentsFactory(),
 		);
 		$statementSectionsView = new StatementSectionsView(
 			$templateFactory,

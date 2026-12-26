@@ -16,8 +16,12 @@ OOJSPlus.ui.data.filter.String.prototype.getLayout = function () {
 		change: 'changeValue'
 	} );
 
+	let label = mw.message( 'oojsplus-data-grid-filter-label' ).text();
+	if ( this.filterName !== '' ) {
+		label = mw.message( 'oojsplus-data-grid-filter-input-label', this.filterName ).text();
+	}
 	return new OO.ui.FieldLayout( this.input, {
-		label: mw.message( 'oojsplus-data-grid-filter-label' ).text(),
+		label: label,
 		align: 'top'
 	} );
 };
@@ -37,8 +41,22 @@ OOJSPlus.ui.data.filter.String.prototype.setValue = function ( value ) {
 	this.operator = value.operator;
 };
 
+OOJSPlus.ui.data.filter.String.prototype.doChangeValue = function ( value ) {
+	let shouldClosePopup = this.closePopupOnChange;
+	if ( !value ) {
+		this.value = null;
+		shouldClosePopup = false;
+	} else {
+		this.conditionValue = value;
+		this.value = this.getFilterValue();
+	}
+
+	this.emit( 'change', this, shouldClosePopup );
+};
+
 OOJSPlus.ui.data.filter.String.prototype.clearValues = function () {
 	this.input.setValue( '' );
+	OOJSPlus.ui.data.filter.String.parent.prototype.clearValues.call( this );
 };
 
 OOJSPlus.ui.data.filter.String.prototype.matches = function ( value ) {

@@ -7,7 +7,6 @@ use MediaWiki\Message\Message;
 interface IButton extends IComponent {
 
 	/**
-	 *
 	 * @return Message
 	 */
 	public function getAriaLabel(): Message;
@@ -18,12 +17,21 @@ interface IButton extends IComponent {
 	public function getText(): Message;
 
 	/**
+	 * @return array
+	 */
+	public function getAriaAttributes(): array;
+
+	/**
+	 * @return Message
+	 */
+	public function getTitle(): Message;
+
+	/**
 	 * @inheritDoc
 	 */
 	public function getClasses(): array;
 
 	/**
-	 *
 	 * @return bool
 	 */
 	public function isDisabled(): bool;

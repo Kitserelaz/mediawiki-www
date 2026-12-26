@@ -4,9 +4,9 @@ namespace MediaWiki\Extension\Phonos\Wikibase;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Extension\Phonos\Exception\PhonosException;
+use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Http\HttpRequestFactory;
 use MediaWiki\Language\LanguageCode;
-use RepoGroup;
 use stdClass;
 use Wikimedia\ObjectCache\WANObjectCache;
 
@@ -16,32 +16,22 @@ use Wikimedia\ObjectCache\WANObjectCache;
  */
 class WikibaseEntityAndLexemeFetcher {
 
-	private string $wikibaseUrl;
-	private string $wikibasePronunciationAudioProp;
-	private string $wikibaseLangNameProp;
-	private string $wikibaseIETFLangTagProp;
-	private string $wikibaseIPATranscriptionProp;
-	private HttpRequestFactory $requestFactory;
-	private RepoGroup $repoGroup;
-	private WANObjectCache $wanCache;
-
-	/** @var string|false */
-	private $apiProxy;
+	private readonly string $wikibaseUrl;
+	private readonly string $wikibasePronunciationAudioProp;
+	private readonly string $wikibaseLangNameProp;
+	private readonly string $wikibaseIETFLangTagProp;
+	private readonly string $wikibaseIPATranscriptionProp;
+	private readonly ?string $apiProxy;
 
 	public function __construct(
-		HttpRequestFactory $requestFactory,
-		RepoGroup $repoGroup,
-		WANObjectCache $wanCache,
-		Config $config
+		private readonly HttpRequestFactory $requestFactory,
+		private readonly RepoGroup $repoGroup,
+		private readonly WANObjectCache $wanCache,
+		Config $config,
 	) {
-		// Dependencies.
-		$this->requestFactory = $requestFactory;
-		$this->repoGroup = $repoGroup;
-		$this->wanCache = $wanCache;
-
 		// General configuration.
 		$this->wikibaseUrl = $config->get( 'PhonosWikibaseUrl' );
-		$this->apiProxy = $config->get( 'PhonosApiProxy' );
+		$this->apiProxy = $config->get( 'PhonosApiProxy' ) ?: null;
 
 		// PhonosWikibaseProperties configuration.
 		$phonosWikibaseProperties = $config->get( 'PhonosWikibaseProperties' );
@@ -52,10 +42,6 @@ class WikibaseEntityAndLexemeFetcher {
 	}
 
 	/**
-	 * @param string $wikibaseEntity
-	 * @param string $text
-	 * @param string $lang
-	 * @return Entity
 	 * @throws PhonosException
 	 */
 	public function fetch(
@@ -126,7 +112,7 @@ class WikibaseEntityAndLexemeFetcher {
 		foreach ( $claims as $claim ) {
 			$qualLangs = $claim->qualifiers->{$this->wikibaseLangNameProp} ?? [];
 			foreach ( $qualLangs as $qualLang ) {
-				$langId = $qualLang->datavalue->value->id ?? false;
+				$langId = $qualLang->datavalue->value->id ?? null;
 				if ( $langId ) {
 					$langCode = $this->getCachedLanguageEntityCode( $langId );
 					if ( $langCode === $normalizedLang ) {
@@ -138,11 +124,7 @@ class WikibaseEntityAndLexemeFetcher {
 		return null;
 	}
 
-	/**
-	 * @param string $IETFLangEntity
-	 * @return string|false
-	 */
-	private function getCachedLanguageEntityCode( string $IETFLangEntity ) {
+	private function getCachedLanguageEntityCode( string $IETFLangEntity ): ?string {
 		return $this->wanCache->getWithSetCallback(
 			$this->wanCache->makeKey( 'IETF-lang', $IETFLangEntity ),
 			WANObjectCache::TTL_INDEFINITE,
@@ -150,9 +132,9 @@ class WikibaseEntityAndLexemeFetcher {
 				$langEntity = $this->fetchWikibaseItem( $IETFLangEntity );
 				if ( $langEntity ) {
 					return $langEntity->claims->{$this->wikibaseIETFLangTagProp}[0]->mainsnak->datavalue->value
-						?? false;
+						?? null;
 				}
-				return false;
+				return null;
 			}
 		);
 	}
@@ -188,10 +170,6 @@ class WikibaseEntityAndLexemeFetcher {
 		return $content->entities->{$wikibaseEntity} ?? null;
 	}
 
-	/**
-	 * @param string $wikibaseEntity
-	 * @return bool
-	 */
 	private function isValidEntityOrLexeme( string $wikibaseEntity ): bool {
 		return preg_match( '/^[QL][0-9]+$/i', $wikibaseEntity );
 	}

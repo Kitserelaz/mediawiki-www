@@ -19,13 +19,16 @@ RUN apt-get update \
        python3-aiohttp python3-redis p7zip-full zstd \
     && rm -rf /var/lib/apt/lists/*
 
-# Keep the server's pinned extension installer and install all extensions together.
+# Keep the server's pinned extension installer.
 COPY --from=mlocati/php-extension-installer:2.10.9 /usr/bin/install-php-extensions /usr/local/bin/
 # mbstring and OPcache are already enabled in the pinned PHP base.
-RUN install-php-extensions \
-    intl mysqli pdo_mysql gd zip gmp bcmath ldap exif calendar pcntl sockets \
-    redis-6.2.0 memcached-3.3.0 apcu-5.1.28 \
+RUN install-php-extensions intl mysqli pdo_mysql gd zip gmp bcmath ldap exif calendar pcntl sockets
+# Match the native PHP 8.5 extensions. Cache bundled extensions independently of PECL.
+RUN install-php-extensions redis-6.3.0 memcached-3.4.0 apcu-5.1.28 \
     && printf 'apc.shm_size=128M\n' > /usr/local/etc/php/conf.d/farm-apcu.ini
+# Phonos' default local speech engine.
+RUN apt-get update && apt-get install -y --no-install-recommends espeak lame \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /var/www/mediawiki
 # Keep large dependency trees separate from frequently edited farm settings.
 # Linked source layers are reusable across architectures and PHP dependency updates.

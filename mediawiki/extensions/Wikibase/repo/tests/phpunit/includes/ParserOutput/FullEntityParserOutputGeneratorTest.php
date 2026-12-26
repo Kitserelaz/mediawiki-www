@@ -80,7 +80,7 @@ class FullEntityParserOutputGeneratorTest extends EntityParserOutputGeneratorTes
 		$parserOutput = $entityParserOutputGenerator->getParserOutput( $entityRevision );
 
 		$this->assertSame( 'EntityParserOutputGeneratorTestBase-TITLE', $parserOutput->getTitleText(), 'title text' );
-		$this->assertSame( 'EntityParserOutputGeneratorTestBase-HTML', $parserOutput->getRawText(), 'html text' );
+		$this->assertSame( 'EntityParserOutputGeneratorTestBase-HTML', $parserOutput->getContentHolderText(), 'html text' );
 
 		/**
 		 * @see \Wikibase\Repo\Tests\ParserOutput\FullEntityParserOutputGeneratorIntegrationTest
@@ -260,6 +260,7 @@ class FullEntityParserOutputGeneratorTest extends EntityParserOutputGeneratorTes
 				'expectedModuleStyles' => [
 					'wikibase.alltargets',
 					'wikibase.wbui2025.entityView.styles',
+					'wikibase.wbui2025.entityView.codexStyles',
 				],
 			],
 		];

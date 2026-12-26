@@ -3,11 +3,13 @@
 namespace Wikibase\Client\Tests\Integration;
 
 use CirrusSearch\HashSearchConfig;
+use CirrusSearch\Search\Filters;
 use CirrusSearch\Search\SearchContext;
 use Elastica\Query\BoolQuery;
 use Elastica\Query\Exists;
 use Elastica\Query\MatchAll;
 use Elastica\Query\MoreLikeThis;
+use Elastica\Query\Term;
 use LinkCacheTestTrait;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Title\Title;
@@ -47,7 +49,12 @@ class MoreLikeWikibaseTest extends MediaWikiIntegrationTestCase {
 			'single page morelike w/wikibase' => [
 				'morelikewithwikibase:Some page',
 				( new BoolQuery() )
-					->addFilter( new Exists( 'wikibase_item' ) )
+					->addFilter( Filters::unify(
+						// must
+						[ new Exists( 'wikibase_item' ) ],
+						// must_not
+						[ new Term( [ 'page_type' => 'redirect' ] ) ]
+					) )
 					->addMust( ( new MoreLikeThis() )
 						->setParams( [
 							'min_doc_freq' => 2,
@@ -60,7 +67,7 @@ class MoreLikeWikibaseTest extends MediaWikiIntegrationTestCase {
 						] )
 						->setFields( [ 'text' ] )
 						->setLike( [
-							[ '_id' => '12345' ],
+							[ '_id' => '12345', '_index' => 'mywiki_content' ],
 						] )
 					),
 				true,
@@ -77,7 +84,10 @@ class MoreLikeWikibaseTest extends MediaWikiIntegrationTestCase {
 		$this->addGoodLinkObject( 23456, Title::makeTitle( NS_MAIN, 'Other page' ) );
 
 		// @todo Use a HashConfig with explicit values?
-		$config = new HashSearchConfig( [ 'CirrusSearchMoreLikeThisTTL' => 600 ], [ 'inherit' ] );
+		$config = new HashSearchConfig(
+			[ 'CirrusSearchMoreLikeThisTTL' => 600, 'CirrusSearchIndexBaseName' => 'mywiki' ],
+			[ 'inherit' ]
+		);
 
 		$context = new SearchContext( $config );
 

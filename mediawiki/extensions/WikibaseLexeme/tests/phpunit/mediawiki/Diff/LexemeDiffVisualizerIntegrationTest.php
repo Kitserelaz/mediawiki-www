@@ -38,7 +38,6 @@ use Wikimedia\ObjectCache\HashBagOStuff;
  * @group medium
  */
 class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestCase {
-
 	private const LANGUAGE_TRANSLATION_HOOK_NAME = 'LanguageGetTranslatedLanguageNames';
 
 	protected function setUp(): void {
@@ -49,7 +48,6 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 	}
 
 	public function testAddedStatementsWithLexemesAsTargetDisplayLemma() {
-
 		$diffVisualizer = $this->newDiffVisualizer();
 
 		$l1 = new Lexeme( new LexemeId( 'L1' ) );
@@ -65,8 +63,12 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 		$store->saveEntity( $l1, self::class, $this->getTestUser()->getUser() );
 		$store->saveEntity( $p1, self::class, $this->getTestUser()->getUser() );
 
-		$addedStatement = new Statement( new PropertyValueSnak( $p1->getId(),
-			new EntityIdValue( $l1->getId() ) ), null, null, 's1' );
+		$addedStatement = new Statement(
+			new PropertyValueSnak( $p1->getId(), new EntityIdValue( $l1->getId() ) ),
+			null,
+			null,
+			's1'
+		);
 
 		$diff = new EntityContentDiff(
 			new LexemeDiff( [
@@ -81,14 +83,10 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 
 		$diffHtml = $diffVisualizer->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				both( withTagName( 'ins' ) )->andAlso(
-					havingChild( both( withTagName( 'a' ) )->andAlso( havingTextContents( 'foo' )
-					) )
-				)
-			)
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>.*foo.*<\/a>.*<\/ins>/',
+			$diffHtml
+		);
 	}
 
 	public function testChangedLexicalCategoryItemsAreDisplayedAsLinks() {
@@ -110,20 +108,14 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 
 		$diffHtml = $diffVisualizer->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				both( withTagName( 'del' ) )->andAlso(
-					havingChild( both( withTagName( 'a' ) )->andAlso( havingTextContents( 'noun' ) ) )
-				)
-			)
-		) ) );
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				both( withTagName( 'ins' ) )->andAlso(
-					havingChild( both( withTagName( 'a' ) )->andAlso( havingTextContents( 'verb' ) ) )
-				)
-			)
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<del [^>]+>.*<a [^>]+>.*noun.*<\/a>.*<\/del>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>.*verb.*<\/a>.*<\/ins>/',
+			$diffHtml
+		);
 	}
 
 	public function testChangedLexicalCategoryItemsUseLabelsFromLanguageFallback() {
@@ -150,36 +142,16 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 
 		$diffHtml = $diffVisualizer->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				allOf(
-					withTagName( 'del' ),
-					havingChild(
-						havingTextContents( 'noun' )
-					),
-					havingChild( both(
-						tagMatchingOutline( '<sup class="wb-language-fallback-indicator"/>' )
-					)->andAlso(
-						havingTextContents( $translatedLanguageName )
-					) )
-				)
-			)
-		) ) );
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				allOf(
-					withTagName( 'ins' ),
-					havingChild(
-						havingTextContents( 'verb' )
-					),
-					havingChild( both(
-						tagMatchingOutline( '<sup class="wb-language-fallback-indicator"/>' )
-					)->andAlso(
-						havingTextContents( $translatedLanguageName )
-					) )
-				)
-			)
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<del [^>]+>.*<a [^>]+>noun<\/a>.*<sup class="wb-language-fallback-indicator">' .
+				preg_quote( $translatedLanguageName, '/' ) . '<\/sup>.*<\/del>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>verb<\/a>.*<sup class="wb-language-fallback-indicator">' .
+				preg_quote( $translatedLanguageName, '/' ) . '<\/sup>.*<\/ins>/',
+			$diffHtml
+		);
 	}
 
 	public function testChangedLanguageItemsAreDisplayedAsLinks() {
@@ -201,22 +173,14 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 
 		$diffHtml = $diffVisualizer->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				both( withTagName( 'del' ) )->andAlso(
-					havingChild( both( withTagName( 'a' ) )
-						->andAlso( havingTextContents( 'goat language' ) ) )
-				)
-			)
-		) ) );
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				both( withTagName( 'ins' ) )->andAlso(
-					havingChild( both( withTagName( 'a' ) )
-						->andAlso( havingTextContents( 'cat language' ) ) )
-				)
-			)
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<del [^>]+>.*<a [^>]+>.*goat language.*<\/a>.*<\/del>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>.*cat language.*<\/a>.*<\/ins>/',
+			$diffHtml
+		);
 	}
 
 	public function testChangedLanguageItemsUseLabelsFromLanguageFallback() {
@@ -243,36 +207,16 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 
 		$diffHtml = $diffVisualizer->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				allOf(
-					withTagName( 'del' ),
-					havingChild(
-						havingTextContents( 'goat language' )
-					),
-					havingChild( both(
-						tagMatchingOutline( '<sup class="wb-language-fallback-indicator"/>' )
-					)->andAlso(
-						havingTextContents( $translatedLanguageName )
-					) )
-				)
-			)
-		) ) );
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				allOf(
-					withTagName( 'ins' ),
-					havingChild(
-						havingTextContents( 'cat language' )
-					),
-					havingChild( both(
-						tagMatchingOutline( '<sup class="wb-language-fallback-indicator"/>' )
-					)->andAlso(
-						havingTextContents( $translatedLanguageName )
-					) )
-				)
-			)
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<del [^>]+>.*<a [^>]+>goat language<\/a>.*<sup class="wb-language-fallback-indicator">' .
+				preg_quote( $translatedLanguageName, '/' ) . '<\/sup>.*<\/del>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>cat language<\/a>.*<sup class="wb-language-fallback-indicator">' .
+				preg_quote( $translatedLanguageName, '/' ) . '<\/sup>.*<\/ins>/',
+			$diffHtml
+		);
 	}
 
 	public function testGrammaticalFeatureItemsAreDisplayedAsLinks() {
@@ -297,20 +241,14 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 			'lexeme'
 		) );
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				both( withTagName( 'del' ) )->andAlso(
-					havingChild( both( withTagName( 'a' ) )->andAlso( havingTextContents( 'plural' ) ) )
-				)
-			)
-		) ) );
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				both( withTagName( 'ins' ) )->andAlso(
-					havingChild( both( withTagName( 'a' ) )->andAlso( havingTextContents( 'singular' ) ) )
-				)
-			)
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<del [^>]+>.*<a [^>]+>.*plural.*<\/a>.*<\/del>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>.*singular.*<\/a>.*<\/ins>/',
+			$diffHtml
+		);
 	}
 
 	public function testChangedGrammaticalFeatureItemsUseLabelsFromLanguageFallback() {
@@ -342,36 +280,16 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 
 		$diffHtml = $diffVisualizer->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				allOf(
-					withTagName( 'del' ),
-					havingChild(
-						havingTextContents( 'plural' )
-					),
-					havingChild( both(
-						tagMatchingOutline( '<sup class="wb-language-fallback-indicator"/>' )
-					)->andAlso(
-						havingTextContents( $translatedLanguageName )
-					) )
-				)
-			)
-		) ) );
-		$this->assertThatHamcrest( $diffHtml, is( htmlPiece(
-			havingChild(
-				allOf(
-					withTagName( 'ins' ),
-					havingChild(
-						havingTextContents( 'singular' )
-					),
-					havingChild( both(
-						tagMatchingOutline( '<sup class="wb-language-fallback-indicator"/>' )
-					)->andAlso(
-						havingTextContents( $translatedLanguageName )
-					) )
-				)
-			)
-		) ) );
+		$this->assertMatchesRegularExpression(
+			'/<del [^>]+>.*<a [^>]+>plural<\/a>.*<sup class="wb-language-fallback-indicator">' .
+				preg_quote( $translatedLanguageName, '/' ) . '<\/sup>.*<\/del>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>singular<\/a>.*<sup class="wb-language-fallback-indicator">' .
+				preg_quote( $translatedLanguageName, '/' ) . '<\/sup>.*<\/ins>/',
+			$diffHtml
+		);
 	}
 
 	public function testAddedStatementsOnFormsTargettingFormsAreDisplayedAsLinks() {
@@ -406,21 +324,9 @@ class LexemeDiffVisualizerIntegrationTest extends WikibaseLexemeIntegrationTestC
 
 		$diffHtml = $diffVisualizer->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest(
-			$diffHtml,
-			is(
-				htmlPiece(
-					havingChild(
-						both( withTagName( 'ins' ) )->andAlso(
-							havingChild(
-								both( withTagName( 'a' ) )->andAlso(
-									havingTextContents( 'baz' )
-								)
-							)
-						)
-					)
-				)
-			)
+		$this->assertMatchesRegularExpression(
+			'/<ins [^>]+>.*<a [^>]+>.*baz.*<\/a>.*<\/ins>/',
+			$diffHtml
 		);
 	}
 

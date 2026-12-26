@@ -2,21 +2,20 @@
 
 namespace MediaWiki\Skins\Mirage\RightRailModules;
 
+use MediaWiki\Exception\MWExceptionHandler;
 use MediaWiki\Html\Html;
 use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\Skins\Mirage\SkinMirage;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\User\UserFactory;
-use MWExceptionHandler;
-use MWTimestamp;
-use RecentChange;
+use MediaWiki\Utils\MWTimestamp;
 use stdClass;
 use Wikimedia\Rdbms\DBError;
-use Wikimedia\Rdbms\ILoadBalancer;
+use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IResultWrapper;
 use Wikimedia\Rdbms\SelectQueryBuilder;
-use const DB_REPLICA;
 use const NS_SPECIAL;
 use const NS_USER;
 
@@ -32,7 +31,7 @@ class RecentChangesModule extends RightRailModule {
 	/**
 	 * @param SkinMirage $skin
 	 * @param LinkRenderer $linkRenderer
-	 * @param ILoadBalancer $loadBalancer
+	 * @param IConnectionProvider $connectionProvider
 	 * @param SpecialPageFactory $specialPageFactory
 	 * @param UserFactory $userFactory
 	 * @param int[] $contentNamespaces
@@ -40,7 +39,7 @@ class RecentChangesModule extends RightRailModule {
 	public function __construct(
 		SkinMirage $skin,
 		LinkRenderer $linkRenderer,
-		ILoadBalancer $loadBalancer,
+		IConnectionProvider $connectionProvider,
 		SpecialPageFactory $specialPageFactory,
 		UserFactory $userFactory,
 		array $contentNamespaces
@@ -51,7 +50,7 @@ class RecentChangesModule extends RightRailModule {
 		$this->specialPageFactory = $specialPageFactory;
 		$this->userFactory = $userFactory;
 
-		$queryBuilder = $loadBalancer->getConnectionRef( DB_REPLICA )->newSelectQueryBuilder();
+		$queryBuilder = $connectionProvider->getReplicaDatabase()->newSelectQueryBuilder();
 		$queryBuilder->select( [
 				'rc_actor',
 				'rc_namespace',
@@ -61,7 +60,7 @@ class RecentChangesModule extends RightRailModule {
 			->from( 'recentchanges' )
 			->where( [
 				'rc_namespace' => $contentNamespaces,
-				'rc_type' => RecentChange::parseToRCType( [ 'new', 'edit' ] ),
+				'rc_source' => [ RecentChange::SRC_NEW, RecentChange::SRC_EDIT ],
 				'rc_bot' => 0,
 				'rc_deleted' => 0
 			] )

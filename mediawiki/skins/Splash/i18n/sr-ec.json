@@ -1,10 +1,13 @@
 {
 	"@metadata": {
 		"authors": [
+			"Aca",
 			"BadDog",
+			"Milicevic01",
 			"Obsuser"
 		]
 	},
 	"splash-skin-desc": "Сплеш тема за Медијавики, по дизајну за zaori.org",
+	"splash-notloggedin": "Нисте пријављени",
 	"global-links": "Друга навигација"
 }

@@ -88,11 +88,11 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 			$expectedParams['revid'] = $title->getLatestRevId( IDBAccessObject::READ_LATEST );
 		}
 
-		$this->assertSelect( 'logging',
-			[ 'log_params' ],
-			[ 'log_action' => 'SomeLogAction' ],
-			[ [ LogEntryBase::makeParamBlob( $expectedParams ) ] ]
-		);
+		$this->newSelectQueryBuilder()
+			->tables( [ 'logging' ] )
+			->fields( [ 'log_params' ] )
+			->conds( [ 'log_action' => 'SomeLogAction' ] )
+			->assertResultSet( [ [ LogEntryBase::makeParamBlob( $expectedParams ) ] ] );
 	}
 
 	/**
@@ -676,14 +676,13 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 			*/
 
 			// Prevent DeferredUpdates::tryOpportunisticExecute() from running updates immediately.
-			// @phan-suppress-next-line PhanUnusedVariable
 			$cleanup = DeferredUpdates::preventOpportunisticUpdates();
 		}
 
 		// Step 1: install ApproveHook for edits that will happen later.
 		$approveHook = $this->makeApproveHook();
 		foreach ( $todo as $testParameters ) {
-			list( $title, $user, $type, $task ) = $testParameters;
+			[ $title, $user, $type, $task ] = $testParameters;
 			if ( $task ) {
 				// Install ApproveHook.
 				$approveHook->addTask( $title, $user, $type, $task );
@@ -693,7 +692,7 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 
 		// Step 2: make new edits and double-check that all changes from $task were applied to them.
 		foreach ( $todo as $testParameters ) {
-			list( $title, $user, $type, $_, $extraInfo ) = $testParameters;
+			[ $title, $user, $type, $_, $extraInfo ] = $testParameters;
 
 			if ( $type == ModerationNewChange::MOD_TYPE_EDIT ) {
 				$this->makeEdit( $title, $user );
@@ -710,7 +709,7 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 		}
 
 		foreach ( $todo as $testParameters ) {
-			list( $title, $user, $type, $task, $extraInfo ) = $testParameters;
+			[ $title, $user, $type, $task, $extraInfo ] = $testParameters;
 
 			$expectedIP = $task ? $task['ip'] : '127.0.0.1';
 
@@ -732,12 +731,11 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 			}
 
 			// Verify that ApproveHook has modified recentchanges.rc_ip field.
-			$this->assertSelect(
-				'recentchanges',
-				[ 'rc_ip' ],
-				$rcWhere,
-				[ [ $expectedIP ] ]
-			);
+			$this->newSelectQueryBuilder()
+				->tables( [ 'recentchanges' ] )
+				->fields( [ 'rc_ip' ] )
+				->conds( $rcWhere )
+				->assertResultSet( [ [ $expectedIP ] ] );
 
 			$rc = RecentChange::newFromConds( $rcWhere, __METHOD__, DB_PRIMARY );
 			$rc_id = $rc->mAttribs['rc_id'];
@@ -775,7 +773,6 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 				if ( $task ) {
 					$expectedIp = $task['ip'];
 					$expectedRow = [
-						// @phan-suppress-next-line PhanTypeMismatchArgumentNullable - false positive
 						$task['ip'] ? IPUtils::toHex( $task['ip'] ) : null,
 						$task['xff'],
 						$task['ua']
@@ -791,7 +788,7 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 					'cule_xff'
 				];
 
-				$legacyIpFieldExists = $this->db->fieldExists( 'cu_changes', 'cuc_ip' );
+				$legacyIpFieldExists = $this->db->fieldExists( 'cu_changes', 'cuc_ip', __METHOD__ );
 				if ( $legacyIpFieldExists ) {
 					// MediaWiki 1.43-1.45
 					$cucFields[] = 'cuc_agent';
@@ -863,13 +860,12 @@ class ModerationApproveHookTest extends ModerationUnitTestCase {
 						$joinConds = [ 'cu_useragent' => [ 'LEFT JOIN', [ 'cuua_id=cuc_agent_id' ] ] ];
 					}
 
-					$this->assertSelect( $tables,
-						$cucFields,
-						$cuWhere,
-						[ $expectedRow ],
-						[],
-						$joinConds
-					);
+					$this->newSelectQueryBuilder()
+						->tables( $tables )
+						->fields( $cucFields )
+						->conds( $cuWhere )
+						->joinConds( $joinConds )
+						->assertResultSet( [ $expectedRow ] );
 				}
 			}
 

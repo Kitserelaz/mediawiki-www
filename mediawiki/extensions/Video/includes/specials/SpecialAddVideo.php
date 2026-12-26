@@ -20,7 +20,17 @@ class AddVideo extends MediaWiki\SpecialPage\FormSpecialPage {
 	public function __construct(
 		private readonly UserOptionsManager $userOptionsManager,
 	) {
-		parent::__construct( 'AddVideo' /*class*/, 'addvideo' /*restriction*/ );
+		if ( version_compare( MW_VERSION, '1.46', '>=' ) ) {
+			parent::__construct( 'AddVideo' );
+		} else {
+			// @phan-suppress-next-line PhanParamTooMany Compat with earlier versions
+			parent::__construct( 'AddVideo', 'addvideo' );
+		}
+	}
+
+	/** @inheritDoc */
+	public function getRestriction(): string {
+		return 'addvideo';
 	}
 
 	public function doesWrites() {
@@ -50,7 +60,15 @@ class AddVideo extends MediaWiki\SpecialPage\FormSpecialPage {
 	 * Play with the HTMLForm if you need to more substantially
 	 */
 	protected function alterForm( HTMLForm $form ) {
-		$form->setPreHtml( $this->msg( 'video-addvideo-instructions' )->parse() );
+		$embedCode = '<pre class="video-instructions-pre">
+<nowiki><iframe width="560" height="315" src="https://www.youtube.com/embed/-JnIjpRvgNY"
+title="YouTube video player" frameborder="0"
+allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></nowiki>
+</pre>';
+		$exampleUrl = '<pre class="video-instructions-pre">https://www.youtube.com/embed/-JnIjpRvgNY</pre>';
+
+		$form->setPreHtml( $this->msg( 'video-addvideo-instructions', $embedCode, $exampleUrl )->parse() );
 		$form->setWrapperLegend( $this->msg( 'video-addvideo-title' )->plain() );
 		$form->setSubmitText( $this->msg( 'video-addvideo-button' )->plain() );
 
@@ -112,8 +130,9 @@ class AddVideo extends MediaWiki\SpecialPage\FormSpecialPage {
 	 * @param string $value User-supplied video name passed to Video::newFromName()
 	 * @param array $allData Unused
 	 * @return bool|string Error message on failure, bool true on success
+	 * @suppress PhanUnusedPrivateMethodParameter Used as callback with fix signature
 	 */
-	public function validateTitleField( $value, $allData ) {
+	private function validateTitleField( $value, $allData ) {
 		$video = Video::newFromName( $value, $this->getContext() );
 
 		if ( !$video ) {
@@ -158,14 +177,14 @@ class AddVideo extends MediaWiki\SpecialPage\FormSpecialPage {
 				'label-message' => 'video-addvideo-title-label',
 				'size' => '30',
 				'required' => true,
-				'validation-callback' => [ $this, 'validateTitleField' ],
+				'validation-callback' => $this->validateTitleField( ... ),
 			],
 			'Video' => [
 				'type' => 'textarea',
 				'label-message' => 'video-addvideo-embed-label',
 				'rows' => '5',
 				'required' => true,
-				'validation-callback' => [ $this, 'validateVideoField' ],
+				'validation-callback' => $this->validateVideoField( ... ),
 			],
 			'Watch' => [
 				'type' => 'check',

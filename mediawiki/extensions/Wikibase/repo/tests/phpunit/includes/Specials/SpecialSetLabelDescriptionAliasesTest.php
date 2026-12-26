@@ -31,7 +31,6 @@ use Wikibase\Repo\Store\TermsCollisionDetectorFactory;
 use Wikibase\Repo\Validators\TermValidatorFactory;
 use Wikibase\Repo\Validators\UniquenessViolation;
 use Wikimedia\Stats\StatsFactory;
-use WMDE\HamcrestHtml\HtmlMatcher;
 
 /**
  * @covers \Wikibase\Repo\Specials\SpecialSetLabelDescriptionAliases
@@ -288,17 +287,13 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 		$this->submitButtonMessage = 'savechanges';
 		[ $output ] = $this->executeSpecialPage( $item->getId()->getSerialization() );
 
-		$this->assertThatHamcrest( $output, is( htmlPiece( havingChild(
-			havingTextContents( containsString( 'savechanges' )
-		) ) ) ) );
+		$this->assertStringContainsString( '>(savechanges)<', $output );
 
 		// Submit button copy is "Publish changes"
 		$this->submitButtonMessage = 'publishchanges';
 		[ $output ] = $this->executeSpecialPage( $item->getId()->getSerialization() );
 
-		$this->assertThatHamcrest( $output, is( htmlPiece( havingChild(
-			havingTextContents( containsString( 'publishchanges' )
-		) ) ) ) );
+		$this->assertStringContainsString( '>(publishchanges)<', $output );
 	}
 
 	public function testFormForEditingDataInUserLanguageIsDisplayed_WhenPageRenderedWithItemIdAsFirstSubPagePart() {
@@ -307,9 +302,10 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 
 		[ $output ] = $this->executeSpecialPage( $item->getId()->getSerialization() );
 
-		$this->assertThatHamcrest( $output, is( htmlPiece( havingChild(
-			tagMatchingOutline( "<input name='id' type='hidden' value='{$item->getId()->getSerialization()}'/>" )
-		) ) ) );
+		$this->assertStringContainsString(
+			'<input id="mw-input-id" name="id" type="hidden" value="' . $item->getId()->getSerialization() . '">',
+			$output
+		);
 		$this->assertHtmlContainsInputWithNameAndValue( $output, 'language', 'qqx' );
 		$this->assertHtmlContainsTermFormFields( $output );
 	}
@@ -322,9 +318,10 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 		$subPage = $item->getId()->getSerialization() . '/' . $language;
 		[ $output ] = $this->executeSpecialPage( $subPage );
 
-		$this->assertThatHamcrest( $output, is( htmlPiece( havingChild(
-			tagMatchingOutline( "<input name='language' type='hidden' value='$language'/>" )
-		) ) ) );
+		$this->assertStringContainsString(
+			'<input id="mw-input-language" name="language" type="hidden" value="' . $language . '">',
+			$output
+		);
 		$this->assertHtmlContainsTermFormFields( $output );
 	}
 
@@ -345,9 +342,10 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 
 		[ $output ] = $this->executeSpecialPage( $item->getId()->getSerialization(), new FauxRequest( [ 'language' => $language ] ) );
 
-		$this->assertThatHamcrest( $output, is( htmlPiece( havingChild(
-			tagMatchingOutline( "<input name='language' type='hidden' value='$language'/>" )
-		) ) ) );
+		$this->assertStringContainsString(
+			'<input id="mw-input-language" name="language" type="hidden" value="' . $language . '">',
+			$output
+		);
 		$this->assertHtmlContainsTermFormFields( $output );
 	}
 
@@ -378,10 +376,10 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 
 		[ $output ] = ( new SpecialPageExecutor() )->executeSpecialPage( $specialPage, $id->getSerialization(), $request );
 
-		$this->assertThatHamcrest( $output, is( htmlPiece( havingChild(
-			both( tagMatchingOutline( "<p class='error'/>" ) )
-				->andAlso( havingTextContents( '(permissionserrors)' ) )
-		) ) ) );
+		$this->assertStringContainsString(
+			'<p class="error">(permissionserrors)</p>',
+			$output
+		);
 	}
 
 	private function newSpecialPageWithForbiddingPermissionChecker() {
@@ -429,12 +427,10 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 		$subPage = $item->getId()->getSerialization() . '/en';
 
 		[ $output, $response ] = $this->executeSpecialPage( $subPage, $request );
-		$this->assertThatHamcrest( $output, is( htmlPiece( havingChild(
-			both( tagMatchingOutline( "<p class='error'/>" ) )
-				->andAlso( havingTextContents(
-					'(wikibase-wikibaserepopage-pipe-in-alias)'
-					) )
-		) ) ) );
+		$this->assertStringContainsString(
+			'<p class="error">(wikibase-wikibaserepopage-pipe-in-alias)</p>',
+			$output
+		);
 	}
 
 	public function testDescriptionDisabledForMul() {
@@ -447,14 +443,14 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 		$this->assertHtmlContainsTermFormFields( $output );
 
 		// Description input should be disabled.
-		$this->assertThatHamcrest(
-			$output,
-			is( $this->getDescriptionInputDisabledMatcher() )
+		$this->assertMatchesRegularExpression(
+			"/<input [^>]+\bname='description' disabled='disabled'[^>]+>/",
+			$output
 		);
 		// A notice that descriptions are not supported is shown.
-		$this->assertThatHamcrest(
-			$output,
-			is( $this->getDescriptionNotSupportedNoticeMatcher() )
+		$this->assertStringContainsString(
+			'>(wikibase-setlabeldescriptionaliases-description-not-supported)<',
+			$output
 		);
 	}
 
@@ -468,14 +464,14 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 		$this->assertHtmlContainsTermFormFields( $output );
 
 		// Description input is not disabled.
-		$this->assertThatHamcrest(
-			$output,
-			not( $this->getDescriptionInputDisabledMatcher() )
+		$this->assertDoesNotMatchRegularExpression(
+			"/<input [^>]+\bname='description' disabled='disabled'[^>]+>/",
+			$output
 		);
 		// The "description-not-supported" notice is not shown.
-		$this->assertThatHamcrest(
-			$output,
-			not( $this->getDescriptionNotSupportedNoticeMatcher() )
+		$this->assertDoesNotMatchRegularExpression(
+			"/<span [^>]+>\(wikibase-setlabeldescriptionaliases-description-not-supported\)<\/span>/",
+			$output
 		);
 	}
 
@@ -504,18 +500,6 @@ class SpecialSetLabelDescriptionAliasesTest extends SpecialWikibaseRepoPageTestB
 		$redirectUrl = $webResponse->getHeader( 'location' );
 		$title = $this->getEntityTitleLookup()->getTitleForId( $id )->getFullText();
 		$this->assertsame( 'http://centralwiki.test?returnto=' . $title, $redirectUrl );
-	}
-
-	private function getDescriptionInputDisabledMatcher(): HtmlMatcher {
-		return htmlPiece( havingChild( tagMatchingOutline(
-			"<input name='description' disabled='disabled'/>"
-		) ) );
-	}
-
-	private function getDescriptionNotSupportedNoticeMatcher(): HtmlMatcher {
-		return htmlPiece( havingChild( havingTextContents(
-			"(wikibase-setlabeldescriptionaliases-description-not-supported)"
-		) ) );
 	}
 
 	private function assertHtmlContainsTermFormFields( string $output ): void {

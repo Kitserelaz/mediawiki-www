@@ -88,6 +88,7 @@ OOJSPlus.ui.widget.TitleInputWidget.prototype.onLookupInputFocus = function () {
 
 OOJSPlus.ui.widget.TitleInputWidget.prototype.focus = function () {
 	this.$input.trigger( 'focus' );
+	return this;
 };
 
 OOJSPlus.ui.widget.TitleInputWidget.prototype.getLookupCacheDataFromResponse = function ( response ) {
@@ -114,6 +115,12 @@ OOJSPlus.ui.widget.TitleInputWidget.prototype.setValue = function ( item ) {
 		this.validationOverride = true;
 	} else {
 		OOJSPlus.ui.widget.TitleInputWidget.parent.prototype.setValue.call( this, item.getData().prefixed );
+		if ( this.$input.val() === item.getData().prefixed ) {
+			// OO.ui.InputWidget.prototype.setValue does not emit change if no text change detected,
+			// but if a user pastes exact title text then selects that title, the selection action
+			// cannot trigger e.g activation of buttons. A force emit of change is needed in this case.
+			this.emit( 'change', this.value );
+		}
 		this.selectedTitle = item.getData();
 	}
 };
@@ -135,6 +142,10 @@ OOJSPlus.ui.widget.TitleInputWidget.prototype.onEdit = function () {
 		this.value = value;
 		this.emit( 'change', value );
 	}
+};
+
+OOJSPlus.ui.widget.TitleInputWidget.prototype.abortRequest = function () {
+	OOJSPlus.ui.widget.TitleInputWidget.parent.prototype.abortRequest.call( this );
 };
 
 OOJSPlus.ui.widget.TitleInputWidget.prototype.getValue = function () {

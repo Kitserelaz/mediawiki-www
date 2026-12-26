@@ -36,8 +36,8 @@
 	"oojsplus-dialog-action-cancel": "Prekliči",
 	"oojsplus-data-grid-widget-popup-title": "Več predmetov",
 	"oojsplus-data-grid-filter-label": "Filtriraj",
+	"oojsplus-data-grid-filter-close": "Zapri",
 	"oojsplus-data-grid-filter-clear": "Počisti",
-	"oojsplus-data-grid-filter-number-value": "Vrednost",
 	"oojsplus-data-paginator-next": "Naslednja stran",
 	"oojsplus-data-paginator-previous": "Prejšnja stran",
 	"oojsplus-data-grid-toolbar-reload-label": "Naloži znova",
@@ -49,12 +49,13 @@
 	"oojsplus-formelement-type-title-multiselect": "Večizbirnik naslovov",
 	"oojsplus-formelement-type-date-picker": "Izbirnik datuma",
 	"oojsplus-data-tree-item-remove-confirm-label": "Odstranim element »$1«?",
-	"oojsplus-data-grid-filter-operator": "Vrsta primerjave",
 	"oojsplus-data-grid-toolbar-settings-columns-label": "Stolpci",
 	"oojsplus-data-grid-grouper-no-group": "(ni skupine)",
 	"oojsplus-data-grid-selection-column-label": "Izberite",
-	"oojsplus-data-grid-filter-close": "Zapri",
+	"oojsplus-data-grid-toolbar-column-visibility-label": "Prikaži ali skrij stolpce tabele",
 	"oojsplus-data-grid-sort-direction-none": "Stolpec $1 ni razvrščen",
 	"oojsplus-data-grid-sort-direction-desc": "Stolpec $1 je razvrščen v padajočem vrstnem redu",
-	"oojsplus-data-grid-sort-direction-asc": "Stolpec $1 je razvrščen v naraščajočem vrstnem redu"
+	"oojsplus-data-grid-sort-direction-asc": "Stolpec $1 je razvrščen v naraščajočem vrstnem redu",
+	"oojsplus-toolbar-edit": "Uredi",
+	"oojsplus-group-widget-link-title": "Navedba uporabnikov v skupini »$1«"
 }

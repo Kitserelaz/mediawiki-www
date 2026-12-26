@@ -50,8 +50,41 @@
 		this.possiblyAddOptions();
 		this.$element.addClass( 'oojs-ui-data-tree-item' );
 		this.$element.attr( 'data-name', this.getName() );
-		this.$element.attr( 'role', 'treeitem' );
 		this.$element.append( this.$wrapper );
+		this.renderItemActions();
+	};
+
+	/**
+	 * Renders optional row actions supplied by the owning tree.
+	 */
+	OOJSPlus.ui.data.tree.Item.prototype.renderItemActions = function () {
+		const actions = this.tree.getItemActions();
+		if ( this.$actionContainer ) {
+			this.$actionContainer.remove();
+			this.$actionContainer = null;
+		}
+
+		if ( actions.length === 0 ) {
+			return;
+		}
+
+		this.$actionContainer = $( '<div>' ).addClass( 'oojsplus-data-tree-item-actions' );
+		for ( let i = 0; i < actions.length; i++ ) {
+			const action = actions[ i ];
+			const button = action.createButton( this );
+
+			if ( !button ) {
+				continue;
+			}
+			this.$actionContainer.append( button.$element );
+		}
+
+		if ( this.$actionContainer.children().length > 0 ) {
+			this.$wrapper.append( this.$actionContainer );
+		} else {
+			this.$actionContainer.remove();
+			this.$actionContainer = null;
+		}
 	};
 
 	OOJSPlus.ui.data.tree.Item.prototype.setLevel = function ( level ) {
@@ -81,9 +114,9 @@
 			res = [];
 
 		for ( let i = 0; i < $children.length; i++ ) {
-			const name = $( $children[ 0 ] ).data( 'name' );
-			if ( this.tree.flat.hasOwnProperty( name ) ) { // eslint-disable-line es-x/no-array-prototype-flat
-				res.push( this.tree.flat[ name ] ); // eslint-disable-line es-x/no-array-prototype-flat
+			const name = $( $children[ i ] ).data( 'name' );
+			if ( this.tree.flat.hasOwnProperty( name ) ) {
+				res.push( this.tree.flat[ name ] );
 			}
 		}
 
@@ -95,6 +128,8 @@
 
 		if ( ( !this.leaf || childrenCount > 0 ) && !this.expander ) {
 			this.expander = new OOJSPlus.ui.widget.ButtonWidget( {
+				label: mw.message( 'oojsplus-data-tree-expander-label' ).text(),
+				invisibleLabel: true,
 				framed: false,
 				icon: this.expanded ? this.style.IconCollapse : this.style.IconExpand,
 				classes: [ 'oojsplus-data-tree-expander' ]
@@ -104,7 +139,7 @@
 			this.expander.connect( this, {
 				click: 'onExpanderClick'
 			} );
-			this.$element.prepend( this.expander.$element );
+			this.$wrapper.prepend( this.expander.$element );
 		} else if ( this.expander && childrenCount === 0 ) {
 			this.expander.$element.remove();
 			this.expander = null;
@@ -146,17 +181,6 @@
 
 	OOJSPlus.ui.data.tree.Item.prototype.possiblyAddOptions = function () {
 		const options = [];
-		if ( this.allowDeletions ) {
-			this.removeNodeBtn = new OO.ui.ButtonWidget( {
-				framed: false,
-				label: this.labelDelete || mw.message( 'oojsplus-data-tree-item-remove-label' ).text(),
-				icon: 'close'
-			} );
-			this.removeNodeBtn.connect( this, {
-				click: 'onRemoveClick'
-			} );
-			options.push( this.removeNodeBtn );
-		}
 		if ( this.allowAdditions ) {
 			this.addSubnodeBtn = new OO.ui.ButtonWidget( {
 				framed: false,
@@ -167,6 +191,18 @@
 				click: 'onAddSubnodeClick'
 			} );
 			options.push( this.addSubnodeBtn.$element );
+		}
+		if ( this.allowDeletions ) {
+			this.removeNodeBtn = new OO.ui.ButtonWidget( {
+				framed: false,
+				label: this.labelDelete || mw.message( 'oojsplus-data-tree-item-remove-label' ).text(),
+				icon: 'trash',
+				flags: [ 'destructive' ]
+			} );
+			this.removeNodeBtn.connect( this, {
+				click: 'onRemoveClick'
+			} );
+			options.push( this.removeNodeBtn );
 		}
 		if ( options.length === 0 ) {
 			return;
@@ -183,6 +219,9 @@
 			icon: 'menu',
 			framed: false,
 			classes: [ 'tree-item-options-btn' ],
+			title: mw.message( 'oojsplus-data-tree-item-more-actions-title' ).text(),
+			label: mw.message( 'oojsplus-data-tree-item-more-actions-label', this.label ).text(),
+			invisibleLabel: true,
 			popup: {
 				$content: this.optionsPanel.$element,
 				width: 'auto',

@@ -1,8 +1,12 @@
 ( function ( mw, $ ) {
 	OOJSPlus.ui.data.Tree = function ( cfg ) {
+		if ( cfg.pointerInteraction && !cfg.fixed ) {
+			throw new Error( 'Pointer interaction requires a fixed tree' );
+		}
 		OOJSPlus.ui.data.Tree.parent.call( this, cfg );
 
 		this.fixed = cfg.fixed || false;
+		this.itemActions = cfg.itemActions || [];
 		this.data = cfg.data || [];
 		this.labelledby = cfg.labelledby || '';
 		this.id = cfg.id || 'oojsplus-data-tree';
@@ -12,6 +16,7 @@
 		this.$itemsContainer = new $( '<div>' ).addClass( 'oojsplus-data-tree-items' );
 		this.expanded = true;
 		this.$containTo = false;
+		this.pointerInteraction = null;
 
 		if ( $( document ).find( '#oojsplus-skeleton-cnt' ) ) {
 			$( '#oojsplus-skeleton-cnt' ).empty();
@@ -29,7 +34,7 @@
 		this.style = cfg.style || {};
 
 		// Flat list of nodes
-		this.flat = {}; // eslint-disable-line es-x/no-array-prototype-flat
+		this.flat = {};
 		this.$element.append( this.$itemsContainer );
 		this.draw( this.build( this.data ), this.labelledby );
 
@@ -37,11 +42,88 @@
 		if ( this.fixed ) {
 			this.$element.addClass( 'static-tree' );
 		}
+		if ( cfg.pointerInteraction ) {
+			this.pointerInteraction = new OOJSPlus.ui.data.tree.PointerInteraction(
+				this, cfg.pointerInteraction
+			);
+		}
 	};
 
 	OO.inheritClass( OOJSPlus.ui.data.Tree, OO.ui.Widget );
 
 	OOJSPlus.ui.data.Tree.static.tagName = 'div';
+
+	OOJSPlus.ui.data.Tree.prototype.getItemActions = function () {
+		return this.itemActions;
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.setItemActions = function ( actions ) {
+		this.itemActions = Array.isArray( actions ) ? actions : [];
+		this.refreshItemActions();
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.addItemAction = function ( action ) {
+		if ( !action ) {
+			return;
+		}
+		this.itemActions.push( action );
+		this.refreshItemActions();
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.removeItemAction = function ( actionName ) {
+		this.itemActions = this.itemActions.filter( ( action ) => {
+			if ( !action ) {
+				return false;
+			}
+			if ( action === actionName ) {
+				return false;
+			}
+			if ( typeof action.getName === 'function' ) {
+				return action.getName() !== actionName;
+			}
+			return true;
+		} );
+		this.refreshItemActions();
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.refreshItemActions = function () {
+		for ( const name in this.flat ) {
+			if ( !this.flat.hasOwnProperty( name ) ) {
+				continue;
+			}
+			this.flat[ name ].renderItemActions();
+		}
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.setData = function ( data, itemActions ) {
+		if ( Array.isArray( itemActions ) ) {
+			this.itemActions = itemActions;
+		}
+		const container = this.pointerInteraction ?
+			this.pointerInteraction.scrollContainer : null;
+		const scrollTop = container === window ? window.scrollY :
+			container ? container.scrollTop : null;
+		this.data = data;
+		this.flat = {};
+		this.draw( this.build( this.data ), this.labelledby );
+		if ( scrollTop !== null ) {
+			if ( container === window ) {
+				window.scrollTo( window.scrollX, scrollTop );
+			} else {
+				container.scrollTop = scrollTop;
+			}
+		}
+		if ( this.pointerInteraction ) {
+			this.pointerInteraction.refresh();
+		}
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.disposePointerInteraction = function () {
+		if ( this.pointerInteraction ) {
+			this.pointerInteraction.dispose();
+			this.pointerInteraction = null;
+		}
+	};
 
 	/**
 	 * Build structure from data
@@ -70,7 +152,7 @@
 					this.setSelected( item );
 				}
 			} );
-			this.flat[ widget.getName() ] = widget; // eslint-disable-line es-x/no-array-prototype-flat
+			this.flat[ widget.getName() ] = widget;
 			nodes[ widget.getName() ] = {
 				widget: widget,
 				children: !isLeaf ? this.build( item.items || [], lvl + 1 ) : {}
@@ -105,7 +187,6 @@
 	OOJSPlus.ui.data.Tree.prototype.doDraw = function ( items, parent, labelledby, expanded ) {
 		const $ul = $( '<ul>' ).addClass( 'tree-node-list' );
 		$ul.attr( 'id', this.idGenerator.generate() );
-		$ul.attr( 'role', 'tree' );
 
 		if ( labelledby ) {
 			$ul.attr( 'aria-labelledby', labelledby );
@@ -124,7 +205,7 @@
 				start: function ( e, ui ) {
 					tree.$itemsContainer.addClass( 'in-drag' );
 					$( ui.item ).addClass( 'dragged' );
-					tree.onDragStart( tree.flat[ $( ui.item ).data( 'name' ) ], $( this ), e, ui ); // eslint-disable-line es-x/no-array-prototype-flat
+					tree.onDragStart( tree.flat[ $( ui.item ).data( 'name' ) ], $( this ), e, ui );
 				},
 				over: function ( e, ui ) {
 					tree.onDragOver( $( this ), e, ui );
@@ -135,7 +216,7 @@
 				stop: function ( e, ui ) {
 					tree.$itemsContainer.removeClass( 'in-drag' );
 					$( ui.item ).removeClass( 'dragged' );
-					tree.onDragStop( tree.flat[ $( ui.item ).data( 'name' ) ], $( this ), e, ui ); // eslint-disable-line es-x/no-array-prototype-flat
+					tree.onDragStop( tree.flat[ $( ui.item ).data( 'name' ) ], $( this ), e, ui );
 				},
 				receive: function ( e, ui ) {
 					// When dropping to another level
@@ -165,7 +246,15 @@
 			const $li = items[ name ].widget.$element;
 			const $labelEl = $( $li ).find( '> div > .oojsplus-data-tree-label' );
 			const itemId = $labelEl.attr( 'id' );
-			$li.append( this.doDraw( items[ name ].children || {}, items[ name ].widget, itemId, this.expanded ) );
+
+			if ( !this.fixed ) {
+				$li.append( this.doDraw( items[ name ].children || {}, items[ name ].widget, itemId, this.expanded ) );
+			} else {
+				if ( Object.keys( items[ name ].children ).length > 0 ) {
+					$li.append( this.doDraw( items[ name ].children, items[ name ].widget, itemId, this.expanded ) );
+				}
+			}
+
 			$ul.append( $li );
 			// Once we add children, re-evaluate parent
 			this.reEvaluateParent( name );
@@ -181,7 +270,7 @@
 	OOJSPlus.ui.data.Tree.prototype._onListUpdate = function ( $targetList, e, ui, crossDrop ) {
 		const $item = $( ui.item );
 		const $parent = $targetList.data( 'level' ) === 0 ? null : $targetList.parent( 'li.oojs-ui-data-tree-item' );
-		const itemWidget = this.flat[ $item.data( 'name' ) ]; // eslint-disable-line es-x/no-array-prototype-flat
+		const itemWidget = this.flat[ $item.data( 'name' ) ];
 		let $previous = null;
 
 		if ( $item.index() > 0 ) {
@@ -191,7 +280,7 @@
 		this.onDrop(
 			$targetList, itemWidget,
 			$previous ? this.getItem( $previous.data( 'name' ) ) : null,
-			$parent ? this.flat[ $parent.data( 'name' ) ] : null, // eslint-disable-line es-x/no-array-prototype-flat
+			$parent ? this.flat[ $parent.data( 'name' ) ] : null,
 			crossDrop || false
 		);
 	};
@@ -259,10 +348,10 @@
 	};
 
 	OOJSPlus.ui.data.Tree.prototype.getItem = function ( name ) {
-		if ( !this.flat.hasOwnProperty( name ) ) { // eslint-disable-line es-x/no-array-prototype-flat
+		if ( !this.flat.hasOwnProperty( name ) ) {
 			return null;
 		}
-		return this.flat[ name ]; // eslint-disable-line es-x/no-array-prototype-flat
+		return this.flat[ name ];
 	};
 
 	OOJSPlus.ui.data.Tree.prototype.collapseNode = function ( name ) {
@@ -283,10 +372,55 @@
 		$( element ).show();
 	};
 
+	OOJSPlus.ui.data.Tree.prototype.expandPathToNode = function ( name ) {
+		const target = this.getItem( name );
+		if ( !target ) {
+			return;
+		}
+
+		let $parentLi = target.$element.parent().closest( 'li.oojs-ui-data-tree-item' );
+		while ( $parentLi.length ) {
+			const parentName = $parentLi.data( 'name' );
+			const parent = this.getItem( parentName );
+			if ( parent ) {
+				this.expandNode( parentName );
+				if ( parent.expander ) {
+					parent.expander.setIcon( parent.style.IconCollapse );
+					parent.expander.$button.attr( 'aria-expanded', 'true' );
+				}
+				parent.expanded = true;
+			}
+
+			$parentLi = $parentLi.parent().closest( 'li.oojs-ui-data-tree-item' );
+		}
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.scrollToNode = function ( name ) {
+		const node = this.getItem( name );
+		if ( !node ) {
+			return;
+		}
+		this.expandPathToNode( name );
+		const element = node.$element.get( 0 );
+		if ( element && typeof element.scrollIntoView === 'function' ) {
+			element.scrollIntoView( {
+				block: 'center',
+				inline: 'nearest'
+			} );
+		}
+	};
+
+	OOJSPlus.ui.data.Tree.prototype.scrollToSelected = function () {
+		if ( !this.selectedItem ) {
+			return;
+		}
+		this.scrollToNode( this.selectedItem.getName() );
+	};
+
 	OOJSPlus.ui.data.Tree.prototype.assertNodeLoaded = function ( name ) {
 		const dfd = $.Deferred();
 
-		if ( this.flat.hasOwnProperty( name ) ) { // eslint-disable-line es-x/no-array-prototype-flat
+		if ( this.flat.hasOwnProperty( name ) ) {
 			dfd.resolve();
 		} else {
 			dfd.reject();
@@ -297,10 +431,10 @@
 	OOJSPlus.ui.data.Tree.prototype.removeNode = function ( name ) {
 		const node = this.getItem( name );
 		const subnodes = node.getChildren();
-		delete ( this.flat[ name ] ); // eslint-disable-line es-x/no-array-prototype-flat
+		delete ( this.flat[ name ] );
 		this.$itemsContainer.find( 'li[data-name="' + name + '"]' ).remove();
 		for ( let i = 0; i < subnodes.length; i++ ) {
-			delete ( this.flat[ subnodes[ i ] ] ); // eslint-disable-line es-x/no-array-prototype-flat
+			delete ( this.flat[ subnodes[ i ] ] );
 		}
 		this.emit( 'nodeRemoved', node );
 	};
@@ -327,7 +461,7 @@
 			}
 		} );
 
-		this.flat[ widget.getName() ] = widget; // eslint-disable-line es-x/no-array-prototype-flat
+		this.flat[ widget.getName() ] = widget;
 		const drawingConfig = {};
 		drawingConfig[ widget.getName() ] = {
 			widget: widget,

@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Agam Riyandana",
+			"Bayahiu",
 			"Beeyan",
 			"Daud I.F. Argana",
 			"Farras",
@@ -15,8 +16,7 @@
 			"Snidata",
 			"Taylor",
 			"Veracious",
-			"පසිඳු කාවින්ද",
-			"Bayahiu"
+			"පසිඳු කාවින්ද"
 		]
 	},
 	"wikibase-client-desc": "Klien untuk ekstensi Wikibase",

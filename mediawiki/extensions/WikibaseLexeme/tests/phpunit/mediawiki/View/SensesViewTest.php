@@ -2,7 +2,6 @@
 
 namespace Wikibase\Lexeme\Tests\MediaWiki\View;
 
-use HamcrestPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\DataModel\Term\Term;
@@ -25,22 +24,15 @@ use Wikibase\View\StatementGroupListView;
  */
 class SensesViewTest extends TestCase {
 
-	use HamcrestPHPUnitIntegration;
-
 	private const STATEMENT_SECTION_HTML = '<div class="statement-section"/>';
 
 	public function testHtmlContainsTheSensesHeadline() {
 		$view = $this->newSensesView();
 		$html = $view->getHtml( new SenseSet( [] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild(
-				both( withTagName( 'h2' ) )
-					->andAlso( withAttribute( 'id' )->havingValue( 'senses' ) )
-					->andAlso( havingTextContents( '(wikibaselexeme-header-senses)' ) )
-					) )
-			)
+		$this->assertMatchesRegularExpression(
+			'/<h2 [^>]+\bid="senses">\(wikibaselexeme-header-senses\)<\/h2>/',
+			$html
 		);
 	}
 
@@ -48,12 +40,7 @@ class SensesViewTest extends TestCase {
 		$view = $this->newSensesView();
 		$html = $view->getHtml( new SenseSet( [] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline(
-				'<div class="wikibase-lexeme-senses">'
-			) ) ) )
-		);
+		$this->assertStringContainsString( '<div class="wikibase-lexeme-senses">', $html );
 	}
 
 	public function testHtmlContainsGlossWithId() {
@@ -66,31 +53,13 @@ class SensesViewTest extends TestCase {
 			),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece(
-				havingChild( allOf(
-					tagMatchingOutline( '<div class="wikibase-lexeme-sense">' ),
-					havingChild(
-						both( tagMatchingOutline( '<td class="wikibase-lexeme-sense-gloss-value-cell"
-							dir="ltr" lang="en">' ) )
-						->andAlso( havingChild(
-								both( tagMatchingOutline( '<span>' ) )
-									->andAlso( havingTextContents(
-										equalToIgnoringWhiteSpace( 'test gloss' )
-									) )
-						) )
-					),
-					havingChild(
-						both( tagMatchingOutline( '<span>' ) )
-						->andAlso( havingTextContents( 'English' ) )
-					),
-					havingChild(
-						both( tagMatchingOutline( '<div class="wikibase-lexeme-sense-id">' ) )
-							->andAlso( havingTextContents( 'L1-S1' ) )
-					)
-				) )
-			) )
+		$this->assertMatchesRegularExpression(
+			'/<div class="wikibase-lexeme-sense"[^>]+>.*' .
+				'<div class="wikibase-lexeme-sense-id">L1-S1<\/div>.*' .
+				'<span>English<\/span>.*' .
+				'<td class="wikibase-lexeme-sense-gloss-value-cell" dir="ltr" lang="en">.*' .
+				'<span [^>]+>\s*test gloss\s*<\/span>/s',
+			$html
 		);
 	}
 
@@ -104,10 +73,7 @@ class SensesViewTest extends TestCase {
 			),
 		] ) );
 
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( tagMatchingOutline( self::STATEMENT_SECTION_HTML ) ) ) )
-		);
+		$this->assertStringContainsString( self::STATEMENT_SECTION_HTML, $html );
 	}
 
 	public function testStatementGroupsHaveSenseIdPrefix() {
@@ -142,17 +108,10 @@ class SensesViewTest extends TestCase {
 			->build();
 
 		$html = $sensesView->getHtml( new SenseSet( [ $sense ] ) );
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild(
-					both( tagMatchingOutline( '<td class="wikibase-lexeme-sense-gloss-value-cell"
-							dir="ltr" lang="en">' ) )
-						->andAlso( havingChild(
-							both( tagMatchingOutline( '<span class="wikibase-lexeme-sense-gloss-value">'
-							) )
-								->andAlso( havingTextContents( containsString( 'Foo' ) ) )
-						) )
-			) ) )
+		$this->assertMatchesRegularExpression(
+			'/<td class="wikibase-lexeme-sense-gloss-value-cell" dir="ltr" lang="en">\s*' .
+				'<span class="wikibase-lexeme-sense-gloss-value">\s*Foo\s*<\/span>\s*<\/td>/',
+			$html
 		);
 
 		$this->assertStringContainsString(
@@ -180,9 +139,10 @@ class SensesViewTest extends TestCase {
 	}
 
 	private function getLanguageNameMock(): LanguageNameLookup {
-		return $this->createConfiguredMock( LanguageNameLookup::class, [
-			'getName' => 'English',
-		] );
+		$lookup = $this->createMock( LanguageNameLookup::class );
+		$lookup->method( 'getName' )
+			->willReturn( 'English' );
+		return $lookup;
 	}
 
 }

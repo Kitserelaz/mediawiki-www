@@ -32,10 +32,7 @@
 			]
 		},
 		"UnusedVideos": {
-			"class": "SpecialUnusedVideos",
-			"services": [
-				"LinksMigration"
-			]
+			"class": "SpecialUnusedVideos"
 		},
 		"Undelete": {
 			"class": "SpecialUndeleteWithVideoSupport",
@@ -55,7 +52,8 @@
 				"UndeletePageFactory",
 				"ArchivedRevisionLookup",
 				"CommentFormatter",
-				"WatchlistManager"
+				"WatchlistManager",
+				"ChangeTagsFormatter"
 			]
 		}
 	},

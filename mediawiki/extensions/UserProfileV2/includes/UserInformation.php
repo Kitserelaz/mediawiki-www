@@ -213,6 +213,7 @@ class UserInformation {
 						'rel' => 'nofollow noreferrer noopener',
 						'class' => 'external-link',
 						'title' => $name,
+						'aria-label' => $name,
 					],
 					$icon
 				);

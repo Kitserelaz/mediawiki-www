@@ -12,9 +12,10 @@
 			autosize
 			rows="1"
 			:disabled="disabled"
-			:class="className"
+			:class="inputClasses"
 			:status="status"
 			@blur="onBlur"
+			@focus="resizeTextarea"
 			@input="removeNewLines"
 			@keydown.enter.prevent
 		>
@@ -28,6 +29,7 @@ const { mapState, mapWritableState } = require( 'pinia' );
 const wbui2025 = require( 'wikibase.wbui2025.lib' );
 const { CdxTextArea } = require( '../../../codex.js' );
 const WikibaseWbui2025EditableNoValueSomeValueSnakValue = require( './editableNoValueSomeValueSnakValue.vue' );
+const resizeTextareaMixin = require( '../mixins/resizeTextareaMixin.js' );
 
 // @vue/component
 module.exports = exports = defineComponent( {
@@ -36,6 +38,7 @@ module.exports = exports = defineComponent( {
 		CdxTextArea,
 		WikibaseWbui2025EditableNoValueSomeValueSnakValue
 	},
+	mixins: [ resizeTextareaMixin ],
 	props: {
 		removable: {
 			type: Boolean,
@@ -68,7 +71,8 @@ module.exports = exports = defineComponent( {
 			'textvalue'
 		] );
 		const computedEditSnakStoreGetters = mapState( editSnakStoreGetter, [
-			'isIncomplete'
+			'isIncomplete',
+			'valueStrategy'
 		] );
 		const valueStrategy = editSnakStoreGetter().valueStrategy;
 		const inputHadFocus = ref( false );
@@ -76,12 +80,20 @@ module.exports = exports = defineComponent( {
 			textvalue: computed( computedProperties.textvalue ),
 			debouncedTriggerParse: mw.util.debounce( valueStrategy.triggerParse.bind( valueStrategy ), 300 ),
 			isIncomplete: computed( computedEditSnakStoreGetters.isIncomplete ),
+			valueStrategy: computed( computedEditSnakStoreGetters.valueStrategy ),
 			inputHadFocus
 		};
 	},
 	computed: {
 		status() {
 			return this.inputHadFocus && this.isIncomplete ? 'error' : 'default';
+		},
+		inputClasses() {
+			const inputClasses = [ this.className ];
+			if ( this.valueStrategy.isInputAlwaysLtr() ) {
+				inputClasses.push( 'wikibase-wbui2025-editable-snak-value-input-ltr' );
+			}
+			return inputClasses;
 		}
 	},
 	methods: {
@@ -96,6 +108,8 @@ module.exports = exports = defineComponent( {
 
 		removeNewLines( inputEvent ) {
 			this.textvalue = inputEvent.target.value.replace( /\r?\n/g, '' );
+			// eslint-disable-next-line vue/no-undef-properties
+			this.resizeTextarea();
 		}
 	},
 	watch: {
@@ -112,10 +126,19 @@ module.exports = exports = defineComponent( {
 	},
 	mounted() {
 		if ( this.textvalue ) {
-			// when editing an existing value, fix the height to show the full text
-			const textarea = this.$refs.inputElement.$refs.textarea;
-			textarea.style.height = `${ textarea.scrollHeight }px`;
+			this.resizeTextarea();
 		}
-	} }
-);
+	}
+} );
 </script>
+
+<style lang="less">
+@import 'mediawiki.skin.variables.less';
+
+div.wikibase-wbui2025-editable-snak-value-input-ltr {
+	textarea {
+		/* @noflip */
+		direction: ltr;
+	}
+}
+</style>

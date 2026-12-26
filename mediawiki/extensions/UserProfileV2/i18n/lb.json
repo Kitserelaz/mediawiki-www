@@ -30,5 +30,12 @@
 	"userprofilev2-showglobaleditcounthelp": "D'Zuel vu menge globalen Ännerunge vun CentralAuth weisen (ass fir jiddereen ze gesinn)",
 	"userprofilev2-edit": "Änneren",
 	"userprofilev2-edit-count": "$1 Ännerungen",
-	"userprofilev2-globaledit-count": "$1 global Ännerungen"
+	"userprofilev2-globaledit-count": "$1 global Ännerungen",
+	"userprofilev2-apierror-imagetoolarge": "D'Bild ass ze grouss. Luet wgl. méi e klengt Bild erop.",
+	"userprofilev2-apierror-invalidvalue": "De Wäert, dee fir „$1“ agi gouf, ass ongülteg.",
+	"userprofilev2-apierror-toolong": "De Wäert, dee fir „$1“ agi gouf, ass ze laang; en däerf héchstens $2 {{PLURAL:$2|Zeeche}} laang sinn.",
+	"logentry-userprofile-edit": "{{GENDER:$2|De(n) $1|D'1}} huet de Profil vum $3 geännert",
+	"logentry-userprofile-avatardelete": "{{GENDER:$2|De(n) $1|D'1}} huet den Avatar vum $3 ewechgeholl",
+	"right-profilemanager": "Anere Benotzer hir Profilbiller änneren an hir Avataren ewechhuelen",
+	"action-profilemanager": "anere Benotzer hir Profiller z'änneren"
 }

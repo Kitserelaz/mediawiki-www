@@ -21,6 +21,10 @@
 		<cdx-popover
 			v-model:open="showPopover"
 			class="wikibase-wbui2025-editable-globe-coordinate-popover"
+			:class="{
+				'wikibase-wbui2025-editable-globe-coordinate-popover--empty':
+					!textvalue || !textvalue.trim()
+			}"
 			:use-close-button="true"
 			:title="$i18n( 'wikibase-wbui2025-editable-snak-value-preview-label' ).text()"
 			:anchor="inputElement"
@@ -49,7 +53,10 @@
 						></div>
 					</div>
 
-					<div v-else class="wikibase-coordinate-popover__loading"></div>
+					<div
+						v-else-if="textvalue && textvalue.trim()"
+						class="wikibase-coordinate-popover__loading"
+					></div>
 				</div>
 
 				<div class="wikibase-coordinate-popover__precision">
@@ -123,7 +130,15 @@ module.exports = exports = defineComponent( {
 		] );
 		const parsedPrecision = ref( null );
 		const inputElement = ref();
+		const textvalue = computed( computedProperties.textvalue );
 		const formatValue = () => {
+			if ( !textvalue.value || !textvalue.value.trim() ) {
+				parseError.value = false;
+				parsedPrecision.value = null;
+				formattedValue.value = '';
+				return;
+			}
+
 			editSnakStoreGetter().valueStrategy.getParsedValue().then( ( value ) => {
 				if ( value === null ) {
 					parseError.value = true;
@@ -144,7 +159,7 @@ module.exports = exports = defineComponent( {
 			formattedValue,
 			parseError,
 			parsedPrecision,
-			textvalue: computed( computedProperties.textvalue ),
+			textvalue,
 			precision: computed( computedProperties.precision ),
 			debouncedTriggerFormatAndParse: mw.util.debounce( formatValue, 300 )
 		};
@@ -194,7 +209,8 @@ module.exports = exports = defineComponent( {
 		activeClasses() {
 			return [
 				{ 'cdx-text-input--status-error': this.inputHadFocus && this.parseError },
-				this.className
+				this.className,
+				'wikibase-wbui2025-globe-coordinate-value-input'
 			];
 		},
 
@@ -273,7 +289,16 @@ module.exports = exports = defineComponent( {
 <style lang="less">
 @import 'mediawiki.skin.variables.less';
 
+.wikibase-wbui2025-globe-coordinate-value-input {
+	input {
+		/* @noflip */
+		direction: ltr;
+	}
+}
+
 .wikibase-wbui2025-editable-globe-coordinate-popover {
+	width: 100vw;
+
 	.cdx-popover__header__title {
 		font-weight: @font-weight-normal;
 	}
@@ -285,9 +310,11 @@ module.exports = exports = defineComponent( {
 
 .wikibase-coordinate-popover__malformed {
 	color: @color-base;
-	font-weight: normal;
-	font-size: 24px;
+	font-weight: @font-weight-bold;
+	font-size: @font-size-medium;
 	line-height: 1.2;
+	padding-top: @spacing-50;
+	padding-bottom: @spacing-25;
 }
 
 .wikibase-coordinate-popover__loading {
@@ -296,23 +323,24 @@ module.exports = exports = defineComponent( {
 
 .wikibase-coordinate-popover__map-placeholder {
 	min-height: 180px;
-	border: 1px solid @border-color-subtle;
+	border: @border-subtle;
 	background: @background-color-interactive-subtle;
-	width: 99%;
+	padding: @spacing-25;
+	overflow: clip;
 
-	.mw-parser-output {
+	// Reset styles MediaWiki and Kartographer set for wikitext pages, but aren't needed here
+	.mw-parser-output p,
+	.mw-parser-output .floatleft {
+		float: none;
 		margin: 0;
 	}
 
-	.mw-kartographer-map.floatleft,
-	a.mw-kartographer-map.floatleft {
-		float: none !important;
-	}
-
-	.mw-kartographer-map,
-	a.mw-kartographer-map {
-		display: block;
-		max-width: 100%;
+	.wikibase-kartographer-caption {
+		margin-top: @spacing-50;
+		/* @noflip */
+		direction: ltr;
+		/* @noflip */
+		text-align: left;
 	}
 }
 
@@ -339,6 +367,6 @@ module.exports = exports = defineComponent( {
 }
 
 .wikibase-coordinate-popover__precision-select {
-	font-size: 12px;
+	font-size: 16px;
 }
 </style>

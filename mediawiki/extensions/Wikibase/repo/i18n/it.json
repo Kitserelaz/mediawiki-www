@@ -203,6 +203,7 @@
 	"wikibase-validator-page-not-exists": "La pagina \"$1\" non esiste.",
 	"wikibase-validator-not-a-language": "\"$1\" non è un codice di lingua conosciuto.",
 	"wikibase-item-reference-edit-placeholder": "Inserisci ID elemento, ad esempio Q10",
+	"wikibase-wbui2025-deleted-property-label": "(Proprietà cancellata)",
 	"wikibase-wbui2025-globecoordinateinput-precision-automatic": "Automatico",
 	"wikibase-wbui2025-timeinput-precision-automatic": "automatico",
 	"wikibase-wikibaserepopage-not-itemid": "\"$1\" non è un ID elemento valido.",
@@ -457,5 +458,6 @@
 	"special-setlabeldescriptionaliases-parameterized": "Imposta etichetta, descrizione e alias per $1",
 	"wikibase-stepper-progress": "$1 di $2",
 	"wikibase-indicator-popover-multiple-issue-previous": "Precedente",
-	"wikibase-indicator-popover-multiple-issue-next": "Successivo"
+	"wikibase-indicator-popover-multiple-issue-next": "Successivo",
+	"wikibase-wikiprojects-sidebar-section": "Progetti wiki correlati"
 }

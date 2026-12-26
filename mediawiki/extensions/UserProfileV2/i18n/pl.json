@@ -35,5 +35,9 @@
 	"userprofilev2-editavatar": "Edytuj awatar",
 	"userprofilev2-edit-back": "Powrót",
 	"userprofilev2-deleteavatar": "Usuń awatar",
-	"userprofilev2-helptext": "Użyj tego okna dialogowego, aby zmienić zawartość swojego profilu użytkownika."
+	"userprofilev2-helptext": "Użyj tego okna dialogowego, aby zmienić zawartość swojego profilu użytkownika.",
+	"userprofilev2-apierror-conversionfailed": "Nie udało się przetworzyć Twojego awatara. Spróbuj użyć innego obrazu.",
+	"logentry-userprofile-edit": "$1 {{GENDER:$2|edytował|edytowała|edytował(a)}} profil $3",
+	"logentry-userprofile-avatardelete": "$1 {{GENDER:$2|usunął|usunęła|usunął(-ęła)}} awatar $3",
+	"action-profilemanager": "edytowania profili innych użytkowników"
 }

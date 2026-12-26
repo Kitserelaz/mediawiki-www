@@ -4,6 +4,7 @@ namespace Telepedia\UserProfileV2\Api;
 
 use ApiBase;
 use ApiMain;
+use MediaWiki\Api\ApiUsageException;
 use MediaWiki\Extension\CentralAuth\User\CentralAuthUser;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Permissions\PermissionManager;
@@ -32,17 +33,19 @@ class UploadUserProfileV2Avatar extends ApiBase {
 	 * Execute the file upload.
 	 * This is abit all over the place, but first lets check if the user in question can even upload a file
 	 * if not, then there is no point going through all the other permission checks.
-	 *
 	 * Eventually this should be split into two and a profile-manager should only be able to delete an avatar, not
 	 * upload a different avatar.
+	 * @throws ApiUsageException
 	 */
 	public function execute() {
 		$avatarKey = 'avatar';
 
 		$user = $this->getUser();
 
-		if ( !UploadBase::isAllowed( $user ) ) {
-			$this->dieWithError( [ 'userprofilev2-apierror-forbidden' ] ); // forbidden from uploading
+		// helpfully isAllowed returns the name of the right missing if the user isn't allowed to upload instead
+		// of false so alas
+		if ( UploadBase::isAllowed( $user ) !== true ) {
+			$this->dieWithError( [ 'userprofilev2-apierror-forbidden' ] );
 		}
 
 		$params = $this->extractRequestParams();
@@ -70,7 +73,7 @@ class UploadUserProfileV2Avatar extends ApiBase {
 			$this->dieWithError( [ 'userprofilev2-apierror-nofile' ] );
 		}
 
-		if ( UploadBase::isThrottled( $user ) ) {
+		if ( $user->pingLimiter( 'upload' ) ) {
 			$this->dieWithError( 'userprofilev2-apierror-ratelimited' );
 		}
 

@@ -1,14 +1,23 @@
 <?php
 
+use MediaWiki\CommentStore\CommentStore;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Rest\ConditionalHeaderUtil;
+use MediaWiki\Rest\Reporter\ErrorReporter;
+use MediaWiki\Rest\Reporter\MWErrorReporter;
 use Wikibase\DataModel\Deserializers\TermDeserializer;
 use Wikibase\DataModel\Entity\ItemIdParser;
 use Wikibase\DataModel\Services\Statement\GuidGenerator;
 use Wikibase\Lexeme\DataAccess\ChangeOp\Validation\LemmaTermValidator;
 use Wikibase\Lexeme\DataAccess\ChangeOp\Validation\LexemeTermLanguageValidator;
 use Wikibase\Lexeme\DataAccess\ChangeOp\Validation\LexemeTermSerializationValidator;
+use Wikibase\Lexeme\DataAccess\LexemeEditSummaryFormatter;
 use Wikibase\Lexeme\DataAccess\Store\EntityLookupLemmaLookup;
+use Wikibase\Lexeme\DataAccess\Store\EntityRevisionLookupLexemeRetriever;
+use Wikibase\Lexeme\DataAccess\Store\EntityRevisionLookupLexemeRevisionMetadataRetriever;
+use Wikibase\Lexeme\DataAccess\Store\EntityUpdaterLexemeUpdater;
+use Wikibase\Lexeme\DataAccess\Store\LexemeReadModelConverter;
 use Wikibase\Lexeme\DataAccess\Store\MediaWikiLexemeRedirector;
 use Wikibase\Lexeme\DataAccess\Store\NullLabelDescriptionLookup;
 use Wikibase\Lexeme\Domain\EntityReferenceExtractors\FormsStatementEntityReferenceExtractor;
@@ -19,11 +28,40 @@ use Wikibase\Lexeme\Domain\Merge\LexemeMerger;
 use Wikibase\Lexeme\Domain\Merge\LexemeSensesMerger;
 use Wikibase\Lexeme\Domain\Merge\NoCrossReferencingLexemeStatements;
 use Wikibase\Lexeme\Domain\Storage\SenseLabelDescriptionLookup;
+use Wikibase\Lexeme\Infrastructure\ChangeTagsStoreTagsRetriever;
+use Wikibase\Lexeme\Infrastructure\ContentLanguagesLexemeTermLanguageCodeValidator;
+use Wikibase\Lexeme\Infrastructure\EntityLookupItemExistenceChecker;
+use Wikibase\Lexeme\Infrastructure\WikibaseEntityPermissionChecker;
+use Wikibase\Lexeme\Interactors\AddLexemeForm\AddLexemeForm;
+use Wikibase\Lexeme\Interactors\AddLexemeForm\AddLexemeFormValidator;
+use Wikibase\Lexeme\Interactors\AddLexemeSense\AddLexemeSense;
+use Wikibase\Lexeme\Interactors\AddLexemeSense\AddLexemeSenseValidator;
+use Wikibase\Lexeme\Interactors\AddLexemeStatement\AddLexemeStatement;
+use Wikibase\Lexeme\Interactors\AddLexemeStatement\AddLexemeStatementValidator;
+use Wikibase\Lexeme\Interactors\AssertUserIsAuthorized;
+use Wikibase\Lexeme\Interactors\CreateLexeme\CreateLexeme;
+use Wikibase\Lexeme\Interactors\CreateLexeme\CreateLexemeValidator;
+use Wikibase\Lexeme\Interactors\GetLexeme\GetLexeme;
+use Wikibase\Lexeme\Interactors\GetLexeme\GetLexemeValidator;
 use Wikibase\Lexeme\Interactors\MergeLexemes\MergeLexemesInteractor;
 use Wikibase\Lexeme\Presentation\ChangeOp\Deserialization\EditFormChangeOpDeserializer;
 use Wikibase\Lexeme\Presentation\ChangeOp\Deserialization\ItemIdListDeserializer;
 use Wikibase\Lexeme\Presentation\ChangeOp\Deserialization\RepresentationsChangeOpDeserializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\FormSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\FormsSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\GlossesSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\GrammaticalFeaturesSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\LemmasSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\LexemeSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\RepresentationsSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\SenseSerializer;
+use Wikibase\Lexeme\Presentation\RestSerialization\SensesSerializer;
 use Wikibase\Lexeme\Search\Elastic\WikibaseLexemeCirrusSearch;
+use Wikibase\Lexeme\UseCaseRequestValidation\EditMetadataRequestValidator;
+use Wikibase\Lexeme\UseCaseRequestValidation\ItemIdValidator;
+use Wikibase\Lexeme\UseCaseRequestValidation\LexemeIdValidator;
+use Wikibase\Lexeme\UseCaseRequestValidation\LexemeTermsValidator;
+use Wikibase\Lexeme\UseCaseRequestValidation\StatementsValidationErrorConverter;
 use Wikibase\Lexeme\WikibaseLexemeServices;
 use Wikibase\Lib\StaticContentLanguages;
 use Wikibase\Lib\Store\CachingItemOrderProvider;
@@ -35,8 +73,19 @@ use Wikibase\Lib\WikibaseContentLanguages;
 use Wikibase\Repo\Api\EntityIdSearchHelper;
 use Wikibase\Repo\Api\EntitySearchHelper;
 use Wikibase\Repo\ChangeOp\Deserialization\ClaimsChangeOpDeserializer;
+use Wikibase\Repo\Domains\Crud\Infrastructure\DataAccess\EntityUpdater;
+use Wikibase\Repo\Domains\Crud\WbCrud;
+use Wikibase\Repo\Domains\Statements\Application\Serialization\PropertyValuePairSerializer;
+use Wikibase\Repo\Domains\Statements\Application\Serialization\ReferenceSerializer;
+use Wikibase\Repo\Domains\Statements\Application\Serialization\StatementListSerializer;
+use Wikibase\Repo\Domains\Statements\Application\Serialization\StatementSerializer;
+use Wikibase\Repo\Domains\Statements\Application\Validation\StatementsValidator;
+use Wikibase\Repo\Domains\Statements\Application\Validation\StatementValidator;
+use Wikibase\Repo\Domains\Statements\Domain\Services\StatementReadModelConverter;
 use Wikibase\Repo\EntityReferenceExtractors\StatementEntityReferenceExtractor;
 use Wikibase\Repo\MediaWikiLocalizedTextProvider;
+use Wikibase\Repo\RestApi\Middleware\PreconditionMiddlewareFactory;
+use Wikibase\Repo\RestApi\Middleware\UnexpectedErrorHandlerMiddleware;
 use Wikibase\Repo\Store\Store;
 use Wikibase\Repo\Validators\EntityExistsValidator;
 use Wikibase\Repo\WikibaseRepo;
@@ -205,6 +254,248 @@ return call_user_func( static function () {
 			);
 
 			return $grammaticalFeaturesOrderProvider;
+		},
+		'WikibaseLexeme.GetLexeme' => static function ( MediaWikiServices $services ): GetLexeme {
+			return new GetLexeme(
+				new EntityRevisionLookupLexemeRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services ),
+					$services->get( 'WikibaseLexeme.LexemeReadModelConverter' ),
+				),
+				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
+					WikibaseRepo::getEntityRevisionLookup()
+				),
+				new GetLexemeValidator( new LexemeIdValidator() ),
+			);
+		},
+		'WikibaseLexeme.CreateLexeme' => static function ( MediaWikiServices $services ): CreateLexeme {
+			return new CreateLexeme(
+				new EntityUpdaterLexemeUpdater(
+					$services->get( 'WikibaseLexeme.EntityUpdater' ),
+					$services->get( 'WikibaseLexeme.LexemeReadModelConverter' ),
+					new GuidGenerator(),
+				),
+				new CreateLexemeValidator(
+					$services->get( 'WikibaseLexeme.LexemeTermsValidator' ),
+					$services->get( 'WikibaseLexeme.ItemIdValidator' ),
+					new StatementsValidator(
+						new StatementValidator( WbCrud::getStatementDeserializer( $services ) )
+					),
+					new StatementsValidationErrorConverter(),
+					new EditMetadataRequestValidator(
+						new ChangeTagsStoreTagsRetriever( $services->getChangeTagsStore() ),
+						CommentStore::COMMENT_CHARACTER_LIMIT,
+					),
+				),
+				new AssertUserIsAuthorized(
+					new WikibaseEntityPermissionChecker(
+						WikibaseRepo::getEntityPermissionChecker( $services ),
+						$services->getUserFactory()
+					)
+				),
+			);
+		},
+		'WikibaseLexeme.LexemeReadModelConverter' => static function (
+			MediaWikiServices $services
+		): LexemeReadModelConverter {
+			return new LexemeReadModelConverter( new StatementReadModelConverter(
+				WikibaseRepo::getStatementGuidParser( $services ),
+				WikibaseRepo::getPropertyDataTypeLookup( $services ),
+			) );
+		},
+		'WikibaseLexeme.LexemeTermsValidator' => static function (
+			MediaWikiServices $services
+		): LexemeTermsValidator {
+			return new LexemeTermsValidator(
+				new ContentLanguagesLexemeTermLanguageCodeValidator(
+					WikibaseLexemeServices::getTermLanguages( $services )
+				),
+				// this validator is also used for representations and glosses, and we've decided that the same limit
+				// of 1000 characters is fine for all of them.
+				LemmaTermValidator::LEMMA_MAX_LENGTH,
+			);
+		},
+		'WikibaseLexeme.ItemIdValidator' => static function (
+			MediaWikiServices $services
+		): ItemIdValidator {
+			return new ItemIdValidator(
+				new EntityLookupItemExistenceChecker(
+					WikibaseRepo::getStore( $services )->getEntityLookup(
+						Store::LOOKUP_CACHING_DISABLED,
+						LookupConstants::LATEST_FROM_MASTER
+					)
+				),
+			);
+		},
+		'WikibaseLexeme.AddLexemeStatement' => static function ( MediaWikiServices $services ): AddLexemeStatement {
+			$lexemeReadModelConverter = $services->get( 'WikibaseLexeme.LexemeReadModelConverter' );
+
+			return new AddLexemeStatement(
+				new EntityRevisionLookupLexemeRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services ),
+					$lexemeReadModelConverter,
+				),
+				new EntityUpdaterLexemeUpdater(
+					$services->get( 'WikibaseLexeme.EntityUpdater' ),
+					$lexemeReadModelConverter,
+					new GuidGenerator(),
+				),
+				new GuidGenerator(),
+				new AddLexemeStatementValidator(
+					new LexemeIdValidator(),
+					new StatementValidator( WbCrud::getStatementDeserializer( $services ) ),
+					new StatementsValidationErrorConverter(),
+					new EditMetadataRequestValidator(
+						new ChangeTagsStoreTagsRetriever( $services->getChangeTagsStore() ),
+						CommentStore::COMMENT_CHARACTER_LIMIT,
+					),
+				),
+				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services )
+				),
+				new AssertUserIsAuthorized(
+					new WikibaseEntityPermissionChecker(
+						WikibaseRepo::getEntityPermissionChecker( $services ),
+						$services->getUserFactory()
+					)
+				),
+			);
+		},
+		'WikibaseLexeme.AddLexemeForm' => static function ( MediaWikiServices $services ): AddLexemeForm {
+			$lexemeReadModelConverter = $services->get( 'WikibaseLexeme.LexemeReadModelConverter' );
+
+			return new AddLexemeForm(
+				new EntityRevisionLookupLexemeRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services ),
+					$lexemeReadModelConverter,
+				),
+				new EntityUpdaterLexemeUpdater(
+					$services->get( 'WikibaseLexeme.EntityUpdater' ),
+					$lexemeReadModelConverter,
+					new GuidGenerator(),
+				),
+				new AddLexemeFormValidator(
+					new LexemeIdValidator(),
+					$services->get( 'WikibaseLexeme.LexemeTermsValidator' ),
+					new StatementsValidator(
+						new StatementValidator( WbCrud::getStatementDeserializer( $services ) )
+					),
+					new StatementsValidationErrorConverter(),
+					$services->get( 'WikibaseLexeme.ItemIdValidator' ),
+					new EditMetadataRequestValidator(
+						new ChangeTagsStoreTagsRetriever( $services->getChangeTagsStore() ),
+						CommentStore::COMMENT_CHARACTER_LIMIT,
+					),
+				),
+				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services )
+				),
+				new AssertUserIsAuthorized(
+					new WikibaseEntityPermissionChecker(
+						WikibaseRepo::getEntityPermissionChecker( $services ),
+						$services->getUserFactory()
+					)
+				),
+			);
+		},
+		'WikibaseLexeme.AddLexemeSense' => static function ( MediaWikiServices $services ): AddLexemeSense {
+			$lexemeReadModelConverter = $services->get( 'WikibaseLexeme.LexemeReadModelConverter' );
+
+			return new AddLexemeSense(
+				new EntityRevisionLookupLexemeRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services ),
+					$lexemeReadModelConverter,
+				),
+				new EntityUpdaterLexemeUpdater(
+					$services->get( 'WikibaseLexeme.EntityUpdater' ),
+					$lexemeReadModelConverter,
+					new GuidGenerator(),
+				),
+				new AddLexemeSenseValidator(
+					new LexemeIdValidator(),
+					$services->get( 'WikibaseLexeme.LexemeTermsValidator' ),
+					new StatementsValidator(
+						new StatementValidator( WbCrud::getStatementDeserializer( $services ) )
+					),
+					new StatementsValidationErrorConverter(),
+					new EditMetadataRequestValidator(
+						new ChangeTagsStoreTagsRetriever( $services->getChangeTagsStore() ),
+						CommentStore::COMMENT_CHARACTER_LIMIT,
+					),
+				),
+				new EntityRevisionLookupLexemeRevisionMetadataRetriever(
+					WikibaseRepo::getEntityRevisionLookup( $services )
+				),
+				new AssertUserIsAuthorized(
+					new WikibaseEntityPermissionChecker(
+						WikibaseRepo::getEntityPermissionChecker( $services ),
+						$services->getUserFactory()
+					)
+				),
+			);
+		},
+		'WikibaseLexeme.EntityUpdater' => static function ( MediaWikiServices $services ): EntityUpdater {
+			return new EntityUpdater(
+				RequestContext::getMain(),
+				WikibaseRepo::getEditEntityFactory( $services ),
+				WikibaseRepo::getLogger( $services ),
+				new LexemeEditSummaryFormatter( WikibaseRepo::getSummaryFormatter( $services ) ),
+				$services->getPermissionManager(),
+				WikibaseRepo::getEntityStore( $services ),
+				new GuidGenerator(),
+				WikibaseRepo::getSettings( $services ),
+			);
+		},
+		'WikibaseLexeme.FormSerializer' => static function ( MediaWikiServices $services ): FormSerializer {
+			return new FormSerializer(
+				new RepresentationsSerializer(),
+				new GrammaticalFeaturesSerializer(),
+				$services->get( 'WikibaseLexeme.StatementListSerializer' ),
+			);
+		},
+		'WikibaseLexeme.SenseSerializer' => static function ( MediaWikiServices $services ): SenseSerializer {
+			return new SenseSerializer(
+				new GlossesSerializer(),
+				$services->get( 'WikibaseLexeme.StatementListSerializer' ),
+			);
+		},
+		'WikibaseLexeme.StatementListSerializer' => static function (
+			MediaWikiServices $services
+		): StatementListSerializer {
+			$propertyValuePairSerializer = new PropertyValuePairSerializer();
+
+			return new StatementListSerializer(
+				new StatementSerializer(
+					$propertyValuePairSerializer,
+					new ReferenceSerializer( $propertyValuePairSerializer )
+				)
+			);
+		},
+		'WikibaseLexeme.LexemeSerializer' => static function (
+			MediaWikiServices $services
+		): LexemeSerializer {
+			return new LexemeSerializer(
+				new LemmasSerializer(),
+				$services->get( 'WikibaseLexeme.StatementListSerializer' ),
+				new FormsSerializer( $services->get( 'WikibaseLexeme.FormSerializer' ) ),
+				new SensesSerializer( $services->get( 'WikibaseLexeme.SenseSerializer' ) ),
+			);
+		},
+		'WikibaseLexeme.ErrorReporter' => static function ( MediaWikiServices $services ): ErrorReporter {
+			return new MWErrorReporter();
+		},
+		'WikibaseLexeme.PreconditionMiddlewareFactory' => static function (
+			MediaWikiServices $services
+		): PreconditionMiddlewareFactory {
+			return new PreconditionMiddlewareFactory(
+				WikibaseRepo::getEntityRevisionLookup( $services ),
+				WikibaseRepo::getEntityIdParser( $services ),
+				new ConditionalHeaderUtil()
+			);
+		},
+		'WikibaseLexeme.UnexpectedErrorHandlerMiddleware' => static function (
+			MediaWikiServices $services
+		): UnexpectedErrorHandlerMiddleware {
+			return new UnexpectedErrorHandlerMiddleware( $services->get( 'WikibaseLexeme.ErrorReporter' ) );
 		},
 		'WikibaseLexemeMergeLexemesInteractor' => static function (
 			MediaWikiServices $mediaWikiServices

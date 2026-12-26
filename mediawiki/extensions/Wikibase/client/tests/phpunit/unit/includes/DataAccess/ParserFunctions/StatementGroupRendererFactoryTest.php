@@ -10,7 +10,7 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Title\Title;
-use MediaWiki\User\User;
+use Psr\Log\NullLogger;
 use ValueFormatters\FormatterOptions;
 use ValueFormatters\ValueFormatter;
 use Wikibase\Client\DataAccess\DataAccessSnakFormatterFactory;
@@ -40,6 +40,7 @@ use Wikibase\Lib\Formatters\SnakFormatter;
 use Wikibase\Lib\LanguageFallbackChainFactory;
 use Wikibase\Lib\Store\FallbackLabelDescriptionLookup;
 use Wikibase\Lib\Store\FallbackLabelDescriptionLookupFactory;
+use Wikimedia\Stats\StatsFactory;
 
 /**
  * @covers \Wikibase\Client\DataAccess\ParserFunctions\StatementGroupRendererFactory
@@ -251,7 +252,7 @@ class StatementGroupRendererFactoryTest extends \PHPUnit\Framework\TestCase {
 	private function newUsageAccumulatorFactory(): UsageAccumulatorFactory {
 		return new UsageAccumulatorFactory(
 			new EntityUsageFactory( new BasicEntityIdParser() ),
-			new UsageDeduplicator( [] ),
+			new UsageDeduplicator( [], new NullLogger(), StatsFactory::newNull(), 'testwiki' ),
 			$this->createStub( EntityRedirectTargetLookup::class )
 		);
 	}
@@ -336,7 +337,7 @@ class StatementGroupRendererFactoryTest extends \PHPUnit\Framework\TestCase {
 		$language = $languageFactory->getLanguage( $languageCode );
 		$userLanguage = $languageFactory->getLanguage( $userLanguageCode );
 
-		$parserOptions = new ParserOptions( User::newFromId( 0 ), $userLanguage );
+		$parserOptions = new ParserOptions( MediaWikiServices::getInstance()->getUserFactory()->newFromId( 0 ), $userLanguage );
 		$parserOptions->setTargetLanguage( $language );
 		$parserOptions->setInterfaceMessage( $interfaceMessage );
 		$parserOptions->disableContentConversion( $disableContentConversion );

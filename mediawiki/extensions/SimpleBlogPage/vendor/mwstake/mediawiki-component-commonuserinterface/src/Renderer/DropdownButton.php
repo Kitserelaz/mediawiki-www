@@ -9,7 +9,6 @@ use MWStake\MediaWiki\Component\CommonUserInterface\IDropdownButton;
 class DropdownButton extends RendererBase {
 
 	/**
-	 *
 	 * @param IComponent $component
 	 * @return bool
 	 */
@@ -32,7 +31,9 @@ class DropdownButton extends RendererBase {
 				'id' => $component->getId(),
 				'text' => $component->getText()->text(),
 				'title' => $component->getTitle()->text(),
-				'btn-aria-label' => $component->getAriaLabel()->text()
+				'btn-aria-label' => $component->getAriaLabel()->text(),
+				'preHtml' => $component->getPreHtml(),
+				'postHtml' => $component->getPostHtml(),
 			];
 			if ( !empty( $subComponentNodes ) ) {
 				$templateData['body'] = $subComponentNodes;

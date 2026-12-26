@@ -1,6 +1,9 @@
 <?php
 
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\Sanitizer;
+use MediaWiki\Title\Title;
 
 class TreeAndMenu {
 
@@ -10,35 +13,24 @@ class TreeAndMenu {
 	 * Called when the extension is first loaded
 	 */
 	public static function onRegistration() {
-		global $wgExtensionFunctions;
 		define( 'TREEANDMENU_TREE', 1 );
 		define( 'TREEANDMENU_MENU', 2 );
 		self::$instance = new self();
-		$wgExtensionFunctions[] = [ self::$instance, 'setup' ];
 	}
 
 	/**
 	 * Called at extension setup time, install hooks and module resources
 	 */
-	public function setup() {
-		global $wgHooks;
-
-		// Add parser hooks
-		$parser = MediaWikiServices::getInstance()->getParser();
-		$parser->setFunctionHook( 'tree', [$this, 'expandTree'] );
-		$parser->setFunctionHook( 'menu', [$this, 'expandMenu'] );
-
-		// Scripts and styles
-		// MW 1.43: adding modules to $wgOut during extension-setup doesn't
-		// survive to the final page — use BeforePageDisplay instead
-		$wgHooks['BeforePageDisplay'][] = [ $this, 'onBeforePageDisplay' ];
+	public static function onParserFirstCallInit( Parser $parser ): void {
+		$parser->setFunctionHook( 'tree', [ self::$instance, 'expandTree' ] );
+		$parser->setFunctionHook( 'menu', [ self::$instance, 'expandMenu' ] );
 	}
 
 	/**
 	 * Ensure tree resources are on every page (the sidebar tree is rendered
 	 * after final output, so it can't queue them itself)
 	 */
-	public function onBeforePageDisplay( $out, $skin ) {
+	public static function onBeforePageDisplay( $out, $skin ) {
 		$out->addModules( 'ext.treeandmenu' );
 		return true;
 	}
@@ -63,7 +55,7 @@ class TreeAndMenu {
 	 * Render a bullet list for either a tree or menu structure
 	 */
 	private function expandTreeAndMenu( $type, $args ) {
-		global $wgJsMimeType, $wgTreeAndMenuPersistIfId;
+		global $wgTreeAndMenuPersistIfId;
 
 		// First arg is parser, last is the structure
 		$parser = array_shift( $args );
@@ -112,10 +104,7 @@ class TreeAndMenu {
 		}
 
 		// Parse the bullets to HTML
-		$opt = $parser->getOptions();
-		$html = $parser->parse( $bullets, $parser->getTitle(), $opt, true, false )->getText(
-			[ 'unwrap' => true ]
-		);
+		$html = $parser->recursiveTagParseFully( $bullets );
 
 		// Determine the class and id attributes
 		$class = $type == TREEANDMENU_TREE ? 'fancytree' : 'suckerfish';
@@ -131,10 +120,7 @@ class TreeAndMenu {
 			// wrap in an unclosable top level if root arg passed (and parse root content)
 			$tree = '<ul id="treeData" style="display:none">';
 			if( array_key_exists( 'root', $atts ) ) {
-				$root = $parser->parse( $atts['root'], $parser->getTitle(), $parser->getOptions(), false, false )->getText(
-					[ 'unwrap' => true ]
-				);
-				$root = $parser->stripOuterParagraph( $root );
+				$root = Parser::stripOuterParagraph( $parser->recursiveTagParseFully( $atts['root'] ) );
 				$html = $tree . '<li class="root">' . $root . $html . '</li></ul>';
 				if ( !array_key_exists( 'minExpandLevel', $opts ) ) {
 					$opts['minExpandLevel'] = 2;
@@ -150,7 +136,7 @@ class TreeAndMenu {
 
 			// Incorporate options as json encoded data in a div
 			$opts = count( $opts ) > 0
-				? '<div class="opts" style="display:none">' . json_encode( $opts, JSON_NUMERIC_CHECK ) . '</div>'
+				? '<div class="opts" style="display:none">' . htmlspecialchars( json_encode( $opts, JSON_NUMERIC_CHECK ) ) . '</div>'
 				: '';
 
 			// Assemble it all into a single div
@@ -159,9 +145,6 @@ class TreeAndMenu {
 			// If its a menu, just add the class and id attributes to the ul
 			$html = preg_replace( '|<ul>|', "<ul class=\"$class todo\"$id>", $html, 1 );
 		}
-
-		// Append script to prepare this tree or menu if page is already loaded
-		$html .= "<script type=\"$wgJsMimeType\">if('prepareTAM' in window) window.prepareTAM();</script>";
 
 		return [ $html, 'isHTML' => true, 'noparse' => true ];
 	}
@@ -187,19 +170,10 @@ class TreeAndMenu {
 	 * @param Title $title
 	 * @param OutputPage $out
 	 * @return string
-	 * @throws MWException
 	 */
 	protected static function getTreeHtmlFromPage( $title, $out ) {
-		$content = WikiPage::newFromID( $title->getArticleID() )->getContent();
-		if ( is_object( $content ) ) {
-			$content = $content->getWikitextForTransclusion();
-		}
-		// For 1.32+
-		if ( method_exists( $out, 'parseAsContent' ) ) {
-			$html = $out->parseAsContent( $content );
-		} else {
-			$html = $out->parse( $content );
-		}
-		return $html;
+		$page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle( $title );
+		$text = $page->getContent()?->getWikitextForTransclusion();
+		return is_string( $text ) ? $out->parseAsContent( $text ) : '';
 	}
 }

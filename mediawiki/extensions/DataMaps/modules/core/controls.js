@@ -5,7 +5,7 @@ const {
     createCdxIconElement,
     getNonNull,
     preventMapInterference,
-    TabberNeue,
+    TabberNeue
 } = require( './Util.js' );
 const CodexIcon = require( './icons.json' );
 
@@ -15,7 +15,7 @@ const CodexIcon = require( './icons.json' );
  * @property {string} [tagName='div'] HTML element tag name.
  * @property {string[]} [classes] List of CSS classes to add to the element.
  * @property {boolean} [primary] Whether to use action-indicative styling.
- * @property {boolean} [delegatedBuild] If true, {@link _build} call will be left to the subclass's constructor.
+ * @property {boolean} [delegatedBuild] If true, {@link MapControl._build} call will be left to the subclass's constructor.
  */
 /**
  * @typedef {Object} ControlButtonOptions
@@ -57,12 +57,12 @@ class MapControl {
         // The following classes are used here:
         // * datamap-control
         // * datamap-control-${id}
-        this.element.classList.add( 'leaflet-control', 'ext-datamaps-control', `ext-datamaps-control-${id}` );
+        this.element.classList.add( 'leaflet-control', 'ext-datamaps-control', `ext-datamaps-control-${ id }` );
         if ( this.isButtonGroup() ) {
             this.element.classList.add( 'ext-datamaps-control--button-group' );
         }
         if ( options.classes ) {
-            // eslint-disable-next-line mediawiki/class-doc
+
             this.element.classList.add( ...options.classes );
         }
         if ( options.primary ) {
@@ -103,7 +103,7 @@ class MapControl {
      * @return {HTMLElement}
      */
     _makeButton( options ) {
-        // eslint-disable-next-line mediawiki/class-doc
+
         const result = createDomElement( 'button', {
             classes: [
                 'cdx-button',
@@ -128,9 +128,9 @@ class MapControl {
         }
 
         if ( options.icon ) {
-            // eslint-disable-next-line mediawiki/class-doc
+
             result[ options.labelBeforeIcon ? 'appendChild' : 'prepend' ]( createDomElement( 'span', {
-                classes: [ `oo-ui-icon-${options.icon}` ]
+                classes: [ `oo-ui-icon-${ options.icon }` ]
             } ) );
 
             if ( !options.label ) {
@@ -216,7 +216,7 @@ class BackgroundSwitcher extends MapControl {
             } );
         }
 
-        const syncDropdownCallback = () => ( element.value = `${this.map.getCurrentBackgroundIndex()}` );
+        const syncDropdownCallback = () => ( element.value = `${ this.map.getCurrentBackgroundIndex() }` );
         element.addEventListener( 'change', () => this.map.setBackgroundPreference( parseInt( element.value ) ) );
         syncDropdownCallback();
         this.map.on( 'backgroundChange', syncDropdownCallback );
@@ -269,7 +269,7 @@ class EditButton extends MapControl {
             tooltip: mw.msg( 'datamap-control-edit' ),
             clickHandler: () => {
                 // @ts-ignore: wrong type signature for wikiScript in the package, argument is optional
-                location.href = `${mw.util.wikiScript()}?curid=${this.map.id}&action=` + (
+                location.href = `${ mw.util.wikiScript() }?curid=${ this.map.id }&action=` + (
                     isVisualEditorEnabled && mw.user.options.get( 'datamaps-enable-visual-editor' ) ? 'editmap' : 'edit'
                 );
             }
@@ -280,7 +280,7 @@ class EditButton extends MapControl {
 
 /**
  * View reset and centre buttons.
-*/
+ */
 class ZoomControls extends MapControl {
     /**
      * @param {DataMap} map Owning map.
@@ -306,7 +306,7 @@ class ZoomControls extends MapControl {
             clickHandler: () => viewport.zoomNSteps( -1 )
         } );
 
-		viewport.getLeafletMap().on( 'zoomend zoomlevelschange', this._updateDisabled, this );
+        viewport.getLeafletMap().on( 'zoomend zoomlevelschange', this._updateDisabled, this );
         this._updateDisabled();
     }
 
@@ -324,7 +324,7 @@ class ZoomControls extends MapControl {
 
 /**
  * View reset and centre buttons.
-*/
+ */
 class ViewControls extends MapControl {
     /**
      * @param {DataMap} map Owning map.
@@ -421,6 +421,7 @@ class SearchHost extends MapControl {
 
 
     /**
+     * @param canFocus
      * @private
      */
     _loadSearch( canFocus ) {

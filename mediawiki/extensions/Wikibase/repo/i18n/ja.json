@@ -22,9 +22,11 @@
 			"Shulmj",
 			"Sujiniku",
 			"Suyama",
+			"Tensama0415",
 			"Tmv",
 			"Translatealcd",
 			"Vogone",
+			"Waki285",
 			"Whym",
 			"Wicklo",
 			"Winston Sung",
@@ -35,9 +37,7 @@
 			"ネイ",
 			"朝彦",
 			"赤城。",
-			"아라",
-			"Tensama0415",
-			"Waki285"
+			"아라"
 		]
 	},
 	"wikibase-desc": "構造化データのリポジトリ",
@@ -228,6 +228,9 @@
 	"wikibase-item-reference-edit-placeholder": "項目IDを入力（例：Q10）",
 	"wikibase-item-reference-edit-invalid-format": "入力された項目IDは無効な書式です",
 	"wikibase-item-reference-edit-nonexistent-item": "このIDの項目は存在しません",
+	"wikibase-wbui2025-deleted-property-label": "(削除されたプロパティ)",
+	"wikibase-wbui2025-duplicate-statement-warning": "このプロパティを持つ文は既に存在します。別のプロパティを選択するか、下のボタンをクリックして編集してください。",
+	"wikibase-wbui2025-duplicate-statement-edit-button": "$1を編集",
 	"wikibase-wbui2025-editable-snak-value-preview-label": "プレビュー:",
 	"wikibase-wbui2025-globecoordinateinput-precision-automatic": "自動",
 	"wikibase-wbui2025-timeinput-precision-automatic": "自動",

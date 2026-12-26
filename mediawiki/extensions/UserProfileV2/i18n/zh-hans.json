@@ -3,6 +3,7 @@
 		"authors": [
 			"Corn Pig",
 			"GuoPC",
+			"PacmanD",
 			"铁桶"
 		]
 	},
@@ -21,11 +22,14 @@
 	"userprofilev2-discord": "Discord用户名",
 	"userprofilev2-twitter": "Twitter用户名",
 	"userprofilev2-mastodon": "Mastodon用户名",
+	"userprofilev2-discord-name": "Discord",
+	"userprofilev2-twitter-name": "Twitter",
+	"userprofilev2-mastodon-name": "Mastodon",
 	"userprofilev2-about-me-placeholder": "写些关于您自己的事情…",
 	"userprofilev2-about-me-help": "告诉我们关于您的事情。（最多200个字符）",
 	"userprofilev2-mastodon-help": "您的Mastodon用户名（含@）",
 	"userprofilev2-twitter-help": "您的Twitter用户名（含@）",
-	"userprofilev2-discord-help": "您的Discord用户名（含#）",
+	"userprofilev2-discord-help": "您的Discord用户名（不含#）",
 	"userprofilev2-showglobalgroups": "显示我的全域用户组？",
 	"userprofilev2-showglobaleditcount": "显示我的全域编辑次数？",
 	"userprofilev2-showglobalgroupshelp": "显示我所属的全域用户组（对所有人可见）",
@@ -36,5 +40,18 @@
 	"userprofilev2-editavatar": "编辑头像",
 	"userprofilev2-edit-back": "返回",
 	"userprofilev2-deleteavatar": "删除头像",
-	"userprofilev2-helptext": "使用此对话框更改您个人资料的内容。"
+	"userprofilev2-helptext": "使用此对话框更改您个人资料的内容。",
+	"userprofilev2-apierror-notregistered": "您必须登录以更改头像。",
+	"userprofilev2-apierror-cannotremoveavatar": "您没有权限移除$1的头像。",
+	"userprofilev2-apierror-imagetoolarge": "图像尺寸过大，请上传较小尺寸的图像。",
+	"userprofilev2-apierror-conversionfailed": "无法处理您的头像，请尝试其他图像。",
+	"userprofilev2-apierror-invalidvalue": "输入“$1”的值无效。",
+	"userprofilev2-apierror-toolong": "输入“$1”的值过长，最多允许$2个{{PLURAL:$2|字符}}。",
+	"log-name-userprofile": "用户个人资料日志",
+	"log-description-userprofile": "这是个人资料管理员对其他用户个人资料所做更改的日志。",
+	"logentry-userprofile-edit": "$1{{GENDER:$2|编辑了}}$3的个人资料",
+	"logentry-userprofile-avatardelete": "$1{{GENDER:$2|移除了}}$3的头像",
+	"right-profilemanager": "编辑其他用户的个人资料和移除头像",
+	"action-profilemanager": "编辑其他用户的个人资料",
+	"userprofilev2-apierror-noglobalaccount": "此账号未关联全域账号，因此无法使用全域头像。"
 }

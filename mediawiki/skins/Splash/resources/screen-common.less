@@ -3,7 +3,7 @@
 
 .splash-standard #mw-navigation h2,
 #p-search h3,
-#p-namespaces h3,
+#p-associated-pages h3,
 #p-views h3,
 .mw-jump-link {
 	.hidden();
@@ -64,7 +64,41 @@ a.mw-selflink {
 }
 
 ul {
-	list-style-image: url( 'images/blut-ltr.svg' );
+	list-style-image: url( images/blut-ltr.svg );
+	margin-top: 0.3em;
+	margin-left: 1.6em;
+	margin-right: 0;
+	-webkit-margin-start: 1.6em; /* Archaic WebKit/Chrome versions */
+	-webkit-margin-end: 0;
+	/* stylelint-disable declaration-block-no-redundant-longhand-properties */
+	margin-inline-start: 1.6em; /* Firefox 41, Safari 12.1, Chrome 69, Opera 56 */
+	margin-inline-end: 0;
+	/* stylelint-enable declaration-block-no-redundant-longhand-properties */
+	padding: 0;
+}
+
+ol {
+	margin-top: 0.3em;
+	margin-left: 3.2em;
+	margin-right: 0;
+	-webkit-margin-start: 3.2em; /* Archaic WebKit/Chrome versions */
+	-webkit-margin-end: 0;
+	/* stylelint-disable declaration-block-no-redundant-longhand-properties */
+	margin-inline-start: 3.2em; /* Firefox 41, Safari 12.1, Chrome 69, Opera 56 */
+	margin-inline-end: 0;
+	/* stylelint-enable declaration-block-no-redundant-longhand-properties */
+	padding: 0;
+}
+
+dd {
+	margin-left: 1.6em;
+	margin-right: 0;
+	-webkit-margin-start: 1.6em; /* Archaic WebKit/Chrome versions */
+	-webkit-margin-end: 0;
+	/* stylelint-disable declaration-block-no-redundant-longhand-properties */
+	margin-inline-start: 1.6em; /* Firefox 41, Safari 12.1, Chrome 69, Opera 56 */
+	margin-inline-end: 0;
+	/* stylelint-enable declaration-block-no-redundant-longhand-properties */
 }
 
 #mw-wrapper {
@@ -124,11 +158,6 @@ ul {
 	display: inherit;
 }
 
-.oo-ui-windowManager-floating {
-	position: relative;
-	z-index: 10;
-}
-
 /* HEADER */
 
 #header {
@@ -184,10 +213,10 @@ ul {
 	margin: 0 0 0 0.5em;
 	box-shadow: 0 1px 2px rgba( 64, 64, 64, 0.1 );
 	text-shadow: 0 1px 0 @grey6;
-	background-image: linear-gradient( to bottom, @grey6, @grey3 );
+	background-image: linear-gradient( @grey6, @grey3 );
 
 	&:active {
-		background-image: linear-gradient( to bottom, @grey6, @grey5 );
+		background-image: linear-gradient( @grey6, @grey5 );
 	}
 
 	&:active,
@@ -635,6 +664,17 @@ div.mw-content-rtl {
 	p:empty {
 		height: 1px;
 	}
+}
+
+/* user notification thing a.k.a the Orange Bar of Death */
+.usermessage {
+	background-color: #ffce7b;
+	border: 1px solid #ffa500;
+	color: #000;
+	font-weight: bold;
+	margin: 2em 0 1em;
+	padding: .5em 1em;
+	vertical-align: middle;
 }
 
 .center,

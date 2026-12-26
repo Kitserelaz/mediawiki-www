@@ -67,5 +67,7 @@
 	"standarddialogs-protect-btn-label": "Protexer",
 	"standarddialogs-purge-btn-label": "Actualizar",
 	"standarddialogs-create-subpage-btn-label": "Crear a subpáxina",
-	"standarddialogs-create-subpage-btn-title": "Crear a subpáxina de «$1»"
+	"standarddialogs-create-subpage-btn-title": "Crear a subpáxina de «$1»",
+	"standarddialogs-page-info-page-interwiki": "Ligazóns interwiki",
+	"standarddialogs-page-info-page-no-iwlinks-label": "Esta páxina non contén ligazóns interwiki"
 }

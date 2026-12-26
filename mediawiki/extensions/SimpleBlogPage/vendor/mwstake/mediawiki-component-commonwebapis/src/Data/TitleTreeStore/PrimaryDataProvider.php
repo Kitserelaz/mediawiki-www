@@ -2,32 +2,23 @@
 
 namespace MWStake\MediaWiki\Component\CommonWebAPIs\Data\TitleTreeStore;
 
-use MediaWiki\Context\RequestContext;
-use MediaWiki\Language\Language;
-use MediaWiki\Permissions\PermissionManager;
-use MediaWiki\Title\NamespaceInfo;
-use MediaWiki\Title\Title;
+use MediaWiki\MediaWikiServices;
+use MediaWiki\WikiMap\WikiMap;
+use MWStake\MediaWiki\Component\CommonWebAPIs\Data\TitleQueryStore\PrimaryDataProvider as TitlePrimaryDataProvider;
+use MWStake\MediaWiki\Component\DataStore\IBucketProvider;
 use MWStake\MediaWiki\Component\DataStore\ReaderParams;
-use MWStake\MediaWiki\Component\DataStore\Schema;
-use Wikimedia\Rdbms\IDatabase;
 
-class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Data\TitleQueryStore\PrimaryDataProvider {
+class PrimaryDataProvider extends TitlePrimaryDataProvider implements IBucketProvider {
 	/** @var string|null */
 	private $query = null;
 	/** @var array|null */
 	private $expandPaths = null;
-
-	/** @var PermissionManager */
-	private $permissionManager;
-
-	/**
-	 * @inheritDoc
-	 */
-	public function __construct( IDatabase $db, Schema $schema, Language $language,
-		NamespaceInfo $nsInfo, PermissionManager $permissionManager ) {
-		parent::__construct( $db, $schema, $language, $nsInfo );
-		$this->permissionManager = $permissionManager;
-	}
+	/** @var array */
+	private $subpageData = [];
+	/** @var array */
+	private $nodeCache = [];
+	/** @var array */
+	protected $buckets = [];
 
 	/**
 	 * @param TitleTreeReaderParams $params
@@ -47,7 +38,33 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 			}
 		}
 
-		return array_values( parent::makeData( $params ) );
+		$this->buckets = [];
+
+		$this->data = [];
+		$res = $this->db->select(
+			$this->getTableNames(),
+			$this->getFields(),
+			$this->makePreFilterConds( $params ),
+			__METHOD__,
+			$this->makePreOptionConds( $params ),
+			$this->getJoinConds( $params )
+		);
+
+		$this->subpageData = [];
+		foreach ( $res as $row ) {
+			$this->subpageData[ $row->page_namespace . '|' . $row->page_title ] = $row;
+		}
+		foreach ( $res as $row ) {
+			$this->appendRowToData( $row );
+		}
+
+		$sortkeyIndex = new SortkeyBucketProvider(
+			MediaWikiServices::getInstance()->getCollationFactory(),
+			MediaWikiServices::getInstance()->getContentLanguage()
+		);
+		$this->buckets = $sortkeyIndex->getBuckets( $this->data );
+
+		return array_values( $this->data );
 	}
 
 	/**
@@ -59,7 +76,29 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 		if ( $params->getQuery() !== '' ) {
 			$this->query = mb_strtolower( str_replace( '_', ' ', $params->getQuery() ) );
 		}
-		return parent::makePreFilterConds( $params );
+		$parentConds = parent::makePreFilterConds( $params );
+		// TreeStore is always local!
+		$parentConds['mti_wiki_id'] = [ WikiMap::getCurrentWikiId() ];
+		return $parentConds;
+	}
+
+	/**
+	 * Sortable record fields, like "dbkey", are no database columns. Sorting by them is
+	 * done on every level of the tree by the reader's Sorter, so only "sortkey" is mapped
+	 * to the query here
+	 *
+	 * @param ReaderParams $params
+	 *
+	 * @return array
+	 */
+	protected function makePreOptionConds( ReaderParams $params ) {
+		$options = [];
+		foreach ( $params->getSort() as $sort ) {
+			if ( $sort->getProperty() === 'sortkey' ) {
+				$options['ORDER BY'] = 'mti_first_letter ' . $sort->getDirection();
+			}
+		}
+		return $options;
 	}
 
 	/**
@@ -70,11 +109,6 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 	protected function appendRowToData( \stdClass $row ) {
 		$indexTitle = $row->mti_title;
 		$uniqueId = $this->getUniqueId( $row );
-
-		$user = RequestContext::getMain()->getUser();
-		if ( !$this->permissionManager->userCan( 'read', $user, Title::newFromRow( $row ) ) ) {
-			return;
-		}
 
 		if ( $this->isSubpage( $indexTitle ) &&
 			$this->nsInfo->hasSubpages( (int)$row->page_namespace ) ) {
@@ -142,11 +176,13 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 			TitleTreeRecord::PAGE_TITLE => $row->page_title,
 			TitleTreeRecord::PAGE_DBKEY => $row->page_title,
 			TitleTreeRecord::IS_CONTENT_PAGE => in_array( $row->page_namespace, $this->contentNamespaces ),
+			TitleTreeRecord::PAGE_CONTENT_MODEL => $row->page_content_model,
 			TitleTreeRecord::ALLOWS_SUBPAGES => $this->nsInfo->hasSubpages( (int)$row->page_namespace ),
 			TitleTreeRecord::LEAF => false,
 			TitleTreeRecord::EXPANDED => $expanded,
 			TitleTreeRecord::LOADED => $loaded,
-			TitleTreeRecord::CHILDREN => property_exists( $row, 'children' ) ? $row->children : []
+			TitleTreeRecord::CHILDREN => property_exists( $row, 'children' ) ? $row->children : [],
+			TitleTreeRecord::SORTKEY => $row->mti_first_letter,
 		] );
 	}
 
@@ -181,7 +217,7 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 		// Check only if last part matches, ie.
 		// query = 'foo' matches `Bar/foo`, but not `Bar/foo/baz`
 		$last = array_pop( $exploded );
-		return strpos( $last, $this->query ) !== false;
+		return $this->compareTitleMatchQuery( $last );
 	}
 
 	/**
@@ -214,9 +250,9 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 		$parentRow = new \stdClass();
 		$parentRow->page_title = $parentTitle;
 		$parentRow->page_namespace = $row->page_namespace;
+		$parentRow->page_content_model = $row->page_content_model;
 		$parentRow->children = $this->getChildren(
 			$parentRow,
-			$this->makeRecord( $row, $uniqueId, !$fromQuery, !$fromQuery, ),
 			$fromQuery
 		);
 		$this->insertParents( $parentRow, $this->getUniqueId( $parentRow ) );
@@ -224,30 +260,48 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 
 	/**
 	 * @param \stdClass $row
-	 * @param TitleTreeRecord|null $loadedChild
 	 * @param bool|null $fromQuery
-	 *
+	 * @param bool $skipRecursive
 	 * @return TitleTreeRecord[]
 	 */
-	private function getChildren( \stdClass $row, ?TitleTreeRecord $loadedChild, $fromQuery = null ): array {
+	private function getChildren( \stdClass $row, $fromQuery = null, $skipRecursive = false ): array {
 		$childRows = $this->getSubpages( $row );
-		$children = $loadedChild ? [ $loadedChild ] : [];
+		$children = [];
 		foreach ( $childRows as $childRow ) {
 			$uniqueChildId = $this->getUniqueId( $childRow );
-			if ( $loadedChild && $loadedChild->get( TitleTreeRecord::ID ) === $uniqueChildId ) {
+
+			if ( $fromQuery && !$this->compareTitleMatchQuery( $childRow->page_title ) ) {
 				continue;
 			}
-			if ( !$this->isDirectChildOf( $row->page_title, $childRow->page_title ) ) {
-				continue;
-			}
-			if ( $fromQuery && strpos( $childRow->page_title, $this->query ) === false ) {
-				continue;
+			if ( !$skipRecursive ) {
+				if ( isset( $this->nodeCache[ $uniqueChildId] ) ) {
+					$childRow->children = $this->nodeCache[ $uniqueChildId ];
+				} else {
+					$childRow->children = $this->getChildren(
+						$childRow,
+						$fromQuery
+					);
+					$this->nodeCache[ $uniqueChildId ] = $childRow->children;
+				}
+			} else {
+				if ( ( substr_count( $row->page_title, '/' ) + 1 ) !== substr_count( $childRow->page_title, '/' ) ) {
+					continue;
+				}
 			}
 			$child = $this->makeRecord( $childRow, $uniqueChildId, false, false );
 			$children[] = $child;
 		}
-
 		return $children;
+	}
+
+	/**
+	 * @param string $title
+	 * @return bool
+	 */
+	private function compareTitleMatchQuery( $title ) {
+		$title = mb_strtolower( str_replace( '_', ' ', $title ) );
+		$query = mb_strtolower( $this->query );
+		return str_contains( $title, $query );
 	}
 
 	/**
@@ -256,47 +310,44 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 	 * @return \Wikimedia\Rdbms\IResultWrapper
 	 */
 	private function getSubpages( \stdClass $row ) {
-		$res = $this->db->select(
-			[ 'page' ],
-			[ 'page_title', 'page_namespace' ],
-			[
-				'page_namespace' => $row->page_namespace,
-				'page_title LIKE ' . $this->db->addQuotes( $row->page_title . '/%' )
-			],
-			__METHOD__,
-			[ 'ORDER BY' => 'page_title' ]
-		);
-
 		$pages = [];
-		foreach ( $res as $subpageRow ) {
-			$pages[] = $subpageRow;
+		foreach ( $this->subpageData as $subpageRow ) {
+			if ( str_starts_with( $subpageRow->page_title, $row->page_title . '/' ) ) {
+				$subpage = substr( $subpageRow->page_title, strlen( $row->page_title . '/' ) );
+				if ( str_contains( $subpage, '/' ) ) {
+					continue;
+				}
+				if ( (int)$subpageRow->page_namespace !== (int)$row->page_namespace ) {
+					continue;
+				}
+				$pages[] = $subpageRow;
+			}
 		}
+
+		if ( empty( $this->subpageData ) ) {
+			$res = $this->db->select(
+				[ 'page' ],
+				[ 'page_title', 'page_namespace', 'page_content_model' ],
+				[
+					'page_namespace' => $row->page_namespace,
+					'page_title LIKE ' . $this->db->addQuotes( $row->page_title . '/%' )
+				],
+				__METHOD__,
+				[ 'ORDER BY' => 'page_title' ]
+			);
+
+			foreach ( $res as $subpageRow ) {
+				$this->subpageData[ $subpageRow->page_namespace . '|' . $subpageRow->page_title ] = $subpageRow;
+				$pages[] = $subpageRow;
+			}
+		}
+
 		$pages = $this->insertNonExistingPages( $pages, $row->page_title );
 		usort( $pages, static function ( $a, $b ) {
 			return strcmp( $a->page_title, $b->page_title );
 		} );
 
 		return $pages;
-	}
-
-	/**
-	 * @param string $parent
-	 * @param string $child
-	 *
-	 * @return bool
-	 */
-	private function isDirectChildOf( string $parent, string $child ): bool {
-		$parentBits = explode( '/', $parent );
-		$childBits = explode( '/', $child );
-		if ( count( $childBits ) !== count( $parentBits ) + 1 ) {
-			return false;
-		}
-		for ( $i = 0; $i < count( $parentBits ); $i++ ) {
-			if ( $parentBits[$i] !== $childBits[$i] ) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	/**
@@ -307,7 +358,10 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 	private function splitNode( string $node ): ?array {
 		$bits = explode( ':', $node );
 		if ( count( $bits ) === 1 ) {
-			return '0:' . $bits[0];
+			return [
+				'page_namespace' => 0,
+				'page_title' => $bits[0]
+			];
 		}
 		$ns = $bits[0];
 		$nsIndex = $this->language->getNsIndex( $ns );
@@ -326,7 +380,7 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 	 * @return array|TitleTreeRecord[]
 	 */
 	private function dataFromNode( array $node ): array {
-		$nodes = $this->getChildren( (object)$node, null );
+		$nodes = $this->getChildren( (object)$node, null, true );
 		return $this->expandChildrenNodes( $nodes );
 	}
 
@@ -339,11 +393,13 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 			foreach ( $nodes as $node ) {
 				foreach ( $this->expandPaths as $path ) {
 					$pathParts = $this->splitNode( $path );
-					if ( $node->get( TitleTreeRecord::PAGE_TITLE ) === $pathParts['page_title'] &&
-						$node->get( TitleTreeRecord::PAGE_NAMESPACE ) === $pathParts['page_namespace'] ) {
-							$children = $this->expandChildrenNodes( $this->getChildren( (object)$pathParts, null ) );
-							$node->set( TitleTreeRecord::CHILDREN, $children );
-							$node->set( TitleTreeRecord::EXPANDED, true );
+					if (
+						$node->get( TitleTreeRecord::PAGE_TITLE ) === $pathParts['page_title'] &&
+						$node->get( TitleTreeRecord::PAGE_NAMESPACE ) === $pathParts['page_namespace']
+					) {
+						$children = $this->expandChildrenNodes( $this->getChildren( (object)$pathParts, null, true ) );
+						$node->set( TitleTreeRecord::CHILDREN, $children );
+						$node->set( TitleTreeRecord::EXPANDED, true );
 					}
 				}
 			}
@@ -397,15 +453,7 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 	 * @return bool
 	 */
 	private function checkPageExists( \stdClass $row, string $title ): bool {
-		return (bool)$this->db->selectRow(
-			'page',
-			[ 'page_title' ],
-			[
-				'page_namespace' => $row->page_namespace,
-				'page_title' => $title
-			],
-			__METHOD__
-		);
+		return isset( $this->subpageData[ $row->page_namespace . '|' . $title ] );
 	}
 
 	/**
@@ -420,7 +468,8 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 			if ( $nonExistingPage ) {
 				$res[] = (object)[
 					'page_title' => $nonExistingPage,
-					'page_namespace' => $row->page_namespace
+					'page_namespace' => $row->page_namespace,
+					'page_content_model' => $row->page_content_model
 				];
 			}
 		}
@@ -442,20 +491,10 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 		if ( count( $matches ) === 0 ) {
 			return null;
 		}
-		$exists = $this->db->selectRow(
-			'page',
-			[ 'page_title' ],
-			[
-				'page_namespace' => $namespace,
-				'page_title' => $matches[0]
-			],
-			__METHOD__
-		);
-
-		if ( !$exists ) {
-			return $matches[0];
+		if ( isset( $this->subpageData[ $namespace . '|' . $matches[0] ] ) ) {
+			return null;
 		}
-		return null;
+		return $matches[0];
 	}
 
 	/**
@@ -469,5 +508,40 @@ class PrimaryDataProvider extends \MWStake\MediaWiki\Component\CommonWebAPIs\Dat
 		$nonExistingNode->page_title = $nonExistingPageName;
 
 		return $nonExistingNode;
+	}
+
+	/**
+	 * @return array
+	 */
+	public function getBuckets(): array {
+		return [ 'sortkey' => $this->buckets ];
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	protected function getFields() {
+		return [
+			'mti_page_id', 'mti_title', 'mti_displaytitle', 'mti_leaf_title', 'page_namespace', 'page_title',
+			'page_content_model', 'page_lang', 'mti_first_letter'
+		];
+	}
+
+	/**
+	 * @return string[]
+	 */
+	protected function getTableNames() {
+		return [ 'mws_title_index', 'page' ];
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	protected function getJoinConds( ReaderParams $params ) {
+		return [
+			'page' => [
+				'INNER JOIN', [ 'mti_page_id = page_id' ]
+			]
+		];
 	}
 }

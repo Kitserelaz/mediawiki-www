@@ -21,7 +21,8 @@ module.exports = Leaflet.GridLayer.extend( {
             } );
             img.src = imageUrl;
         } else {
-            console.warn( `Leaflet wants a tile for undefined position: ${coords}` );
+            // eslint-disable-next-line no-console
+            console.warn( `Leaflet wants a tile for undefined position: ${ coords }` );
         }
 
         return tile;

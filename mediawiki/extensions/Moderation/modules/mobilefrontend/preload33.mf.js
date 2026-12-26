@@ -11,35 +11,40 @@
 	'use strict';
 
 	// This hook is called by [ext.moderation.ajaxhook.js] (in beforeSend() callback of $.ajax)
-	mw.hook( 'ajaxhook.beforeSend' ).add( function ( jqXHR, settings ) {
-		var requestUri = new mw.Uri( settings.url ),
-			q = requestUri.query;
+	mw.hook( 'ajaxhook.beforeSend' ).add( ( jqXHR, settings ) => {
+		const requestUrl = new URL( settings.url, location.href ),
+			q = requestUrl.searchParams;
 
 		// Is this a "load latest revision" query?
-		if ( q.action !== 'query' || q.format !== 'json' || q.formatversion !== '2' || !q.prop ) {
+		const prop = q.get( 'prop' );
+		if ( !prop ||
+			q.get( 'action' ) !== 'query' ||
+			q.get( 'format' ) !== 'json' ||
+			q.get( 'formatversion' ) !== '2'
+		) {
 			return; // Unrelated API query
 		}
 
-		if ( q.prop.split( '|' ).indexOf( 'revisions' ) === -1 ) {
+		if ( !prop.split( '|' ).includes( 'revisions' ) ) {
 			return; // Not a "load latest revision" query
 		}
 
 		// Tell API to look for a pending change (if any)
-		q.prop += '|moderationpreload';
-		q.mptitle = q.titles;
+		q.set( 'prop', prop + '|moderationpreload' );
+		q.set( 'mptitle', q.get( 'titles' ) );
 
+		const section = q.get( 'rvsection' );
 		// eslint-disable-next-line no-jquery/no-is-numeric
-		if ( $.isNumeric( q.rvsection ) ) { // Only one section is needed
-			q.mpsection = q.rvsection;
+		if ( $.isNumeric( section ) ) { // Only one section is needed
+			q.set( 'mpsection', section );
 		}
 
 		// Modify the URL of this Ajax request
-		requestUri.query = q;
-		settings.url = requestUri.toString();
+		settings.url = requestUrl.toString();
 	} );
 
 	// This hook is called by [ext.moderation.ajaxhook.js] (in dataFilter() callback of $.ajax)
-	mw.hook( 'ajaxhook.rewriteAjaxResponse' ).add( function ( query, ret ) {
+	mw.hook( 'ajaxhook.rewriteAjaxResponse' ).add( ( query, ret ) => {
 		if ( !ret.query || !ret.query.pages || !ret.query.moderationpreload ) {
 			return; // Unrelated API query
 		}
@@ -67,10 +72,11 @@
 		// e.g. "/* Section 1 */ /* Section 3 */ /* Section 6 */ fix typo".
 		// To avoid that, we simply remove /* SectionName */
 		// from the preloaded edit comment.
-		mw.hook( 'mobileFrontend.editorOpened' ).add( function () {
-			var summary = ret.query.moderationpreload.comment;
+		mw.hook( 'mobileFrontend.editorOpened' ).add( () => {
+			let summary = ret.query.moderationpreload.comment;
 			summary = summary.replace( /\s*\/\*.*\*\/\s*/g, '' );
-			$( '.summary' ).val( summary );
+
+			$( '.summary, .summary-input textarea' ).val( summary );
 		} );
 	} );
 

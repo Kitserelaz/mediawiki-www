@@ -3,10 +3,15 @@
 namespace MWStake\MediaWiki\Component\CommonWebAPIs\Data\GroupStore;
 
 use MediaWiki\Config\GlobalVarConfig;
+use MediaWiki\HookContainer\HookContainer;
+use MediaWiki\Message\Message;
 use MWStake\MediaWiki\Component\DataStore\IPrimaryDataProvider;
 use MWStake\MediaWiki\Component\DataStore\ReaderParams;
 use MWStake\MediaWiki\Component\Utils\Utility\GroupHelper;
 
+/**
+ * @stable to extend
+ */
 class PrimaryDataProvider implements IPrimaryDataProvider {
 	/**
 	 * @var GroupHelper
@@ -19,12 +24,26 @@ class PrimaryDataProvider implements IPrimaryDataProvider {
 	protected $mwsgConfig;
 
 	/**
+	 * @var HookContainer
+	 */
+	protected $hookContainer;
+
+	/** @var bool */
+	private bool $allowEveryone;
+
+	/**
 	 * @param GroupHelper $groupHelper
 	 * @param GlobalVarConfig $mwsgConfig
+	 * @param HookContainer $hookContainer
+	 * @param bool $allowEveryone
 	 */
-	public function __construct( GroupHelper $groupHelper, GlobalVarConfig $mwsgConfig ) {
+	public function __construct(
+		GroupHelper $groupHelper, GlobalVarConfig $mwsgConfig, HookContainer $hookContainer, bool $allowEveryone = false
+	) {
 		$this->groupHelper = $groupHelper;
 		$this->mwsgConfig = $mwsgConfig;
+		$this->hookContainer = $hookContainer;
+		$this->allowEveryone = $allowEveryone;
 	}
 
 	/**
@@ -36,16 +55,18 @@ class PrimaryDataProvider implements IPrimaryDataProvider {
 		$query = strtolower( $params->getQuery() );
 
 		$data = [];
-		$explicitGroups = $this->groupHelper->getAvailableGroups( [
-			'filter' => $this->getGroupFilter(),
-			'blacklist' => $this->mwsgConfig->get( 'CommonWebAPIsComponentGroupStoreExcludeGroups' ),
-		] );
+		$explicitGroups = $this->getGroupNames( $params );
+		if ( $this->allowEveryone ) {
+			array_unshift( $explicitGroups, 'user' );
+		}
 		foreach ( $explicitGroups as $group ) {
+			$groupType = $this->groupHelper->getGroupType( $group );
 			$displayName = $group;
-			$msg = \Message::newFromKey( "group-$group" );
+			$msg = Message::newFromKey( "group-$group" );
 			if ( $msg->exists() ) {
 				$displayName = $msg->plain() . " ($group)";
 			}
+			$this->hookContainer->run( 'MWStakeGroupStoreGroupDisplayName', [ $group, &$displayName, $groupType ] );
 
 			if ( !$this->queryApplies( $query, $group, $displayName ) ) {
 				continue;
@@ -53,8 +74,8 @@ class PrimaryDataProvider implements IPrimaryDataProvider {
 
 			$data[] = new GroupRecord( (object)[
 				'group_name' => $group,
-				'additional_group' => ( $this->groupHelper->getGroupType( $group ) === 'custom' ),
-				'group_type' => $this->groupHelper->getGroupType( $group ),
+				'additional_group' => ( $groupType === 'custom' ),
+				'group_type' => $groupType,
 				'displayname' => $displayName,
 				'usercount' => $this->groupHelper->countUsersInGroup( $group, true, true )
 			] );
@@ -63,9 +84,38 @@ class PrimaryDataProvider implements IPrimaryDataProvider {
 	}
 
 	/**
+	 * @param ReaderParams $params
+	 * @return array
+	 */
+	protected function getGroupNames( ReaderParams $params ): array {
+		$typeFilter = $this->getGroupTypeFilter( $params );
+		$this->hookContainer->run( 'MWStakeGroupStoreGroupTypeFilter', [ &$typeFilter ] );
+
+		return $this->groupHelper->getAvailableGroups( [
+			'filter' => $typeFilter,
+			'blacklist' => $this->mwsgConfig->get( 'CommonWebAPIsComponentGroupStoreExcludeGroups' ),
+		] );
+	}
+
+	/**
 	 * @return string[]
 	 */
-	protected function getGroupFilter(): array {
+	protected function getGroupTypeFilter( ReaderParams $params ): array {
+		$filters = $params->getFilter();
+		foreach ( $filters as $filter ) {
+			if ( $filter->getField() === 'group_type' ) {
+				$filter->setApplied();
+				switch ( $filter->getComparison() ) {
+					case 'eq':
+						return [ $filter->getValue() ];
+					case 'in':
+						if ( is_array( $filter->getValue() ) ) {
+							return $filter->getValue();
+						}
+						return [ $filter->getValue() ];
+				}
+			}
+		}
 		return [ 'explicit' ];
 	}
 

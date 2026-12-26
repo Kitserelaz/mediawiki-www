@@ -2,7 +2,7 @@
 
 /*
 	Extension:Moderation - MediaWiki extension.
-	Copyright (C) 2018-2025 Edward Chernenko.
+	Copyright (C) 2018-2026 Edward Chernenko.
 
 	This program is free software; you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by
@@ -32,11 +32,10 @@ CliInvoke::singleton()->prepareEverything();
 
 // Actually run MediaWiki. This can't be done from within the class.
 try {
-/*--------------------------------------------------------------*/
-include $wgModerationTestsuiteCliDescriptor['isApi'] ? 'api.php' : 'index.php';
-/*--------------------------------------------------------------*/
-}
-catch ( Exception $e ) {
+	/*--------------------------------------------------------------*/
+	include $wgModerationTestsuiteCliDescriptor['isApi'] ? 'api.php' : 'index.php';
+	/*--------------------------------------------------------------*/
+} catch ( Exception $e ) {
 	CliInvoke::singleton()->handleException( $e );
 }
 
@@ -50,7 +49,6 @@ class CliInvoke {
 	/** @var string */
 	protected $exceptionText = '';
 
-	/** */
 	protected function __construct() {
 	}
 
@@ -123,6 +121,9 @@ class CliInvoke {
 			'\\wfModerationTestsuiteMockedHeader'
 		);
 		ModerationTestsuiteMockAutoLoader::replaceFunction( '( $this->headerFunc )',
+			'\\wfModerationTestsuiteMockedHeader'
+		);
+		ModerationTestsuiteMockAutoLoader::replaceFunction( 'HttpHeader::send',
 			'\\wfModerationTestsuiteMockedHeader'
 		);
 	}

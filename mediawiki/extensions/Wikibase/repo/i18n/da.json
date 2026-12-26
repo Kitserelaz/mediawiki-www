@@ -207,6 +207,9 @@
 	"wikibase-item-reference-edit-placeholder": "Indtast emne-ID, f.eks. Q10",
 	"wikibase-item-reference-edit-invalid-format": "Det indtastede emne-ID har et ugyldigt format",
 	"wikibase-item-reference-edit-nonexistent-item": "Emne med dette ID findes ikke",
+	"wikibase-wbui2025-deleted-property-label": "(Slettet egenskab)",
+	"wikibase-wbui2025-duplicate-statement-warning": "Der findes allerede en udsagn med denne egenskab. Vælg en anden egenskab, eller klik nedenfor for at redigere den.",
+	"wikibase-wbui2025-duplicate-statement-edit-button": "Rediger $1",
 	"wikibase-wbui2025-editable-snak-value-preview-label": "vil blive vist som:",
 	"wikibase-wbui2025-globecoordinateinput-precision-automatic": "Automatisk",
 	"wikibase-wbui2025-timeinput-precision-automatic": "automatisk",
@@ -560,5 +563,6 @@
 	"wikibase-stepper-progress": "$1 af $2",
 	"wikibase-indicator-popover-multiple-issue-title": "Problemer og forslag",
 	"wikibase-indicator-popover-multiple-issue-previous": "Forrige",
-	"wikibase-indicator-popover-multiple-issue-next": "Næste"
+	"wikibase-indicator-popover-multiple-issue-next": "Næste",
+	"wikibase-wikiprojects-sidebar-section": "Relaterede WikiProjekter"
 }

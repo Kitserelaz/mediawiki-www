@@ -317,8 +317,7 @@
       "channel": "release"
     },
     "mediawiki/extensions/Phonos": {
-      "channel": "default",
-      "blocked": "The default eSpeak renderer is absent from the farm image.",
+      "channel": "release",
       "evidence": "docs/EXTENSION-DEPENDENCIES.md"
     },
     "mediawiki/extensions/PipeEscape": {
@@ -355,10 +354,6 @@
     "mediawiki/extensions/RottenLinks": {
       "channel": "default",
       "evidence": "https://www.mediawiki.org/wiki/Extension:RottenLinks"
-    },
-    "mediawiki/extensions/Score": {
-      "blocked": "The farm lacks the isolated Shellbox and LilyPond renderer.",
-      "evidence": "docs/EXTENSION-DEPENDENCIES.md"
     },
     "mediawiki/extensions/ShortDescription": {
       "repository": "https://github.com/StarCitizenTools/mediawiki-extensions-ShortDescription",

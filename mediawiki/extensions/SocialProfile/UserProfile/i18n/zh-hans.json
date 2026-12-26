@@ -12,6 +12,7 @@
 			"Liuxinyu970226",
 			"Maitian MaiLin",
 			"Onecountry",
+			"Ouclie",
 			"PhiLiP",
 			"Pseudo Classes",
 			"Winston Sung",
@@ -22,8 +23,7 @@
 			"列维劳德",
 			"开炸弹车",
 			"沈澄心",
-			"淮南皓月",
-			"Ouclie"
+			"淮南皓月"
 		]
 	},
 	"editprofile": "编辑其他用户的资料页",
@@ -247,5 +247,9 @@
 	"apihelp-smpuserprofiletype-summary": "获取一位用户的用户页类型或设置您自己的用户页类型",
 	"apihelp-smpuserprofiletype-param-do": "执行的操作（get或set）",
 	"apihelp-smpuserprofiletype-param-user": "用户名（仅当<kbd>do</kbd>为<kbd>get</kbd>时相关，因为此模块只能更改您自己的用户页类型，无法用于设置其他用户的。）",
-	"random-users-avatars-title": "加入社区"
+	"random-users-avatars-title": "加入社区",
+	"logentry-profile-changedsection": "$1{{GENDER:$2|更改了}}$3用户个人资料中的“$4”部分",
+	"logentry-profile-changedprofile": "$1{{GENDER:$2|更改了}}$3的用户个人资料",
+	"logentry-avatar-upload": "$1{{GENDER:$2|上传了}}新的头像",
+	"logentry-avatar-remove": "$1{{GENDER:$2|移除了}}$3的头像"
 }

@@ -9,6 +9,8 @@ OO.inheritClass( StandardDialogs.ui.DeleteDialog, StandardDialogs.ui.BaseDialog 
 
 StandardDialogs.ui.DeleteDialog.static.name = 'ext-standard-dialogs-delete';
 
+StandardDialogs.ui.DeleteDialog.static.warningsHook = 'ext.standardDialogs.delete.warnings';
+
 StandardDialogs.ui.DeleteDialog.prototype.makeSetupProcessData = function () {
 	const data = StandardDialogs.ui.DeleteDialog.super.prototype.makeSetupProcessData.call( this );
 	data.title = mw.message( 'standarddialogs-delete-title', this.getDialogTitlePageName() ).plain();
@@ -38,6 +40,9 @@ StandardDialogs.ui.DeleteDialog.prototype.getFormItems = function () {
 		value: 'delete-subpages',
 		selected: true
 	} );
+	this.deleteSubpagesCheckbox.connect( this, {
+		change: 'updateWarnings'
+	} );
 
 	return [
 		new OO.ui.FieldsetLayout( {
@@ -64,6 +69,13 @@ StandardDialogs.ui.DeleteDialog.prototype.getFormItems = function () {
 			]
 		} )
 	];
+};
+
+StandardDialogs.ui.DeleteDialog.prototype.getWarningsData = function () {
+	return {
+		page: this.pageName,
+		subpages: this.deleteSubpagesCheckbox.isSelected()
+	};
 };
 
 StandardDialogs.ui.DeleteDialog.prototype.makeDoneActionProcess = function () {

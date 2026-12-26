@@ -3,9 +3,12 @@
 namespace MWStake\MediaWiki\Component\CommonWebAPIs\Data\TitleQueryStore;
 
 use MediaWiki\Language\Language;
+use MediaWiki\MediaWikiServices;
+use MediaWiki\Message\Message;
 use MediaWiki\Page\PageProps;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
+use MediaWiki\WikiMap\WikiMap;
 use MWStake\MediaWiki\Component\DataStore\ISecondaryDataProvider;
 use MWStake\MediaWiki\Component\DataStore\Record;
 
@@ -52,11 +55,21 @@ class SecondaryDataProvider implements ISecondaryDataProvider {
 		$dataSet->set( TitleRecord::PAGE_TITLE, $title->getText() );
 		$dataSet->set( TitleRecord::PAGE_PREFIXED, $title->getPrefixedText() );
 		$dataSet->set( TitleRecord::PAGE_URL, $title->getLocalURL() );
-		$dataSet->set(
-			TitleRecord::PAGE_NAMESPACE_TEXT, $this->language->getNsText( $title->getNamespace() )
-		);
+		if ( $title->getNamespace() === NS_MAIN ) {
+			$dataSet->set( TitleRecord::PAGE_NAMESPACE_TEXT, Message::newFromKey( 'blanknamespace' )->text() );
+		} else {
+			$dataSet->set(
+				TitleRecord::PAGE_NAMESPACE_TEXT, $this->language->getNsText( $title->getNamespace() )
+			);
+		}
 		$dataSet->set( TitleRecord::PAGE_DISPLAY_TITLE, $this->getDisplayTitle( $title ) );
 		$dataSet->set( TitleRecord::PAGE_IS_REDIRECT, $title->isRedirect() );
+		if ( $title->isSubpage() ) {
+			$dataSet->set( TitleRecord::LEAF_TITLE, $title->getSubpageText() );
+			$dataSet->set( TitleRecord::BASE_TITLE, $title->getBaseText() );
+		} else {
+			$dataSet->set( TitleRecord::BASE_TITLE, $title->getText() );
+		}
 	}
 
 	/**
@@ -65,6 +78,23 @@ class SecondaryDataProvider implements ISecondaryDataProvider {
 	 * @return Title|null
 	 */
 	protected function titleFromRecord( $record ) {
+		if ( $record->get( TitleRecord::WIKI_ID ) !== WikiMap::getCurrentWikiId() ) {
+			$interwiki = '';
+			$wikiId = $record->get( TitleRecord::WIKI_ID );
+			if ( $wikiId ) {
+				MediaWikiServices::getInstance()->getHookContainer()->run(
+					'GetInterwikiPrefixFromWikiId', [ $record->get( TitleRecord::WIKI_ID ), &$interwiki ]
+				);
+				if ( $interwiki ) {
+					return $this->titleFactory->makeTitle(
+						$record->get( TitleRecord::PAGE_NAMESPACE ),
+						$record->get( TitleRecord::PAGE_DBKEY ),
+						'',
+						$interwiki
+					);
+				}
+			}
+		}
 		return $this->titleFactory->makeTitle(
 			$record->get( TitleRecord::PAGE_NAMESPACE ), $record->get( TitleRecord::PAGE_DBKEY )
 		);

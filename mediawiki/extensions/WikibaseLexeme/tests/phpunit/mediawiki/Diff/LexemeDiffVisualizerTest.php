@@ -6,7 +6,6 @@ use Diff\DiffOp\Diff\Diff;
 use Diff\DiffOp\DiffOpAdd;
 use Diff\DiffOp\DiffOpChange;
 use Diff\DiffOp\DiffOpRemove;
-use HamcrestPHPUnitIntegration;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\Language\RawMessage;
 use MediaWiki\Site\Site;
@@ -38,8 +37,6 @@ use Wikibase\Repo\Diff\ClaimDifferenceVisualizer;
  * @author Thiemo Kreuz
  */
 class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
-	use HamcrestPHPUnitIntegration;
-
 	public function testVisualizingEmptyDiff() {
 		$emptyDiff = new EntityContentDiff( new EntityDiff(), new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $emptyDiff );
@@ -165,11 +162,8 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 
 	private function getIdFormatter() {
 		$formatter = $this->createMock( EntityIdFormatter::class );
-		$formatter->method( $this->anything() )
-			->willReturnCallback( static function ( EntityId $entityId ) {
-				$id = $entityId->getSerialization();
-				return 'formatted ' . $id;
-			} );
+		$formatter->method( 'formatEntityId' )
+			->willReturnCallback( static fn ( EntityId $id ) => "formatted $id" );
 		return $formatter;
 	}
 
@@ -207,23 +201,10 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 		);
 		$entityContentDiff = new EntityContentDiff( $lexemeDiff, new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest(
-			$html,
-			$this->getAddRowHamcrestMatcher( 'NewLemma' )
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*NewLemma.*<\/ins>.*<\/td>/',
+			$html
 		);
-	}
-
-	private function getAddRowHamcrestMatcher( $textContents ) {
-		return htmlPiece( havingChild( allOf(
-				withTagName( 'tr' ),
-				havingChild(
-					both( tagMatchingOutline( '<td class="diff-addedline"/>' ) )->andAlso(
-						havingChild(
-							both( withTagName( 'ins' ) )->andAlso( havingTextContents( $textContents ) )
-						)
-					)
-				)
-			) ) );
 	}
 
 	public function testGeneratesLexicalCatHtml() {
@@ -237,23 +218,10 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 		);
 		$entityContentDiff = new EntityContentDiff( $lexemeDiff, new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest(
-			$html,
-			$this->getDeleteRowHamcrestMatcher( 'formatted Q2' )
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-deletedline">.*<del [^>]+>.*formatted Q2.*<\/del>.*<\/td>/',
+			$html
 		);
-	}
-
-	private function getDeleteRowHamcrestMatcher( $textContents ) {
-		return htmlPiece( havingChild( allOf(
-				withTagName( 'tr' ),
-				havingChild(
-					both( tagMatchingOutline( '<td class="diff-deletedline"/>' ) )->andAlso(
-						havingChild(
-							both( withTagName( 'del' ) )->andAlso( havingTextContents( $textContents ) )
-						)
-					)
-				)
-			) ) );
 	}
 
 	public function testGeneratesLanguageHtml() {
@@ -266,13 +234,13 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 		);
 		$entityContentDiff = new EntityContentDiff( $lexemeDiff, new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest(
-			$html,
-			$this->getDeleteRowHamcrestMatcher( 'formatted Q3' )
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-deletedline">.*<del [^>]+>.*formatted Q3.*<\/del>.*<\/td>/',
+			$html
 		);
-		$this->assertThatHamcrest(
-			$html,
-			$this->getAddRowHamcrestMatcher( 'formatted Q4' )
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*formatted Q4.*<\/ins>.*<\/td>/',
+			$html
 		);
 	}
 
@@ -283,13 +251,7 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 			] ) ] );
 		$entityContentDiff = new EntityContentDiff( $lexemeDiff, new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild(
-				both( withTagName( 'tr' ) )->andAlso(
-					havingTextContents( 'SOME_CLAIM_DIFF_ROW' )
-				) ) ) )
-			);
+		$this->assertSame( '<tr>SOME_CLAIM_DIFF_ROW</tr>', $html );
 	}
 
 	public function testGeneratesFormRepresentationHtml() {
@@ -310,8 +272,14 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 		);
 		$entityContentDiff = new EntityContentDiff( $lexemeDiff, new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest( $html, $this->getDeleteRowHamcrestMatcher( 'oldFormRepresentation' ) );
-		$this->assertThatHamcrest( $html, $this->getAddRowHamcrestMatcher( 'newFormRepresentation' ) );
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-deletedline">.*<del [^>]+>.*oldFormRepresentation.*<\/del>.*<\/td>/',
+			$html
+		);
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*newFormRepresentation.*<\/ins>.*<\/td>/',
+			$html
+		);
 	}
 
 	public function testGeneratesFormGramFeatHtml() {
@@ -330,8 +298,14 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 		);
 		$entityContentDiff = new EntityContentDiff( $lexemeDiff, new Diff(), 'lexeme' );
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest( $html, $this->getDeleteRowHamcrestMatcher( 'formatted Q5' ) );
-		$this->assertThatHamcrest( $html, $this->getAddRowHamcrestMatcher( 'formatted Q6' ) );
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-deletedline">.*<del [^>]+>.*formatted Q5.*<\/del>.*<\/td>/',
+			$html
+		);
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*formatted Q6.*<\/ins>.*<\/td>/',
+			$html
+		);
 	}
 
 	public function testGeneratesRedirectHtml() {
@@ -339,16 +313,10 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 			new LexemeDiff(), new Diff( [ 'redirect' => new DiffOpAdd( 'L6427' ) ] ), 'lexeme'
 		);
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $entityContentDiff );
-		$this->assertThatHamcrest(
-			$html,
-			is( htmlPiece( havingChild( both(
-				withTagName( 'td' ) )->andAlso(
-					havingTextContents( 'redirect' )
-			) ) ) )
-		);
-		$this->assertThatHamcrest(
-			$html,
-			$this->getAddRowHamcrestMatcher( 'L6427' )
+		$this->assertStringContainsString( '>redirect</td>', $html );
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*L6427.*<\/ins>.*<\/td>/',
+			$html
 		);
 	}
 
@@ -366,14 +334,20 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 
 		$diffHtml = $this->getVisualizer()->visualizeEntityContentDiff( $diff );
 
-		$this->assertThatHamcrest( $diffHtml, $this->getAddRowHamcrestMatcher( 'formatted Q3' ) );
-		$this->assertThatHamcrest( $diffHtml, $this->getDeleteRowHamcrestMatcher( 'formatted Q2' ) );
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-addedline">.*<ins [^>]+>.*formatted Q3.*<\/ins>.*<\/td>/',
+			$diffHtml
+		);
+		$this->assertMatchesRegularExpression(
+			'/<td class="diff-deletedline">.*<del [^>]+>.*formatted Q2.*<\/del>.*<\/td>/',
+			$diffHtml
+		);
 	}
 
 	public function testGenerateEntityContentDiffOrder() {
 		$lexemeEntityContentDiff = self::getLexemeDiff();
 		$html = $this->getVisualizer()->visualizeEntityContentDiff( $lexemeEntityContentDiff );
-		$this->assertThatHamcrest( $html, stringContainsInOrder(
+		$this->assertStringContainsInOrder(
 			[
 				'(wikibaselexeme-diffview-lemma)',
 				'(wikibaselexeme-diffview-lexical-category)',
@@ -384,8 +358,17 @@ class LexemeDiffVisualizerTest extends MediaWikiIntegrationTestCase {
 				'(wikibaselexeme-diffview-form)',
 				'(wikibaselexeme-diffview-representation)',
 				'(wikibaselexeme-diffview-grammatical-feature)',
-			]
-		) );
+			],
+			$html
+		);
+	}
+
+	private function assertStringContainsInOrder( array $expected, string $actual ): void {
+		$offset = 0;
+		foreach ( $expected as $substring ) {
+			$offset = strpos( $actual, $substring, $offset );
+			$this->assertNotFalse( $offset );
+		}
 	}
 
 }

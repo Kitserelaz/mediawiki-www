@@ -2,9 +2,9 @@
 	"@metadata": {
 		"authors": [
 			"Daniel Harahap",
+			"Salomo Christian Hutajulu",
 			"WBT006Hendra",
-			"WBT009Anju",
-			"Salomo Christian Hutajulu"
+			"WBT009Anju"
 		]
 	},
 	"qbfind": "Jumpangi",
@@ -14,7 +14,5 @@
 	"faqpage": "Project:FAQ",
 	"editthispage": "Patota alaman on",
 	"create-this-page": "Bahen alaman on",
-	"deletethispage": "Sesa alaman on",
-	"talkpage": "Hatahon alaman on",
-	"userpage": "Ida alaman ni pamangke"
+	"deletethispage": "Sesa alaman on"
 }

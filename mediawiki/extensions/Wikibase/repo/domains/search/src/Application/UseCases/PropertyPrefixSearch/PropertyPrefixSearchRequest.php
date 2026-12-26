@@ -2,6 +2,8 @@
 
 namespace Wikibase\Repo\Domains\Search\Application\UseCases\PropertyPrefixSearch;
 
+use Wikibase\Repo\Domains\Search\Domain\Model\User;
+
 /**
  * @license GPL-2.0-or-later
  */
@@ -9,13 +11,18 @@ class PropertyPrefixSearchRequest {
 
 	public const DEFAULT_LIMIT = 10;
 	public const DEFAULT_OFFSET = 0;
+	public readonly string $resultLanguage;
 
 	public function __construct(
 		public readonly string $query,
 		public readonly string $language,
+		public readonly User $user,
 		public readonly int $limit = self::DEFAULT_LIMIT,
-		public readonly int $offset = self::DEFAULT_OFFSET
+		public readonly int $offset = self::DEFAULT_OFFSET,
+		public readonly bool $disableLanguageFallback = false,
+		?string $resultLanguage = null,
 	) {
+		$this->resultLanguage = $resultLanguage ?? $language;
 	}
 
 }

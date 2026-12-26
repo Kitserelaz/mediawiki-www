@@ -30,7 +30,7 @@ PHP_PACKAGES = ['php8.5-' + ext for ext in (
 # Allow existing metapackages and the Apache module to track the same ABI on upgrades.
 SURY_PACKAGES = ['php8.5', *PHP_PACKAGES, 'libapache2-mod-php8.5', 'libpcre2-8-0', 'php-common']
 PACKAGES=[*PHP_PACKAGES,'unattended-upgrades','restic','redis-server','memcached','nodejs','npm','python3-aiohttp','python3-redis',
-          'imagemagick','ffmpeg','lua5.1','zip','unzip','diffutils','fonts-freefont-ttf','librsvg2-bin',
+          'imagemagick','ffmpeg','espeak','lame','lua5.1','zip','unzip','diffutils','fonts-freefont-ttf','librsvg2-bin',
           'ghostscript','graphviz','ploticus','curl','ca-certificates',*MARIADB_PACKAGES,'kakasi','poppler-utils',
           'djvulibre-bin','libtiff-tools','python3-pygments','7zip','zstd','rsync','acl','gnupg','certbot','python3-certbot-dns-cloudflare','make','g++']
 

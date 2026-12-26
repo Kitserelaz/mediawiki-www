@@ -20,10 +20,10 @@
 	"userprofilev2-apierror-invalidusername": "Error message returned by the API when someone tried to change the profile of a non-existing user.",
 	"userprofilev2-about-me": "Label text for \"about me\" input box",
 	"userprofilev2-discord": "Label text for \"discord\" input box",
-	"userprofilev2-discord-name": "{{Optional}}\nName of the Discord service, used as the title of the tooltip on a user profile.",
 	"userprofilev2-twitter": "Label text for \"twitter\" input box",
-	"userprofilev2-twitter-name": "{{Optional}}\nName of the Twitter service, used as the title of the link on a user profile.",
 	"userprofilev2-mastodon": "Label text for \"mastodon\" input box",
+	"userprofilev2-discord-name": "{{Optional}}\nName of the Discord service, used as the title of the tooltip on a user profile.",
+	"userprofilev2-twitter-name": "{{Optional}}\nName of the Twitter service, used as the title of the link on a user profile.",
 	"userprofilev2-mastodon-name": "{{Optional}}\nName of the Mastodon service, used as the title of the link on a user profile.",
 	"userprofilev2-about-me-placeholder": "Placeholder text for the \"about me\" input box",
 	"userprofilev2-discord-placeholder": "Placeholder text for the \"discord\" input box",
@@ -55,5 +55,6 @@
 	"logentry-userprofile-edit": "{{Logentry}}\nLog entry for a profile manager editing another user's profile.",
 	"logentry-userprofile-avatardelete": "{{Logentry}}\nLog entry for a profile manager removing another user's avatar.",
 	"right-profilemanager": "{{doc-right|profilemanager}}",
-	"action-profilemanager": "{{doc-action|profilemanager}}"
+	"action-profilemanager": "{{doc-action|profilemanager}}",
+	"userprofilev2-apierror-noglobalaccount": "Error message returned by the API when global avatars are enabled and the account has no attached global account."
 }

@@ -1,12 +1,12 @@
-( function ( mw, $, undefined ) {
-	mw.ext.forms.mixin.FloatableButtons = function() {
+( function ( mw ) {
+	mw.ext.forms.mixin.FloatableButtons = function () {
 
 		this.submitButton = new OO.ui.ButtonWidget( {
 			label: this.buttons.hasOwnProperty( 'submit' ) ?
 				this.buttons.submit.label : mw.message( 'mwstake-formengine-form-submit-label' ).text(),
 			flags: [
-				"progressive",
-				"primary"
+				'progressive',
+				'primary'
 			],
 			id: 'formSubmit'
 		} );
@@ -17,8 +17,8 @@
 			this.progressSaveButton = new OO.ui.ButtonWidget( {
 				label: mw.message( 'mwstake-formengine-form-save-label' ).text(),
 				flags: [
-					"progressive",
-					"primary"
+					'progressive',
+					'primary'
 				]
 			} );
 		}
@@ -34,22 +34,22 @@
 			framed: false
 		} );
 
-		var classes = [ 'ext-mw-forms-form-buttons' ];
+		const classes = [ 'ext-mw-forms-form-buttons' ];
 		if ( this.buttonsFloat ) {
 			classes.push( 'float-buttons' );
 		}
 
-		var items = [];
+		const items = [];
 		if ( this.enableProgressSave ) {
 			items.push( this.progressSaveButton );
 		}
-		if ( this.buttonsToShow.indexOf( 'submit' ) !== -1 ) {
+		if ( this.buttonsToShow.indexOf( 'submit' ) !== -1 ) { // eslint-disable-line unicorn/prefer-includes
 			items.push( this.submitButton );
 		}
-		if ( this.buttonsToShow.indexOf( 'reset' ) !== -1 ) {
+		if ( this.buttonsToShow.indexOf( 'reset' ) !== -1 ) { // eslint-disable-line unicorn/prefer-includes
 			items.push( this.resetButton );
 		}
-		if ( this.buttonsToShow.indexOf( 'cancel' ) !== -1 ) {
+		if ( this.buttonsToShow.indexOf( 'cancel' ) !== -1 ) { // eslint-disable-line unicorn/prefer-includes
 			items.push( this.cancelButton );
 		}
 		this.buttonsLayout = new OO.ui.HorizontalLayout( {
@@ -66,4 +66,4 @@
 
 	OO.initClass( mw.ext.forms.mixin.FloatableButtons );
 
-} )( mediaWiki, jQuery );
+}( mediaWiki ) );

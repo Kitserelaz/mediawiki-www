@@ -28,7 +28,7 @@ if ( class_exists( 'Html' ) ) {
 	class Html extends \Html {
 	}
 } else {
-  	// phpcs:ignore Generic.Classes.DuplicateClassName.Found
-	class Html extends \Mediawiki\Html\Html {
+	// phpcs:ignore Generic.Classes.DuplicateClassName.Found
+	class Html extends \MediaWiki\Html\Html {
 	}
 }

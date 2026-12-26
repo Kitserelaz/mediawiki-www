@@ -39,7 +39,10 @@
 				</div>
 			</template>
 			<div class="time-options">
-				<p v-html="formattedValue"></p>
+				<p
+					class="formatted-time-value"
+					v-html="formattedValue"
+				></p>
 				<p class="option-and-select">
 					<b>{{ $i18n( 'valueview-expert-timeinput-precision' ).text() }}</b>{{ currentPrecision }}
 					<select v-model="selectedPrecision">
@@ -73,7 +76,7 @@
 /**
  * Hard-coded list of precisions matching the precisions on the server-side.
  *
- * @see view/lib/wikibase-data-values/src/values/TimeValue.js
+ * @see view/packages/wikibase-data-values/src/values/TimeValue.js
  * @see repo/includes/Parsers/MwTimeIsoParser.php
  * @type {string[]}
  */
@@ -95,7 +98,7 @@ const precisions = [
 /**
  * Hard-coded list of calendars and their Wikidata items.
  *
- * @see view/lib/wikibase-data-values/src/values/TimeValue.js
+ * @see view/packages/wikibase-data-values/src/values/TimeValue.js
  * @type {{ id: string, item: string }[]}
  */
 const calendars = [
@@ -200,6 +203,10 @@ module.exports = exports = defineComponent( {
 		] );
 		const inputElement = ref();
 		const formatValue = () => {
+			if ( editSnakStoreGetter().textvalue === '' ) {
+				formattedValue.value = '';
+				return;
+			}
 			editSnakStoreGetter().valueStrategy.getParsedValue().then( ( value ) => {
 				if ( value === null ) {
 					formattedValue.value = mw.msg( 'wikibase-parse-error-time' );
@@ -314,19 +321,15 @@ module.exports = exports = defineComponent( {
 
 	.wikibase-wbui2025-snak-value {
 		.time-value-popover {
-			// Fallback property for browsers without CSS 'min' support
-			min-width: 90%;
-			// Pass 'min' verbatim through less, since less's min requires values of the same unit
-			min-width: ~"min( 90%, 280px )";
+			width: @size-full;
 			padding: 0.75rem @spacing-100 @spacing-50 @spacing-100;
-		}
 
-		.content .cdx-popover__header p {
-			padding: 0;
-			margin: 0;
-			font-size: 0.875rem;
-			line-height: 1.4rem;
-			letter-spacing: -0.00263rem;
+			.cdx-popover__header p {
+				padding: 0;
+				margin: 0;
+				line-height: 1.4rem;
+				letter-spacing: -0.00263rem;
+			}
 		}
 
 		.cdx-popover__header__button-wrapper {
@@ -336,12 +339,20 @@ module.exports = exports = defineComponent( {
 		}
 
 		div.time-options {
+			.formatted-time-value {
+				font-weight: @font-weight-bold;
+				margin: @spacing-25 0 @spacing-75;
+				padding-bottom: 0;
+			}
+
 			p.option-and-select {
+				margin: 0;
 				justify-content: space-between;
 				display: flex;
 				gap: 5px;
 
 				select {
+					font-size: 16px;
 					margin-left: auto;
 					width: 6rem;
 					overflow: hidden;

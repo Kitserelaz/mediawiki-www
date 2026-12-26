@@ -9,12 +9,13 @@ use MediaWiki\Http\HttpRequestFactory;
 use MediaWiki\Language\Language;
 use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MainConfigNames;
+use MediaWiki\Output\StreamFile;
 use MediaWiki\Shell\CommandFactory;
 use MediaWiki\Status\Status;
-use NullLockManager;
 use ReflectionClass;
 use Wikimedia\FileBackend\FileBackend;
 use Wikimedia\FileBackend\FSFileBackend;
+use Wikimedia\LockManager\NullLockManager;
 use Wikimedia\ObjectCache\BagOStuff;
 use Wikimedia\ObjectCache\WANObjectCache;
 
@@ -41,49 +42,30 @@ abstract class Engine implements EngineInterface {
 	/** @var string Prefix directory name when persisting files to storage. */
 	public const STORAGE_PREFIX = 'phonos-render';
 
-	protected HttpRequestFactory $requestFactory;
+	protected readonly FileBackend $fileBackend;
 
-	protected CommandFactory $commandFactory;
+	protected readonly ?string $apiProxy;
 
-	protected FileBackend $fileBackend;
+	protected readonly string $lamePath;
 
-	/** @var string|false */
-	protected $apiProxy;
+	protected readonly string $uploadPath;
 
-	protected string $lamePath;
+	private readonly string $engineName;
 
-	protected string $uploadPath;
-
-	private string $engineName;
-
-	/** @var int|string Time in days we want to persist the file for */
-	protected $fileExpiry;
-
-	private BagOStuff $stash;
-
-	protected WANObjectCache $wanCache;
-
-	private Language $contentLanguage;
-
-	protected Config $config;
+	/** Time in days we want to persist the file for */
+	protected readonly int $fileExpiry;
 
 	public function __construct(
-		HttpRequestFactory $requestFactory,
-		CommandFactory $commandFactory,
+		protected readonly HttpRequestFactory $requestFactory,
+		protected readonly CommandFactory $commandFactory,
 		FileBackendGroup $fileBackendGroup,
-		BagOStuff $stash,
-		WANObjectCache $wanCache,
-		Language $contentLanguage,
-		Config $config
+		private readonly BagOStuff $stash,
+		protected readonly WANObjectCache $wanCache,
+		private readonly Language $contentLanguage,
+		protected readonly Config $config,
 	) {
-		$this->requestFactory = $requestFactory;
-		$this->commandFactory = $commandFactory;
 		$this->fileBackend = self::getFileBackend( $fileBackendGroup, $config );
-		$this->stash = $stash;
-		$this->wanCache = $wanCache;
-		$this->contentLanguage = $contentLanguage;
-		$this->config = $config;
-		$this->apiProxy = $config->get( 'PhonosApiProxy' );
+		$this->apiProxy = $config->get( 'PhonosApiProxy' ) ?: null;
 		$this->lamePath = $config->get( 'PhonosLame' );
 		$this->uploadPath = $config->get( 'PhonosPath' ) ?:
 			$config->get( MainConfigNames::UploadPath ) . '/' . self::STORAGE_PREFIX;
@@ -91,7 +73,7 @@ abstract class Engine implements EngineInterface {
 		$this->engineName = ( new ReflectionClass( get_class( $this ) ) )->getShortName();
 
 		// Only used if filebackend supports ATTR_METADATA
-		$this->fileExpiry = $config->get( 'PhonosFileExpiry' );
+		$this->fileExpiry = (int)$config->get( 'PhonosFileExpiry' );
 
 		$this->register();
 	}
@@ -101,9 +83,6 @@ abstract class Engine implements EngineInterface {
 	/**
 	 * Get either the configured FileBackend, or create a Phonos-specific FSFileBackend.
 	 *
-	 * @param FileBackendGroup $fileBackendGroup
-	 * @param Config $config
-	 * @return FileBackend
 	 * @codeCoverageIgnore
 	 */
 	public static function getFileBackend( FileBackendGroup $fileBackendGroup, Config $config ): FileBackend {
@@ -131,18 +110,15 @@ abstract class Engine implements EngineInterface {
 			'lockManager' => new NullLockManager( [] ),
 			'fileMode' => 0777,
 			'directoryMode' => 0777,
-			'obResetFunc' => 'wfResetOutputBuffers',
-			'streamMimeFunc' => [ 'StreamFile', 'contentTypeFromPath' ],
-			'statusWrapper' => [ 'Status', 'wrap' ],
+			'obResetFunc' => wfResetOutputBuffers( ... ),
+			'streamMimeFunc' => StreamFile::contentTypeFromPath( ... ),
+			'statusWrapper' => Status::wrap( ... ),
 			'logger' => LoggerFactory::getInstance( 'phonos' ),
 		] );
 	}
 
 	/**
 	 * Get the relative URL to the persisted file.
-	 *
-	 * @param AudioParams $params
-	 * @return string
 	 */
 	public function getFileUrl( AudioParams $params ): string {
 		return $this->getFileProperties( $params )['dest_url'];
@@ -151,9 +127,6 @@ abstract class Engine implements EngineInterface {
 	/**
 	 * Persist the given audio data using the configured storage backend.
 	 *
-	 * @param AudioParams $params
-	 * @param string $data
-	 * @return void
 	 * @throws PhonosException
 	 */
 	final public function persistAudio( AudioParams $params, string $data ): void {
@@ -204,9 +177,6 @@ abstract class Engine implements EngineInterface {
 
 	/**
 	 * Is there a persisted file for the given parameters?
-	 *
-	 * @param AudioParams $params
-	 * @return bool
 	 */
 	final public function isPersisted( AudioParams $params ): bool {
 		return (bool)$this->fileBackend->fileExists( [
@@ -223,7 +193,7 @@ abstract class Engine implements EngineInterface {
 	final public function getError( AudioParams $params ): ?array {
 		return $this->stash->get(
 			$this->stash->makeKey( 'phonos', 'engine-error',
-				$params->getIpa(), $params->getText(), $params->getLang() )
+				$params->ipa, $params->text, $params->lang )
 		) ?: null;
 	}
 
@@ -236,7 +206,7 @@ abstract class Engine implements EngineInterface {
 	final public function setError( AudioParams $params, array $error ): void {
 		$this->stash->set(
 			$this->stash->makeKey( 'phonos', 'engine-error',
-				$params->getIpa(), $params->getText(), $params->getLang() ),
+				$params->ipa, $params->text, $params->lang ),
 			$error
 		);
 	}
@@ -249,15 +219,12 @@ abstract class Engine implements EngineInterface {
 	final public function clearError( AudioParams $params ): void {
 		$this->stash->delete(
 			$this->stash->makeKey( 'phonos', 'engine-error',
-				$params->getIpa(), $params->getText(), $params->getLang() )
+				$params->ipa, $params->text, $params->lang )
 		);
 	}
 
 	/**
 	 * Update file expiry when supported by the file backend
-	 *
-	 * @param AudioParams $params
-	 * @return void
 	 */
 	final public function updateFileExpiry( AudioParams $params ): void {
 		if ( $this->fileBackend->hasFeatures( FileBackend::ATTR_HEADERS ) ) {
@@ -308,8 +275,6 @@ abstract class Engine implements EngineInterface {
 	/**
 	 * Convert the given WAV data into MP3.
 	 *
-	 * @param string $data
-	 * @return string
 	 * @throws PhonosException
 	 */
 	final public function convertWavToMp3( string $data ): string {
@@ -336,9 +301,9 @@ abstract class Engine implements EngineInterface {
 	private function getFileProperties( AudioParams $params ): array {
 		$baseStoragePath = $this->fileBackend->getRootStoragePath() . '/' . self::STORAGE_PREFIX;
 		$cacheOptions = [ $this->engineName,
-			$params->getIpa(),
-			$params->getText(),
-			$params->getLang(),
+			$params->ipa,
+			$params->text,
+			$params->lang,
 			self::CACHE_VERSION ];
 		$fileCacheName = \Wikimedia\base_convert( sha1( implode( '|', $cacheOptions ) ), 16, 36, 31 );
 		$filePrefixEnd = "{$fileCacheName[0]}/{$fileCacheName[1]}";
@@ -352,9 +317,6 @@ abstract class Engine implements EngineInterface {
 
 	/**
 	 * Get the internal storage path to the persisted file, whether it exists or not.
-	 *
-	 * @param AudioParams $params
-	 * @return string
 	 */
 	private function getFileStoragePath( AudioParams $params ): string {
 		return $this->getFileProperties( $params )[ 'dest_storage_path' ];
@@ -362,9 +324,6 @@ abstract class Engine implements EngineInterface {
 
 	/**
 	 * Get the unique filename for the given set of Phonos parameters, including the file extension.
-	 *
-	 * @param AudioParams $params
-	 * @return string
 	 */
 	public function getFileName( AudioParams $params ): string {
 		return $this->getFileProperties( $params )['fileName'];
@@ -372,8 +331,6 @@ abstract class Engine implements EngineInterface {
 
 	/**
 	 * Get the full path to the file.
-	 * @param AudioParams $params
-	 * @return string
 	 */
 	private function getFullFileStoragePath( AudioParams $params ): string {
 		return $this->getFileStoragePath( $params ) . '/' . $this->getFileName( $params );
@@ -382,7 +339,6 @@ abstract class Engine implements EngineInterface {
 	/**
 	 * Generate file expiry with some deviations
 	 * to minimize flooding on object expiration
-	 * @return int
 	 */
 	private function generateExpiryTs(): int {
 		// convert days to seconds
@@ -395,15 +351,6 @@ abstract class Engine implements EngineInterface {
 	 */
 	public function getSupportedLanguages(): ?array {
 		return null;
-	}
-
-	/**
-	 * Expose upload path for use in maintenance scripts.
-	 *
-	 * @return string
-	 */
-	final public function getUploadPath(): string {
-		return $this->uploadPath;
 	}
 
 }

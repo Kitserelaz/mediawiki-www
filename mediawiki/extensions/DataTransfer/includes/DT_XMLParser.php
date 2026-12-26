@@ -19,10 +19,6 @@ class DTXMLParser {
 		$this->mSource = $source;
 	}
 
-	function debug( $text ) {
-		// print "$text. ";
-	}
-
 	function throwXMLerror( $text ) {
 		print htmlspecialchars( $text );
 	}
@@ -32,8 +28,6 @@ class DTXMLParser {
 
 		# case folding violates XML standard, turn it off
 		xml_parser_set_option( $parser, XML_OPTION_CASE_FOLDING, false );
-
-		xml_set_object( $parser, $this );
 		xml_set_element_handler( $parser, "in_start", "" );
 
 		$offset = 0; // for context extraction on error reporting
@@ -45,25 +39,21 @@ class DTXMLParser {
 			}
 			$offset += strlen( $chunk );
 		} while ( $chunk !== false && !$this->mSource->atEnd() );
-
-		xml_parser_free( $parser );
 	}
 
 	function donothing( $parser, $x, $y = "" ) {
-		# $this->debug( "donothing" );
+		// Do nothing.
 	}
 
 	function in_start( $parser, $name, $attribs ) {
-		// $this->debug( "in_start $name" );
 		$pages_str = str_replace( ' ', '_', wfMessage( 'dt_xml_pages' )->inContentLanguage()->text() );
 		if ( $name != $pages_str ) {
-			print( "Expected '$pages_str', got '$name'" );
+			$this->throwXMLerror( "Expected '$pages_str', got '$name'" );
 		}
 		xml_set_element_handler( $parser, "in_pages", "out_pages" );
 	}
 
 	function in_pages( $parser, $name, $attribs ) {
-		$this->debug( "in_pages $name" );
 		$page_str = str_replace( ' ', '_', wfMessage( 'dt_xml_page' )->inContentLanguage()->text() );
 		$slot_str = str_replace( ' ', '_', wfMessage( 'dt_xml_slot' )->inContentLanguage()->text() );
 		if ( $name == $page_str ) {
@@ -87,14 +77,13 @@ class DTXMLParser {
 	}
 
 	function out_pages( $parser, $name ) {
-		$this->debug( "out_pages $name" );
 		xml_set_element_handler( $parser, "donothing", "donothing" );
 	}
 
 	function in_category( $parser, $name, $attribs ) {
-		$this->debug( "in_category $name" );
 		$page_str = str_replace( ' ', '_', wfMessage( 'dt_xml_page' )->inContentLanguage()->text() );
 		if ( $name == $page_str ) {
+			$title_str = str_replace( ' ', '_', wfMessage( 'dt_xml_title' )->inContentLanguage()->text() );
 			if ( array_key_exists( $title_str, $attribs ) ) {
 				$this->mCurPage = new DTWikiPage( $attribs[$title_str] );
 				xml_set_element_handler( $parser, "in_page", "out_page" );
@@ -109,7 +98,6 @@ class DTXMLParser {
 	}
 
 	function out_category( $parser, $name ) {
-		$this->debug( "out_category $name" );
 		if ( $name != "category" ) {
 			$this->throwXMLerror( "Expected </category>, got </$name>" );
 			return;
@@ -118,7 +106,6 @@ class DTXMLParser {
 	}
 
 	function in_page( $parser, $name, $attribs ) {
-		$this->debug( "in_page $name" );
 		$template_str = str_replace( ' ', '_', wfMessage( 'dt_xml_template' )->inContentLanguage()->text() );
 		$name_str = str_replace( ' ', '_', wfMessage( 'dt_xml_name' )->inContentLanguage()->text() );
 		$free_text_str = str_replace( ' ', '_', wfMessage( 'dt_xml_freetext' )->inContentLanguage()->text() );
@@ -140,7 +127,6 @@ class DTXMLParser {
 	}
 
 	function out_page( $parser, $name ) {
-		$this->debug( "out_page $name" );
 		$page_str = str_replace( ' ', '_', wfMessage( 'dt_xml_page' )->inContentLanguage()->text() );
 		if ( $name != $page_str ) {
 			$this->throwXMLerror( "Expected </$page_str>, got </$name>" );
@@ -151,7 +137,6 @@ class DTXMLParser {
 	}
 
 	function in_template( $parser, $name, $attribs ) {
-		$this->debug( "in_template $name" );
 		$field_str = str_replace( ' ', '_', wfMessage( 'dt_xml_field' )->inContentLanguage()->text() );
 		if ( $name == $field_str ) {
 			$name_str = str_replace( ' ', '_', wfMessage( 'dt_xml_name' )->inContentLanguage()->text() );
@@ -170,7 +155,6 @@ class DTXMLParser {
 	}
 
 	function out_template( $parser, $name ) {
-		$this->debug( "out_template $name" );
 		$template_str = str_replace( ' ', '_', wfMessage( 'dt_xml_template' )->inContentLanguage()->text() );
 		if ( $name != $template_str ) {
 			$this->throwXMLerror( "Expected </$template_str>, got </$name>" );
@@ -185,7 +169,6 @@ class DTXMLParser {
 	}
 
 	function out_field( $parser, $name ) {
-		$this->debug( "out_field $name" );
 		$field_str = str_replace( ' ', '_', wfMessage( 'dt_xml_field' )->inContentLanguage()->text() );
 		if ( $name == $field_str ) {
 			$this->mCurTemplate->addField( $this->mCurFieldName, $this->mCurFieldValue );

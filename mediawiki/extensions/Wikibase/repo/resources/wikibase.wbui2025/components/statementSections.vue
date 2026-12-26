@@ -8,15 +8,16 @@
 		<div class="wikibase-wbui2025-statement-section-content">
 			<div
 				v-for="propertyId in propertyIds"
-				:id="concat( 'wikibase-wbui2025-statementwrapper-', propertyId )"
+				:id="propertyId"
 				:key="propertyId">
 				<wbui2025-statement-group-view
 					:property-id="propertyId"
 					:entity-id="entityId"
+					:is-editable="isEditable"
 				></wbui2025-statement-group-view>
 			</div>
 			<wbui2025-add-statement-button
-				v-if="javaScriptLoaded"
+				v-if="isEditable"
 				:entity-id="entityId"
 				:section-key="sectionKey"
 			></wbui2025-add-statement-button>
@@ -53,12 +54,11 @@ module.exports = exports = defineComponent( {
 		entityId: {
 			type: String,
 			required: true
+		},
+		isEditable: {
+			type: Boolean,
+			required: true
 		}
-	},
-	data() {
-		return {
-			javaScriptLoaded: true
-		};
 	},
 	computed: {
 		propertyIds() {
@@ -66,7 +66,6 @@ module.exports = exports = defineComponent( {
 		}
 	},
 	methods: {
-		concat: wbui2025.util.concat,
 		implode: wbui2025.util.implode
 	},
 	beforeMount: function () {
@@ -74,3 +73,14 @@ module.exports = exports = defineComponent( {
 	}
 } );
 </script>
+
+<style lang="less">
+@import 'mediawiki.skin.variables.less';
+
+.wikibase-wbui2025-statement-section-heading {
+	margin-top: @spacing-150;
+	h2 {
+		padding-bottom: 0;
+	}
+}
+</style>

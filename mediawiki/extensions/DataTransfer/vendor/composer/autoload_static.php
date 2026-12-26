@@ -4,12 +4,8 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInite1f63bb4ba177311355fca260e54b4ed
+class ComposerStaticInitdb42e78a43ea6466991b81b5c9c2632b
 {
-    public static $files = array (
-        '2cffec82183ee1cea088009cef9a6fc3' => __DIR__ . '/..' . '/ezyang/htmlpurifier/library/HTMLPurifier.composer.php',
-    );
-
     public static $prefixLengthsPsr4 = array (
         'Z' =>
         array (
@@ -18,6 +14,7 @@ class ComposerStaticInite1f63bb4ba177311355fca260e54b4ed
         'P' =>
         array (
             'Psr\\SimpleCache\\' => 16,
+            'Psr\\Http\\Message\\' => 17,
             'PhpOffice\\PhpSpreadsheet\\' => 25,
         ),
         'M' =>
@@ -41,6 +38,10 @@ class ComposerStaticInite1f63bb4ba177311355fca260e54b4ed
         array (
             0 => __DIR__ . '/..' . '/psr/simple-cache/src',
         ),
+        'Psr\\Http\\Message\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/psr/http-message/src',
+        ),
         'PhpOffice\\PhpSpreadsheet\\' =>
         array (
             0 => __DIR__ . '/..' . '/phpoffice/phpspreadsheet/src/PhpSpreadsheet',
@@ -63,16 +64,6 @@ class ComposerStaticInite1f63bb4ba177311355fca260e54b4ed
         ),
     );
 
-    public static $prefixesPsr0 = array (
-        'H' =>
-        array (
-            'HTMLPurifier' =>
-            array (
-                0 => __DIR__ . '/..' . '/ezyang/htmlpurifier/library',
-            ),
-        ),
-    );
-
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
     );
@@ -80,10 +71,9 @@ class ComposerStaticInite1f63bb4ba177311355fca260e54b4ed
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInite1f63bb4ba177311355fca260e54b4ed::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInite1f63bb4ba177311355fca260e54b4ed::$prefixDirsPsr4;
-            $loader->prefixesPsr0 = ComposerStaticInite1f63bb4ba177311355fca260e54b4ed::$prefixesPsr0;
-            $loader->classMap = ComposerStaticInite1f63bb4ba177311355fca260e54b4ed::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitdb42e78a43ea6466991b81b5c9c2632b::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitdb42e78a43ea6466991b81b5c9c2632b::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitdb42e78a43ea6466991b81b5c9c2632b::$classMap;
 
         }, null, ClassLoader::class);
     }

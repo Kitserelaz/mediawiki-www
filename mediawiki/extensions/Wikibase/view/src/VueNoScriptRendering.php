@@ -6,14 +6,13 @@ namespace Wikibase\View;
 
 use MediaWiki\Language\Language;
 use Wikibase\DataModel\Entity\EntityIdParser;
-use Wikibase\DataModel\Entity\PropertyId;
 use Wikibase\DataModel\Serializers\SerializerFactory;
 use Wikibase\DataModel\Serializers\StatementSerializer;
 use Wikibase\DataModel\Services\Lookup\PropertyDataTypeLookup;
 use Wikibase\DataModel\Statement\Statement;
 use Wikibase\DataModel\Statement\StatementList;
 use Wikibase\Lib\Formatters\SnakFormatter;
-use Wikimedia\Assert\Assert;
+use Wikibase\Lib\Store\EntityExistenceChecker;
 use WMDE\VueJsTemplating\App;
 
 /**
@@ -24,17 +23,18 @@ use WMDE\VueJsTemplating\App;
  */
 class VueNoScriptRendering {
 
-	private const VUE_TEMPLATE_FOLDER = __DIR__ . '/../../repo/resources/wikibase.wbui2025/';
-
 	private EntityIdFormatterFactory $entityIdFormatterFactory;
 	private EntityIdParser $entityIdParser;
 	private Language $language;
 	private LocalizedTextProvider $textProvider;
 	private PropertyDataTypeLookup $propertyDataTypeLookup;
+	private EntityExistenceChecker $entityExistenceChecker;
 	private StatementSerializer $statementSerializer;
 	private SnakFormatter $snakFormatter;
 	private array $snakValueHtmlLookup;
+	private array $propertyExistence;
 	private Wbui2025FeatureFlag $wbui2025FeatureFlag;
+	private Wbui2025ComponentsFactory $componentsFactory;
 	private App $app;
 
 	public function __construct(
@@ -43,24 +43,46 @@ class VueNoScriptRendering {
 		Language $language,
 		LocalizedTextProvider $textProvider,
 		PropertyDataTypeLookup $propertyDataTypeLookup,
+		EntityExistenceChecker $entityExistenceChecker,
 		SerializerFactory $serializerFactory,
 		SnakFormatter $snakFormatter,
 		Wbui2025FeatureFlag $wbui2025FeatureFlag,
+		Wbui2025ComponentsFactory $componentsFactory,
 	) {
 		$this->entityIdFormatterFactory = $entityIdFormatterFactory;
 		$this->entityIdParser = $entityIdParser;
 		$this->language = $language;
 		$this->textProvider = $textProvider;
 		$this->propertyDataTypeLookup = $propertyDataTypeLookup;
+		$this->entityExistenceChecker = $entityExistenceChecker;
 		$this->statementSerializer = $serializerFactory->newStatementSerializer();
 		$this->snakFormatter = $snakFormatter;
 		$this->wbui2025FeatureFlag = $wbui2025FeatureFlag;
+		$this->componentsFactory = $componentsFactory;
 	}
 
 	public function loadStatementData( StatementList $allStatements ): void {
 		$this->snakValueHtmlLookup = [];
+		$allPropertyIds = [];
+		foreach ( $allStatements->getAllSnaks() as $snak ) {
+			$propId = $snak->getPropertyId();
+			$allPropertyIds[$propId->getSerialization()] = $propId;
+		}
+		$this->propertyExistence = $this->entityExistenceChecker->existsBatch(
+			array_values( $allPropertyIds )
+		);
 		$this->app = new App( $this->globalTemplateFunctions() );
-		$this->registerTemplates( $allStatements );
+		$this->componentsFactory->registerTemplates(
+			$this->app,
+			$allStatements,
+			$this->propertyExistence,
+			$this->textProvider,
+			$this->entityIdParser,
+			$this->statementSerializer,
+			$this->entityIdFormatterFactory,
+			$this->language,
+			$this->propertyDataTypeLookup
+		);
 	}
 
 	/**
@@ -84,175 +106,6 @@ class VueNoScriptRendering {
 				return $this->textProvider->get( $messageKey, $params );
 			},
 		];
-	}
-
-	private function registerComponentTemplate(
-		string $componentName,
-		string $templateFile,
-		?callable $computedFunctions = null
-	): void {
-		$templateFilePath = self::VUE_TEMPLATE_FOLDER . $templateFile;
-		$this->app->registerComponentTemplate(
-			$componentName,
-			fn () => file_get_contents( $templateFilePath ),
-			$computedFunctions
-		);
-	}
-
-	private function registerTemplates( StatementList $allStatements ): void {
-		$this->registerStatementSectionsView();
-		$this->registerMainSnakView();
-		$this->registerStatementGroupView( $allStatements );
-		$this->registerStatementView( $allStatements );
-		$this->registerPropertyNameView();
-		$this->registerReferencesView();
-		$this->registerQualifiersView();
-		$this->registerSnakValueView();
-	}
-
-	private function registerStatementSectionsView(): void {
-		$this->registerComponentTemplate(
-			'wbui2025-statement-sections',
-			'components/statementSections.vue',
-			function ( array $data ) {
-				$data[ 'propertyIds' ] = $data[ 'propertyList' ];
-				$data[ 'javaScriptLoaded' ] = false;
-				return $data;
-			}
-		);
-	}
-
-	private function registerMainSnakView(): void {
-		$this->registerComponentTemplate(
-			'wbui2025-main-snak',
-			'components/mainSnak.vue',
-			function( array $data ) {
-				$data['rankTitleString'] = $this->textProvider->get(
-					// messages that can be used here:
-					// * wikibase-statementview-rank-normal
-					// * wikibase-statementview-rank-preferred
-					// * wikibase-statementview-rank-deprecated
-				'wikibase-statementview-rank-' . $data['rank']
-				);
-				return $data;
-			}
-		);
-	}
-
-	private function registerStatementGroupView( StatementList $allStatements ): void {
-		$this->registerComponentTemplate(
-			'wbui2025-statement-group-view',
-			'components/statementGroupView.vue',
-			function( array $data ) use ( $allStatements ): array {
-				/** @var PropertyId $propertyId */
-				$propertyId = $this->entityIdParser
-					->parse( $data['propertyId'] );
-				'@phan-var PropertyId $propertyId';
-				$dataType = $this->propertyDataTypeLookup->getDataTypeIdForProperty( $propertyId );
-				$data['statements'] = array_map(
-					$this->statementSerializer->serialize( ... ),
-					$allStatements->getByPropertyId( $propertyId )->toArray()
-				);
-				$data['showModalEditForm'] = false;
-				return $data;
-			}
-		);
-	}
-
-	private function registerStatementView( StatementList $allStatements ): void {
-		$this->registerComponentTemplate(
-			'wbui2025-statement-view',
-			'components/statementView.vue',
-			function ( array $data ) use ( $allStatements ): array {
-				$statementId = $data['statementId'];
-				$statementById = $allStatements->getFirstStatementWithGuid( $statementId );
-				Assert::invariant( $statementById !== null, "Statement $statementId not found" );
-				$data['statement'] = $this->statementSerializer->serialize( $statementById );
-				$data['references'] = array_key_exists( 'references', $data['statement'] ) ? $data['statement']['references'] : [];
-				$data['qualifiers'] = array_key_exists( 'qualifiers', $data['statement'] ) ? $data['statement']['qualifiers'] : [];
-				$data['qualifiersOrder'] =
-					array_key_exists( 'qualifiers-order', $data['statement'] ) ? $data['statement']['qualifiers-order'] : [];
-				$data['activeClasses'] = [ 'wikibase-wbui2025-statement-view' ];
-				if ( array_key_exists( 'rank', $data['statement'] ) ) {
-					if ( $data['statement']['rank'] === 'preferred' ) {
-						$data['activeClasses'][] = 'wb-preferred';
-					} elseif ( $data['statement']['rank'] === 'deprecated' ) {
-						$data['activeClasses'][] = 'wb-deprecated';
-					}
-				}
-				return $data;
-			}
-		);
-	}
-
-	private function registerPropertyNameView(): void {
-		$this->registerComponentTemplate(
-			'wbui2025-property-name',
-			'components/propertyName.vue',
-			function ( array $data ): array {
-				$propertyId = $this->entityIdParser
-					->parse( $data['propertyId'] );
-
-				$data['propertyLinkHtml'] = $this->entityIdFormatterFactory
-					->getEntityIdFormatter( $this->language )
-					->formatEntityId( $propertyId );
-				return $data;
-			}
-		);
-	}
-
-	private function registerReferencesView(): void {
-		$this->registerComponentTemplate(
-			'wbui2025-references',
-			'components/references.vue',
-			function ( array $data ): array {
-				$data['referenceCount'] = count( $data['references'] );
-				$data['hasReferences'] = $data['referenceCount'] > 0;
-				$data['referencesMessage'] = $this->textProvider->getEscaped(
-					'wikibase-statementview-references-counter', [
-						strval( $data[ 'referenceCount' ] ),
-					],
-				);
-				$data['showReferences'] = false;
-				return $data;
-			}
-		);
-	}
-
-	private function registerQualifiersView(): void {
-		$this->registerComponentTemplate(
-			'wbui2025-qualifiers',
-			'components/qualifiers.vue',
-			function ( array $data ): array {
-				$qualifierCount = count( $data['qualifiers'] );
-				$data['hasQualifiers'] = $qualifierCount > 0;
-				return $data;
-			}
-		);
-	}
-
-	private function registerSnakValueView(): void {
-		$this->registerComponentTemplate(
-			'wbui2025-snak-value',
-			'components/snakValue.vue',
-			function ( array $data ): array {
-				/** @var PropertyId $propertyId */
-				$propertyId = $this->entityIdParser
-					->parse( $data['snak']['property'] );
-				'@phan-var PropertyId $propertyId';
-				$dataType = $this->propertyDataTypeLookup->getDataTypeIdForProperty( $propertyId );
-
-				$data['snakValueClass'] = [
-					'wikibase-wbui2025-media-value' => $dataType == 'commonsMedia',
-					'wikibase-wbui2025-globe-coordinate-value' => $dataType == 'globe-coordinate',
-					'wikibase-wbui2025-time-value' => $dataType == 'time',
-				];
-				$data['indicatorsHtml'] = '';
-				$data['popoverVisible'] = false;
-
-				return $data;
-			}
-		);
 	}
 
 	private function populateReferenceSnakValueHtml(
@@ -330,6 +183,7 @@ class VueNoScriptRendering {
 			'sectionKey' => $sectionKey,
 			'propertyList' => $propertyList,
 			'entityId' => $entityId,
+			'isEditable' => false,
 		] );
 	}
 }

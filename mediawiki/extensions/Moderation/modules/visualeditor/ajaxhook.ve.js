@@ -9,10 +9,12 @@
 	/**
 	 * Make an API response for action=visualeditoredit
 	 *
+	 * @param {Object} query API request, e.g. { action: "edit", "title": "Testpage1", ... }.
+	 * @param {Object} ret API response, e.g. { edit: { result: "success", ... } }.
 	 * @return {Object}
 	 */
-	mw.moderation.ajaxhook.visualeditoredit = function () {
-		var ret = {};
+	mw.moderation.ajaxhook.visualeditoredit = function ( query, ret ) {
+		ret = {};
 		ret.visualeditoredit = {
 			result: 'success', /* Lowercase */
 
@@ -45,8 +47,13 @@
 				We can do this later in notifyQueued().
 			*/
 			content: "<div id='moderation-ajaxhook'></div>",
-			categorieshtml: "<div id='catlinks'></div>"
+			categorieshtml: "<div id='catlinks'></div>",
+			sections: []
 		};
+
+		if ( query.nocontent ) {
+			ret.visualeditoredit.nocontent = '1';
+		}
 
 		/*
 			VisualEditor may choose not to reload the page,
@@ -55,7 +62,7 @@
 			We must detect the appearance of #moderation-ajaxhook,
 			and then call mw.moderation.notifyQueued().
 		*/
-		mw.hook( 'wikipage.content' ).add( function ( $content ) {
+		mw.hook( 'wikipage.content' ).add( ( $content ) => {
 			if ( $content.find( '#moderation-ajaxhook' ).length !== 0 ) {
 				mw.moderation.notifyQueued( {
 					/* Force re-rendering of #mw-content-text */

@@ -3,6 +3,7 @@
 use MediaWiki\Html\TemplateParser;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\ParserOptions;
+use MediaWiki\Preferences\MultiUsernameFilter;
 
 /**
  * Functions for managing user board data
@@ -37,21 +38,59 @@ class UserBoard {
 	 *
 	 * @note You should usually always call this before calling sendBoardMessage()!
 	 * @param string $textualContent The user-supplied text string to check for spam etc.
-	 * @param User|MediaWiki\User\UserIdentity $user The User (object) who is trying to send the message
+	 * @param User|MediaWiki\User\UserIdentity $sender The User (object) who is trying to send the message
+	 * @param User|MediaWiki\User\UserIdentity|null $recipient The User (object) who is supposed to receive the
+	 *   message; if null, the user-specific blacklist check is skipped
 	 * @return Status
 	 */
-	public static function checkForSpam( $textualContent, $user ) {
+	public static function checkForSpam( $textualContent, $sender, $recipient = null ) {
 		$hasSpam = SpecialUpdateProfile::validateSpamRegex( $textualContent );
 		if ( $hasSpam ) {
 			return Status::newFatal( 'spamprotectiontext' );
 		}
 
-		$hasSpam = SpecialUpdateProfile::validateSpamBlacklist( $textualContent, rand(), $user );
+		$hasSpam = SpecialUpdateProfile::validateSpamBlacklist( $textualContent, rand(), $sender );
 		if ( $hasSpam ) {
 			return Status::newFatal( 'spamprotectiontext' );
 		}
 
+		// Trying to send a message to someone who has explicitly blacklisted *you*? That's also spamming!
+		if ( $recipient !== null ) {
+			$isBlacklisted = self::isSenderBlacklistedByRecipient( $sender, $recipient );
+			if ( $isBlacklisted ) {
+				return Status::newFatal( 'user-board-you-are-blacklisted' );
+			}
+		}
+
 		return Status::newGood();
+	}
+
+	/**
+	 * Has the recipient explicitly blacklisted the sender from sending them board messages?
+	 *
+	 * (This code copied and slightly adapted for UserBoard from core EmailUser.)
+	 *
+	 * @param User|MediaWiki\User\UserIdentity $sender The User (object) who is trying to send the message
+	 * @param User|MediaWiki\User\UserIdentity $recipient The User (object) who is supposed to receive the message
+	 * @return bool True if they have, otherwise false
+	 */
+	public static function isSenderBlacklistedByRecipient( $sender, $recipient ) {
+		$services = MediaWikiServices::getInstance();
+		$muteList = $services->getUserOptionsLookup()->getOption(
+			$recipient,
+			'user-board-blacklist',
+			''
+		);
+
+		if ( $muteList ) {
+			$muteList = MultiUsernameFilter::splitIds( $muteList );
+			$senderId = $services->getCentralIdLookup()->centralIdFromLocalUser( $sender );
+			if ( $senderId !== 0 && in_array( $senderId, $muteList ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -67,13 +106,18 @@ class UserBoard {
 	 * @return int|false The inserted value of ub_id row, or false if it was not sent
 	 */
 	public function sendBoardMessage( $sender, $recipient, $message, $message_type = 0 ) {
+		// Only registered users may post board messages.
+		if ( !$sender->isRegistered() ) {
+			return false;
+		}
+
 		$allowPrivateMessages = MediaWikiServices::getInstance()->getMainConfig()
 			->get( 'UserBoardAllowPrivateMessages' );
 		if ( $message_type !== self::MESSAGE_PUBLIC && !$allowPrivateMessages ) {
 			return false;
 		}
 
-		$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 
 		$dbw->insert(
 			'user_board',
@@ -170,7 +214,7 @@ class UserBoard {
 	 * @return bool True if user owns the message, otherwise false
 	 */
 	public function doesUserOwnMessage( $user, $ub_id ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow(
 			'user_board',
 			[ 'ub_actor' ],
@@ -195,7 +239,7 @@ class UserBoard {
 	 * @return bool True if user owns the message, otherwise false
 	 */
 	public function isUserAuthor( $user, $ub_id ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$s = $dbr->selectRow(
 			'user_board',
 			[ 'ub_actor_from' ],
@@ -219,7 +263,7 @@ class UserBoard {
 	 */
 	public function deleteMessage( $ub_id ) {
 		if ( $ub_id ) {
-			$dbw = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_PRIMARY );
+			$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 			$s = $dbw->selectRow(
 				'user_board',
 				[ 'ub_actor', 'ub_type' ],
@@ -251,7 +295,7 @@ class UserBoard {
 	 * @return array Array containing info about the message on success, empty array on failure
 	 */
 	public function getMessage( $messageId ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$row = $dbr->selectRow(
 			'user_board',
 			'*',
@@ -291,7 +335,7 @@ class UserBoard {
 	 * @return array Array of user board messages
 	 */
 	public function getUserBoardMessages( $user, $user_2 = 0, $limit = 0, $page = 0 ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 
 		$offset = 0;
 		if ( $limit > 0 && $page ) {
@@ -322,6 +366,7 @@ class UserBoard {
 			FROM {$dbr->tableName( 'user_board' )}
 			WHERE {$user_sql}
 			ORDER BY ub_id DESC";
+		'@phan-var IDatabase $dbr';
 		$res = $dbr->query( $dbr->limitResult( $sql, $limit, $offset ), __METHOD__ );
 
 		$messages = [];
@@ -353,7 +398,7 @@ class UserBoard {
 	 * @return int The amount of board-to-board messages
 	 */
 	public function getUserBoardToBoardCount( $user, $user_2 ) {
-		$dbr = MediaWikiServices::getInstance()->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 
 		$user_sql = " ( (ub_actor={$user->getActorId()} AND ub_actor_from={$user_2->getActorId()}) OR
 					(ub_actor={$user_2->getActorId()} AND ub_actor_from={$user->getActorId()}) )";
@@ -368,6 +413,7 @@ class UserBoard {
 			FROM {$dbr->tableName( 'user_board' )}
 			WHERE {$user_sql}";
 
+		'@phan-var IDatabase $dbr';
 		$res = $dbr->query( $sql, __METHOD__ );
 		$row = $res->fetchObject();
 
@@ -402,6 +448,7 @@ class UserBoard {
 		$board_link = '';
 		$message_type_label = '';
 		$delete_link = '';
+		$blockLink = '';
 
 		$userBoardPage = SpecialPage::getTitleFor( 'UserBoard' );
 
@@ -435,6 +482,21 @@ class UserBoard {
 						wfMessage( 'delete' )->escaped() . '</a>
 				</span>';
 		}
+
+		if ( $this->currentUser->isRegistered() ) {
+			// Check blacklistedness to see if we should display "Block" or "Unblock" as the link text
+			$blacklisted = self::isSenderBlacklistedByRecipient( $sender, $recipient );
+			if ( $blacklisted ) {
+				$blockLinkText = wfMessage( 'user-board-unblock-link', $sender->getName() )->parse();
+			} else {
+				$blockLinkText = wfMessage( 'user-board-block-link', $sender->getName() )->parse();
+			}
+			$blockLink = '<a href="' .
+				htmlspecialchars(
+					SpecialPage::getTitleFor( 'MuteUserBoard', $sender->getName() )->getFullURL()
+				) . '">' . $blockLinkText . '</a>';
+		}
+
 		if ( $message['type'] == 1 ) {
 			$message_type_label = '(' . wfMessage( 'userboard_private' )->escaped() . ')';
 		}
@@ -454,16 +516,27 @@ class UserBoard {
 				'messageBody' => $message_text,
 				'boardLink' => $board_link,
 				'boardToBoard' => $board_to_board,
-				'deleteLink' => $delete_link
+				'deleteLink' => $delete_link,
+				'blockLink' => $blockLink
 			]
 		);
 
 		return $output;
 	}
 
+	/**
+	 * Get the HTML for all the board messages, up to $count of them, starting at the offset $page.
+	 * Displays a different message if there are no messages *and* we're viewing the current user's
+	 * user page.
+	 *
+	 * @param User $user
+	 * @param User|int $user_2 User object representing the second user; only used
+	 * in board-to-board stuff
+	 * @param int $count Get this many messages...
+	 * @param int $page ...starting at this offset/page
+	 * @return string HTML suitable for output
+	 */
 	public function displayMessages( $user, $user_2 = 0, $count = 10, $page = 0 ) {
-		global $wgTitle;
-
 		$output = ''; // Prevent E_NOTICE
 		$messages = $this->getUserBoardMessages( $user, $user_2, $count, $page );
 
@@ -471,7 +544,7 @@ class UserBoard {
 			foreach ( $messages as $message ) {
 				$output .= $this->displayMessage( $user, $message );
 			}
-		} elseif ( $this->currentUser->getName() == $wgTitle->getText() ) {
+		} elseif ( RequestContext::getMain()->getTitle()->equals( $this->currentUser->getUserPage() ) ) {
 			$output .= '<div class="no-info-container">' .
 				wfMessage( 'userboard_nomessages' )->parse() .
 			'</div>';

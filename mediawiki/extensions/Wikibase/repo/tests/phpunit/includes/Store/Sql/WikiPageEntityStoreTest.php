@@ -529,7 +529,8 @@ class WikiPageEntityStoreTest extends MediaWikiIntegrationTestCase {
 		/** @var WikiPageEntityStore $store */
 		[ $store ] = $this->createStoreAndLookup();
 
-		$user = User::newFromName( "WikiPageEntityStoreTestUser2" );
+		$getUserFactory = $this->getServiceContainer()->getUserFactory();
+		$user = $getUserFactory->newFromName( "WikiPageEntityStoreTestUser2" );
 
 		if ( $user->getId() === 0 ) {
 			$user->addToDatabase();
@@ -551,7 +552,8 @@ class WikiPageEntityStoreTest extends MediaWikiIntegrationTestCase {
 		/** @var WikiPageEntityStore $store */
 		[ $store ] = $this->createStoreAndLookup();
 
-		$user = User::newFromName( "WikiPageEntityStoreTestUser2" );
+		$getUserFactory = $this->getServiceContainer()->getUserFactory();
+		$user = $getUserFactory->newFromName( "WikiPageEntityStoreTestUser2" );
 
 		if ( $user->getId() === 0 ) {
 			$user->addToDatabase();
@@ -1025,9 +1027,7 @@ class WikiPageEntityStoreTest extends MediaWikiIntegrationTestCase {
 
 		return $result->onRedirect( $shouldNotBeCalled )
 			->onNonexistentEntity( $shouldNotBeCalled )
-			->onConcreteRevision( function ( $revId ) {
-				return $revId;
-			} )
+			->onConcreteRevision( static fn ( $revId ) => $revId )
 			->map();
 	}
 

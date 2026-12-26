@@ -8,25 +8,28 @@
  * @ingroup Extensions
  */
 
+use MediaWiki\Context\RequestContext;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Parser\Parser;
 use MediaWiki\Title\Title;
 
 class VideoGalleryPopulateHooks {
 
 	/**
-	 * @param MediaWiki\Parser\Parser $parser
+	 * @param Parser $parser
 	 */
 	public static function onParserFirstCallInit( $parser ) {
-		$parser->setHook( 'videogallerypopulate', [ self::class, 'renderVideoGalleryPopulate' ] );
+		$parser->setHook( 'videogallerypopulate', self::renderVideoGalleryPopulate( ... ) );
 	}
 
 	/**
 	 * @param string $input
 	 * @param string[] $args
-	 * @param MediaWiki\Parser\Parser $parser
+	 * @param Parser $parser
 	 * @return string
+	 * @suppress PhanUnusedPrivateMethodParameter Used as callback with fix signature
 	 */
-	public static function renderVideoGalleryPopulate( $input, $args, $parser ) {
+	private static function renderVideoGalleryPopulate( $input, $args, $parser ) {
 		$parser->getOutput()->updateCacheExpiry( 0 );
 
 		// @phan-suppress-next-line PhanPluginDuplicateConditionalNullCoalescing

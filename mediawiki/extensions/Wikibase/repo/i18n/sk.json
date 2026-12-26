@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Dušan Kreheľ",
+			"KormiSK",
 			"KuboF",
 			"Ladsgroup",
 			"Lexected",
@@ -9,8 +10,7 @@
 			"Macofe",
 			"Sudo77(new)",
 			"TomášPolonec",
-			"Wizzard",
-			"KormiSK"
+			"Wizzard"
 		]
 	},
 	"wikibase-desc": "Štruktúrované úložisko dát",

@@ -7,14 +7,14 @@ const { assertValidError } = require( '../helpers/responseValidator' );
 
 async function createProperty( property ) {
 	return ( await new RequestBuilder()
-		.withRoute( 'POST', '/v1/entities/properties' )
+		.withRoute( 'POST', '/wikibase/v1/entities/properties' )
 		.withJsonBodyParam( 'property', property )
 		.makeRequest() ).body;
 }
 
 function newSearchRequest( language, searchTerm ) {
 	return new RequestBuilder()
-		.withRoute( 'GET', '/v1/search/properties' )
+		.withRoute( 'GET', '/wikibase/v1/search/properties' )
 		.withQueryParam( 'language', language )
 		.withQueryParam( 'q', searchTerm );
 }
@@ -172,7 +172,7 @@ describe( 'Simple property search', () => {
 					expectedResults: () => [ allMatchingResults[ 1 ] ]
 				}
 			} ).forEach( ( [ title, { params, expectedResults } ] ) => {
-				it( `finds properties matching the search term ${title}`, async () => {
+				it( `finds properties matching the search term ${ title }`, async () => {
 					const request = newSearchRequest( searchLanguage, englishTermMatchingTwoProperties );
 
 					Object.entries( params ).forEach( ( [ key, value ] ) => {

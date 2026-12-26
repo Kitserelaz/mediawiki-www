@@ -21,8 +21,10 @@ use Wikibase\Lib\Store\EntityArticleIdLookup;
 use Wikibase\Lib\Store\EntityTitleLookup;
 use Wikibase\Lib\Store\EntityTitleTextLookup;
 use Wikibase\Lib\Store\EntityUrlLookup;
-use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\DispatchingWbSearchEntitiesController;
+use Wikibase\Repo\Domains\Search\Domain\Model\User;
+use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\WbSearchEntitiesControllerDispatcher;
 use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\WbSearchEntitiesRequest;
+use Wikibase\Repo\Domains\Search\Infrastructure\Controllers\WbSearchEntitiesResponse;
 use Wikibase\Repo\FederatedProperties\FederatedPropertiesException;
 use Wikibase\Repo\WikibaseRepo;
 use Wikimedia\Assert\InvariantException;
@@ -54,7 +56,7 @@ class SearchEntities extends ApiBase {
 
 	private LinkBatchFactory $linkBatchFactory;
 
-	private DispatchingWbSearchEntitiesController $searchController;
+	private WbSearchEntitiesControllerDispatcher $searchControllerDispatcher;
 
 	private ContentLanguages $termsLanguages;
 
@@ -82,7 +84,7 @@ class SearchEntities extends ApiBase {
 		ApiMain $mainModule,
 		string $moduleName,
 		LinkBatchFactory $linkBatchFactory,
-		DispatchingWbSearchEntitiesController $searchController,
+		WbSearchEntitiesControllerDispatcher $searchControllerDispatcher,
 		ContentLanguages $termLanguages,
 		EntitySourceLookup $entitySourceLookup,
 		EntityTitleLookup $entityTitleLookup,
@@ -95,9 +97,8 @@ class SearchEntities extends ApiBase {
 	) {
 		parent::__construct( $mainModule, $moduleName, '' );
 
-		$this->searchController = $searchController;
-
 		$this->linkBatchFactory = $linkBatchFactory;
+		$this->searchControllerDispatcher = $searchControllerDispatcher;
 		$this->termsLanguages = $termLanguages;
 		$this->entitySourceLookup = $entitySourceLookup;
 		$this->entityTitleLookup = $entityTitleLookup;
@@ -113,7 +114,7 @@ class SearchEntities extends ApiBase {
 		ApiMain $mainModule,
 		string $moduleName,
 		LinkBatchFactory $linkBatchFactory,
-		DispatchingWbSearchEntitiesController $searchController,
+		WbSearchEntitiesControllerDispatcher $searchControllerDispatcher,
 		ApiHelperFactory $apiHelperFactory,
 		array $enabledEntityTypes,
 		EntityArticleIdLookup $entityArticleIdLookup,
@@ -129,7 +130,7 @@ class SearchEntities extends ApiBase {
 			$mainModule,
 			$moduleName,
 			$linkBatchFactory,
-			$searchController,
+			$searchControllerDispatcher,
 			$termsLanguages,
 			$entitySourceLookup,
 			$entityTitleLookup,
@@ -143,27 +144,27 @@ class SearchEntities extends ApiBase {
 	}
 
 	/**
-	 * Populates the search result returning the number of requested matches plus one additional
-	 * item for being able to determine if there would be any more results.
-	 * If there are not enough exact matches, the list of returned entries will be additionally
-	 * filled with prefixed matches.
+	 * Fetches the requested page of search results together with whether more results
+	 * exist beyond it (used to emit the search-continue cursor).
 	 *
 	 * @param array $params
 	 *
-	 * @return TermSearchResult[]
+	 * @return WbSearchEntitiesResponse
 	 * @throws ApiUsageException
 	 */
-	private function getSearchResults( array $params ): array {
+	private function getSearchResults( array $params ): WbSearchEntitiesResponse {
 		try {
-			return $this->searchController
+			return $this->searchControllerDispatcher
 				->getControllerForEntityType( $params['type'] )
 				->search( new WbSearchEntitiesRequest(
 					$params['search'],
 					$params['language'],
-					$this->getLanguageCode()->toBcp47Code(),
-					$params['continue'] + $params['limit'] + 1,
+					$this->getLanguage()->getCode(),
+					$params['limit'],
 					$params['strictlanguage'],
 					$this->searchProfiles[$params['profile']],
+					$this->getApiUser(),
+					$params['continue']
 				) );
 		} catch ( EntitySearchException $ese ) {
 			$this->dieStatus( $ese->getStatus() );
@@ -319,7 +320,7 @@ class SearchEntities extends ApiBase {
 
 		$params = $this->extractRequestParams();
 
-		$results = $this->getSearchResults( $params );
+		$response = $this->getSearchResults( $params );
 
 		$this->getResult()->addValue(
 			null,
@@ -335,12 +336,7 @@ class SearchEntities extends ApiBase {
 			[]
 		);
 
-		// getSearchResults returns one more item than requested in order to determine if there
-		// would be any more results coming up.
-		$hits = count( $results );
-
-		// slice off the extra results at the beginning that $params['continue'] "skips" over
-		$returnedResults = array_slice( $results, $params['continue'], $params['limit'] );
+		$returnedResults = $response->results;
 
 		// prefetch page IDs
 		$this->linkBatchFactory->newLinkBatch( array_map(
@@ -361,7 +357,7 @@ class SearchEntities extends ApiBase {
 
 		// Only pass search-continue param if there are more results and the maximum continuation
 		// limit is not exceeded.
-		if ( $hits > $nextContinuation && $nextContinuation <= self::CONTINUE_SOFT_LIMIT ) {
+		if ( $response->hasMore && $nextContinuation <= self::CONTINUE_SOFT_LIMIT ) {
 			$this->getResult()->addValue(
 				null,
 				'search-continue',
@@ -451,6 +447,11 @@ class SearchEntities extends ApiBase {
 			'action=wbsearchentities&search=Q1234&language=en' =>
 				'apihelp-wbsearchentities-example-6',
 		];
+	}
+
+	private function getApiUser(): User {
+		$mwUser = $this->getAuthority()->getUser();
+		return $mwUser->isRegistered() ? User::withUsername( $mwUser->getName() ) : User::newAnonymous();
 	}
 
 }

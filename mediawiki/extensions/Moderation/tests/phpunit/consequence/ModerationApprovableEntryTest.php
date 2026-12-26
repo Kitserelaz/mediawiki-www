@@ -98,12 +98,12 @@ class ModerationApprovableEntryTest extends ModerationUnitTestCase {
 						'tags' => $row->tags,
 						'timestamp' => $row->timestamp
 					] )
-				)->will( $this->returnCallback(
+				)->willReturnCallback(
 					function ( Title $approveHookTitle, User $user ) use ( $title, $authorUser ) {
 						$this->assertTrue( $title->equals( $approveHookTitle ), 'ApproveHook: unexpected title' );
 						$this->assertTrue( $authorUser->equals( $user ), 'ApproveHook: unexpected title' );
 					}
-				) );
+				);
 
 				$manager->expects( $this->exactly( 2 ) )->method( 'add' )->withConsecutive(
 					[
@@ -220,7 +220,7 @@ class ModerationApprovableEntryTest extends ModerationUnitTestCase {
 	 * @param string[] $methods Array of method names to mock (for MockBuilder::setMethods()).
 	 * @return \PHPUnit\Framework\MockObject\MockObject
 	 */
-	private function makeEntry( callable $setupMocks = null, array $methods = [] ) {
+	private function makeEntry( ?callable $setupMocks = null, array $methods = [] ) {
 		$row = (object)[];
 		$manager = $this->createMock( IConsequenceManager::class );
 		$approveHook = $this->createMock( ModerationApproveHook::class );

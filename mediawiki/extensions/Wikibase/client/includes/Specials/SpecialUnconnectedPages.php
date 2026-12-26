@@ -3,6 +3,7 @@
 namespace Wikibase\Client\Specials;
 
 use MediaWiki\Html\Html;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Skin\Skin;
 use MediaWiki\SpecialPage\QueryPage;
 use MediaWiki\Title\NamespaceInfo;
@@ -178,8 +179,8 @@ class SpecialUnconnectedPages extends QueryPage {
 		$ns = $this->getRequest()->getIntOrNull( 'namespace' );
 
 		$titleInputHtml = '';
-		$articlePath = $this->getConfig()->get( 'ArticlePath' );
-		if ( strpos( $articlePath, '?' ) !== false ) {
+		$articlePath = $this->getConfig()->get( MainConfigNames::ArticlePath );
+		if ( str_contains( $articlePath, '?' ) ) {
 			// Adopted from HTMLForm::getHiddenFields
 			$titleInputHtml = Html::hidden( 'title', $this->getFullTitle()->getPrefixedText() ) . "\n";
 		}
@@ -193,7 +194,7 @@ class SpecialUnconnectedPages extends QueryPage {
 		$titleInputHtml .
 		( $limit === null ? '' : Html::hidden( 'limit', $limit ) ) .
 		Html::namespaceSelector( [
-			'selected' => $ns === null ? '' : $ns,
+			'selected' => $ns ?? '',
 			'all' => '',
 			'exclude' => $excludeNamespaces,
 			'label' => $this->msg( 'namespace' )->text(),

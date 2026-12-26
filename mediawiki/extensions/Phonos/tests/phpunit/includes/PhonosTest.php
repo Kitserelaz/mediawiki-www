@@ -2,13 +2,12 @@
 
 namespace MediaWiki\Extension\Phonos;
 
-use JobQueueGroup;
-use Wikimedia\Stats\StatsFactory;
 use MediaWiki\Extension\Phonos\Engine\EngineInterface;
 use MediaWiki\Extension\Phonos\Engine\LarynxEngine;
 use MediaWiki\Extension\Phonos\Wikibase\WikibaseEntityAndLexemeFetcher;
 use MediaWiki\FileBackend\FileBackendGroup;
 use MediaWiki\Http\HttpRequestFactory;
+use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\Language\Language;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserOutput;
@@ -65,12 +64,8 @@ class PhonosTest extends MediaWikiIntegrationTestCase {
 		return $this->createMock( WikibaseEntityAndLexemeFetcher::class );
 	}
 
-	protected function getStatsFactoryMock(): StatsFactory {
-		return $this->createMock( StatsFactory::class );
-	}
-
 	public function testCreateJob(): void {
-		$this->overrideConfigValue( 'PhonosFileBackend', false );
+		$this->overrideConfigValue( 'PhonosFileBackend', null );
 
 		$services = $this->getServiceContainer();
 
@@ -84,7 +79,6 @@ class PhonosTest extends MediaWikiIntegrationTestCase {
 			$services->getRepoGroup(),
 			$engineMock,
 			$this->getWBELFMock(),
-			$this->getStatsFactoryMock(),
 			$jobQueueGroupMock,
 			$services->getLinkRenderer(),
 			$services->getMainConfig()
@@ -100,7 +94,6 @@ class PhonosTest extends MediaWikiIntegrationTestCase {
 			$services->getRepoGroup(),
 			$this->getEngineMock(),
 			$this->getWBELFMock(),
-			$this->getStatsFactoryMock(),
 			$this->getJobQueueGroupMock(),
 			$services->getLinkRenderer(),
 			$services->getMainConfig()

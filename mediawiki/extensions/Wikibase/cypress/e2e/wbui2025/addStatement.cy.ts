@@ -3,6 +3,7 @@ import { Util } from 'cypress-wikibase-api';
 import { checkA11y } from '../../support/checkA11y';
 import { ItemViewPage } from '../../support/pageObjects/ItemViewPage';
 import { AddStatementFormPage } from '../../support/pageObjects/AddStatementFormPage';
+import { EditStatementFormPage } from '../../support/pageObjects/EditStatementFormPage';
 import { LoginPage } from '../../support/pageObjects/LoginPage';
 
 describe( 'wbui2025 item view add statement', () => {
@@ -16,18 +17,18 @@ describe( 'wbui2025 item view add statement', () => {
 				.then( ( propertyId: string ) => {
 					cy.wrap( propertyId ).as( 'propertyId' );
 					const statementData = {
-						claims: [ {
+						claims: Array.from( Array( 20 ).keys() ).reduce( ( acc, i ) => acc.concat( [ {
 							mainsnak: {
 								snaktype: 'value',
 								property: propertyId,
 								datavalue: {
-									value: 'example string value',
+									value: 'example string ' + i,
 									type: 'string',
 								},
 							},
 							type: 'statement',
 							rank: 'normal',
-						} ],
+						} ] ), [] ),
 					};
 					cy.task( 'MwApi:CreateItem', { label: Util.getTestString( 'item' ), data: statementData } )
 						.then( ( itemId: string ) => {
@@ -51,32 +52,49 @@ describe( 'wbui2025 item view add statement', () => {
 			} );
 		} );
 
-		it( 'loads the item view and shows property selector', () => {
+		it( 'adds a statement, shows a duplicate warning for an existing property, and tests the floating add statement button', { scrollBehavior: false }, () => {
 			itemViewPage.open().statementsSection();
 			checkA11y( ItemViewPage.STATEMENTS );
-			itemViewPage.addStatementButton().click();
+			itemViewPage.addStatementFloatingDisc().should( 'not.exist' );
+			itemViewPage.addStatementButton().scrollIntoView().click();
 
 			const addStatementFormPage = new AddStatementFormPage();
 			addStatementFormPage.propertyLookup().should( 'exist' );
-			cy.get<string>( '@propertyId' ).then( ( propertyId ) => {
-				addStatementFormPage.setProperty( propertyId );
-			} );
+			addStatementFormPage.setProperty( secondPropertyId );
 			addStatementFormPage.publishButton().should( 'be.disabled' );
 			addStatementFormPage.snakValueInput().should( 'exist' );
 			addStatementFormPage.setSnakValue( 'some string' );
 			addStatementFormPage.publishButton().click();
 			addStatementFormPage.form().should( 'not.exist' );
-			itemViewPage.mainSnakValues().eq( 1 ).should( 'have.text', 'some string' );
+			itemViewPage.assertStatementIsInViewport( secondPropertyId );
+			itemViewPage.mainSnakValues().eq( 20 ).should( 'have.text', 'some string' );
 
-			itemViewPage.addStatementButton().click();
+			itemViewPage.addStatementButton().scrollIntoView().click();
 			addStatementFormPage.propertyLookup().should( 'exist' );
-			addStatementFormPage.setProperty( secondPropertyId );
+			cy.get( '@propertyId' ).then( ( propertyId ) => {
+				addStatementFormPage.setProperty( propertyId );
+			} );
+			addStatementFormPage.duplicateWarning().should( 'exist' );
+			addStatementFormPage.snakValueInput().should( 'not.exist' );
 			addStatementFormPage.publishButton().should( 'be.disabled' );
-			addStatementFormPage.snakValueInput().should( 'exist' );
-			addStatementFormPage.setSnakValue( 'some other string' );
-			addStatementFormPage.publishButton().click();
-			addStatementFormPage.form().should( 'not.exist' );
-			itemViewPage.mainSnakValues().eq( 2 ).should( 'have.text', 'some other string' );
+			addStatementFormPage.editExistingStatementButton().click();
+
+			const editStatementFormPage = new EditStatementFormPage();
+			editStatementFormPage.root().should( 'exist' );
+			editStatementFormPage.cancelButton().click();
+
+			// Scroll to see the floating add statement button and click it twice, then dismiss the form
+			itemViewPage.statementsHeading().scrollIntoView();
+			itemViewPage.scrollToTopOfStatementWrapper( secondPropertyId );
+			itemViewPage.addStatementFloatingDisc().click();
+			itemViewPage.addStatementFloatingButton().click();
+			addStatementFormPage.cancelButton().click();
+
+			// Click the floating add statement button then cancel it back to a disc
+			itemViewPage.addStatementFloatingDisc().click();
+			itemViewPage.addStatementFloatingDisc().should( 'not.exist' );
+			itemViewPage.addStatementFloatingButtonCloseIcon().click();
+			itemViewPage.addStatementFloatingDisc().should( 'be.visible' );
 		} );
 
 	} );

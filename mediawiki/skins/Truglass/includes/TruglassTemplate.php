@@ -1,8 +1,4 @@
 <?php
-
-use MediaWiki\Html\Html;
-use MediaWiki\Linker\Linker;
-use MediaWiki\Parser\Sanitizer;
 /**
  * Truglass skin for MediaWiki
  *
@@ -12,10 +8,12 @@ use MediaWiki\Parser\Sanitizer;
  * @author Elliott Franklin Cable <me@ell.io>
  * @author Jack Phoenix
  * @copyright Copyright © Elliott Franklin Cable
- * @copyright Copyright © 2009-2023 Jack Phoenix
+ * @copyright Copyright © 2009-2025 Jack Phoenix
  * @license http://www.gnu.org/copyleft/gpl.html GNU General Public License 2.0 or later
  */
 
+use MediaWiki\Html\Html;
+use MediaWiki\Linker\Linker;
 use MediaWiki\MediaWikiServices;
 
 class TruglassTemplate extends BaseTemplate {
@@ -28,7 +26,7 @@ class TruglassTemplate extends BaseTemplate {
 	 */
 	public function execute() {
 		$skin = $this->getSkin();
-		$this->data['pageLanguage'] = $skin->getTitle()->getPageViewLanguage()->getHtmlCode();
+		$this->data['pageLanguage'] = $skin->getTitle()->getPageLanguage()->getHtmlCode();
 
 ?><div id="main">
 	<table class="fullwidth container" cellpadding="0">
@@ -214,7 +212,6 @@ class TruglassTemplate extends BaseTemplate {
 	 */
 	protected function renderPortals( $sidebar ) {
 		if ( !isset( $sidebar['SEARCH'] ) ) {
-			// @phan-suppress-next-line PhanTypeMismatchDimAssignment
 			$sidebar['SEARCH'] = false; // changed
 		}
 		if ( !isset( $sidebar['TOOLBOX'] ) ) {

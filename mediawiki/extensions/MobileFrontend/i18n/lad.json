@@ -1,10 +1,10 @@
 {
 	"@metadata": {
 		"authors": [
+			"Maor X",
 			"Menachem.Moreira",
 			"Universal Life",
-			"WikiiiTranslator",
-			"Maor X"
+			"WikiiiTranslator"
 		]
 	},
 	"mobile-frontend-copyright": "El kontenido esta disponible basho $1, manko ke seya de otro modo notado.",
@@ -12,9 +12,6 @@
 	"mobile-frontend-terms-text": "Termos de uso",
 	"mobile-frontend-view": "Vista mobil",
 	"mobile-frontend-view-desktop": "Vista désktop",
-	"mobile-frontend-watchlist-filter-all": "Todos",
-	"mobile-frontend-watchlist-filter-articles": "Pajinas",
-	"mobile-frontend-watchlist-more": "mas",
 	"tag-mobile_edit": "Edisión desde móvil",
 	"tag-mobile_web_edit": "Edisión desde móvil en web"
 }

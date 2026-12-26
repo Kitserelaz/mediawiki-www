@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Closure;
 use InvalidArgumentException;
@@ -11,7 +11,7 @@ use MediaWiki\Status\Status;
 use MediaWiki\Upload\Exception\UploadStashException;
 use MediaWiki\Upload\UploadFromChunks;
 use MediaWiki\User\User;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use StatusValue;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use function array_keys;
@@ -116,7 +116,7 @@ class RequestImportUploadFromChunks extends UploadFromChunks {
 
 		$factory = $services->get( 'RequestImport.TempFSFileFactory' );
 		'@phan-var TempFSFileFactory $factory';
-		$file = $factory->newTempFSFile( 'importdump-chunks', '' );
+		$file = $factory->newTempFSFile( 'requestimport-chunks', '' );
 		$target = $file ? fopen( $file->getPath(), 'wb' ) : false;
 		if ( !$file || $target === false ) {
 			return Status::newFatal( 'requestimport-archive-unreadable' );
@@ -197,7 +197,7 @@ class RequestImportUploadFromChunks extends UploadFromChunks {
 	/** @return ?array{status: int, details: list<string>} What is wrong with the type of the file, if anything. */
 	private function getTypeError( string $path ): ?array {
 		$services = MediaWikiServices::getInstance();
-		$mime = $services->getMimeAnalyzer()->guessMimeType( $path );
+		$mime = DumpProcessor::correctMimeType( $services->getMimeAnalyzer()->guessMimeType( $path ), $path );
 
 		$definition = self::TYPES[$this->type];
 		$processor = $services->getService( 'RequestImport.DumpProcessor' );
@@ -236,7 +236,10 @@ class RequestImportUploadFromChunks extends UploadFromChunks {
 			return $error;
 		}
 
-		$mime = MediaWikiServices::getInstance()->getMimeAnalyzer()->guessMimeType( $this->getTempPath() );
+		$mime = DumpProcessor::correctMimeType(
+			MediaWikiServices::getInstance()->getMimeAnalyzer()->guessMimeType( $this->getTempPath() ),
+			$this->getTempPath()
+		);
 
 		// Core hashes and inspects the whole file for these when they are missing, which takes
 		// minutes of CPU for a large archive, and nothing here uses them.

@@ -1,10 +1,8 @@
 const currentPageHTMLParser = require( './currentPageHTMLParser' );
 const time = require( './time' );
-const LanguageInfo = require( './LanguageInfo' );
 const currentPage = require( './currentPage' );
 const Drawer = require( './Drawer' );
 const CtaDrawer = require( './CtaDrawer' );
-const lazyImageLoader = require( './lazyImages/lazyImageLoader' );
 const icons = require( './icons' );
 const PageHTMLParser = require( './PageHTMLParser' );
 const showOnPageReload = require( './showOnPageReload' );
@@ -15,16 +13,9 @@ const references = require( './references/references' );
 const promisedView = require( './promisedView' );
 const headers = require( './headers' );
 const Skin = require( './Skin' );
-const mediaViewer = {
-	overlay: require( './mediaViewer/overlay' )
-};
-const languageInfoOverlay = require( './languageOverlay/languageInfoOverlay' );
-const languageOverlay = require( './languageOverlay/languageOverlay' );
 const util = require( './util.js' );
-const actionParams = require( './actionParams.js' );
 const Icon = require( './Icon.js' );
 const IconButton = require( './IconButton.js' );
-const MessageBox = require( './MessageBox.js' );
 const Section = require( './Section.js' );
 const Button = require( './Button.js' );
 
@@ -37,12 +28,6 @@ const Button = require( './Button.js' );
  * @module mobile.startup
  */
 module.exports = {
-	/**
-	 * Internal, strictly for use inside MobileFrontend only
-	 *
-	 * @private
-	 */
-	actionParams,
 	/**
 	 * Internal, strictly for use inside MobileFrontend only
 	 *
@@ -73,7 +58,6 @@ module.exports = {
 		View,
 		Overlay,
 		Section,
-		MessageBox,
 		Icon,
 		IconButton,
 		Button
@@ -139,13 +123,6 @@ module.exports = {
 	 * Internal for use inside Minerva only.
 	 *
 	 * @memberof module:mobile.startup
-	 * @type module:mobile.startup/mediaViewer
-	 */
-	mediaViewer,
-	/**
-	 * Internal for use inside Minerva only.
-	 *
-	 * @memberof module:mobile.startup
 	 * @type module:mobile.startup/references
 	 */
 	references,
@@ -164,9 +141,11 @@ module.exports = {
 	 * @memberof module:mobile.startup
 	 * @return {jQuery.Deferred}
 	 */
-	loadAllImagesInPage: () => lazyImageLoader.loadImages(
-		lazyImageLoader.queryPlaceholders( document.getElementById( 'content' ) )
-	),
+	loadAllImagesInPage: () => {
+		mw.log.deprecated(
+			'[1.47.0] deprecated. Please rewrite loading attribute of all images in page'
+		);
+	},
 	/**
 	 * Show a notification on page reload, internal for Minerva
 	 *
@@ -184,30 +163,5 @@ module.exports = {
 	license() {
 		const skin = Skin.getSingleton();
 		return skin.getLicenseMsg();
-	},
-	/**
-	 * Internal for use inside Minerva. See {@link module:mobile.startup} for access.
-	 *
-	 * @module mobile.startup/languages
-	 */
-	/**
-	 * Access to language overlays for usage inside Minerva only.
-	 *
-	 * @memberof module:mobile.startup
-	 * @type module:mobile.startup/languages
-	 */
-	languages: {
-		languageOverlay,
-		/**
-		 * Shows information about suggested languages.
-		 *
-		 * @memberof module:mobile.startup/languages
-		 * @param {mw.Api} api
-		 * @param {boolean} showSuggestedLanguage If the suggested languages section
-		 * should be rendered.
-		 */
-		languageInfoOverlay( api, showSuggestedLanguage ) {
-			return languageInfoOverlay( new LanguageInfo( api ), showSuggestedLanguage );
-		}
 	}
 };

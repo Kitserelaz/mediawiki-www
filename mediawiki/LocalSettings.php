@@ -305,7 +305,7 @@ $wgForceHTTPS = true;
 #require_once "$IP/config/LocalSettings.php";
 $wgShowExceptionDetails = true;
 $wgDebugLogLevel = 1; // Set to a higher level for more detailed logs
-$wgDebugLogGroups['ImportDump'] = "/var/log/mediawiki/id.log";
+$wgDebugLogGroups['RequestImport'] = "/var/log/mediawiki/id.log";
 $wgDebugLogGroups['SkywikiMagic'] = "/var/log/mediawiki/wom.log";
 //wfLoadExtension( 'GlobalUserPage' );
 
@@ -346,6 +346,9 @@ if ( $wmgSharedDomainPathPrefix ) {
 
 if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) ) { farmRuntime(); }
 require __DIR__ . '/S3Settings.php';
+
+// All wikis share the import request queue. Keep uploads outside the web root and file repositories.
+$wgRequestImportDirectory = rtrim( $wgDataDumpDirectory, '/' ) . '/request-import';
 
 // Phonos caches speech outside the File: repository. Let img_auth.php serve
 // that wiki's audio directory through its normal read-permission check.

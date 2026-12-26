@@ -3,6 +3,7 @@
 namespace CirrusSearch\Test;
 
 use CirrusSearch\CirrusConfigInterwikiResolver;
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusIntegrationTestCase;
 use CirrusSearch\EmptyInterwikiResolver;
 use CirrusSearch\HashSearchConfig;
@@ -12,7 +13,6 @@ use CirrusSearch\SiteMatrixInterwikiResolver;
 use LogicException;
 use MediaWiki\Config\SiteConfiguration;
 use MediaWiki\Interwiki\InterwikiLookup;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Registration\ExtensionRegistry;
 use MockHttpTrait;
 use Wikimedia\Http\MultiHttpClient;
@@ -83,7 +83,7 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 			$blockList = [], $overrides = [] ) {
 		$this->markTestSkippedIfExtensionNotLoaded( 'SiteMatrix' );
 
-		$resolver = $this->getSiteMatrixInterwikiResolver( $wiki, $blockList, $overrides );
+		$resolver = $this->getSiteMatrixInterwikiResolver( $wiki, $blockList, $overrides, true );
 		switch ( $what ) {
 			case 'sisters':
 				asort( $expected );
@@ -247,8 +247,16 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 		];
 	}
 
-	public function testLoadConfigForCrossProject() {
-		$this->overrideConfigValue( 'CirrusSearchRescoreProfile', 'test_inheritance' );
+	public static function provideTestLoadConfigForCrossProject(): \Generator {
+		yield 'with fallback' => [ true ];
+		yield 'without fallback' => [ false ];
+	}
+
+	/**
+	 * @dataProvider provideTestLoadConfigForCrossProject
+	 */
+	public function testLoadConfigForCrossProject( bool $withFallback ): void {
+		$this->overrideConfigValue( CirrusConfigNames::RescoreProfile, 'test_inheritance' );
 		$this->markTestSkippedIfExtensionNotLoaded( 'SiteMatrix' );
 		$fixtureFile = 'configDump/enwiki_sisterproject_configs.json';
 		if ( !CirrusIntegrationTestCase::hasFixture( $fixtureFile ) ) {
@@ -263,10 +271,12 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 		$apiResponse = CirrusIntegrationTestCase::loadFixture( $fixtureFile );
 		$client = $this->makeFakeHttpMultiClient( $apiResponse );
 
-		$resolver = $this->getSiteMatrixInterwikiResolver( 'enwiki', [], [], $client );
+		$resolver = $this->getSiteMatrixInterwikiResolver( 'enwiki', [], [], $withFallback, $client );
 		$configs = $resolver->getSisterProjectConfigs();
 
-		$this->assertEquals( array_keys( $configs ), array_keys( $resolver->getSisterProjectPrefixes() ) );
+		if ( $withFallback ) {
+			$this->assertEquals( array_keys( $configs ), array_keys( $resolver->getSisterProjectPrefixes() ) );
+		}
 
 		$wikis = [
 			'enwiktionary' => true,
@@ -279,15 +289,19 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 		];
 		foreach ( $wikis as $wikiId => $validConfig ) {
 			$prefix = $resolver->getInterwikiPrefix( $wikiId );
+			if ( !$withFallback && !$validConfig ) {
+				$this->assertArrayNotHasKey( $prefix, $configs );
+				continue;
+			}
 			$this->assertNotNull( $prefix, "$wikiId does not seem to exist" );
 			$this->assertArrayHasKey( $prefix, $configs,
 				"config for $wikiId is available" );
 			$this->assertEquals( $configs[$prefix]->getWikiId(), $wikiId,
 				"config $wikiId has valid wikiId" );
-			$this->assertEquals( $wikiId, $configs[$prefix]->get( 'CirrusSearchIndexBaseName' ),
+			$this->assertEquals( $wikiId, $configs[$prefix]->get( CirrusConfigNames::IndexBaseName ),
 				"config for $wikiId has valid CirrusSearchIndexBaseName" );
 			$this->assertEquals( !$validConfig,
-				$configs[$prefix]->get( 'CirrusSearchRescoreProfile' ) === 'test_inheritance',
+				$configs[$prefix]->get( CirrusConfigNames::RescoreProfile ) === 'test_inheritance',
 				"config for $wikiId is" . ( !$validConfig ? " not" : "" ) .
 				" rescued using a fallback config" );
 		}
@@ -295,18 +309,20 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 
 	public static function provideTestLoadConfigForCrossLang() {
 		return [
-			'enwiki loads frwiki config properly' => [ true ],
-			'enwiki loads frwiki config and fails' => [ false ],
+			'enwiki loads frwiki config properly' => [ true, true ],
+			'enwiki loads frwiki config and fails' => [ false, true ],
+			'enwiki loads frwiki config and fails without fallbacks' => [ false, false ],
 		];
 	}
 
 	/**
 	 * @dataProvider provideTestLoadConfigForCrossLang
 	 * @param bool $valid
+	 * @param bool $withFallback
 	 */
-	public function testLoadConfigForCrossLang( $valid ) {
+	public function testLoadConfigForCrossLang( bool $valid, bool $withFallback ): void {
 		$this->markTestSkippedIfExtensionNotLoaded( 'SiteMatrix' );
-		$this->overrideConfigValue( 'CirrusSearchRescoreProfile', 'test_inheritance' );
+		$this->overrideConfigValue( CirrusConfigNames::RescoreProfile, 'test_inheritance' );
 		$fixtureFile = 'configDump/enwiki_crosslang_frwiki' . ( !$valid ? '_invalid' : '' ) . '_config.json';
 		if ( !CirrusIntegrationTestCase::hasFixture( $fixtureFile ) ) {
 			if ( self::canRebuildFixture() ) {
@@ -322,25 +338,29 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 		$client = $this->createMock( MultiHttpClient::class );
 		$client->method( 'runMulti' )
 			->willReturn( $apiResponse );
-		$resolver = $this->getSiteMatrixInterwikiResolver( 'enwiki', [], [], $client );
+		$resolver = $this->getSiteMatrixInterwikiResolver( 'enwiki', [], [], $withFallback, $client );
 		$configs = $resolver->getSameProjectConfigByLang( 'fr' );
 
 		$wikiId = "frwiki";
 		$prefix = $resolver->getInterwikiPrefix( $wikiId );
+		if ( !$withFallback && !$valid ) {
+			$this->assertArrayEquals( [], $configs );
+			return;
+		}
 		$this->assertNotNull( $prefix, "$wikiId does not seem to exist" );
 		$this->assertArrayHasKey( $prefix, $configs,
 			"config for $wikiId is available" );
 		$this->assertEquals( $configs[$prefix]->getWikiId(), $wikiId,
 			"config $wikiId has valid wikiId" );
-		$this->assertEquals( $wikiId, $configs[$prefix]->get( 'CirrusSearchIndexBaseName' ),
+		$this->assertEquals( $wikiId, $configs[$prefix]->get( CirrusConfigNames::IndexBaseName ),
 			"config for $wikiId has valid CirrusSearchIndexBaseName" );
 		if ( $valid ) {
 			$this->assertNotEquals( 'test_inheritance',
-				$configs[$prefix]->get( 'CirrusSearchRescoreProfile' ),
+				$configs[$prefix]->get( CirrusConfigNames::RescoreProfile ),
 				"config for $wikiId is not rescued using a fallback config" );
 		} else {
 			$this->assertEquals( 'test_inheritance',
-				$configs[$prefix]->get( 'CirrusSearchRescoreProfile' ),
+				$configs[$prefix]->get( CirrusConfigNames::RescoreProfile ),
 				"config for $wikiId is rescued using a fallback config" );
 		}
 	}
@@ -388,11 +408,12 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 	 * @param string $wikiId
 	 * @param array $blockList
 	 * @param array $overrides
+	 * @param bool $withFallback
 	 * @param MultiHttpClient|null $client
 	 * @return InterwikiResolver
 	 */
 	private function getSiteMatrixInterwikiResolver( $wikiId, array $blockList,
-		array $overrides, ?MultiHttpClient $client = null ) {
+		array $overrides, bool $withFallback, ?MultiHttpClient $client = null ) {
 		$conf = new SiteConfiguration;
 		$conf->settings = include __DIR__ . '/../resources/wmf/SiteMatrix_SiteConf_IS.php';
 		$conf->suffixes = include __DIR__ . '/../resources/wmf/suffixes.php';
@@ -418,7 +439,7 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 			// to have \MediaWiki\WikiMap\WikiMap::getCurrentWikiId() without DBPrefix so
 			// we can reuse the wmf InterwikiCache which is built against
 			// WMF config where no wgDBprefix is set.
-			'wgDBprefix' => null,
+			'wgDBprefix' => '',
 			'wgDBname' => $wikiId,
 			// Used by ClassicInterwikiLookup & SiteMatrixInterwikiResolver
 			'wgInterwikiCache' => include __DIR__ . '/../resources/wmf/interwiki.php',
@@ -428,12 +449,13 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 			'wgCirrusSearchWikiToNameMap' => [],
 			'wgCirrusSearchCrossProjectSearchBlockList' => $blockList,
 			'wgCirrusSearchInterwikiPrefixOverrides' => $overrides,
+			'wgCirrusSearchInterwikiFallbackWithFakeConfig' => $withFallback,
 		];
 		$this->setMwGlobals( $myGlobals );
+		$services = $this->getServiceContainer();
 		// We need to reset this service so it can load wgInterwikiCache
-		MediaWikiServices::getInstance()
-			->resetServiceForTesting( 'InterwikiLookup' );
-		$iwLookup = MediaWikiServices::getInstance()->getInterwikiLookup();
+		$services->resetServiceForTesting( 'InterwikiLookup' );
+		$iwLookup = $services->getInterwikiLookup();
 		$config = new HashSearchConfig( [ '_wikiID' => $wikiId ], [ HashSearchConfig::FLAG_INHERIT ] );
 		$wanCache = WANObjectCache::newEmpty();
 
@@ -441,7 +463,7 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 			$config,
 			$wanCache,
 			$iwLookup,
-			MediaWikiServices::getInstance()->getExtensionRegistry(),
+			$services->getExtensionRegistry(),
 			$client ?: $this->createNoOpMock( MultiHttpClient::class )
 		);
 		$this->assertInstanceOf( SiteMatrixInterwikiResolver::class, $resolver );
@@ -456,11 +478,12 @@ class InterwikiResolverTest extends CirrusIntegrationTestCase {
 
 	public function testEmptyResolver() {
 		$config = new HashSearchConfig( [ '_wikiID' => 'dummy' ] );
+		$services = $this->getServiceContainer();
 		$resolver = InterwikiResolverFactory::build(
 			$config,
 			WANObjectCache::newEmpty(),
-			MediaWikiServices::getInstance()->getInterwikiLookup(),
-			MediaWikiServices::getInstance()->getExtensionRegistry(),
+			$services->getInterwikiLookup(),
+			$services->getExtensionRegistry(),
 			$this->createNoOpMock( MultiHttpClient::class )
 		);
 		$this->assertInstanceOf( EmptyInterwikiResolver::class, $resolver );

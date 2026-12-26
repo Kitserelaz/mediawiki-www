@@ -5,9 +5,15 @@
  * @file
  */
 
+use MediaWiki\Extension\AbuseFilter\AbuseFilterServices;
+use MediaWiki\Extension\SpamBlacklist\BaseBlacklist;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\ParserOptions;
+use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\Title\Title;
+use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 
 class MediaWikiChat {
@@ -35,11 +41,11 @@ class MediaWikiChat {
 	 * @return string avatar image path
 	 */
 	public static function getAvatar( $id ) {
-		global $wgUploadPath;
+		$uploadPath = MediaWikiServices::getInstance()->getMainConfig()->get( MainConfigNames::UploadPath );
 
 		$avatar = new wAvatar( $id, 's' );
 
-		return $wgUploadPath . '/avatars/' . $avatar->getAvatarImage();
+		return $uploadPath . '/avatars/' . $avatar->getAvatarImage();
 	}
 
 	/**
@@ -76,8 +82,6 @@ class MediaWikiChat {
 	 *  if the current user doesn't have the "chat" right
 	 */
 	public static function getOnline( User $user ) {
-		global $wgChatOnlineTimeout;
-
 		if ( !$user->isAllowed( 'chat' ) ) {
 			return false;
 		}
@@ -85,7 +89,7 @@ class MediaWikiChat {
 		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 
 		$now = self::now();
-		$timestamp = $now - $wgChatOnlineTimeout;
+		$timestamp = $now - MediaWikiServices::getInstance()->getMainConfig()->get( 'ChatOnlineTimeout' );
 
 		$res = $dbr->select(
 			'chat_users',
@@ -115,11 +119,9 @@ class MediaWikiChat {
 	 * @return int Whether they're online (1) or not (0).
 	 */
 	public static function amIOnline( UserIdentity $user ) {
-		global $wgChatOnlineTimeout;
-
 		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 
-		$timestamp = self::now() - $wgChatOnlineTimeout;
+		$timestamp = self::now() - MediaWikiServices::getInstance()->getMainConfig()->get( 'ChatOnlineTimeout' );
 
 		$res = $dbr->select(
 			'chat_users',
@@ -184,8 +186,6 @@ class MediaWikiChat {
 	 * @return string parsed message
 	 */
 	public static function parseMessage( $message, $user ) {
-		global $wgChatRichMessages, $wgChatUseStyleAttribute;
-
 		$smileyString = wfMessage( 'smileys' )->plain();
 		$smileyData = explode( '*', $smileyString );
 		$smileys = [];
@@ -202,13 +202,13 @@ class MediaWikiChat {
 			}
 		}
 
-		if ( $wgChatRichMessages ) {
+		if ( MediaWikiServices::getInstance()->getMainConfig()->get( 'ChatRichMessages' ) ) {
 			$message = str_ireplace( '[[', '[[:', $message ); // prevent users showing huge local images in chat
 
-			if ( !$wgChatUseStyleAttribute ) {
+			if ( !MediaWikiServices::getInstance()->getMainConfig()->get( 'ChatUseStyleAttribute' ) ) {
 				// Remove style attribute of html elements
 				$message = preg_replace(
-					'#<([a-zA-z].+?) (.?)style=["\'].+?["\'](.?)>#',
+					'#<([a-zA-Z].+?) (.?)style=["\'].+?["\'](.?)>#',
 					'<$1 $2$3>',
 					$message
 				);
@@ -339,4 +339,119 @@ class MediaWikiChat {
 			__METHOD__
 		);
 	}
+
+	/**
+	 * Run comment through SpamRegex, both the $wg* global configuration variable
+	 * and if installed, the anti-spam extension of the same name as well
+	 *
+	 * @param string $value
+	 * @return bool Will return boolean false if valid or true if flagged
+	 */
+	public static function validateSpamRegex( $value ) {
+		// Respect $wgSpamRegex
+		$spamRegex = MediaWikiServices::getInstance()->getMainConfig()->get( 'SpamRegex' );
+
+		// Apparently this has to use the name SpamRegex specifies in its extension.json
+		// rather than the shorter directory name...
+		$spamRegexExtIsInstalled = ExtensionRegistry::getInstance()->isLoaded( 'Regular Expression Spam Block' );
+
+		// If and only if the config var is neither an array nor a string nor
+		// do we have the extension installed, bail out then and *only* then.
+		// It's entirely possible to have the extension installed without
+		// the config var being explicitly changed from the default value.
+		if (
+			!(
+				( is_array( $spamRegex ) && count( $spamRegex ) > 0 ) ||
+				( is_string( $spamRegex ) && strlen( $spamRegex ) > 0 )
+			) &&
+			!$spamRegexExtIsInstalled
+		) {
+			return false;
+		}
+
+		// In older versions, $spamRegex may be a single string rather than
+		// an array of regexes, so make it compatible.
+		$regexes = (array)$spamRegex;
+
+		// Support [[mw:Extension:SpamRegex]] if it's installed
+		if ( $spamRegexExtIsInstalled ) {
+			$phrases = SpamRegex::fetchRegexData( SpamRegex::TYPE_TEXTBOX );
+			if ( $phrases && is_array( $phrases ) ) {
+				$regexes = array_merge( $regexes, $phrases );
+			}
+		}
+
+		foreach ( $regexes as $regex ) {
+			if ( preg_match( $regex, $value ) ) {
+				// $value contains spam
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Run comment through SpamBlacklist
+	 *
+	 * @param string $value
+	 * @param User $user
+	 * @return bool Will return boolean false if valid or true if flagged
+	 */
+	public static function validateSpamBlacklist( $value, User $user ) {
+		// Check SpamBlacklist, if installed
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'SpamBlacklist' ) ) {
+			$spam = BaseBlacklist::getSpamBlacklist();
+			$title = Title::newFromText( 'MediaWikiChat_' . rand() . '_' . rand() );
+
+			$options = new ParserOptions( $user );
+			$output = MediaWikiServices::getInstance()->getParser()->parse( $value, $title, $options );
+			$links = array_keys( $output->getExternalLinks() );
+
+			$ret = $spam->filter( $links, $title, $user );
+			if ( $ret !== false ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Run comment through AbuseFilter extension
+	 *
+	 * @param string $value Text to validate
+	 * @param MediaWiki\User\User $user
+	 * @param string $action Action string for the AF 'action' variable, either 'chat' or 'chat-pm'
+	 * @return array[]|false Will return boolean false if valid or error message array if flagged
+	 */
+	public static function validateAbuseFilter( $value, $user, $action ) {
+		// Check AbuseFilter, if installed
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'Abuse Filter' ) ) {
+			$filterGroup = MediaWikiServices::getInstance()->getMainConfig()->get( 'MediaWikiChatAbuseFilterGroup' );
+
+			// Set up variables
+			$title = SpecialPage::getTitleFor( 'Chat' );
+
+			$vars = AbuseFilterServices::getVariableGeneratorFactory()
+				->newGenerator()
+				->addUserVars( $user )
+				->addTitleVars( $title, 'page' )
+				->addGenericVars()
+				->getVariableHolder();
+			$vars->setVar( 'summary', 'MediaWikiChat' );
+			$vars->setVar( 'action', $action );
+			$vars->setVar( 'new_wikitext', $value );
+			$vars->setLazyLoadVar( 'new_size', 'length', [ 'length-var' => 'new_wikitext' ] );
+
+			$runnerFactory = AbuseFilterServices::getFilterRunnerFactory();
+			$runner = $runnerFactory->newRunner( $user, $title, $vars, $filterGroup );
+			$status = $runner->run();
+
+			return $status->isOK() ? false : $status->getErrorsArray();
+		}
+
+		return false;
+	}
+
 }

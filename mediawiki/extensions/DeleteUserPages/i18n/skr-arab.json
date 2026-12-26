@@ -1,0 +1,12 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"deleteuserpages-desc": "ورتن آلیاں کوں اپݨے ورتن آلا صفحے مٹاوݨ ݙیو",
+	"action-delete-rootuserpages": "اپݨا ورتن آلا تے ورتن آلا ڳالھ مہاڑ صفحہ مٹاؤ",
+	"right-delete-rootuserpages": "اپݨا ورتن آلا تے ورتن آلے دی ڳالھ مہاڑ آلا صفحہ مٹاوو",
+	"action-delete-usersubpages": "اپݨے ورتن آلا صفحے دے ذیلی صفحے مٹاؤ",
+	"right-delete-usersubpages": "اپݨے ورتن آلے صفحے دے ذیلی صفحے مٹاوو"
+}

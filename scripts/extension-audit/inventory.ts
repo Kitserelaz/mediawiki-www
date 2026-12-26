@@ -259,7 +259,9 @@ export async function inventory(root: string, phpExe: string, rulesPath: string)
     const nativeGit = join(root, item.path, ".git");
     let localOrigin: string | undefined;
     let localHead: string | undefined;
-    if (existsSync(nativeGit)) {
+    const lockedSha = item.lock?.source?.reference ?? item.lock?.dist?.reference;
+    // Vendored copies may have stale, untracked .git directories from before conversion.
+    if (!target?.commit && !lockedSha && existsSync(nativeGit)) {
       const cwd = join(root, item.path);
       const [repo, sha] = await Promise.all([
         command(["git", "config", "--local", "--get", "remote.origin.url"], { cwd }),
@@ -268,7 +270,6 @@ export async function inventory(root: string, phpExe: string, rulesPath: string)
       if (!repo.code) localOrigin = repo.stdout.trim();
       if (!sha.code) localHead = sha.stdout.trim();
     }
-    const lockedSha = item.lock?.source?.reference ?? item.lock?.dist?.reference;
     item.baseline = localHead ?? lockedSha ?? target?.commit ?? historical?.head ?? historical?.git?.commit;
     item.baselineKind = localHead ? "local Git HEAD" : lockedSha ? "Composer lock" : target?.commit ? "source port" : item.baseline ? "historical ref" : undefined;
     const urls = [item.rule.repository, localOrigin, item.lock?.source?.url, target?.repository, historical?.remote,

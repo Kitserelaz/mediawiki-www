@@ -2,11 +2,11 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Requirements;
+namespace Miraheze\RequestImport\Requirements;
 
 use MediaWiki\User\ActorStoreFactory;
 use MediaWiki\User\UserGroupManagerFactory;
-use Miraheze\ImportDump\Hooks\HookRunner;
+use Miraheze\RequestImport\Hooks\HookRunner;
 
 /** Asks the target wiki for its state, once for each target and requester. */
 class TargetStateProvider {
@@ -47,7 +47,7 @@ class TargetStateProvider {
 		$settings = [];
 		$rights = [];
 
-		$this->hookRunner->onImportDumpGetTargetState(
+		$this->hookRunner->onRequestImportGetTargetState(
 			$target,
 			$this->getGroups( $target, $userName ) ?? [],
 			$extensions,

@@ -31,6 +31,7 @@
 	"cirrussearch-give-feedback": "Used as text for an feedback link shown at the end of Special:Search result ([[mw:Extension:CirrusSearch|$wgCirrusSearchFeedbackLink]])",
 	"cirrussearch-morelikethis-settings": "Settings for the More Like This query.\n\n\"More Like This\" is the English name of the feature. The feature is described at [[:mw:Help:CirrusSearch#Morelike]]. The prefix \"morelike\" cannot be translated anywhere, but the full name of the feature \"More Like This\" can be translated.\n\nDon't translate technical names like min_doc_freq, max_query_terms, true|false, field names title, text, auxiliary_text, opening_text, headings, all etc.\n\nFor a definition of \"stopwords\" see [[w:Stop words|Stop words in Wikipedia]].",
 	"cirrussearch-didyoumean-settings": "Settings for the \"Did You Mean?\" suggestions.\n\n\"Did You Mean?\" is the English name of the feature and can be translated. This feature is described at [[:mw:Help:CirrusSearch#Did_you_mean]].\n\nDon't translate technical names like max_errors, confidence, max_term_freq, min_doc_freq and suggest_mode.\n\n\"Stop words\" are words that are explicitly excluded from searching and statistics, usually because they are too frequent to be useful and meaningful. See [[:w:en:Stop words|stop words]] in the English Wikipedia.",
+	"cirrussearch-query-too-complex-error": "Error shown when the user sends a query that is too complex",
 	"cirrussearch-query-too-long": "Error message shown to users when their queries are too long. \n\nParameters:\n* $1 - length of current query in characters\n* $2 - maximum query length, in characters.",
 	"cirrussearch-query-too-long-with-exemptions": "Error message shown to users when their queries are too long. Used when the query includes some keywords that do not count towards the limits.\n\nParameters:\n* $1 - length of current query in characters\n* $2 - maximum query length, in characters.\n* $3 - comma-separated list of exempted keywords.",
 	"cirrussearch-completion-profile-strict": "Strict profile for completion (search as you type).",
@@ -81,6 +82,7 @@
 	"cirrussearch-explore-similar-related-none": "Text shown when there are no related pages in the Explore Similar search results.",
 	"cirrussearch-article-words": "Text shown on Special:Statistics along with a count of the number of words across all content pages. By default, these are all the pages in the main namespace, but wikis may configure additional content namespaces.",
 	"cirrussearch-keyword-prefix-ns-mismatch": "Warning shown when user uses the prefix keyword where the namespace identified is not compatible with the list of namespaces requested.",
+	"cirrussearch-keyword-prefix-exclusion-on-unselected-namespace": "Warning shown when user uses the prefix keyword to exlude pages from a namespace that is not selected.",
 	"cirrussearch-autoselect-profile": "Special profile used as a default in search APIs that lets CirrusSearch decide on the best set of profiles to use.",
 	"cirrussearch-offset-too-large": "Warning shown when search results are requested beyond the supported limit.",
 	"cirrussearch-offset-not-allowed-with-random-sort": "Warning shown when user attempts to paginate when also requesting randomly sorted results.",
@@ -89,5 +91,8 @@
 	"cirrussearch-invalid-keyword-boost": "Warning shown when using a search keyword able to boost terms: <kbd>somekeyword:term^boost</kbd> where <kbd>boost</kbd> must be a positive float number.",
 	"cirrussearch-invalid-keyword-threshold": "Warning shown when using a search keyword able to filter by threshold terms: <kbd>somekeyword:term>threshold</kbd> where <kbd>threshold</kbd> must be a float number between 0 and 1.",
 	"cirrussearch-semantic-empty-query": "Warning shown when a semantic search is attempted with an empty search term.",
-	"cirrussearch-semantic-too-many-results": "Warning shown when a semantic search matches too many results to rank effectively. The user is asked to refine their search.\n\nParameters:\n* $1 - maximum number of search results semantic search will provide."
+	"cirrussearch-semantic-too-many-results": "Warning shown when a semantic search matches too many results to rank effectively. The user is asked to refine their search.\n\nParameters:\n* $1 - maximum number of search results semantic search will provide.",
+	"cirrussearch-feature-not-negatable": "Warning shown when a search query negates a keyword that does not support negation.",
+	"cirrussearch-keyword-not-at-query-start": "Warning shown when a search query uses a keyword that works only at the start of the query, but puts it at a different position. The search keeps such a keyword as normal text.\n\nParameters:\n* $1 - the keyword, without the colon.",
+	"cirrussearch-query-declined": "Warning shown when the wiki configuration declines to execute a query.\n\nParameters:\n* $1 - name of the configuration profile that declined the query."
 }

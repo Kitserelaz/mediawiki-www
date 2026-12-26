@@ -68,12 +68,16 @@
 					timeout: 8000
 				} )
 				.done( function( response ) {
-					if ( response.query === undefined ) {
+					var hits = response.query && response.query.search;
+
+					// Resolving keeps the suggester from staying in the loading state
+					// when the API payload has no search list.
+					if ( !Array.isArray( hits ) ) {
+						deferred.resolve( [], term );
 						return;
 					}
-					var sorted = self._prioritiseMatchingFilename( response.query.search, term );
 
-					deferred.resolve( sorted, term );
+					deferred.resolve( self._prioritiseMatchingFilename( hits, term ), term );
 				} )
 				.fail( function( jqXHR, textStatus ) {
 					// Since this is a JSONP request, this will always fail with a timeout...
@@ -85,7 +89,7 @@
 		},
 
 		/**
-		 * Be smart on the media search results and put an exactly matching file name on top
+		 * Puts the files whose name starts with the term first; both groups keep the API's order
 		 * @private
 		 *
 		 * @param {Array} resultList Results from the search API response
@@ -94,15 +98,20 @@
 		 * @return {Array}
 		 */
 		_prioritiseMatchingFilename: function( resultList, term ) {
+			// The comparator runs in strict mode, so `this` inside it is not the widget.
+			var filePrefix = this._getFileNamespace() + ':' + term;
+
+			// Array.prototype.sort is stable, so returning 0 within a group keeps the API order.
 			return resultList.sort( function( a, b ) {
 				// use indexOf() in favour of startsWith() for browser compatibility
-				if ( a.title.indexOf( this._getFileNamespace() + ':' + term ) === 0 ) {
-					return -1;
-				} else if ( b.title.indexOf( this._getFileNamespace() + ':' + term ) === 0 ) {
-					return 1;
-				} else {
+				var aMatches = a.title.indexOf( filePrefix ) === 0,
+					bMatches = b.title.indexOf( filePrefix ) === 0;
+
+				if ( aMatches === bMatches ) {
 					return 0;
 				}
+
+				return aMatches ? -1 : 1;
 			} );
 		},
 

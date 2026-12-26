@@ -2,13 +2,12 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Specials;
+namespace Miraheze\RequestImport\Specials;
 
 use MediaWiki\Api\ApiUpload;
 use MediaWiki\Exception\ErrorPageError;
 use MediaWiki\Exception\PermissionsError;
 use MediaWiki\Exception\UserBlockedError;
-use MediaWiki\FileRepo\FileRepo;
 use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Html\Html;
 use MediaWiki\JobQueue\JobQueueGroup;
@@ -33,20 +32,21 @@ use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Api\ApiRequestImportUpload;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Notifications\AttentionNotifier;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
-use Miraheze\ImportDump\Upload\ArchiveReader;
-use Miraheze\ImportDump\Upload\DumpProcessor;
-use Miraheze\ImportDump\Upload\DumpResult;
-use Miraheze\ImportDump\Upload\RequestImportUploadFromChunks;
-use Miraheze\ImportDump\Upload\UploadedParts;
 use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;
+use Miraheze\RequestImport\Api\ApiRequestImportUpload;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Notifications\AttentionNotifier;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Storage\RequestStorage;
+use Miraheze\RequestImport\Upload\ArchiveReader;
+use Miraheze\RequestImport\Upload\DumpProcessor;
+use Miraheze\RequestImport\Upload\DumpResult;
+use Miraheze\RequestImport\Upload\RequestImportUploadFromChunks;
+use Miraheze\RequestImport\Upload\UploadedParts;
 use Wikimedia\Mime\MimeAnalyzer;
 use Wikimedia\Rdbms\IConnectionProvider;
 use Wikimedia\Rdbms\IDatabase;
@@ -87,6 +87,7 @@ class SpecialRequestImport extends FormSpecialPage {
 		private readonly AttentionNotifier $attentionNotifier,
 		private readonly DumpProcessor $dumpProcessor,
 		private readonly RequestManager $requestManager,
+		private readonly RequestStorage $storage,
 		private readonly JobQueueGroup $jobQueueGroup,
 		private readonly MimeAnalyzer $mimeAnalyzer,
 		private readonly NotificationService $notificationService,
@@ -313,7 +314,6 @@ class SpecialRequestImport extends FormSpecialPage {
 			}
 		}
 
-		$repo = $this->repoGroup->getLocalRepo();
 		$verifyLater = true;
 		$history = null;
 		$requirements = [];
@@ -348,7 +348,10 @@ class SpecialRequestImport extends FormSpecialPage {
 				return Status::newFatal( 'uploadvirus', $virus );
 			}
 
-			$mime = $this->mimeAnalyzer->guessMimeType( $uploadBase->getTempPath() );
+			$mime = DumpProcessor::correctMimeType(
+				$this->mimeAnalyzer->guessMimeType( $uploadBase->getTempPath() ),
+				$uploadBase->getTempPath()
+			);
 			if ( !in_array( $mime, $this->dumpProcessor->getAcceptedMimeTypes(), true ) ) {
 				return Status::newFatal( 'filetype-mime-mismatch', 'xml', $mime );
 			}
@@ -370,8 +373,6 @@ class SpecialRequestImport extends FormSpecialPage {
 				$requirements = $result->requirements;
 			}
 
-			$uploadStash = new UploadStash( $repo, $this->getUser() );
-
 			if ( $stashKey !== '' ) {
 				$fileKey = $stashKey;
 			} else {
@@ -385,17 +386,14 @@ class SpecialRequestImport extends FormSpecialPage {
 				$fileKey = $stashFile->getFileKey();
 			}
 
-			try {
-				$file = $uploadStash->getFile( $fileKey );
-			} catch ( UploadStashException $e ) {
-				return Status::newFatal( 'uploadstash-exception', get_class( $e ), $e->getMessage() );
-			}
+			$destination = $verifyLater ?
+				$this->storage->getUnverifiedPath( $fileName ) :
+				$this->storage->getPath( $fileName );
 
-			$status = $repo->publish(
-				$file->getPath(),
-				$verifyLater ? "/ImportDump/unverified/$fileName" : "/ImportDump/$fileName",
-				"/ImportDump/archive/$fileName",
-				FileRepo::DELETE_SOURCE
+			$status = $this->publishStashedFile(
+				$fileKey,
+				$destination,
+				$this->storage->getArchivePath( $fileName )
 			);
 
 			if ( !$status->isOK() ) {
@@ -407,12 +405,14 @@ class SpecialRequestImport extends FormSpecialPage {
 		if ( $images ) {
 			$stashed = $this->publishImages( $images, $imagesName, $imagesKey );
 			if ( !$stashed->isOK() ) {
-				$backend = $repo->getBackend();
-				foreach ( [ "/ImportDump/unverified/$fileName", "/ImportDump/$fileName" ] as $path ) {
-					$backend->quickDelete( [
-						'src' => $repo->getZonePath( 'public' ) . $path,
-						'ignoreMissingSource' => true,
-					] );
+				$backend = $this->storage->getBackend();
+				$paths = [
+					$this->storage->getUnverifiedPath( $fileName ),
+					$this->storage->getPath( $fileName ),
+				];
+
+				foreach ( $paths as $path ) {
+					$backend->quickDelete( [ 'src' => $path, 'ignoreMissingSource' => true ] );
 				}
 
 				return $stashed;
@@ -636,19 +636,32 @@ class SpecialRequestImport extends FormSpecialPage {
 			$fileKey = $stashFile->getFileKey();
 		}
 
-		$repo = $this->repoGroup->getLocalRepo();
+		return $this->publishStashedFile(
+			$fileKey,
+			$this->storage->getUnverifiedPath( $imagesName ),
+			$this->storage->getArchivePath( $imagesName )
+		);
+	}
+
+	/** Stores a file of the upload stash, which is removed from the stash once it is stored. */
+	private function publishStashedFile( string $fileKey, string $destination, string $archive ): Status {
+		$uploadStash = new UploadStash( $this->repoGroup->getLocalRepo(), $this->getUser() );
 		try {
-			$file = new UploadStash( $repo, $this->getUser() )->getFile( $fileKey );
+			$path = $uploadStash->getFile( $fileKey )->getLocalRefPath();
 		} catch ( UploadStashException $e ) {
 			return Status::newFatal( 'uploadstash-exception', get_class( $e ), $e->getMessage() );
 		}
 
-		return $repo->publish(
-			$file->getPath(),
-			"/ImportDump/unverified/$imagesName",
-			"/ImportDump/archive/$imagesName",
-			FileRepo::DELETE_SOURCE
-		);
+		if ( $path === false ) {
+			return Status::newFatal( 'requestimport-verify-missing' );
+		}
+
+		$status = $this->storage->publishLocalFile( $path, $destination, $archive );
+		if ( $status->isOK() ) {
+			$uploadStash->removeFile( $fileKey );
+		}
+
+		return $status;
 	}
 
 	/**
@@ -809,7 +822,7 @@ class SpecialRequestImport extends FormSpecialPage {
 
 	private function addChunkedUploadModule(): void {
 		$out = $this->getOutput();
-		$out->addModules( [ 'ext.importdump.chunkedupload' ] );
+		$out->addModules( [ 'ext.requestimport.chunkedupload' ] );
 		$maxSize = RequestImportUploadFromChunks::getMaxUploadSize();
 		$maxPhpSize = UploadBase::getMaxPhpUploadSize();
 

@@ -1,0 +1,14 @@
+{
+	"@metadata": {
+		"authors": [
+			"Vajotwo"
+		]
+	},
+	"eventstreamconfig-desc": "Rende disponìbiłe ła configurasion dei flusi de eventi tramite un endpoint API. Se połe dopararlo anca par rèndar disponìbiłi łe configurasion tramite ResourceLoader",
+	"apihelp-streamconfigs-summary": "Rende disponìbiłe ła configurasion dei flusi de eventi. Restituise soło format=json co formatversion=2.",
+	"apihelp-streamconfigs-param-streams": "Lista dei flusi dei cuałi otègnar ła configurasion",
+	"apihelp-streamconfigs-param-constraints": "Filtra i rixultadi par łe voze de configurasion dei flusi che łe ga ste inpostasion",
+	"apihelp-streamconfigs-example-1": "Otien łe configurasion dei flusi par na lista de flusi",
+	"apihelp-streamconfigs-example-2": "Otien ła configurasion dei flusi co tute łe inpostasion",
+	"apihelp-streamconfigs-example-3": "Otien ła configurasion dei flusi co inpostasion che łe corisponde a sti vincołi"
+}

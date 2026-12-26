@@ -1,0 +1,2480 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-26",
+  "checkout": "d0423f2efe635d5aeddce7bdac5160f598e132cb",
+  "mediawiki": "1.47.2",
+  "php": "8.5.4",
+  "scope": "Source revisions for vendored extensions. A comparison base identifies the upstream tree used to review changes. It does not assert an exact installation when local patches or packaging differences exist. File counts include dependency, translation and development files.",
+  "method": "Compare installed files to the base and target, apply upstream changes, reconcile conflicts, and refresh runtime dependencies separately. Local source differences exclude omitted files, root vendor directories and generated locks. Earlier source-port reports describe earlier revisions.",
+  "components": {
+    "3D": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-3D",
+      "ref": "REL1_47",
+      "base": "b3b5680858fffd5098ab8e0e7b86bc376ad677a9",
+      "base_evidence": "closest first-parent tree",
+      "target": "319f1ca2db18c2258dd36f96727b3631428639af",
+      "files_changed": 2
+    },
+    "AJAXPoll": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-AJAXPoll",
+      "ref": "REL1_47",
+      "base": "5b01b143cc4f0bff29661fcf3abf4a1dd8e7104e",
+      "base_evidence": "audited source",
+      "target": "650b0ec8c0affe8368534f5779bbc3c398eb9b83",
+      "files_changed": 5
+    },
+    "AWS": {
+      "repository": "https://github.com/edwardspec/mediawiki-aws-s3",
+      "ref": "v0.15.0",
+      "base": "2a9f80f84e750b3c915e6dba165be4271c7386b4",
+      "base_evidence": "component source record",
+      "target": "80f1c7b60c0d2e4186370962147c7068fe790d59",
+      "files_changed": 13,
+      "upstream_changes_with_local_differences": [
+        ".github/workflows/main.yml"
+      ],
+      "locally_modified_source_files": [
+        "composer.json",
+        "includes/AmazonS3Hooks.php"
+      ]
+    },
+    "AbuseFilter": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-AbuseFilter",
+      "ref": "REL1_47",
+      "base": "6c5db5825ce13cdb36161b876abe118881b3f2c8",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "f15407a7c0af64c8eabd8171af58e09c47e3fb98",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "extension.json",
+        "includes/Consequences/ConsequencesExecutor.php",
+        "includes/Consequences/ConsequencesFactory.php",
+        "includes/Consequences/ConsequencesRegistry.php",
+        "includes/FilterValidator.php",
+        "includes/ServiceWiring.php",
+        "includes/View/AbuseFilterViewEdit.php",
+        "modules/.eslintrc.json"
+      ]
+    },
+    "AntiSpoof": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-AntiSpoof",
+      "ref": "REL1_47",
+      "base": "ba18f4d82cdf652977d49dbf39c5cba7cb59d9cd",
+      "base_evidence": "audited source",
+      "target": "e1525921475d603dbb79e09ff37088ffb18a6706",
+      "files_changed": 64,
+      "upstream_changes_with_local_differences": [
+        "i18n/ps.json"
+      ],
+      "composer_lock_updated": true
+    },
+    "ApprovedRevs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ApprovedRevs",
+      "ref": "2.4.7",
+      "base": "2a34f062cbede494f07bf43b6edffc51c7619931",
+      "base_evidence": "closest first-parent tree",
+      "target": "5eff2b2fea1c592824f27907205a11d6b0782539",
+      "files_changed": 14
+    },
+    "Arrays": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Arrays",
+      "ref": "REL1_47",
+      "base": "acacd509b3722a599fb53b56031fffae00add90a",
+      "base_evidence": "closest first-parent tree",
+      "target": "f0a4e112fcce92735f3a84307e93b4de18b1fe89",
+      "files_changed": 2
+    },
+    "ArticleCreationWorkflow": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticleCreationWorkflow",
+      "ref": "REL1_47",
+      "base": "2887c499b4d34de1e5b0cae59dc63b17a7681518",
+      "base_evidence": "closest first-parent tree",
+      "target": "c370c2fea3477198a986f6db5e8696ebfa67d6ca",
+      "files_changed": 3
+    },
+    "ArticleFeedbackv5": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticleFeedbackv5",
+      "ref": "REL1_47",
+      "base": "83def49392f74fe91d8de1ce4ae26c865b594a19",
+      "base_evidence": "recorded upstream source",
+      "target": "0e5f928b8579877137b885ed82df6bc933b45d40",
+      "files_changed": 11
+    },
+    "ArticlePlaceholder": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticlePlaceholder",
+      "ref": "REL1_47",
+      "base": "068ce7e340d023c88422fbbf5f3b4d6a945ba998",
+      "base_evidence": "closest first-parent tree",
+      "target": "ab55a96a7b38bd03405798a41d559a422a37b880",
+      "files_changed": 4
+    },
+    "ArticleRatings": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticleRatings",
+      "ref": "REL1_47",
+      "base": "c0589005bb05497f37f475c193e6eaba2a03a2ed",
+      "base_evidence": "closest first-parent tree",
+      "target": "8673c146a59265ad02b0a651465fb6cbbc355d0b",
+      "files_changed": 4
+    },
+    "ArticleToCategory2": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ArticleToCategory2",
+      "ref": "REL1_47",
+      "base": "0d4a48d661d4365e5bfcab8ffcc2c2bdf8872150",
+      "base_evidence": "closest first-parent tree",
+      "target": "8818b62afcc3856f326ed4695d066ca737171f5e",
+      "files_changed": 2
+    },
+    "AuthorProtect": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-AuthorProtect",
+      "ref": "REL1_47",
+      "base": "b1f5a303918592ac8d53ce6d81e44d4d673b9bd3",
+      "base_evidence": "closest first-parent tree",
+      "target": "07ec2b0f8ab035b1bf49d8607096ffa7c8ec3a03",
+      "files_changed": 5
+    },
+    "AutoCreateCategoryPages": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-AutoCreateCategoryPages",
+      "ref": "REL1_47",
+      "base": "674bbddc6f44661bd523e50708881e814fe264bc",
+      "base_evidence": "checked against installed files",
+      "target": "e3adfa6ad572db3bc39e32d4d05545b8322296c5",
+      "files_changed": 3
+    },
+    "Babel": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Babel",
+      "ref": "REL1_47",
+      "base": "abc626c044ab67f0fd3549bc980936df8ba78746",
+      "base_evidence": "checked against installed files",
+      "target": "75d01e6dbc9afb6affeebd0abf17a230a5b03348",
+      "files_changed": 36
+    },
+    "BetaFeatures": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-BetaFeatures",
+      "ref": "REL1_47",
+      "base": "eca10cbbcabb6dbcb607ef248af5218716fbda4e",
+      "base_evidence": "audited source",
+      "target": "6a09aa4d53862d1106b993c33401d2d804a3a779",
+      "files_changed": 20
+    },
+    "BlogPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-BlogPage",
+      "ref": "REL1_47",
+      "base": "7c7c04ce51948ab48d939a2a32b91bb8a30003d1",
+      "base_evidence": "recorded revision",
+      "target": "9cfcdff2e7a32e0fecc27cfc428ad8021ff96eb4",
+      "files_changed": 2
+    },
+    "BreadCrumbs2": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-BreadCrumbs2",
+      "ref": "REL1_47",
+      "base": "be6effb9039d0aa70aab329686a7264b280c99a0",
+      "base_evidence": "recorded upstream source",
+      "target": "ec70c3ff1a15ee3040e4a77dfbdb746c394e23a6",
+      "files_changed": 3
+    },
+    "CSS": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CSS",
+      "ref": "REL1_47",
+      "base": "3358837945f7e64c994b7868e7ac316b31c05358",
+      "base_evidence": "audited source",
+      "target": "91cc676302d1c9ad131de0c546f8d9788d6d5ad1",
+      "files_changed": 4,
+      "upstream_changes_with_local_differences": [
+        "composer.json"
+      ],
+      "locally_modified_source_files": [
+        "composer.json"
+      ],
+      "composer_lock_updated": true
+    },
+    "Calendar": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Calendar",
+      "ref": "REL1_47",
+      "base": "985f62e70703ac796ae13f3e8a6afdbe9f57f654",
+      "base_evidence": "closest first-parent tree",
+      "target": "f65e3acc7b404ecba4b0de2a625cf114ecbee0ba",
+      "files_changed": 3
+    },
+    "Capiunto": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Capiunto",
+      "ref": "REL1_47",
+      "base": "30662f55e5a803ceeec079be1497240664ce1f81",
+      "base_evidence": "audited source",
+      "target": "ee136199caa90441cabb01672421e8cae190cc24",
+      "files_changed": 6
+    },
+    "Cargo": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Cargo",
+      "ref": "3.9.8",
+      "base": "418f2c38f6fac3c56df6aceeb92aa730f74c464c",
+      "base_evidence": "closest first-parent tree",
+      "target": "94f4b028c847bf500c98444a831e61a53fc6a342",
+      "files_changed": 30
+    },
+    "CategoryExplorer": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CategoryExplorer",
+      "ref": "REL1_47",
+      "base": "a52c74501d36db60d79e8090446b2ea29830008c",
+      "base_evidence": "closest first-parent tree",
+      "target": "530bb9bec84a6368c3f20a63257aab27be6c21af",
+      "files_changed": 1
+    },
+    "CategorySortHeaders": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CategorySortHeaders",
+      "ref": "REL1_47",
+      "base": "6d6a867220b91b84a3f5e272f6b5ae44d0ef4abe",
+      "base_evidence": "closest first-parent tree",
+      "target": "c547e7dfe668e9f85b6f3b6e3d16523dd139fb68",
+      "files_changed": 2
+    },
+    "CategoryTests": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CategoryTests",
+      "ref": "REL1_47",
+      "base": "bf8787d684ea02ec65d4b543cd90419086b6cfb4",
+      "base_evidence": "closest first-parent tree",
+      "target": "ddaaecf6149c855d2b5cefe46a2224fee76339f0",
+      "files_changed": 2
+    },
+    "CategoryTree": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CategoryTree",
+      "ref": "REL1_47",
+      "base": "fe9123699bcaa0ea037d6e8f510df7f899164f86",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "51040509261026841b424424b7f7a863d51e0d09",
+      "files_changed": 2
+    },
+    "CentralAuth": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CentralAuth",
+      "ref": "REL1_47",
+      "base": "7de8682626c554fbed3f72de39f3c25ec2c0d2a0",
+      "base_evidence": "closest first-parent tree",
+      "target": "b22bfa6e07b2f610e95ce585f553e1b09468d3cf",
+      "files_changed": 34,
+      "upstream_changes_with_local_differences": [
+        "extension.json"
+      ],
+      "locally_modified_source_files": [
+        "CentralAuth.alias.php",
+        "extension.json",
+        "includes/CentralAuthPrimaryAuthenticationProvider.php",
+        "includes/CentralAuthSecondaryAuthenticationProvider.php",
+        "includes/Hooks/Handlers/NoServicesHookHandler.php",
+        "includes/Hooks/Handlers/PageDisplayHookHandler.php",
+        "includes/Hooks/Handlers/PermissionsHookHandler.php",
+        "includes/Hooks/Handlers/SpecialPageInitHookHandler.php",
+        "includes/Special/SpecialCentralAuth.php",
+        "includes/User/CentralAuthUser.php",
+        "schema/mysql/tables-generated.sql",
+        "schema/postgres/tables-generated.sql",
+        "schema/sqlite/tables-generated.sql",
+        "schema/tables.json"
+      ]
+    },
+    "CentralNotice": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CentralNotice",
+      "ref": "REL1_47",
+      "base": "f195eb1a334d5ab1658ad09204377899d03fd7f4",
+      "base_evidence": "compatibility baseline",
+      "target": "1ceeb01e990dfd9e465de012ac8ac3a5fb7fe748",
+      "files_changed": 110,
+      "upstream_changes_with_local_differences": [
+        "i18n/fa.json",
+        "i18n/lb.json",
+        "i18n/skr-arab.json",
+        "i18n/vec.json",
+        "i18n/vi.json"
+      ]
+    },
+    "CharInsert": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CharInsert",
+      "ref": "REL1_47",
+      "base": "7f419f87b8a45ded504b4a27b8e62594ce28ecbd",
+      "base_evidence": "closest first-parent tree",
+      "target": "acef0f5717cba9cbd2b744fb060bcb6c0733593b",
+      "files_changed": 2
+    },
+    "CheckUser": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CheckUser",
+      "ref": "REL1_47",
+      "base": "943f691822cc30a2d701cdc2c2276c10955213b0",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "0abc1ee171f85279577dc89b5af50ff02754721f",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "extension.json",
+        "src/CheckUser/SpecialCheckUser.php"
+      ]
+    },
+    "CirrusSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CirrusSearch",
+      "ref": "REL1_47",
+      "base": "53a7ee0a6d67b10a1256b1d0b4ba36a0dd1490dc",
+      "base_evidence": "recorded revision",
+      "target": "f9ddb1061600c272d48a5e1fbb1015e91487262d",
+      "files_changed": 2058,
+      "upstream_changes_with_local_differences": [
+        "composer.json",
+        "includes/Maintenance/ConfigUtils.php",
+        "tests/phpunit/unit/Maintenance/ConfigUtilsTest.php"
+      ],
+      "locally_modified_source_files": [
+        "composer.json",
+        "includes/Maintenance/ConfigUtils.php"
+      ],
+      "composer_lock_updated": true,
+      "runtime_dependencies_updated": true
+    },
+    "Cite": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Cite",
+      "ref": "REL1_47",
+      "base": "8828e770e14477a41a0067b68a40bfb2bb65d401",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "63e28d3506de494e40343654dc403e826e006089",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "modules/ext.cite.referencePreviews/.eslintrc.json",
+        "src/ReferenceStack.php"
+      ]
+    },
+    "CiteThisPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CiteThisPage",
+      "ref": "REL1_47",
+      "base": "04fd48a336a320069df193f4638dd656f1841102",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "0fe021056c6afd40819cfe6556bcfd706aa2804a",
+      "files_changed": 2
+    },
+    "CodeEditor": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CodeEditor",
+      "ref": "REL1_47",
+      "base": "e8c9a1dabe85ac4a006da56ad1f912ccb099f4aa",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "fddf6b41e539d9ce7a9159bd89c28f709e9c410d",
+      "files_changed": 2
+    },
+    "CodeMirror": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CodeMirror",
+      "ref": "REL1_47",
+      "base": "766aaab4eac31a7b44d93c7ca74c0ad19ce36d9b",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "dab8f5435a121aa47ee5945b0e1fb0bfd2270ffa",
+      "files_changed": 2
+    },
+    "CollapsibleVector": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CollapsibleVector",
+      "ref": "REL1_47",
+      "base": "4a66654569d6bd7cc6e10db4a226de7fe68c0ca5",
+      "base_evidence": "closest first-parent tree",
+      "target": "54867dcd74283a8ae4d6856249087508eeeac96a",
+      "files_changed": 2
+    },
+    "Commentbox": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Commentbox",
+      "ref": "REL1_47",
+      "base": "d456e2fa33f5a759a83fab8de916d3c7eb05c46a",
+      "base_evidence": "audited source",
+      "target": "bb242094821cb693d5d2ed5acf2fdafe6ada40f2",
+      "files_changed": 6
+    },
+    "Comments": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Comments",
+      "ref": "REL1_47",
+      "base": "80701dcae04daec85896adc875a20d0e1ac4ac5a",
+      "base_evidence": "closest first-parent tree",
+      "target": "283025a3c4ec01210b2dfe38a0532147221b5b02",
+      "files_changed": 15,
+      "locally_modified_source_files": [
+        "includes/Comment.php"
+      ]
+    },
+    "CommonsMetadata": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CommonsMetadata",
+      "ref": "REL1_47",
+      "base": "efb53c04de005fb12248986690791a96bc840f73",
+      "base_evidence": "audited source",
+      "target": "dfa4ed98504f869360f3db52d65dd40e253043bc",
+      "files_changed": 12
+    },
+    "CommunityConfiguration": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CommunityConfiguration",
+      "ref": "REL1_47",
+      "base": "9784a5dd63ca39c6ea8fd266ba7f192e9a896fe0",
+      "base_evidence": "recorded upstream source",
+      "target": "914bfb3eba9933112a732bc1e20d231e7fd7bf65",
+      "files_changed": 171
+    },
+    "ConfirmEdit": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ConfirmEdit",
+      "ref": "REL1_47",
+      "base": "5fa0e71b51bd736d7807059af1770c7f3e9dbe0c",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "0d11850df7fefa4874f7312df75a408ec29e0a00",
+      "files_changed": 2
+    },
+    "ContactPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ContactPage",
+      "ref": "REL1_47",
+      "base": "f2c9d6cb96040e1f800b28daf1945a7f79815335",
+      "base_evidence": "closest first-parent tree",
+      "target": "4997b9da8471a514dbcfa2da6b376b61230a83aa",
+      "files_changed": 4
+    },
+    "ContributionScores": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ContributionScores",
+      "ref": "REL1_47",
+      "base": "8e7a4795da2976726dd2402f3cc1d7fcf501bf03",
+      "base_evidence": "audited source",
+      "target": "8de92769621236b76803f3b9c55cd565906d3f61",
+      "files_changed": 2
+    },
+    "CookieWarning": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CookieWarning",
+      "ref": "REL1_47",
+      "base": "666242649d093fc1a88304c42b8f007f28999081",
+      "base_evidence": "closest first-parent tree",
+      "target": "008f3857c3e9a86ecc9b4181e0bbcf7b45969f1f",
+      "files_changed": 3
+    },
+    "CountDownClock": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CountDownClock",
+      "ref": "REL1_47",
+      "base": "d98299c7ee10457505fa8cc942114437bba37238",
+      "base_evidence": "audited source",
+      "target": "1af8aa3f61e944590f2ca2ae16b9d47ccd8d01d2",
+      "files_changed": 5
+    },
+    "CreatePageUw": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CreatePageUw",
+      "ref": "REL1_47",
+      "base": "32447fd9456cab11b2acb50180cee700722e7050",
+      "base_evidence": "closest first-parent tree",
+      "target": "0fa9170e9ca907dc346206f10535d55a13b1949e",
+      "files_changed": 1
+    },
+    "CreateRedirect": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CreateRedirect",
+      "ref": "REL1_47",
+      "base": "125c3319a73e10be07acb7a01fdb3adc7db73dbf",
+      "base_evidence": "audited source",
+      "target": "d88f292fae47b2fe12d4f14a75b3cad5a1aa0891",
+      "files_changed": 6
+    },
+    "CreatedPagesList": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-CreatedPagesList",
+      "ref": "REL1_47",
+      "base": "e5c649ae30b2387380130fe47832fe2b918ee8a4",
+      "base_evidence": "closest first-parent tree",
+      "target": "e1218c1ec6043fad48d2cdf2644e680b6952fad1",
+      "files_changed": 2
+    },
+    "DPLForum": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DPLForum",
+      "ref": "REL1_47",
+      "base": "40864f8b5aee96ae8608293d07499b1d963398b7",
+      "base_evidence": "closest first-parent tree",
+      "target": "2b14a03bed835fd74201f706a149e584b3ddd1ae",
+      "files_changed": 2
+    },
+    "DarkMode": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DarkMode",
+      "ref": "REL1_47",
+      "base": "6e20a5cdc2908de50f7ad9944ad63e78d16b09a4",
+      "base_evidence": "audited source",
+      "target": "8c86812e968c5aff4252751fd3a4353451028e13",
+      "files_changed": 5
+    },
+    "DeleteUserPages": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DeleteUserPages",
+      "ref": "REL1_47",
+      "base": "a9095e7b8c7fcd8ccf469550b2eed66db867c2ee",
+      "base_evidence": "closest first-parent tree",
+      "target": "333c60a8efcdccfda97e06b6cf01267b5b32a0f4",
+      "files_changed": 2
+    },
+    "Description2": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Description2",
+      "ref": "0.5.0",
+      "base": "fe19f68d9aa19b7b54f411d2d5bab8719157d034",
+      "base_evidence": "closest first-parent tree",
+      "target": "53132da96373447687179d36ae276c9debcca9cf",
+      "files_changed": 3
+    },
+    "Disambiguator": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Disambiguator",
+      "ref": "REL1_47",
+      "base": "acedf78ff461595a8c765987bddba1a294d43595",
+      "base_evidence": "closest first-parent tree",
+      "target": "b5b25b1611be34238906ff085206f17e2c97fd07",
+      "files_changed": 5
+    },
+    "DiscordNotifications": {
+      "repository": "https://github.com/miraheze/DiscordNotifications",
+      "ref": "main",
+      "base": "465d9054d6ce32cca61b13ac681e15ff7a706927",
+      "base_evidence": "closest first-parent tree",
+      "target": "ff609df3a62ebdc3e9f2c70f4e07978d35af0c33",
+      "files_changed": 2,
+      "upstream_changes_with_local_differences": [
+        ".github/workflows/mediawiki-tests.yml"
+      ]
+    },
+    "DiscussionTools": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DiscussionTools",
+      "ref": "REL1_47",
+      "base": "279f7ee9936ca173cd313c6d7608ba19f468ff0e",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "279f7ee9936ca173cd313c6d7608ba19f468ff0e",
+      "files_changed": 2
+    },
+    "DismissableSiteNotice": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DismissableSiteNotice",
+      "ref": "REL1_47",
+      "base": "2ad349238cda6776fa081a27fbc15caae9edeffc",
+      "base_evidence": "audited source",
+      "target": "73c52912269c0f79e14a2410f29d15bc390d606e",
+      "files_changed": 6
+    },
+    "DisplayTitle": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DisplayTitle",
+      "ref": "REL1_47",
+      "base": "606e6dc14d11faaeac5bc3dc73a78781eb32b84f",
+      "base_evidence": "closest first-parent tree",
+      "target": "2a0391b0d8274b9917b2c61b98a950768a804164",
+      "files_changed": 10,
+      "upstream_changes_with_local_differences": [
+        "composer.json"
+      ],
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "Drafts": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Drafts",
+      "ref": "REL1_47",
+      "base": "d905df92a594f4ca5226e6c0d6f5fbe78accf609",
+      "base_evidence": "audited source",
+      "target": "3b2ed56c9d2f04287ef77562afe479d326a833c9",
+      "files_changed": 17,
+      "upstream_changes_with_local_differences": [
+        "includes/DraftHooks.php"
+      ],
+      "locally_modified_source_files": [
+        "includes/DraftHooks.php"
+      ]
+    },
+    "DynamicPageList": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-intersection",
+      "ref": "REL1_47",
+      "base": "81577cd1740e86d29e7a1d5a7aac4ee8d4e11bb9",
+      "base_evidence": "closest first-parent tree",
+      "target": "904a95f5107e0599968816bd1619bb421b99de13",
+      "files_changed": 4
+    },
+    "DynamicSidebar": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-DynamicSidebar",
+      "ref": "REL1_47",
+      "base": "8286cbbe0514463113ec7e479f10766724f68ed5",
+      "base_evidence": "closest first-parent tree",
+      "target": "1d2961867280d17ae3bc68ce59b665b51a35f820",
+      "files_changed": 2
+    },
+    "Echo": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Echo",
+      "ref": "REL1_47",
+      "base": "c1ca3a4465110717ce72489318043e3f7cf84a3b",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "10d3d4ba7488a3fac755c9d05f0c57cc02720f32",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "modules/.eslintrc.json"
+      ]
+    },
+    "EditCountNeue": {
+      "repository": "https://github.com/AlPha5130/mediawiki-extensions-EditCountNeue",
+      "ref": "REL1_47",
+      "base": "e5127797015d10f6581bf6bc3ee3c01955631fdd",
+      "base_evidence": "recorded upstream source",
+      "target": "730fa260cf8a7463136cb0528cb24a0d939005a7",
+      "files_changed": 8
+    },
+    "EditSimilar": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EditSimilar",
+      "ref": "REL1_47",
+      "base": "547691faab597be11f537b3309b55cf9dc5557bf",
+      "base_evidence": "recorded upstream source",
+      "target": "69b88e9cfc9cb7235d1de8136209f0064ad34cf9",
+      "files_changed": 5
+    },
+    "EditSubpages": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EditSubpages",
+      "ref": "REL1_47",
+      "base": "57467360fc63f74f16b503d84cf778946710c38b",
+      "base_evidence": "closest first-parent tree",
+      "target": "307ee4ef5df4cde01d1c70d1d8a7c4b17e7b7941",
+      "files_changed": 3
+    },
+    "Editcount": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Editcount",
+      "ref": "REL1_47",
+      "base": "3817de3081dd77b717cfebe2c45c0d1efbf31ece",
+      "base_evidence": "closest first-parent tree",
+      "target": "85447f2b485b3aef473749a884ef0ab25ab23f14",
+      "files_changed": 2
+    },
+    "EmbedVideo": {
+      "repository": "https://github.com/StarCitizenWiki/mediawiki-extensions-EmbedVideo",
+      "ref": "v4.3.0",
+      "base": "d0aa2a3245c1308362b2ce77df1f6bb3e2bf6579",
+      "base_evidence": "closest first-parent tree",
+      "target": "34d1e95f22bbc50723968dd0700b6672d75f6106",
+      "files_changed": 45
+    },
+    "EventBus": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventBus",
+      "ref": "REL1_47",
+      "base": "cdfecac068e111dadfdcffe9ce2c6bb8e4429fe8",
+      "base_evidence": "closest first-parent tree",
+      "target": "7c4e053d2b17f1e1390740834f198a19f6137571",
+      "files_changed": 4
+    },
+    "EventLogging": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventLogging",
+      "ref": "REL1_47",
+      "base": "0f3dd3185230ae9509c3d3952217c730d99f4b19",
+      "base_evidence": "closest first-parent tree",
+      "target": "1cb509e7c063be1092936408cacb6b43943c4ac2",
+      "files_changed": 5
+    },
+    "EventStreamConfig": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-EventStreamConfig",
+      "ref": "REL1_47",
+      "base": "c529ad9bc19002ec60b7d945a57bd3840825fc77",
+      "base_evidence": "closest first-parent tree",
+      "target": "2e973120e39bc44783b4af05f0a42e702bad608a",
+      "files_changed": 4
+    },
+    "ExternalData": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ExternalData",
+      "ref": "3.7.3",
+      "base": "579dd1565a71afbb2fab3f003a60eaa1af673600",
+      "base_evidence": "closest first-parent tree",
+      "target": "73ed9e270006d780eb1f65643e0d7f1541a81ed6",
+      "files_changed": 206,
+      "composer_lock_updated": true,
+      "runtime_dependencies_updated": true
+    },
+    "FeaturedFeeds": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-FeaturedFeeds",
+      "ref": "REL1_47",
+      "base": "1e793fc404bc1f4128d573791ed8442a57bd4911",
+      "base_evidence": "closest first-parent tree",
+      "target": "28bfa29abc0ae6a0d503f3be0cee622c2b6914fb",
+      "files_changed": 6
+    },
+    "FlexDiagrams": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-FlexDiagrams",
+      "ref": "1.0.2",
+      "base": "14af8e93e4317f0f67a8e4b105b3edef2f699f78",
+      "base_evidence": "recorded revision",
+      "target": "ca94c44df8afd487b6d40b998c76320f20cb05a9",
+      "files_changed": 6
+    },
+    "Flow": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Flow",
+      "ref": "REL1_47",
+      "base": "0ef79e0fcfee176397934167aa94cdb0a8da5457",
+      "base_evidence": "recorded revision",
+      "target": "677114ba2bf28c56b1809dc63c62c727867ecd15",
+      "files_changed": 74,
+      "composer_lock_updated": true
+    },
+    "ForcePreview": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ForcePreview",
+      "ref": "REL1_47",
+      "base": "ec7ae85505f5d397dfedc7a4be09f1c3555470c6",
+      "base_evidence": "closest first-parent tree",
+      "target": "a1c6ab3fccefdb86821d02236a93261bf1e397fc",
+      "files_changed": 3
+    },
+    "Gadgets": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Gadgets",
+      "ref": "REL1_47",
+      "base": "e69342bef8bce48e61c84fe6c5d5d764a20f054d",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "9beb5630ca9901b58b71aee033f7fe94ab26e52a",
+      "files_changed": 1
+    },
+    "Genealogy": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Genealogy",
+      "ref": "REL1_47",
+      "base": "e9e990b9a96113831d881738aab6118b8039ceaf",
+      "base_evidence": "checked against installed files",
+      "target": "a465866a2b0126d95126443884086b422aa6f5c4",
+      "files_changed": 1
+    },
+    "GeoCrumbs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoCrumbs",
+      "ref": "REL1_47",
+      "base": "e30c8deaf9d37a939cb9373c0c1a0b864c6fdd9f",
+      "base_evidence": "closest first-parent tree",
+      "target": "98dd9861135ad56760d784e46ec315bce13368a2",
+      "files_changed": 3
+    },
+    "GeoData": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoData",
+      "ref": "REL1_47",
+      "base": "191581a9c86d57d36a5593c9bd8cbc7df4a254fc",
+      "base_evidence": "closest first-parent tree",
+      "target": "f25cffb0661892a25a64a6ce0fca5c8f887a6a16",
+      "files_changed": 5
+    },
+    "GeoGebra": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GeoGebra",
+      "ref": "REL1_47",
+      "base": "c1f7b158ac8da95beac60dd657286e27b86f671d",
+      "base_evidence": "closest first-parent tree",
+      "target": "741ed91f165df681dfa05aedda7b55a83b7e8754",
+      "files_changed": 2
+    },
+    "GlobalBlocking": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalBlocking",
+      "ref": "REL1_47",
+      "base": "79be5e3e3d1b19ab77103e2c8f9ab6fcb2f2ff27",
+      "base_evidence": "closest first-parent tree",
+      "target": "6a7cf096abf2a0058750ae77ef60e9fceeb0bb90",
+      "files_changed": 15,
+      "upstream_changes_with_local_differences": [
+        "extension.json"
+      ],
+      "locally_modified_source_files": [
+        "extension.json",
+        "includes/GlobalBlockLogFormatter.php",
+        "includes/GlobalBlockingHooks.php",
+        "includes/Services/GlobalBlockingLinkBuilder.php",
+        "includes/Special/SpecialGlobalBlockStatus.php"
+      ]
+    },
+    "GlobalContributions": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalContributions",
+      "ref": "REL1_47",
+      "base": "2a0041d5011b8c768e46fee2b9b3aafe54d40aea",
+      "base_evidence": "closest first-parent tree",
+      "target": "a6bd9edd5b9d748115a16ccad3660919538bd390",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "includes/GlobalUserContribs.php",
+        "includes/specials/SpecialGlobalContributions.php"
+      ]
+    },
+    "GlobalCssJs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalCssJs",
+      "ref": "REL1_47",
+      "base": "82645ed7f9d8fb1f52e920fa6bc394a1ac56db01",
+      "base_evidence": "closest first-parent tree",
+      "target": "29c94924d55336ffb76b166bd72f40ec682db71e",
+      "files_changed": 5
+    },
+    "GlobalNewFiles": {
+      "repository": "https://github.com/miraheze/GlobalNewFiles",
+      "ref": "main",
+      "base": "f0ccd2105b406928a717d1cb8961e83677bfaa0f",
+      "base_evidence": "closest first-parent tree",
+      "target": "5290e17a6a1644a9cc937a62715f909cab2978c4",
+      "files_changed": 2
+    },
+    "GlobalPreferences": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalPreferences",
+      "ref": "REL1_47",
+      "base": "dab608661b4df3fd8c983d69cc61fe682deda963",
+      "base_evidence": "audited source",
+      "target": "f683e27cce3b1fad8852499d0beabc5116d3c3ff",
+      "files_changed": 19
+    },
+    "GlobalUsage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalUsage",
+      "ref": "REL1_47",
+      "base": "6b2bb4edc8924f8a63e432bf2af7e15951f7ff24",
+      "base_evidence": "closest first-parent tree",
+      "target": "5a65581afeeadea08ad652d433a7df5ad8a459fb",
+      "files_changed": 10
+    },
+    "GlobalUserPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalUserPage",
+      "ref": "REL1_47",
+      "base": "af3428c704dd48bd175650f4d76072ef9ab0c70d",
+      "base_evidence": "audited source",
+      "target": "8097a753c721154c92ba38981c69ca4bb3af129d",
+      "files_changed": 17
+    },
+    "GlobalWatchlist": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GlobalWatchlist",
+      "ref": "REL1_47",
+      "base": "b01b881f8ed85cfce2cd316edcb5be703963f47f",
+      "base_evidence": "audited source",
+      "target": "e254e4f24a6da1eaf1e088e67a12f6560ed2d0a5",
+      "files_changed": 25
+    },
+    "GoogleDocs4MW": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GoogleDocs4MW",
+      "ref": "REL1_47",
+      "base": "6a660359bd894ab7a995bb86daa0838fb375855b",
+      "base_evidence": "closest first-parent tree",
+      "target": "2253ae988c64f110bc9d585bd749ff6a05800c84",
+      "files_changed": 2
+    },
+    "GoogleNewsSitemap": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GoogleNewsSitemap",
+      "ref": "REL1_47",
+      "base": "e47cb77ffb8f05192db2443aa34093347d677e10",
+      "base_evidence": "closest first-parent tree",
+      "target": "15db396deb2cfc9077d7b349b02da8c0343e9a3c",
+      "files_changed": 2
+    },
+    "GroupsSidebar": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GroupsSidebar",
+      "ref": "REL1_47",
+      "base": "cefb3852d071ec9f8babb5b4d944883ac083113e",
+      "base_evidence": "closest first-parent tree",
+      "target": "00223f14c3a2432a255e416bceb93ef10467d891",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "GrowthExperiments": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GrowthExperiments",
+      "ref": "REL1_47",
+      "base": "bc179ee1768d1f92a7d39edb737d8eeadbe9fc83",
+      "base_evidence": "closest first-parent tree",
+      "target": "75e13a15f4c3dcdea63a56eb08d8b756a0c80d40",
+      "files_changed": 76,
+      "upstream_changes_with_local_differences": [
+        "i18n/homepage/fr.json",
+        "i18n/homepage/pt.json",
+        "i18n/homepage/sl.json"
+      ]
+    },
+    "GuidedTour": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-GuidedTour",
+      "ref": "REL1_47",
+      "base": "6bc20749d542a12f701b7e7d615bbe0e81eba342",
+      "base_evidence": "recorded revision",
+      "target": "f24651b07aafa717f9a9489bc612798b4251d156",
+      "files_changed": 14
+    },
+    "HAWelcome": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-HAWelcome",
+      "ref": "REL1_47",
+      "base": "63f10e73cac42c0840daba0e78e08a3de96cfbbf",
+      "base_evidence": "closest first-parent tree",
+      "target": "41753052e205b737842b0053360a6d8c7747d663",
+      "files_changed": 2
+    },
+    "HitCounters": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-HitCounters",
+      "ref": "REL1_47",
+      "base": "b7f92cfff6d5aa3a39127659f515d1ade8047bb9",
+      "base_evidence": "audited source",
+      "target": "d55938f6d3befaf706e042d7b8715f8e819433d6",
+      "files_changed": 6
+    },
+    "IPInfo": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-IPInfo",
+      "ref": "REL1_47",
+      "base": "34eea7781118d6d953b2e0a81df432229e6100b3",
+      "base_evidence": "closest first-parent tree",
+      "target": "8178e7eddc8276606605823cce098092d2ec486d",
+      "files_changed": 8
+    },
+    "ImageMap": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ImageMap",
+      "ref": "REL1_47",
+      "base": "1e59f786835f239296b0c95d23c5948da777df6e",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "72216287b55fa81761cf40ee7bf92eca35c8b5d7",
+      "files_changed": 2
+    },
+    "ImageRating": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ImageRating",
+      "ref": "REL1_47",
+      "base": "3856dd01e31a45bcb003811a5409417f57a28c00",
+      "base_evidence": "closest first-parent tree",
+      "target": "e89b6b19c40305da46d67b7060f978f710e1e0e7",
+      "files_changed": 6,
+      "upstream_changes_with_local_differences": [
+        "includes/specials/SpecialImageRating.php"
+      ],
+      "locally_modified_source_files": [
+        "includes/specials/SpecialImageRating.php"
+      ]
+    },
+    "ImportDump": {
+      "repository": "https://github.com/miraheze/RequestImport",
+      "ref": "main",
+      "base": "bd80cf4f57bd043053287d61e176033575379ae7",
+      "base_evidence": "closest first-parent tree",
+      "target": "dd5d3e35c86289d122d010194096178b505d29fb",
+      "files_changed": 178,
+      "upstream_changes_with_local_differences": [
+        ".github/workflows/mediawiki-tests.yml",
+        "extension.json",
+        "includes/Hooks/Handlers/Installer.php"
+      ],
+      "locally_modified_source_files": [
+        "extension.json",
+        "includes/Hooks/Handlers/Installer.php"
+      ],
+      "note": "RequestImport keeps the farm installation path. See the migration notes."
+    },
+    "IncidentReporting": {
+      "repository": "https://github.com/miraheze/IncidentReporting",
+      "ref": "main",
+      "base": "1009f9499b0a2d69b934394ae2c92c277a4ab28b",
+      "base_evidence": "closest first-parent tree",
+      "target": "ec7e55c386df2e440ca2d86461ca67830edda28e",
+      "files_changed": 4
+    },
+    "InputBox": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-InputBox",
+      "ref": "REL1_47",
+      "base": "1a71b68362025139d3ce7bb9f3c16a1103b0326a",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "1f753316e93a7e695dd99502583abd3a54c0ed52",
+      "files_changed": 2
+    },
+    "InterwikiSorting": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-InterwikiSorting",
+      "ref": "REL1_47",
+      "base": "3d06c197bf8a4c57f0a871f1c1d8b2f8312e5e4f",
+      "base_evidence": "closest first-parent tree",
+      "target": "7a17fb3862cf321fdd3f71b531fba5244d9ae524",
+      "files_changed": 1
+    },
+    "JSBreadCrumbs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-JSBreadCrumbs",
+      "ref": "REL1_47",
+      "base": "2e8777028452ec63510d236b9da3c6473c2bf9cf",
+      "base_evidence": "closest first-parent tree",
+      "target": "e17ac962d0b899987388594f921f819aa1d4285f",
+      "files_changed": 4
+    },
+    "Josa": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Josa",
+      "ref": "REL1_47",
+      "base": "b265fd62b202a6619a045a98120c0c9019a18360",
+      "base_evidence": "closest first-parent tree",
+      "target": "c79539994f9dd70ad96e81b867cc32ccdad7127d",
+      "files_changed": 3
+    },
+    "JsonConfig": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-JsonConfig",
+      "ref": "REL1_47",
+      "base": "0ef06af1059c1f38c6b33cee664a411949911fb4",
+      "base_evidence": "closest first-parent tree",
+      "target": "b75e250423fefdf6b9a8201b0243368611b36d4a",
+      "files_changed": 73,
+      "upstream_changes_with_local_differences": [
+        "i18n/bn.json"
+      ]
+    },
+    "Kartographer": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Kartographer",
+      "ref": "REL1_47",
+      "base": "d1d547ca7819ec3ead5368af49b7f8ef6fb942d9",
+      "base_evidence": "closest first-parent tree",
+      "target": "f07cb83abaa84a4249204145085d597c3a790fa4",
+      "files_changed": 15,
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "LabeledSectionTransclusion": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LabeledSectionTransclusion",
+      "ref": "REL1_47",
+      "base": "6b9718fc13963b5f29fccf3d62186af6b12537b1",
+      "base_evidence": "audited source",
+      "target": "4343d886b1d9c3cc80c894e9a4fafca379612b14",
+      "files_changed": 8
+    },
+    "LanguageSelector": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LanguageSelector",
+      "ref": "REL1_47",
+      "base": "e5c930e94d6687faf81a2b739dbb61cbd812b87b",
+      "base_evidence": "closest first-parent tree",
+      "target": "32fb6079f9188e7d18db99b7bdc60d6543e8bc54",
+      "files_changed": 2
+    },
+    "LastModified": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LastModified",
+      "ref": "REL1_47",
+      "base": "dd2424413994004b35d65daaee36d323a74c9a50",
+      "base_evidence": "closest first-parent tree",
+      "target": "80fcb370a969179eb97350225105489bc5b0c850",
+      "files_changed": 2
+    },
+    "Lingo": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Lingo",
+      "ref": "REL1_47",
+      "base": "3714aefc935c7d6f3af1fa3706764a328ad96582",
+      "base_evidence": "historical source",
+      "target": "db0e72fa7e5ae7cc337396eac319ccd52dc5dcc8",
+      "files_changed": 153,
+      "upstream_changes_with_local_differences": [
+        "composer.json",
+        "src/Element.php",
+        "src/Lingo.php",
+        "src/LingoParser.php"
+      ],
+      "locally_modified_source_files": [
+        "composer.json",
+        "src/Element.php",
+        "src/Lingo.php",
+        "src/LingoParser.php"
+      ],
+      "composer_lock_updated": true,
+      "runtime_dependencies_updated": true
+    },
+    "LinkSuggest": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LinkSuggest",
+      "ref": "REL1_47",
+      "base": "5a2a33e13695a9a249682be70723d6b39d233626",
+      "base_evidence": "closest first-parent tree",
+      "target": "07b34e4c67b13e1edee6622cd6a05f527d17316d",
+      "files_changed": 2
+    },
+    "LinkTarget": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LinkTarget",
+      "ref": "REL1_47",
+      "base": "1ce6fc4d16cd1879256af9808f70db18b7168850",
+      "base_evidence": "closest first-parent tree",
+      "target": "ae6e9a4af6d92e09528a62fb6b5dd0762c2e5aaf",
+      "files_changed": 2
+    },
+    "Linter": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Linter",
+      "ref": "REL1_47",
+      "base": "51740647b32e49b18ce6d382383f6f6eac848b3d",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "76189672d3bdba798cdbcde810e0ae5300212407",
+      "files_changed": 2
+    },
+    "LockAuthor": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LockAuthor",
+      "ref": "REL1_47",
+      "base": "3e993c12dc3f95f5efba0e9ff715ade426a99ece",
+      "base_evidence": "closest first-parent tree",
+      "target": "9313a370a4992021f3ee1419cea293367c25dddc",
+      "files_changed": 2
+    },
+    "LoginNotify": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LoginNotify",
+      "ref": "REL1_47",
+      "base": "449cefb06cd7a1a11c2e1315d72bca6ef51aefb0",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "b6b8fb27a1113f5e215cc59be23e1361bccb52cd",
+      "files_changed": 1
+    },
+    "LogoFunctions": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LogoFunctions",
+      "ref": "REL1_47",
+      "base": "b8b85dbb0211ed69bbbe386a9e82a6b0a0443831",
+      "base_evidence": "closest first-parent tree",
+      "target": "77e663b7fc7e0bbcd09769347eaae62dcae8674f",
+      "files_changed": 2
+    },
+    "LookupUser": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-LookupUser",
+      "ref": "REL1_47",
+      "base": "e933423c2a206318487ddedb75b6e8d1c3ed2a86",
+      "base_evidence": "closest first-parent tree",
+      "target": "1851355806ba7efd2326d51a9efee005fa8952af",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "LookupUserPage.php"
+      ]
+    },
+    "Loops": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Loops",
+      "ref": "REL1_47",
+      "base": "7d0f37bfe3bad02069d0171a4b4831b808edf220",
+      "base_evidence": "closest first-parent tree",
+      "target": "fcabfe564e47222922071070c1ebac3ed265e3f1",
+      "files_changed": 2
+    },
+    "MagicNoCache": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MagicNoCache",
+      "ref": "REL1_47",
+      "base": "252722adc4e4269154b91c892128bef612c1d9ca",
+      "base_evidence": "closest first-parent tree",
+      "target": "561586af8f88c543714db9a5558b534837b2e404",
+      "files_changed": 2
+    },
+    "MassEditRegex": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MassEditRegex",
+      "ref": "REL1_47",
+      "base": "c64ce11810abc8c0e16b726cd84d290a9579bb6b",
+      "base_evidence": "closest first-parent tree",
+      "target": "e91c281a0c91fd59eba8b8cba402cc9f2963e626",
+      "files_changed": 4
+    },
+    "MassMessage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MassMessage",
+      "ref": "REL1_47",
+      "base": "1f55666fc2ba9dfbe20e61eb05291e031ca3ccf7",
+      "base_evidence": "audited source",
+      "target": "6fe8274ec6a757abae75b1ba7f6c8fbf3a098d3d",
+      "files_changed": 54
+    },
+    "Math": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Math",
+      "ref": "REL1_47",
+      "base": "ca168289bf6a14ea5941c94191c119e175ad1993",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "76b9316c3a700568a8443fa342b97eea37fe0b88",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "modules/mathjax-newcm-font/package.json",
+        "modules/mathjax/package.json"
+      ]
+    },
+    "MatomoAnalytics": {
+      "repository": "https://github.com/miraheze/MatomoAnalytics",
+      "ref": "main",
+      "base": "41ec152cc11037b63e39a10435603ccfd36e57ea",
+      "base_evidence": "closest first-parent tree",
+      "target": "c3e8a6b5fce6f98ef0a31a2caf06d2edae7d1fab",
+      "files_changed": 6
+    },
+    "MediaSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MediaSearch",
+      "ref": "REL1_47",
+      "base": "dbd4bae67e77a1433b65ee1139ef564c408162a5",
+      "base_evidence": "closest first-parent tree",
+      "target": "1ceeb1e9e0248a1f65008e263d1d3ad07bbeeb8b",
+      "files_changed": 5
+    },
+    "MediaSpoiler": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MediaSpoiler",
+      "ref": "REL1_47",
+      "base": "3ce9bb5530eda8c03f3fa2ce392a005fe6f50489",
+      "base_evidence": "audited source",
+      "target": "10b9f2ace886bebd87ad1716767475a4a277925c",
+      "files_changed": 4
+    },
+    "MediaWikiChat": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MediaWikiChat",
+      "ref": "REL1_47",
+      "base": "3de393ac2a5111f2a0f113173f6e7c7b65c5dab9",
+      "base_evidence": "audited source",
+      "target": "bcae74ceb01ef92994ec74d8064e27f22bbde8a0",
+      "files_changed": 29
+    },
+    "MintyDocs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MintyDocs",
+      "ref": "REL1_47",
+      "base": "fbfc8f35ee85bb6169e09b2819335e8d6678243b",
+      "base_evidence": "checked against installed files",
+      "target": "88ed6e4b454153e5bde02afe80f4ffebbfad4771",
+      "files_changed": 3
+    },
+    "MirahezeMagic": {
+      "repository": "https://github.com/miraheze/MirahezeMagic",
+      "ref": "main",
+      "base": "e2ff5ce16d0623704e532cee20897694e6c315fa",
+      "base_evidence": "closest first-parent tree",
+      "target": "e9710051609592ef386e891444771d54dbe2e5f3",
+      "files_changed": 57,
+      "locally_modified_source_files": [
+        "maintenance/RemoveCustomDomain.php"
+      ]
+    },
+    "MobileDetect": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MobileDetect",
+      "ref": "REL1_47",
+      "base": "20f0a04fd34dacf8a2389968b4fbdf25537b9ce8",
+      "base_evidence": "closest first-parent tree",
+      "target": "b12865d28d8f61d331bd386572ab7e9a08593a34",
+      "files_changed": 2
+    },
+    "MobileFrontend": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MobileFrontend",
+      "ref": "REL1_47",
+      "base": "4637fac490c0c697db3336a930f11aa786213b84",
+      "base_evidence": "compatibility baseline",
+      "target": "ae6e5dcf3e1d9795a038ac4979fd248537eed060",
+      "files_changed": 436,
+      "upstream_changes_with_local_differences": [
+        "i18n/bgn.json",
+        "i18n/bug.json",
+        "i18n/fa.json",
+        "i18n/hr.json",
+        "i18n/kn.json",
+        "i18n/ku-latn.json",
+        "i18n/lb.json",
+        "i18n/skr-arab.json",
+        "i18n/syl.json",
+        "i18n/vec.json",
+        "i18n/vi.json",
+        "i18n/zgh.json"
+      ]
+    },
+    "Moderation": {
+      "repository": "https://github.com/edwardspec/mediawiki-moderation",
+      "ref": "v1.9.24",
+      "base": "79d57302fc68add5be176054ffdaa3dbd76b33cf",
+      "base_evidence": "closest first-parent tree",
+      "target": "79d57302fc68add5be176054ffdaa3dbd76b33cf",
+      "files_changed": 1,
+      "locally_modified_source_files": [
+        "composer.json",
+        "hooks/ModerationEditHooks.php"
+      ]
+    },
+    "MsCalendar": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsCalendar",
+      "ref": "REL1_47",
+      "base": "a80596aa4c996fe00859330b12d8a2927162d479",
+      "base_evidence": "closest first-parent tree",
+      "target": "0b27c8e1ba8d3bd97273a05ba04d8dce353f0da1",
+      "files_changed": 4
+    },
+    "MsCatSelect": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsCatSelect",
+      "ref": "REL1_47",
+      "base": "e83ece3c88f507f53791a4c05d9068b3047da0e5",
+      "base_evidence": "closest first-parent tree",
+      "target": "f08af32e3e19893e30a145f091297b6b43beb662",
+      "files_changed": 2
+    },
+    "MsLinks": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsLinks",
+      "ref": "REL1_47",
+      "base": "19181a99feb92f80bf85d0d6a17f19f46f7b2e47",
+      "base_evidence": "closest first-parent tree",
+      "target": "a4c198adc88086e3f20604e93f6f27685b1696d5",
+      "files_changed": 2
+    },
+    "MsUpload": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MsUpload",
+      "ref": "REL1_47",
+      "base": "fa353c61444aa363d7aa7e5a42253f646b741be7",
+      "base_evidence": "closest first-parent tree",
+      "target": "afd1c8044a055653a3698effe609271c02947642",
+      "files_changed": 2
+    },
+    "MultiBoilerplate": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MultiBoilerplate",
+      "ref": "REL1_47",
+      "base": "052aaad89ff2f57ddde58be797cf9ee2119d32e0",
+      "base_evidence": "closest first-parent tree",
+      "target": "b548816d679db8872ba70055fbc891bfa2139a63",
+      "files_changed": 2
+    },
+    "MultiPurge": {
+      "repository": "https://github.com/octfx/mediawiki-extensions-MultiPurge",
+      "ref": "v3.0.1",
+      "base": "09f4457ba6302c950a5503541b97732a287ac8df",
+      "base_evidence": "recorded revision",
+      "target": "1d76e5fd4fe0020d021f450bdb345537892ac966",
+      "files_changed": 40
+    },
+    "MultimediaViewer": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MultimediaViewer",
+      "ref": "REL1_47",
+      "base": "c51d9ca7420c976d7e92805ecc23e90d1950b86e",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "b6dc4e7437e9d42e0aed036c1e54f40cb6586422",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "resources/mmv/ui/mmv.ui.metadataPanel.js"
+      ]
+    },
+    "MyVariables": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-MyVariables",
+      "ref": "REL1_47",
+      "base": "66ec2c09c509fd95066126133d890e8ae9621e8c",
+      "base_evidence": "closest first-parent tree",
+      "target": "2853e89822f5499ac0541cf17605a0b749558360",
+      "files_changed": 2
+    },
+    "NativeSvgHandler": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NativeSvgHandler",
+      "ref": "REL1_47",
+      "base": "54b7e966684e5a2daf5591625dffdb415cea008b",
+      "base_evidence": "closest first-parent tree",
+      "target": "2e9e149d6d09280c89af07dfeece52779b072773",
+      "files_changed": 1
+    },
+    "NearbyPages": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NearbyPages",
+      "ref": "REL1_47",
+      "base": "814a145982fc99592a36cdc79881d1070a6dd162",
+      "base_evidence": "audited source",
+      "target": "7c5e63c04eb2f5264fb04ac19a88db01d4206fdc",
+      "files_changed": 13,
+      "composer_lock_updated": true
+    },
+    "NewSignupPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewSignupPage",
+      "ref": "REL1_47",
+      "base": "75acb10a415e394e400d0424a3f0b7b940132e7c",
+      "base_evidence": "audited source",
+      "target": "c60e17c8e115d72da5be61b9f5e1e1b6100d502b",
+      "files_changed": 4
+    },
+    "NewUserMessage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewUserMessage",
+      "ref": "REL1_47",
+      "base": "4b84e6d99263c727add235125fcdd2ad5d45f65a",
+      "base_evidence": "audited source",
+      "target": "b71233c6fab863e431fcfe99df4378d85986b1e7",
+      "files_changed": 10
+    },
+    "NewUserNotif": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewUserNotif",
+      "ref": "REL1_47",
+      "base": "d06c960dfc0620bd80afafdcfe2ba2a573a3cdbc",
+      "base_evidence": "closest first-parent tree",
+      "target": "071d109ab39696e038676237cdda18b2809485b6",
+      "files_changed": 2,
+      "note": "Archived extension. Incorporated the available REL1_47 changes and kept the archive warning."
+    },
+    "NewestPages": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NewestPages",
+      "ref": "REL1_47",
+      "base": "c6d5f105a833bcac97e58f2191e5c549f28b705e",
+      "base_evidence": "closest first-parent tree",
+      "target": "19cb0b5707bd4184943024c348b436b16bf5c107",
+      "files_changed": 4
+    },
+    "Newsletter": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Newsletter",
+      "ref": "REL1_47",
+      "base": "0b775db0aefb0f1829c935c60bf9f45412a9f0cf",
+      "base_evidence": "closest first-parent tree",
+      "target": "4857e8627042809b877f971cdaaaf43561651576",
+      "files_changed": 6
+    },
+    "NoTitle": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NoTitle",
+      "ref": "REL1_47",
+      "base": "ac2770df84e4f2b9186d24d674d7cd5937e8fc86",
+      "base_evidence": "closest first-parent tree",
+      "target": "2c1e3dbbda476a3bc3424ef701c689cd82e49946",
+      "files_changed": 2
+    },
+    "Nuke": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Nuke",
+      "ref": "REL1_47",
+      "base": "e90039a25af21762aab802508d99c3aba949f8c2",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "40df445a62442fc76fff07bc989b3faefed26e29",
+      "files_changed": 2
+    },
+    "NukeDPL": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NukeDPL",
+      "ref": "REL1_47",
+      "base": "f895013f1c1c522a96ae9fabc56cd1e077d1aef2",
+      "base_evidence": "audited source",
+      "target": "a0a1fc2335b70cec23825ac7292921b2e6076054",
+      "files_changed": 7
+    },
+    "NumberHeadings": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-NumberHeadings",
+      "ref": "REL1_47",
+      "base": "71a06170d502e9c8d359200e81b9ca59c222dc76",
+      "base_evidence": "recorded upstream source",
+      "target": "7378f2352a1d0c027b7b97fae4ad23af7a33e86f",
+      "files_changed": 18,
+      "upstream_changes_with_local_differences": [
+        "composer.json"
+      ],
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "OATHAuth": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-OATHAuth",
+      "ref": "REL1_47",
+      "base": "3b167e33d391ce2bd4eb55b8b23bd24a38ad4a9d",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "ce36d0472936c95d7ba091e58fef06b790e86276",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "extension.json",
+        "modules/oathmanage/AddPasskeyButton.vue",
+        "modules/oathmanage/AddPasskeyDialog.vue",
+        "modules/oathmanage/OATHManage.vue",
+        "modules/webauthn/passwordlessLogin.js",
+        "modules/webauthn/util/Registrator.js",
+        "src/HTMLField/AddKeyLayout.php",
+        "src/HTMLForm/WebAuthnAddKeyForm.php",
+        "src/Special/OATHManage.php",
+        "src/WebAuthnAuthenticator.php"
+      ]
+    },
+    "OAuth": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-OAuth",
+      "ref": "REL1_47",
+      "base": "a85c30e97a6dc98fee166461a584bfc97c05698d",
+      "base_evidence": "closest first-parent tree",
+      "target": "18c94fabd7be93a27d55da35dcf1964745505a74",
+      "files_changed": 100
+    },
+    "OpenGraphMeta": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-OpenGraphMeta",
+      "ref": "REL1_47",
+      "base": "0b88c364997213ffebcd385cad5738cf237097a1",
+      "base_evidence": "closest first-parent tree",
+      "target": "e842b49232d9a44045c7e7262f42403a62dfce90",
+      "files_changed": 2
+    },
+    "OrphanedTalkPages": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-OrphanedTalkPages",
+      "ref": "REL1_47",
+      "base": "453d4e92cdb3dc58bcde9281ee9aeb1d12252fb7",
+      "base_evidence": "closest first-parent tree",
+      "target": "b69abe223ead4196f76a238bd426eb92e54c90ce",
+      "files_changed": 2
+    },
+    "PageAssessments": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageAssessments",
+      "ref": "REL1_47",
+      "base": "d194c78137c2541df14de003090b770c18bc57eb",
+      "base_evidence": "closest first-parent tree",
+      "target": "ab5421edffb9762c92656a5b02f2c9010732daf6",
+      "files_changed": 6
+    },
+    "PageForms": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageForms",
+      "ref": "6.2.1",
+      "base": "2aad9e01662c0702012ca5142d22ba1d1a52f9ab",
+      "base_evidence": "recorded revision",
+      "target": "3382a282e725c71b7011dbb7803dc926908a1559",
+      "files_changed": 108,
+      "upstream_changes_with_local_differences": [
+        "includes/PFAutoeditAPI.php",
+        "libs/foreign/foreign-resources.cdx.json",
+        "libs/foreign/foreign-resources.yaml"
+      ],
+      "locally_modified_source_files": [
+        "includes/PFAutoeditAPI.php",
+        "libs/foreign/foreign-resources.cdx.json",
+        "libs/foreign/foreign-resources.yaml",
+        "libs/foreign/jsuites/jsuites.css",
+        "libs/foreign/jsuites/jsuites.js"
+      ]
+    },
+    "PageImages": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageImages",
+      "ref": "REL1_47",
+      "base": "c04ef203d7a287b52c9389f03de825d89f8c6a90",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "25ac5ca5e1f2e7dc032cef56bf85c69683e19df4",
+      "files_changed": 1,
+      "locally_modified_source_files": [
+        "includes/Parsoid/PageImagesDOMProcessor.php"
+      ]
+    },
+    "PageLanguage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageLanguage",
+      "ref": "REL1_47",
+      "base": "b785f9844bbc37a144ae7ff3004bb883fc1bd047",
+      "base_evidence": "closest first-parent tree",
+      "target": "535e6a0c9798749ca1cddf226049bff6ec3f44e0",
+      "files_changed": 1
+    },
+    "PageNotice": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageNotice",
+      "ref": "REL1_47",
+      "base": "9efb6ae154a0bf6f2a025fd4e4715080a412a993",
+      "base_evidence": "closest first-parent tree",
+      "target": "eac1533714fa85eb883c7ec37ae6eb7741f6bc68",
+      "files_changed": 3
+    },
+    "PageProperties": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageProperties",
+      "ref": "REL1_47",
+      "base": "5cacfaf7bf84eef408dd2a0b9f8bc131884e9d50",
+      "base_evidence": "checked against installed files",
+      "target": "d41cec8e6c7825aeb274dcdb9f84b264cd899d29",
+      "files_changed": 1,
+      "locally_modified_source_files": [
+        "includes/aliases/Html.php",
+        "includes/aliases/Title.php"
+      ]
+    },
+    "PageSchemas": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageSchemas",
+      "ref": "REL1_47",
+      "base": "9a3101a89f4d4d26f8a0002e76b0575dc6e90022",
+      "base_evidence": "checked against installed files",
+      "target": "51f8ba62e5e79bc08de0d31ffbc57235d98aaf8e",
+      "files_changed": 21,
+      "upstream_changes_with_local_differences": [
+        "composer.json"
+      ],
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "PageTriage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PageTriage",
+      "ref": "REL1_47",
+      "base": "c64b2c286ee6e50cee7d037e3863b5b27e567ff8",
+      "base_evidence": "closest first-parent tree",
+      "target": "2eced9eb38228d886cf7f3d5d0cbcac935d248bc",
+      "files_changed": 7
+    },
+    "PagedTiffHandler": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PagedTiffHandler",
+      "ref": "REL1_47",
+      "base": "68b9c9d7fdf89658345e673bc8595a45837f403a",
+      "base_evidence": "audited source",
+      "target": "a395d6a98aec184046c85c0b1af475ee5b854462",
+      "files_changed": 10
+    },
+    "ParserFunctions": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ParserFunctions",
+      "ref": "REL1_47",
+      "base": "c1f3070d2745e7dcf42e35cd1b3cd6ceef38fff1",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "4564102029dd6a58d3cd3f4e036cde83ddced40b",
+      "files_changed": 1
+    },
+    "ParserMigration": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ParserMigration",
+      "ref": "REL1_47",
+      "base": "9b35187588f38cf26258ef134056688ce67c5c13",
+      "base_evidence": "closest first-parent tree",
+      "target": "83d726573c88d6bff059616f4aee9a2fb361d58e",
+      "files_changed": 9
+    },
+    "PdfHandler": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PdfHandler",
+      "ref": "REL1_47",
+      "base": "c4321a68bb856bd24e2759f752e50e2d685f2280",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "89f19b7cbc35b1d17e422cfbeceb5208bdc94da4",
+      "files_changed": 1
+    },
+    "PerPageLanguage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PerPageLanguage",
+      "ref": "REL1_47",
+      "base": "fc8181f43204e3632cfcd0a0522209951830e764",
+      "base_evidence": "closest first-parent tree",
+      "target": "39eeb797c83a7bab3dd194b57c20efce1fc1b1be",
+      "files_changed": 2
+    },
+    "Phonos": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Phonos",
+      "ref": "REL1_47",
+      "base": "44b85c5bdbac3b9e25cdbec5913a0a7eb3d25a28",
+      "base_evidence": "closest first-parent tree",
+      "target": "19d864078a36e7d56ecee739c6be6669b047c971",
+      "files_changed": 1,
+      "locally_modified_source_files": [
+        "composer.json",
+        "includes/Engine/EspeakEngine.php",
+        "includes/Job/PhonosIPAFilePersistJob.php",
+        "includes/Phonos.php"
+      ]
+    },
+    "PipeEscape": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PipeEscape",
+      "ref": "REL1_47",
+      "base": "700f63f681f1ba6583298fea8883816bdc35eed9",
+      "base_evidence": "closest first-parent tree",
+      "target": "be584dd14b5f6ac65eda64dead7f2b9dcd8a1a95",
+      "files_changed": 2,
+      "note": "Archived extension. Incorporated the available REL1_47 changes and kept the archive warning."
+    },
+    "Poem": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Poem",
+      "ref": "REL1_47",
+      "base": "a14203476a8b320a2bd3e05411ba6f93e9c7dffd",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "e9b878bf3ebe72bd12a7f7f68074de66b32895c5",
+      "files_changed": 1
+    },
+    "PollNY": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PollNY",
+      "ref": "REL1_47",
+      "base": "ddab373c92fcd7cd5a9d7240480ddd6dc16e99c9",
+      "base_evidence": "closest first-parent tree",
+      "target": "fcfb232433038d3e710dc52aa25061448b92b6bc",
+      "files_changed": 5
+    },
+    "PortableInfobox": {
+      "repository": "https://github.com/Universal-Omega/PortableInfobox",
+      "ref": "main",
+      "base": "a63e0a542c3f40b62af65eb16e34bd2b056d92bf",
+      "base_evidence": "historical source",
+      "target": "fc0eb3ade827e9c1b6c8913a7402d384c181f189",
+      "files_changed": 3,
+      "upstream_changes_with_local_differences": [
+        "includes/Services/Parser/MediaWikiParserService.php"
+      ],
+      "locally_modified_source_files": [
+        "extension.json",
+        "includes/Controllers/PortableInfoboxParserTagController.php",
+        "includes/Services/Helpers/PortableInfoboxImagesHelper.php",
+        "includes/Services/Parser/ExternalParser.php",
+        "includes/Services/Parser/MediaWikiParserService.php",
+        "includes/Services/Parser/Nodes/NodeMedia.php",
+        "includes/Services/Parser/SimpleParser.php"
+      ]
+    },
+    "ProofreadPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ProofreadPage",
+      "ref": "REL1_47",
+      "base": "58b2cf5f0fbc3fa05124834d4e4be0283f9f8680",
+      "base_evidence": "closest first-parent tree",
+      "target": "03a7fdafb49b2077675e0c25321e1961c7209b47",
+      "files_changed": 14
+    },
+    "PropertySuggester": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-PropertySuggester",
+      "ref": "REL1_47",
+      "base": "c4b3db8944bd32fdbba189358fa27232893f3f6b",
+      "base_evidence": "audited source",
+      "target": "93ecf6d8ce1f8557f6428c28b94f23626a9bf6f5",
+      "files_changed": 13
+    },
+    "ProtectSite": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ProtectSite",
+      "ref": "REL1_47",
+      "base": "ac5a39c854f3b80cb31146b1b455b89a78082f96",
+      "base_evidence": "audited source",
+      "target": "01017342a19a05d753db71e11c8ab581b3af7c29",
+      "files_changed": 7
+    },
+    "ProtectionIndicator": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ProtectionIndicator",
+      "ref": "REL1_47",
+      "base": "a9716b9161bc1727707386920366b830cbe3b053",
+      "base_evidence": "closest first-parent tree",
+      "target": "37f20fcf4bc8f3863bff0a970c5f72ec03fed2ce",
+      "files_changed": 3
+    },
+    "QuickInstantCommons": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-QuickInstantCommons",
+      "ref": "REL1_47",
+      "base": "3626536535f57ad4d6ff7bac1b43b5c5d3b5fbd2",
+      "base_evidence": "closest first-parent tree",
+      "target": "ec348c0336db2f0e0ce988889cc54f9ccf8b60ba",
+      "files_changed": 1
+    },
+    "Quiz": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Quiz",
+      "ref": "REL1_47",
+      "base": "66df7f1e9ad049db53f053ec12bd53f98c6dc6dd",
+      "base_evidence": "closest first-parent tree",
+      "target": "43b7f3d03f2140ff859c1d36029956ffdea8bf4c",
+      "files_changed": 2
+    },
+    "QuizGame": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-QuizGame",
+      "ref": "REL1_47",
+      "base": "3cab2fa142c41f2cff43849059fe4c965875877b",
+      "base_evidence": "closest first-parent tree",
+      "target": "c83bd274e145be9514b1d8870c764f22c4c8b81f",
+      "files_changed": 5
+    },
+    "RSS": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RSS",
+      "ref": "REL1_47",
+      "base": "3dee5ba0f54b51ac20ee94961645e223ce1820cb",
+      "base_evidence": "closest first-parent tree",
+      "target": "c3175e315d8560503bbec38e22b89c9b7bf591cc",
+      "files_changed": 3
+    },
+    "RandomGameUnit": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RandomGameUnit",
+      "ref": "REL1_47",
+      "base": "3aafc230a5c01a80e0d083551fbe60efcb5c3791",
+      "base_evidence": "closest first-parent tree",
+      "target": "a49f91c9e41cb59049f69576b1c389346a57071b",
+      "files_changed": 2
+    },
+    "RandomImage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RandomImage",
+      "ref": "REL1_47",
+      "base": "04bdf63761e2c17a2106a0f3b604538a5ffdf0bb",
+      "base_evidence": "audited source",
+      "target": "9f63b76ae9eb574771486a4e4a1d45fac1f6273b",
+      "files_changed": 3
+    },
+    "RandomImageByCategory": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RandomImageByCategory",
+      "ref": "REL1_47",
+      "base": "c0d18e784e19d0347ba319d52aa0a31b61419ba4",
+      "base_evidence": "recorded upstream source",
+      "target": "280745f90967c158578efbf60b75e3942ced4e06",
+      "files_changed": 3
+    },
+    "RandomSelection": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RandomSelection",
+      "ref": "REL1_47",
+      "base": "59c894ceabf3099b19c09a25d391f508e864d9a7",
+      "base_evidence": "audited source",
+      "target": "00d8210392a8aa3a464216034a33a16bb012c352",
+      "files_changed": 2
+    },
+    "RatePage": {
+      "repository": "https://gitlab.com/nonsensopedia/extensions/ratepage",
+      "ref": "master",
+      "base": "ce936e1b2a539207b9c41df37db47d45030671e9",
+      "base_evidence": "closest first-parent tree",
+      "target": "55696ce2c0c22509b4cb1bb6844eb7ac5f7bd5af",
+      "files_changed": 3,
+      "locally_modified_source_files": [
+        "includes/Hooks.php",
+        "includes/RatePageMmvHooks.php",
+        "includes/Special/RatePageContests.php"
+      ]
+    },
+    "RealMe": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RealMe",
+      "ref": "REL1_47",
+      "base": "15437301e3b612b93c2fc53001dbf1ec6731d725",
+      "base_evidence": "audited source",
+      "target": "7e28c9d08b06c3aa12b3fcefbdbd0285c0fc52bd",
+      "files_changed": 8
+    },
+    "RefreshSpecial": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RefreshSpecial",
+      "ref": "REL1_47",
+      "base": "48c786da720151c1fdaca25bf2727b4db9f39338",
+      "base_evidence": "recorded upstream source",
+      "target": "e29e783a9b34bc11207895cd84aa1aa6d4a08b3b",
+      "files_changed": 11
+    },
+    "RegexFunctions": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RegexFunctions",
+      "ref": "REL1_47",
+      "base": "fa54c01a525ddce1a314b1108f2a2418d94a9ad4",
+      "base_evidence": "closest first-parent tree",
+      "target": "56c19c5fc41d1680d0a61749577877a4e5cb38d7",
+      "files_changed": 2
+    },
+    "RemovePII": {
+      "repository": "https://github.com/miraheze/RemovePII",
+      "ref": "main",
+      "base": "fd1e891e57241ae1159afda615257f6b95a146cc",
+      "base_evidence": "closest first-parent tree",
+      "target": "215910eeea32f0cd750ccd5087bd51d239fba57b",
+      "files_changed": 2
+    },
+    "ReplaceText": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ReplaceText",
+      "ref": "REL1_47",
+      "base": "974bf05b6257f5f92e513090466f7d8c80d626f1",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "10e97bc1dd061507f7ded095995d91887bf891d9",
+      "files_changed": 2
+    },
+    "Report": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Report",
+      "ref": "REL1_47",
+      "base": "7053df231c3ba35dd5a1ac4cc7d537dc103cad55",
+      "base_evidence": "closest first-parent tree",
+      "target": "699a8867cc3cd714bdc2ba644fe5541150cd3d65",
+      "files_changed": 10
+    },
+    "ReportIncident": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ReportIncident",
+      "ref": "REL1_47",
+      "base": "09086f4782d7f7d877ae03af390d970d275ced58",
+      "base_evidence": "closest first-parent tree",
+      "target": "775bb70268dc30e9a98e8a849fa03ee62367ed80",
+      "files_changed": 6
+    },
+    "RequestSSL": {
+      "repository": "https://github.com/miraheze/RequestCustomDomain",
+      "ref": "main",
+      "base": "3f04080f811c6c7cf15f67087ea3f9f13f59bd3d",
+      "base_evidence": "recorded revision",
+      "target": "77b4ad787f8b93078e680e6016aeb6b462bf3e6a",
+      "files_changed": 4,
+      "upstream_changes_with_local_differences": [
+        ".github/workflows/mediawiki-tests.yml"
+      ]
+    },
+    "RevisionSlider": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RevisionSlider",
+      "ref": "REL1_47",
+      "base": "a0819ebedf359e53e152224c9290ebb6853fc3bc",
+      "base_evidence": "closest first-parent tree",
+      "target": "3b7adc5d2aec69882def881ee1454a4e973ea760",
+      "files_changed": 7
+    },
+    "RightFunctions": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-RightFunctions",
+      "ref": "REL1_47",
+      "base": "aebded7f186858107612f288e9f76b1e6d995404",
+      "base_evidence": "closest first-parent tree",
+      "target": "dcc104b10b64bf197fc7795a977239bd7e13c7a9",
+      "files_changed": 2
+    },
+    "RobloxAPI": {
+      "repository": "https://github.com/Roblox-Indie-Wikis/mediawiki-extensions-RobloxAPI",
+      "ref": "master",
+      "base": "96ac32da21d65edb0e88057e342483a9d74dfc3d",
+      "base_evidence": "recorded upstream source",
+      "target": "5e9fb3473747df4b7cf8dfad46dc3fdf4468f9c8",
+      "files_changed": 1
+    },
+    "RottenLinks": {
+      "repository": "https://github.com/miraheze/RottenLinks",
+      "ref": "main",
+      "base": "a70912276626dd406793f6fbc83cf97fcd6f9f6e",
+      "base_evidence": "closest first-parent tree",
+      "target": "8766eb1582eca43003fac44ee370db9de6116575",
+      "files_changed": 2
+    },
+    "SandboxLink": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SandboxLink",
+      "ref": "REL1_47",
+      "base": "2dbe734b95da9ffa80ce538a462b6317c7b94c4b",
+      "base_evidence": "closest first-parent tree",
+      "target": "d0120080003457e6cf3b90ef4668988c00fae160",
+      "files_changed": 3
+    },
+    "Screenplay": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Screenplay",
+      "ref": "REL1_47",
+      "base": "c7dc0ebd41404071da1c802499b9e20cb7159d4d",
+      "base_evidence": "closest first-parent tree",
+      "target": "50661ed1d53d228781cf8216566a3f9705091612",
+      "files_changed": 2
+    },
+    "Scribunto": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Scribunto",
+      "ref": "REL1_47",
+      "base": "b03d2f3c8ece65d8dc44007c82852f8634eee316",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "dd9f03d3c410917c1c43b79efa830d8a4eb5135c",
+      "files_changed": 2
+    },
+    "SecureLinkFixer": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SecureLinkFixer",
+      "ref": "REL1_47",
+      "base": "2bc0f0e24457ab7f53b85103ce57e54219a01b2b",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "32dbe1ace350b6bb6e6d396262ec2261bdcc6234",
+      "files_changed": 2
+    },
+    "SecurePoll": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SecurePoll",
+      "ref": "REL1_47",
+      "base": "98603532efec25d99d1fca8b70c729426cf583b3",
+      "base_evidence": "closest first-parent tree",
+      "target": "3e648f0ab15e36758821a19accab34780c8d276b",
+      "files_changed": 46
+    },
+    "SemanticScribunto": {
+      "repository": "https://github.com/SemanticMediaWiki/SemanticScribunto",
+      "ref": "3.1.0",
+      "base": "57e0d386b8e687b487357b8c57b8961b263dd1cf",
+      "base_evidence": "closest first-parent tree",
+      "target": "227075b5c7dd5d2519d026aab95bb3fa9a6988ca",
+      "files_changed": 17
+    },
+    "Share": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Share",
+      "ref": "REL1_47",
+      "base": "5f139d8b33db874c6f1dcba810847a7e2eadf7b0",
+      "base_evidence": "closest first-parent tree",
+      "target": "f0090a852ddd52e1e52ea8f45ccd3b1ae864585c",
+      "files_changed": 3,
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "SimpleBatchUpload": {
+      "repository": "https://github.com/ProfessionalWiki/SimpleBatchUpload",
+      "ref": "4.1.0",
+      "base": "a4d7e419a08688fa27922144903505d3598988af",
+      "base_evidence": "closest first-parent tree",
+      "target": "bc4cb5cf84de42b5db00de60a1332ff078bb7769",
+      "files_changed": 64
+    },
+    "SimpleBlogPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SimpleBlogPage",
+      "ref": "REL1_47",
+      "base": "9b654596c0b5f955e7d3212c9529570faf43e357",
+      "base_evidence": "closest first-parent tree",
+      "target": "da5254f15233b7f4d5ae512c1416038356e253f4",
+      "files_changed": 1,
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "SimpleCalendar": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SimpleCalendar",
+      "ref": "REL1_47",
+      "base": "18df7179d7a92fd81ba07d98ea121e78f1ebd13f",
+      "base_evidence": "recorded upstream source",
+      "target": "9122896fd84b47e03252773713f670817023299c",
+      "files_changed": 3
+    },
+    "SimpleChanges": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SimpleChanges",
+      "ref": "REL1_47",
+      "base": "a4a89caefc37d6af158b47cdbfe53742a2857ddd",
+      "base_evidence": "audited source",
+      "target": "9e110d1f91e4b67ed880c87fd906c3d21c5d3491",
+      "files_changed": 4
+    },
+    "SkinPerPage": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SkinPerPage",
+      "ref": "REL1_47",
+      "base": "89cc4374636613d4bd0e23dbda703c2cd7e22c93",
+      "base_evidence": "closest first-parent tree",
+      "target": "83c50728320e3edd5ad8ac3446ef7a46be924f83",
+      "files_changed": 2
+    },
+    "SoftRedirector": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SoftRedirector",
+      "ref": "REL1_47",
+      "base": "a6e31b7e61886e18a7f579058b205ff6f0e7d551",
+      "base_evidence": "closest first-parent tree",
+      "target": "ffdb54be68019650c7559024294b93eee5fb8e30",
+      "files_changed": 1
+    },
+    "SpamBlacklist": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SpamBlacklist",
+      "ref": "REL1_47",
+      "base": "7ae58c84355175e8e847206b15c97036744eab86",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "b66344edafef0ecc8bfb94c1817322548faabfd5",
+      "files_changed": 1
+    },
+    "SpeciallyCursed": {
+      "repository": "https://git.average.name/BlankEclair/SpeciallyCursed",
+      "ref": "main",
+      "base": "7fbb50c73bd56d9f99ca6b655dfa769a8197efa9",
+      "base_evidence": "recorded upstream source",
+      "target": "7fbb50c73bd56d9f99ca6b655dfa769a8197efa9",
+      "files_changed": 0,
+      "note": "Confirmed the installed revision against the publisher repository."
+    },
+    "StandardDialogs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StandardDialogs",
+      "ref": "REL1_47",
+      "base": "a52490aa2cae28428c91c21aef117462b80cacbf",
+      "base_evidence": "closest first-parent tree",
+      "target": "f86c3a1a114b4732095d6bb9a99e74e805b9ffb0",
+      "files_changed": 1
+    },
+    "StopForumSpam": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StopForumSpam",
+      "ref": "REL1_47",
+      "base": "fe9ba515185bedff51452aab9bb0bdebc72e728b",
+      "base_evidence": "closest first-parent tree",
+      "target": "5ad56d23e15a23257e331048bc06c930c47c0df9",
+      "files_changed": 3
+    },
+    "StructuredNavigation": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-StructuredNavigation",
+      "ref": "REL1_47",
+      "base": "78a12cf5f6471ce764a1dd24007ba1d66faf00fa",
+      "base_evidence": "closest first-parent tree",
+      "target": "4a8910ef1e3a68a9bd61838a150d3cd32c4b0691",
+      "files_changed": 5
+    },
+    "SubPageList3": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SubPageList3",
+      "ref": "REL1_47",
+      "base": "92c42850b8c1ca0880ac13bad658cbd649228bbf",
+      "base_evidence": "closest first-parent tree",
+      "target": "c324a1db6686764b30705b305cf342dbc613adea",
+      "files_changed": 3
+    },
+    "SubpageFun": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SubpageFun",
+      "ref": "REL1_47",
+      "base": "d0773fce036cb935129edcf1d73159390ea5eec2",
+      "base_evidence": "closest first-parent tree",
+      "target": "a6cb28c440782ea5c751f3fa6e941fcbfe9cabcf",
+      "files_changed": 2
+    },
+    "SyntaxHighlight_GeSHi": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-SyntaxHighlight_GeSHi",
+      "ref": "REL1_47",
+      "base": "3112ecb79ec15f53de865f2d425ab8029f0f7f77",
+      "base_evidence": "checked against installed files",
+      "target": "19492d3b0887957a28d1465d4f975d4580b806de",
+      "files_changed": 2
+    },
+    "Tabs": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Tabs",
+      "ref": "REL1_47",
+      "base": "142257c7c9becfbfc41914f18c1c1718f41d78ae",
+      "base_evidence": "closest first-parent tree",
+      "target": "bc502b44e3bba389e9d51bcaaf1f14f9c1e88e23",
+      "files_changed": 1
+    },
+    "TemplateData": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateData",
+      "ref": "REL1_47",
+      "base": "7f7d93cb1877711117d5d5de5d8b3dfbfe6265fd",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "04551c20df592bdaf0f36cf551419ef5bbcc3313",
+      "files_changed": 2
+    },
+    "TemplateSandbox": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateSandbox",
+      "ref": "REL1_47",
+      "base": "7b0f3389f54d8c4f88ba5dedf85632468d82722f",
+      "base_evidence": "closest first-parent tree",
+      "target": "ce08c7c144f8373d1f8aa0abe0b6793c0f011bf0",
+      "files_changed": 5
+    },
+    "TemplateStyles": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateStyles",
+      "ref": "REL1_47",
+      "base": "edfb61568c9a02ac9807ee9a6e08d22dadb532a3",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "a2dafa101708785838ab1654110816ec138546ec",
+      "files_changed": 1,
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "TemplateStylesExtender": {
+      "repository": "https://github.com/octfx/mediawiki-extensions-TemplateStylesExtender",
+      "ref": "v3.1.0",
+      "base": "3fe48353290c0d64fa5f172970dc0844a0c2be9e",
+      "base_evidence": "closest first-parent tree",
+      "target": "9bd7ccdff5a3eb6282c60f95bc8977112cb72a6d",
+      "files_changed": 18,
+      "locally_modified_source_files": [
+        "composer.json"
+      ]
+    },
+    "TemplateWizard": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TemplateWizard",
+      "ref": "REL1_47",
+      "base": "2d33d88793625700909df099a1bb2771b085a77c",
+      "base_evidence": "closest first-parent tree",
+      "target": "19e1ca24a74373e2c673eb7bb794b3e80d79e611",
+      "files_changed": 6
+    },
+    "TextExtracts": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TextExtracts",
+      "ref": "REL1_47",
+      "base": "a67087094336fa8402f057660d4963a1a1e2a057",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "9f0c8f762032838b83022d6f604b64ef74dd8d49",
+      "files_changed": 1
+    },
+    "Thanks": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Thanks",
+      "ref": "REL1_47",
+      "base": "0e5b38aca71059125aee26e71d51c034945fa543",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "b67ef155a17d63b6a02d7d76af559c55b69cc255",
+      "files_changed": 2
+    },
+    "Theme": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Theme",
+      "ref": "REL1_47",
+      "base": "9beeb1ae603d90c8cb2c1e98878876905cc3197d",
+      "base_evidence": "closest first-parent tree",
+      "target": "18b41c04691b62c3413aa78b73540573045a92be",
+      "files_changed": 2
+    },
+    "ThemeToggle": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-ThemeToggle",
+      "ref": "REL1_47",
+      "base": "2c07d1aaa0bbca2bbf730e4a60e61669091b6efe",
+      "base_evidence": "recorded upstream source",
+      "target": "b87f6c3a275582b4aad633875bc4517e050f1715",
+      "files_changed": 39,
+      "upstream_changes_with_local_differences": [
+        "composer.json"
+      ],
+      "locally_modified_source_files": [
+        "composer.json"
+      ],
+      "note": "Track the Wikimedia REL1_47 history matching the installed source."
+    },
+    "TimeMachine": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TimeMachine",
+      "ref": "REL1_47",
+      "base": "c49941c3cabec4b025832352e0518a88b7ea1a43",
+      "base_evidence": "audited source",
+      "target": "393cfe30d7cde3eda94dbc15a8ea81a15203e6d2",
+      "files_changed": 3
+    },
+    "TimedMediaHandler": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TimedMediaHandler",
+      "ref": "REL1_47",
+      "base": "a3a7b8a7cfa4fabac1a0cf00e3ead0a7ab30dda7",
+      "base_evidence": "closest first-parent tree",
+      "target": "7cf8a826c7d8d37ceee10a9f1abb6f24b0a2263b",
+      "files_changed": 1
+    },
+    "Timeline": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Timeline",
+      "ref": "REL1_47",
+      "base": "1fb4cb018b85612deb96e3f088c784b80e09636b",
+      "base_evidence": "audited source",
+      "target": "798ca4051b3b496910d051b53585d547008a0fba",
+      "files_changed": 13
+    },
+    "TitleBlacklist": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleBlacklist",
+      "ref": "REL1_47",
+      "base": "bef51d71e9801a03415a38e2e5c938f27d743c6c",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "bef51d71e9801a03415a38e2e5c938f27d743c6c",
+      "files_changed": 1
+    },
+    "TitleIcon": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleIcon",
+      "ref": "REL1_47",
+      "base": "e329050dc49219a14a59cc59b3f93a82dec67371",
+      "base_evidence": "recorded upstream source",
+      "target": "c243cad6cc93a007cba77ab60d9faec6ce5db7d5",
+      "files_changed": 9
+    },
+    "TitleKey": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TitleKey",
+      "ref": "REL1_47",
+      "base": "d7ace7a361320398de76a9f55433b151af47f9b4",
+      "base_evidence": "closest first-parent tree",
+      "target": "52ad7df0857fabaefb7c375665e60fdb0c09b903",
+      "files_changed": 2
+    },
+    "TocTree": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TocTree",
+      "ref": "REL1_47",
+      "base": "9ac0bde5be3708590def4a0a3284335541088394",
+      "base_evidence": "closest first-parent tree",
+      "target": "ee0a3c1bc9d3546e05d4306281b81e1c0813c1f0",
+      "files_changed": 4
+    },
+    "TorBlock": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TorBlock",
+      "ref": "REL1_47",
+      "base": "c555c5a2e8377a51881800cf15f4bda3d48536c0",
+      "base_evidence": "closest first-parent tree",
+      "target": "dc967b4261829df9bca58f0602b5ad8a2356c62c",
+      "files_changed": 7
+    },
+    "Translate": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Translate",
+      "ref": "REL1_47",
+      "base": "6cef9a018adfbe00f0485e4dbe42e92659482e65",
+      "base_evidence": "checked against installed files",
+      "target": "f0e65e11fdef73bd8d01dabff626eb2aab9cbeed",
+      "files_changed": 369
+    },
+    "TranslationNotifications": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TranslationNotifications",
+      "ref": "REL1_47",
+      "base": "00ffd6a46856849a39dc726580ab275b838d263b",
+      "base_evidence": "closest first-parent tree",
+      "target": "3dd6dbab07807f4ac91791c06e392705785aa6e9",
+      "files_changed": 5
+    },
+    "TwoColConflict": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TwoColConflict",
+      "ref": "REL1_47",
+      "base": "59e62fdeceafd9353ba4ab48dbf3b4b2f9acc0f3",
+      "base_evidence": "closest first-parent tree",
+      "target": "6cdff2437bf381f00011e375e5da245ab4cd185f",
+      "files_changed": 4
+    },
+    "UniversalLanguageSelector": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UniversalLanguageSelector",
+      "ref": "REL1_47",
+      "base": "64dd7ce1fd492e26ad0006a4ab3a8f9ac84d439b",
+      "base_evidence": "checked against installed files",
+      "target": "6237f0b3087b31c9bd909c87aba5e065c6d03b29",
+      "files_changed": 51
+    },
+    "UnlinkedWikibase": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UnlinkedWikibase",
+      "ref": "REL1_47",
+      "base": "c08a31862037ee03e84d2ea34ee553e84b12b205",
+      "base_evidence": "checked against installed files",
+      "target": "5a752ec138f2b14819717c6d3d6233f0950e2b25",
+      "files_changed": 5
+    },
+    "UnusedRedirects": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UnusedRedirects",
+      "ref": "REL1_47",
+      "base": "29a4c7f6eb0f6e262c5062d80d1c708c5d6f8793",
+      "base_evidence": "audited source",
+      "target": "9f7c8730282f033ad3a3b7a7a6dda175d7c220aa",
+      "files_changed": 3
+    },
+    "UploadWizard": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadWizard",
+      "ref": "REL1_47",
+      "base": "d5db308a39b468410d3d5a82b7b98e8b58e1748d",
+      "base_evidence": "closest first-parent tree",
+      "target": "93e76491f78b2088f3dc2fd2eb09df52742253c9",
+      "files_changed": 18
+    },
+    "UploadsLink": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadsLink",
+      "ref": "REL1_47",
+      "base": "75461bf3ccf2e2bf382c85ae3d1e8a062ed83d09",
+      "base_evidence": "closest first-parent tree",
+      "target": "5be049300ced2336f1e58b52bb0dd8b3934bec5b",
+      "files_changed": 3
+    },
+    "UrlGetParameters": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UrlGetParameters",
+      "ref": "REL1_47",
+      "base": "c15fdb2244aa0e8d25d8b5d3953fc0481907281f",
+      "base_evidence": "closest first-parent tree",
+      "target": "6e4461d595baa0c10b0cdf831b108247eeb613d6",
+      "files_changed": 2
+    },
+    "UrlShortener": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UrlShortener",
+      "ref": "REL1_47",
+      "base": "5318c2b89a5482c0a2bd6e99356adfb6ea443f1e",
+      "base_evidence": "compatibility baseline",
+      "target": "24853a605a88c1b0d9f85fb1a15f42a7039944b8",
+      "files_changed": 32,
+      "composer_lock_updated": true
+    },
+    "UserFunctions": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserFunctions",
+      "ref": "REL1_47",
+      "base": "7f8fb11da1874e5e7e1a3db8cd05840723b04b91",
+      "base_evidence": "recorded revision",
+      "target": "2ccf49bb1cf4a7805633079bb57af541af270cdc",
+      "files_changed": 2
+    },
+    "UserPageEditProtection": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-UserPageEditProtection",
+      "ref": "REL1_47",
+      "base": "ec66e6a00c9cc650c180bfbcf875c5776b92eefa",
+      "base_evidence": "closest first-parent tree",
+      "target": "c9f293b8fc9d9a745ad488af5ccea3bb5d4ba99e",
+      "files_changed": 2
+    },
+    "UserProfileV2": {
+      "repository": "https://gitlab.com/telepedia/extensions/userprofilev2",
+      "ref": "main",
+      "base": "4adea98d48ed52c0340252e5df7d7aee60ae0328",
+      "base_evidence": "recorded revision",
+      "target": "4adea98d48ed52c0340252e5df7d7aee60ae0328",
+      "files_changed": 0,
+      "note": "Installed main is newer than the published tag and matches the branch tip."
+    },
+    "VEForAll": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-VEForAll",
+      "ref": "REL1_47",
+      "base": "e78bcde46752b598186dc0921454c205dd6aea54",
+      "base_evidence": "closest first-parent tree",
+      "target": "406ce1c59ddb47b647cb07c82c1c10916ac4e23b",
+      "files_changed": 6
+    },
+    "Variables": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-Variables",
+      "ref": "REL1_47",
+      "base": "5af47b48793ddeb21af116c71edc3dd41b9d0584",
+      "base_evidence": "closest first-parent tree",
+      "target": "ebc65008437969fd7d0c8957bc55dd1af50b6854",
+      "files_changed": 1
+    },
+    "VisualEditor": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-VisualEditor",
+      "ref": "REL1_47",
+      "base": "f4bfd3bd4e0e658da91de7d8d6849ad7b8b09f58",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "f4bfd3bd4e0e658da91de7d8d6849ad7b8b09f58",
+      "files_changed": 4,
+      "locally_modified_source_files": [
+        "modules/ve-mw/dm/metaitems/ve.dm.MWCategoryMetaItem.js",
+        "modules/ve-mw/tests/dm/metaitems/ve.dm.MWCategoryMetaItem.test.js"
+      ],
+      "bundled_visualeditor_commit": "53d34384f0e57e90a6e9c0dc4ee408203f4ba68a"
+    },
+    "VoteNY": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-VoteNY",
+      "ref": "REL1_47",
+      "base": "b3192ce498f18f7d40cb38a0a6cfad01b04fec5b",
+      "base_evidence": "closest first-parent tree",
+      "target": "56cdba5d87c485e8dd56436ca022d64c764941f6",
+      "files_changed": 3
+    },
+    "WebChat": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WebChat",
+      "ref": "REL1_47",
+      "base": "0783d9728a69f93ae04d0ff8dd7a72884487bfba",
+      "base_evidence": "closest first-parent tree",
+      "target": "f2103c2757f4d92909f34209dfbfbbe9bf92be1a",
+      "files_changed": 4
+    },
+    "WikiCategoryTagCloud": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiCategoryTagCloud",
+      "ref": "REL1_47",
+      "base": "3bbda47e06616988f0dda0c34dacc73f09db0965",
+      "base_evidence": "closest first-parent tree",
+      "target": "00dc3d828104c6f02225f77a8df98b6864f7f440",
+      "files_changed": 3
+    },
+    "WikiDiscover": {
+      "repository": "https://github.com/miraheze/WikiDiscover",
+      "ref": "main",
+      "base": "31d26fdc77e86defba9c300562f0d5b284819868",
+      "base_evidence": "closest first-parent tree",
+      "target": "247c8b855f606abfaa156df1e389569b685cf2be",
+      "files_changed": 5,
+      "upstream_changes_with_local_differences": [
+        ".github/workflows/mediawiki-tests.yml"
+      ]
+    },
+    "WikiEditor": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiEditor",
+      "ref": "REL1_47",
+      "base": "35e960dc298e1b73d4de1fdc32074366ec86153c",
+      "base_evidence": "MediaWiki 1.47.2 bundle",
+      "target": "35e960dc298e1b73d4de1fdc32074366ec86153c",
+      "files_changed": 2,
+      "locally_modified_source_files": [
+        "modules/.eslintrc.json"
+      ]
+    },
+    "WikiForum": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiForum",
+      "ref": "REL1_47",
+      "base": "6ebd1dd9c659c1a5c05c320f6ad2bf6c817b3b57",
+      "base_evidence": "closest first-parent tree",
+      "target": "42db5f368559e9a73d1841835312a630e741287a",
+      "files_changed": 9,
+      "upstream_changes_with_local_differences": [
+        "extension.json"
+      ],
+      "locally_modified_source_files": [
+        "extension.json"
+      ]
+    },
+    "WikiLove": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiLove",
+      "ref": "REL1_47",
+      "base": "4177371fe0777e96244a7e400dcac9dbfd239b61",
+      "base_evidence": "closest first-parent tree",
+      "target": "0ddbc5d10c5ddd2aa234a42b0706e05aaf684c0d",
+      "files_changed": 7
+    },
+    "WikiSEO": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiSEO",
+      "ref": "REL1_47",
+      "base": "25302acbefe846debf762409dc175bfb8a0689af",
+      "base_evidence": "closest first-parent tree",
+      "target": "c90a3a95b61ea3b1e24d765e774cc96fd1dddad0",
+      "files_changed": 1
+    },
+    "WikiTextLoggedInOut": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikiTextLoggedInOut",
+      "ref": "REL1_47",
+      "base": "190bcc8256b9d939f5b0bc7bef6019b3063a6ec7",
+      "base_evidence": "closest first-parent tree",
+      "target": "4c7ad27d09ee02c4da290e52a3b2a62e282342ef",
+      "files_changed": 2
+    },
+    "WikibaseEdtf": {
+      "repository": "https://github.com/ProfessionalWiki/WikibaseEdtf",
+      "ref": "3.1.1",
+      "base": "199865e4a4a80d400d621f510f11b26aad08bac4",
+      "base_evidence": "closest first-parent tree",
+      "target": "360d66277cf2e8945ff73406e8a4161267347cb7",
+      "files_changed": 1396,
+      "upstream_changes_with_local_differences": [
+        "composer.json"
+      ],
+      "locally_modified_source_files": [
+        "composer.json"
+      ],
+      "composer_lock_updated": true,
+      "runtime_dependencies_updated": true
+    },
+    "WikibaseLexemeCirrusSearch": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseLexemeCirrusSearch",
+      "ref": "REL1_47",
+      "base": "1dbcbe23b0261123e18c829569a51682a1191241",
+      "base_evidence": "closest first-parent tree",
+      "target": "9915c06c84487e8bca47ae5178bf73f388812d55",
+      "files_changed": 3
+    },
+    "WikibaseLocalMedia": {
+      "repository": "https://github.com/ProfessionalWiki/WikibaseLocalMedia",
+      "ref": "2.0.3",
+      "base": "768467050ad3cbc4f3be7fa458e925e03841fc8e",
+      "base_evidence": "closest first-parent tree",
+      "target": "f088116d18380a82e51c54b0b4287ac83f08097b",
+      "files_changed": 12
+    },
+    "WikibaseMediaInfo": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseMediaInfo",
+      "ref": "REL1_47",
+      "base": "e49b2f22c342318106d2c7101e3fed8e3b466dc4",
+      "base_evidence": "audited source",
+      "target": "377846266cee4eb09a7a9d607612f85ce65c29c8",
+      "files_changed": 84,
+      "composer_lock_updated": true
+    },
+    "WikidataPageBanner": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikidataPageBanner",
+      "ref": "REL1_47",
+      "base": "e2d8b86f0e93d4096e66f18fd797bce46374e224",
+      "base_evidence": "audited source",
+      "target": "96cb88f34c52eb63fc4bcc9611eb73ecba249414",
+      "files_changed": 8
+    },
+    "WikimediaIncubator": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-WikimediaIncubator",
+      "ref": "REL1_47",
+      "base": "60bf02650186a0cfee622051e986914aa894741d",
+      "base_evidence": "closest first-parent tree",
+      "target": "d7961ea772891f5ab7f806cb6e78cdab24a89548",
+      "files_changed": 10
+    },
+    "YouTube": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-YouTube",
+      "ref": "REL1_47",
+      "base": "9fa44143055d243b8844bb22c7229ae3b8b3862a",
+      "base_evidence": "audited source",
+      "target": "03fa5392ee0160f1ec3e602ed1c673ca6ae64b8a",
+      "files_changed": 4
+    },
+    "cldr": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-cldr",
+      "ref": "REL1_47",
+      "base": "16143a4a316c28339b19624a38a4322cb8f0adbf",
+      "base_evidence": "checked against installed files",
+      "target": "a9b93c49539bc09537040a0338c99643cb82c4b2",
+      "files_changed": 57
+    },
+    "wikihiero": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-wikihiero",
+      "ref": "REL1_47",
+      "base": "a4867a3cd7ab695d3be94e787db5f394a757325a",
+      "base_evidence": "audited source",
+      "target": "6ee9a7148a786d117aeebf2e293dd8d7f689d588",
+      "files_changed": 11
+    }
+  },
+  "farm_integration": [
+    "mediawiki/extensions/SkyWikiMagic",
+    "mediawiki/GlobalExtensions.php",
+    "mediawiki/ConfigSettings.php",
+    "mediawiki/LocalSettings.php",
+    "mediawiki/S3Settings.php"
+  ],
+  "no_compatible_release": {
+    "Graph": "Archived with no REL1_47 branch.",
+    "LdapAuthentication": "Retired with no REL1_47 branch."
+  }
+}

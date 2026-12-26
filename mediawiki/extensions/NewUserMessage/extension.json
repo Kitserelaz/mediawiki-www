@@ -10,7 +10,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"MessagesDirs": {
 		"NewUserMessage": [
@@ -21,17 +21,47 @@
 		"MediaWiki\\Extension\\NewUserMessage\\": "includes/"
 	},
 	"JobClasses": {
-		"newUserMessageJob": "MediaWiki\\Extension\\NewUserMessage\\NewUserMessageJob"
+		"newUserMessageJob": {
+			"class": "MediaWiki\\Extension\\NewUserMessage\\NewUserMessageJob",
+			"services": [
+				"UserFactory",
+				"NewUserMessage.HookHandler"
+			],
+			"needsPage": false
+		}
 	},
 	"Hooks": {
+		"CheckUserInsertChangesRow": "CheckUser",
+		"CheckUserInsertLogEventRow": "CheckUser",
+		"CheckUserInsertPrivateEventRow": "CheckUser",
 		"LocalUserCreated": "main",
+		"PageSaveComplete": "main",
 		"UserGetReservedNames": "main"
 	},
 	"HookHandlers": {
+		"CheckUser": {
+			"class": "MediaWiki\\Extension\\NewUserMessage\\CheckUserHandler",
+			"services": [
+				"UserFactory",
+				"UserIdentityUtils"
+			]
+		},
 		"main": {
-			"class": "MediaWiki\\Extension\\NewUserMessage\\NewUserMessage"
+			"class": "MediaWiki\\Extension\\NewUserMessage\\NewUserMessage",
+			"services": [
+				"MainConfig",
+				"UserFactory",
+				"UserEditTracker",
+				"WikiPageFactory",
+				"JobQueueGroup",
+				"TitleFactory",
+				"Parser"
+			]
 		}
 	},
+	"ServiceWiringFiles": [
+		"includes/ServiceWiring.php"
+	],
 	"config": {
 		"NewUserSuppressRC": {
 			"value": false
@@ -40,6 +70,9 @@
 			"value": true
 		},
 		"NewUserMessageOnAutoCreate": {
+			"value": false
+		},
+		"NewUserMessageOnFirstEdit": {
 			"value": false
 		}
 	},

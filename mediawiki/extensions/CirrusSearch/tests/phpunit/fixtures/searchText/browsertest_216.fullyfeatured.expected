@@ -205,6 +205,13 @@
                                             ]
                                         }
                                     }
+                                ],
+                                "must_not": [
+                                    {
+                                        "term": {
+                                            "page_type": "redirect"
+                                        }
+                                    }
                                 ]
                             }
                         }
@@ -444,7 +451,7 @@
                                 "field": "suggest",
                                 "max_term_freq": 0.5,
                                 "min_doc_freq": 0,
-                                "prefix_length": 2,
+                                "prefix_length": 1,
                                 "size": 5,
                                 "suggest_mode": "always"
                             },
@@ -454,7 +461,7 @@
                                 "min_doc_freq": 0,
                                 "post_filter": "token_reverse",
                                 "pre_filter": "token_reverse",
-                                "prefix_length": 2,
+                                "prefix_length": 1,
                                 "suggest_mode": "always"
                             }
                         ],

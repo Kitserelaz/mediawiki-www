@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Search;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusDebugOptions;
 use CirrusSearch\CirrusSearchHookRunner;
 use CirrusSearch\CrossSearchStrategy;
@@ -174,7 +175,7 @@ final class SearchQueryBuilder {
 
 		$builder = self::copyQueryForCrossSearch( $config, $query );
 		$builder->offset = 0;
-		$builder->limit = $query->getSearchConfig()->get( 'CirrusSearchNumCrossProjectSearchResults' );
+		$builder->limit = $query->getSearchConfig()->get( CirrusConfigNames::NumCrossProjectSearchResults );
 		return $builder;
 	}
 
@@ -192,16 +193,16 @@ final class SearchQueryBuilder {
 		if ( $original->isUsingDefaultSearchedNamespaces() && $config->has( MainConfigNames::NamespacesToBeSearchedDefault ) ) {
 			// If we search for default namespaces we assume the user wants to search for default namespaces
 			// on the cross wiki.
-			$namespaces = array_map( static fn ( $n ) => intval( $n ),
-				array_keys( $config->get( MainConfigNames::NamespacesToBeSearchedDefault ), true ) );
+			$namespaces = array_map(
+				intval( ... ),
+				array_keys( $config->get( MainConfigNames::NamespacesToBeSearchedDefault ), true )
+			);
 		} else {
 			// For the rest only allow core namespaces. We can't be sure any others exist
-			$namespaces = $original->getInitialNamespaces();
-			if ( $namespaces !== null ) {
-				$namespaces = array_filter( $namespaces, static function ( $namespace ) {
-					return $namespace <= NS_CATEGORY_TALK;
-				} );
-			}
+			$namespaces = array_filter(
+				$original->getInitialNamespaces(),
+				static fn ( $ns ) => $ns <= NS_CATEGORY_TALK
+			);
 		}
 
 		$builder->initialNamespaces = $namespaces;
@@ -267,7 +268,7 @@ final class SearchQueryBuilder {
 	): SearchQueryBuilder {
 		Assert::precondition( $original->isAllowRewrite(), 'The original query must allow rewrites' );
 		// Hack to prevent a second pass on this cleaning algo because its destructive
-		$config = new HashSearchConfig( [ 'CirrusSearchStripQuestionMarks' => 'no' ],
+		$config = new HashSearchConfig( [ CirrusConfigNames::StripQuestionMarks => 'no' ],
 			[ HashSearchConfig::FLAG_INHERIT ], $original->getSearchConfig() );
 
 		$builder = self::newFTSearchQueryBuilder( $config, $term, $namespacePrefixParser, $cirrusSearchHookRunner );

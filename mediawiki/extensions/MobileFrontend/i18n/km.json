@@ -2,9 +2,9 @@
 	"@metadata": {
 		"authors": [
 			"Evannak",
+			"MeahNunh",
 			"គីមស៊្រុន",
-			"វ័ណថារិទ្ធ",
-			"MeahNunh"
+			"វ័ណថារិទ្ធ"
 		]
 	},
 	"abusefilter-edit-builder-vars-user-mobile": "ថាតើអ្នកប្រើប្រាស់ម្នាក់កំពុងកែប្រែតាមអន្តរមុខចល័តឬអត់",
@@ -64,7 +64,6 @@
 	"mf-font-size-large-label": "ធំ",
 	"mobile-frontend-generic-404-desc": "ទំព័រដែលអ្នកកំពុងរក រកមិនឃើញទេ។",
 	"mobile-frontend-generic-404-title": "បញ្ហា - ទំព័ររកមិនឃើញ",
-	"mobile-frontend-generic-login-new": "<strong>{{SITENAME}} ត្រូវបានស្ថាបនាដោយបុគ្គលទូទៅដូចអ្នកដែរ។</strong><br />សូមកត់ឈ្មោះចូលដើម្បីរួមចំណែក។",
 	"mobile-frontend-joined-just-now": "{{GENDER:$1|ទើបនឹងចូលរួម}}ឥឡូវនេះ",
 	"mobile-frontend-joined-seconds": "{{GENDER:$1|ទើបនឹងចូលរួម}} {{PLURAL:$2|$2 វិនាទី|$2 វិនាទី}} មុននេះ",
 	"mobile-frontend-joined-minutes": "{{GENDER:$1|ទើបនឹងចូលរួម}} {{PLURAL:$2|$2 នាទី|$2 នាទី}} មុននេះ",
@@ -88,10 +87,6 @@
 	"mobile-frontend-last-modified-with-user-years": "[$4 {{GENDER:$1|បានកែប្រែ}}ចុងក្រោយ {{PLURAL:$3|$3 ឆ្នាំ|$3 ឆ្នាំ}}មុន] ដោយ {{PLURAL:$5|[$6 $2]|0=អ្នកប្រើប្រាស់អនាមិក}}",
 	"mobile-frontend-main-menu": "បញ្ជីដើម",
 	"mobile-frontend-main-menu-settings-heading": "ការកំណត់​",
-	"mobile-frontend-media-details": "ព័ត៌មាន​លម្អិត​",
-	"mobile-frontend-media-license-link": "ព័ត៌មានពីអាជ្ញាប័ណ្ណ",
-	"mobile-frontend-media-load-fail-message": "មានបញ្ហាក្នុងការផ្ទុករូបភាពនេះ។",
-	"mobile-frontend-media-load-fail-retry": "ផ្ទុកឡើងវិញ",
 	"mobile-frontend-missing-image": "រូបភាព",
 	"mobile-frontend-overlay-close": "បិទ",
 	"mobile-frontend-privacy-link-text": "ភាព​ឯកជន",
@@ -101,16 +96,7 @@
 	"mobile-frontend-terms-text": "លក្ខខណ្ឌប្រើប្រាស់",
 	"mobile-frontend-view": "អានលើឧបករណ៍ចល័ត",
 	"mobile-frontend-view-desktop": "ទិដ្ឋភាពជាកុំព្យូទ័រ",
-	"mobile-frontend-watchlist-a-z-empty-howto-alt": "ចុចលើសញ្ញាផ្កាយ",
-	"mobile-frontend-watchlist-back-home": "ត្រឡប់​ទៅ​ទំព័រដើម",
 	"mobile-frontend-watchlist-cta-button-login": "កត់ឈ្មោះចូល",
-	"mobile-frontend-watchlist-cta-button-signup": "ចុះ​ឈ្មោះ",
-	"mobile-frontend-watchlist-feed-empty": "គ្មានទំព័រដែលមានបន្លាស់ប្ដូរថ្មីៗទេ។",
-	"mobile-frontend-watchlist-filter-all": "ទាំងអស់",
-	"mobile-frontend-watchlist-filter-articles": "ទំព័រ",
-	"mobile-frontend-watchlist-filter-other": "ផ្សេង​ទៀត",
-	"mobile-frontend-watchlist-filter-talk": "ការ​ពិភាក្សា",
-	"mobile-frontend-watchlist-more": "បន្ថែមទៀត",
 	"mobile-frontend-user-page-create-user-page-link-label": "បង្កើតទំព័រដែលមានចំណងជើង $1",
 	"tag-mobile_edit": "កែ​សម្រួល​តាម​ទូរស័ព្ទ",
 	"tag-mobile_edit-description": "ការ​កែ​សម្រួល​បាន​ធ្វើ​ពី​ឧបករណ៍ចល័ត(វិបសាយឬកម្មវិធី)​",

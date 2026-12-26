@@ -28,8 +28,12 @@
 const { defineComponent, ref, computed, inject } = require( 'vue' );
 const { CdxChipInput, CdxMenu, useFloatingMenu, useGeneratedId } = require( '../../../../../../codex.js' );
 const ControlWrapper = require( '../controls/ControlWrapper.vue' );
-const { rendererProps, useJsonFormControl, useValidationErrors } = require( '../../config/index.js' );
-const { useCodexControl } = require( '../utils.js' );
+const {
+	rendererProps,
+	useCodexControl,
+	useJsonFormControl,
+	useValidationErrors,
+} = require( 'ext.communityConfiguration.Editor.controls' );
 
 module.exports = exports = defineComponent( {
 	name: 'MultiselectEnumControl',
@@ -68,14 +72,14 @@ module.exports = exports = defineComponent( {
 
 		const { setValidationErrorForFieldId, clearValidationErrorForFieldId } = useValidationErrors();
 		function validateNewValues( newValues ) {
-			// eslint-disable-next-line es-x/no-array-prototype-includes
+
 			if ( !newValues.every( ( value ) => allowedValues.includes( value ) ) ) {
 				setValidationErrorForFieldId(
 					controlWrapper.id,
 					i18n(
 						'communityconfiguration-editor-error-validation-enum-invalid-value',
-						allowedValues.join( ', ' )
-					).text()
+						allowedValues.join( ', ' ),
+					).text(),
 				);
 				return;
 			}
@@ -83,7 +87,7 @@ module.exports = exports = defineComponent( {
 			if ( control.schema.maxItems && newValues.length > control.schema.maxItems ) {
 				setValidationErrorForFieldId(
 					controlWrapper.id,
-					i18n( 'communityconfiguration-editor-error-validation-array-items-max', control.schema.maxItems ).text()
+					i18n( 'communityconfiguration-editor-error-validation-array-items-max', control.schema.maxItems ).text(),
 				);
 				return;
 			}
@@ -91,7 +95,7 @@ module.exports = exports = defineComponent( {
 			if ( control.schema.minItems && newValues.length < control.schema.minItems ) {
 				setValidationErrorForFieldId(
 					controlWrapper.id,
-					i18n( 'communityconfiguration-editor-error-validation-array-items-min', control.schema.minItems ).text()
+					i18n( 'communityconfiguration-editor-error-validation-array-items-min', control.schema.minItems ).text(),
 				);
 				return;
 			}

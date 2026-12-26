@@ -31,7 +31,7 @@ use MediaWiki\Shell\CommandFactory;
 use Wikimedia\Stats\StatsFactory;
 
 /**
- * inspired by djvuimage from Brion Vibber
+ * inspired by djvuimage from Brooke Vibber
  * modified and written by xarax
  * adapted to tiff by Hallo Welt! - Medienwerkstatt GmbH
  */
@@ -141,7 +141,6 @@ class PagedTiffImage {
 		$result = $command->execute();
 		// Record in statsd
 		$this->statsFactory->getCounter( 'pagedtiffhandler_shell_retrievemetadata_total' )
-			->copyToStatsdAt( 'pagedtiffhandler.shell.retrieve_meta_data' )
 			->increment();
 
 		$overallExit = $result->getExitCode();

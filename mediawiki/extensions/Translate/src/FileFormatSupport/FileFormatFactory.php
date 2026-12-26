@@ -3,8 +3,8 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\FileFormatSupport;
 
-use FileBasedMessageGroup;
 use InvalidArgumentException;
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
 use Wikimedia\ObjectFactory\ObjectFactory;
 
 /**
@@ -31,6 +31,7 @@ class FileFormatFactory {
 		'Ini' => IniFormat::class,
 		'Java' => JavaFormat::class,
 		'Json' => JsonFormat::class,
+		'PlainText' => PlainTextFormat::class,
 		'Yaml' => YamlFormat::class
 	];
 

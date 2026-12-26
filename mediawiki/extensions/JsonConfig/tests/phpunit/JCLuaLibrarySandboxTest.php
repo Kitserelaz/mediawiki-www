@@ -9,6 +9,7 @@ if ( !class_exists( LuaEngineTestBase::class ) ) {
 }
 
 /**
+ * @covers \MediaWiki\Extension\JsonConfig\JCLuaLibrary
  * @group Lua
  * @group LuaSandbox
  * @group Database

@@ -2,9 +2,9 @@
 	"@metadata": {
 		"authors": [
 			"Araceletorres",
+			"EGobi",
 			"Eduardoaddad",
-			"Felipe L. Ewald",
-			"EGobi"
+			"Felipe L. Ewald"
 		]
 	},
 	"apihelp-jsonconfig-summary": "Permite acesso direto ao subsistema JsonConfig.",

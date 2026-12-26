@@ -32,7 +32,6 @@ use Memcached;
 use MessageCache;
 use Miraheze\CreateWiki\Hooks\CreateWikiStatePrivateHook;
 use Miraheze\CreateWiki\Hooks\CreateWikiTablesHook;
-use Miraheze\ImportDump\Hooks\ImportDumpJobGetFileHook;
 use Redis;
 use Skin;
 use Throwable;
@@ -46,7 +45,6 @@ class Main implements
 	CreateWikiStatePrivateHook,
 	CreateWikiTablesHook,
 	GetLocalURL__InternalHook,
-    ImportDumpJobGetFileHook,
 	MessageCacheFetchOverridesHook,
 	MimeMagicInitHook,
 	SiteNoticeAfterHook,
@@ -154,9 +152,6 @@ class Main implements
 	}
 
 	public function onCreateWikiTables( array &$cTables ): void {
-	}
-
-    public function onImportDumpJobGetFile( &$filePath, $importDumpRequestManager ): void {
 	}
 
 	/**

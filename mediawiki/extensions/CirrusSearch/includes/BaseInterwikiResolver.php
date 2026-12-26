@@ -47,7 +47,7 @@ abstract class BaseInterwikiResolver implements InterwikiResolver {
 		InterwikiLookup $iwLookup
 	) {
 		$this->config = $config;
-		$this->useConfigDumpApi = $this->config->get( 'CirrusSearchFetchConfigFromApi' );
+		$this->useConfigDumpApi = $this->config->get( CirrusConfigNames::FetchConfigFromApi );
 		$this->httpClient = $client;
 		$this->interwikiLookup = $iwLookup;
 		$this->wanCache = $wanCache;
@@ -186,7 +186,7 @@ abstract class BaseInterwikiResolver implements InterwikiResolver {
 					$config,
 					array_merge( $hashConfigFlags, [ HashSearchConfig::FLAG_INHERIT ] )
 				);
-			} else {
+			} elseif ( $this->config->get( CirrusConfigNames::InterwikiFallbackWithFakeConfig ) ) {
 				$retValue[$prefix] = $fallbackConfig( $wiki, $hashConfigFlags );
 			}
 		}
@@ -199,7 +199,7 @@ abstract class BaseInterwikiResolver implements InterwikiResolver {
 	 * are not returned.
 	 */
 	private function sendConfigDumpRequest( $endpoints ) {
-		$logger = LoggerFactory::getInstance( 'CirrusSearch' );
+		$logger = LoggerFactory::getInstance( LogChannel::DEFAULT );
 		$reqs = [];
 		foreach ( $endpoints as $prefix => $info ) {
 			$reqs[$prefix] = [
@@ -275,7 +275,7 @@ abstract class BaseInterwikiResolver implements InterwikiResolver {
 		return new HashSearchConfig(
 			[
 				'_wikiID' => $wiki,
-				'CirrusSearchIndexBaseName' => $wiki,
+				CirrusConfigNames::IndexBaseName => $wiki,
 			],
 			array_merge( [ HashSearchConfig::FLAG_INHERIT ], $hashConfigFlags )
 		);

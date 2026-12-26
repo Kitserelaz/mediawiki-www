@@ -2,6 +2,8 @@
 
 namespace CirrusSearch;
 
+use Wikimedia\TestingAccessWrapper;
+
 /**
  * Test Util functions.
  *
@@ -55,11 +57,11 @@ class UtilTest extends CirrusTestCase {
 	 * @return SearchConfig
 	 */
 	private function getHashConfig( string $wiki, array $moreData = [] ): SearchConfig {
-		if ( !isset( $moreData['CirrusSearchBoostTemplates'] ) ) {
-			$moreData['CirrusSearchBoostTemplates'] = [];
+		if ( !isset( $moreData[CirrusConfigNames::BoostTemplates] ) ) {
+			$moreData[CirrusConfigNames::BoostTemplates] = [];
 		}
-		if ( !isset( $moreData['CirrusSearchIgnoreOnWikiBoostTemplates'] ) ) {
-			$moreData['CirrusSearchIgnoreOnWikiBoostTemplates'] = false;
+		if ( !isset( $moreData[CirrusConfigNames::IgnoreOnWikiBoostTemplates] ) ) {
+			$moreData[CirrusConfigNames::IgnoreOnWikiBoostTemplates] = false;
 		}
 		$moreData[ '_wikiID' ] = $wiki;
 		return $this->newHashSearchConfig( $moreData );
@@ -70,14 +72,14 @@ class UtilTest extends CirrusTestCase {
 	 */
 	public function testCustomizeBoostTemplatesByConfig() {
 		$configValues = [
-			'CirrusSearchBoostTemplates' => [
+			CirrusConfigNames::BoostTemplates => [
 				'Featured' => 2,
 			],
-			'CirrusSearchIgnoreOnWikiBoostTemplates' => true,
+			CirrusConfigNames::IgnoreOnWikiBoostTemplates => true,
 		];
 		$config = $this->getHashConfig( 'ruwiki', $configValues );
 		$ru = Util::getDefaultBoostTemplates( $config );
-		$this->assertSame( $configValues['CirrusSearchBoostTemplates'], $ru );
+		$this->assertSame( $configValues[CirrusConfigNames::BoostTemplates], $ru );
 	}
 
 	public static function provideEmptyValues() {
@@ -115,9 +117,9 @@ class UtilTest extends CirrusTestCase {
 		$this->assertSame( [ 'key1' => 123, 'KEY2' => false ], $arr2 );
 
 		// Should set, rename key, and explode csv string into array via anon function
-		Util::setIfDefined( $arr1, 'KEY4', $arr2, 'key4', static function ( $v ) {
-			return explode( ',', $v );
-		} );
+		Util::setIfDefined( $arr1, 'KEY4', $arr2, 'key4',
+			static fn ( $v ) => explode( ',', $v )
+		);
 		$this->assertSame( [ 'key1' => 123, 'KEY2' => false, 'key4' => [ 'a', 'b', 'c' ] ], $arr2 );
 	}
 
@@ -169,8 +171,82 @@ class UtilTest extends CirrusTestCase {
 	) {
 		$config = new HashSearchConfig( [
 			'CirrusSearchAutomationHeaderRegexes' => $headerRegexes,
-			'CirrusSearchAutomationCIDRs' => $ranges,
+			CirrusConfigNames::AutomationCIDRs => $ranges,
 		] );
 		$this->assertSame( $expect, Util::looksLikeAutomation( $config, $ip, $headers ) );
+	}
+
+	/**
+	 * @dataProvider stripPrivateIpsProvider
+	 */
+	public function testStripPrivateIps( string $input, string $expected ): void {
+		$wrapper = TestingAccessWrapper::newFromClass( Util::class );
+		$this->assertSame( $expected, $wrapper->stripPrivateIps( $input ) );
+	}
+
+	public static function stripPrivateIpsProvider(): array {
+		return [
+			'single public IP' => [
+				'203.0.113.5',
+				'203.0.113.5',
+			],
+			'single private IP is removed' => [
+				'192.168.1.1',
+				'',
+			],
+			'mixed public and private IPs' => [
+				'203.0.113.5, 10.0.0.1, 192.168.1.100, 198.51.100.42',
+				'203.0.113.5, 198.51.100.42',
+			],
+			'all private IPs returns empty string' => [
+				'10.0.0.1, 172.16.0.1, 192.168.0.1',
+				'',
+			],
+			'loopback address is removed' => [
+				'127.0.0.1, 203.0.113.5',
+				'203.0.113.5',
+			],
+			'link-local address is removed' => [
+				'169.254.0.1, 203.0.113.5',
+				'203.0.113.5',
+			],
+			'172.16-31.x.x range is removed' => [
+				'172.16.0.1, 172.31.255.255, 203.0.113.5',
+				'203.0.113.5',
+			],
+			'malformed IP is removed' => [
+				'not-an-ip, 203.0.113.5',
+				'203.0.113.5',
+			],
+			'extra whitespace is handled' => [
+				'  203.0.113.5  ,  10.0.0.1  ',
+				'203.0.113.5',
+			],
+			'empty string returns empty string' => [
+				'',
+				'',
+			],
+			'public IPv6 address is kept' => [
+				'2600:db8::1, 203.0.113.5',
+				'2600:db8::1, 203.0.113.5',
+			],
+			'private IPv6 address is removed' => [
+				'fc00::1, 203.0.113.5',
+				'203.0.113.5',
+			],
+		];
+	}
+
+	public function testCacheTtl(): void {
+		$ttls = [];
+		for ( $i = 0; $i < 1000; ++$i ) {
+			$initialTtl = 24 * 3600;
+			$ratio = 0.2;
+			$ttl = Util::cacheTtl( $initialTtl, $ratio );
+			$this->assertLessThanOrEqual( (int)( $initialTtl * ( 1 + $ratio ) ), $ttl );
+			$this->assertGreaterThanOrEqual( $initialTtl, $ttl );
+			$ttls[$ttl] = true;
+		}
+		$this->assertGreaterThan( 500, count( $ttls ) );
 	}
 }

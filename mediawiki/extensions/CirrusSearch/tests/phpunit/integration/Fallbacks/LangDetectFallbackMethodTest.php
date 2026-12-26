@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Fallbacks;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusIntegrationTestCase;
 use CirrusSearch\CrossSearchStrategy;
 use CirrusSearch\EmptyInterwikiResolver;
@@ -14,6 +15,7 @@ use CirrusSearch\Search\SearchQueryBuilder;
 use CirrusSearch\SearchConfig;
 use CirrusSearch\Searcher;
 use CirrusSearch\Test\DummySearchResultSet;
+use MediaWiki\MainConfigNames;
 use MediaWiki\Search\ISearchResultSet;
 use MediaWiki\Status\Status;
 
@@ -111,13 +113,13 @@ class LangDetectFallbackMethodTest extends CirrusIntegrationTestCase {
 		$secondTryNumResults
 	) {
 		$config = $this->newHashSearchConfig( [
-			'CirrusSearchInterwikiThreshold' => $threshold,
-			'CirrusSearchEnableAltLanguage' => true,
-			'LanguageCode' => 'en',
+			CirrusConfigNames::InterwikiThreshold => $threshold,
+			CirrusConfigNames::EnableAltLanguage => true,
+			MainConfigNames::LanguageCode => 'en',
 		] );
 		$targetWikiConfig = new HashSearchConfig( [
 			'_wikiID' => 'targetwiki',
-			'LanguageCode' => 'fr',
+			MainConfigNames::LanguageCode => 'fr',
 		] );
 		$query = $this->getNewFTSearchQueryBuilder( $config, $query )
 			->setAllowRewrite( true )
@@ -174,13 +176,13 @@ class LangDetectFallbackMethodTest extends CirrusIntegrationTestCase {
 	 */
 	public function testNotRunWhenRewriteDisabled( $allowRewrite, $expectedScore ) {
 		$config = new HashSearchConfig( [
-			'CirrusSearchInterwikiThreshold' => 2,
-			'CirrusSearchEnableAltLanguage' => true,
-			'LanguageCode' => 'en',
+			CirrusConfigNames::InterwikiThreshold => 2,
+			CirrusConfigNames::EnableAltLanguage => true,
+			MainConfigNames::LanguageCode => 'en',
 		] );
 		$targetWikiConfig = new HashSearchConfig( [
 			'_wikiID' => 'targetwiki',
-			'LanguageCode' => 'fr',
+			MainConfigNames::LanguageCode => 'fr',
 		] );
 
 		$query = $this->getNewFTSearchQueryBuilder( $config, 'foo' )
@@ -221,7 +223,7 @@ class LangDetectFallbackMethodTest extends CirrusIntegrationTestCase {
 		$this->assertNull( LangDetectFallbackMethod::build( $query, [], new EmptyInterwikiResolver() ) );
 
 		$query = $this->getNewFTSearchQueryBuilder(
-				new HashSearchConfig( [ 'CirrusSearchEnableAltLanguage' => false ] ),
+				new HashSearchConfig( [ CirrusConfigNames::EnableAltLanguage => false ] ),
 				'foo bar'
 			)
 			->setCrossLanguageSearch( CrossSearchStrategy::hostWikiOnlyStrategy() )
@@ -229,7 +231,7 @@ class LangDetectFallbackMethodTest extends CirrusIntegrationTestCase {
 		$this->assertNull( LangDetectFallbackMethod::build( $query, [], new EmptyInterwikiResolver() ) );
 
 		$query = $this->getNewFTSearchQueryBuilder(
-				new HashSearchConfig( [ 'CirrusSearchEnableAltLanguage' => false ] ),
+				new HashSearchConfig( [ CirrusConfigNames::EnableAltLanguage => false ] ),
 				'foo bar'
 			)
 			->setCrossLanguageSearch( CrossSearchStrategy::hostWikiOnlyStrategy() )

@@ -47,7 +47,7 @@ class InterwikiSearcher extends Searcher {
 		?TitleHelper $titleHelper = null,
 		?CirrusSearchHookRunner $cirrusSearchHookRunner = null
 	) {
-		$maxResults = $config->get( 'CirrusSearchNumCrossProjectSearchResults' );
+		$maxResults = $config->get( CirrusConfigNames::NumCrossProjectSearchResults );
 		parent::__construct( $connection, 0, $maxResults, $config, $namespaces, $user, false,
 			$debugOptions, $namespacePrefixParser, $interwikiResolver, $titleHelper, $cirrusSearchHookRunner );
 	}
@@ -75,22 +75,26 @@ class InterwikiSearcher extends Searcher {
 		$blockScorer = CrossProjectBlockScorerFactory::load( $this->config );
 		$msearches = new MSearchRequests();
 		foreach ( $iwQueries as $interwiki => $iwQuery ) {
-			$context = SearchContext::fromSearchQuery( $iwQuery,
-				FallbackRunner::create( $iwQuery, $this->interwikiResolver ), $this->cirrusSearchHookRunner );
 			// The local wiki might have some special routing rules that do
 			// different things, but we can't assume those exist on other
-			// wikis. Always use defaults for interwiki search.
-			$context->setProfileContext( SearchProfileService::CONTEXT_DEFAULT );
+			// wikis. Take the default route of the wiki being searched.
+			$context = SearchContext::fromSearchQuery( $iwQuery,
+				FallbackRunner::create( $iwQuery, $this->interwikiResolver ),
+				$this->cirrusSearchHookRunner, true );
 			$this->searchContext = $context;
 			$this->setResultsType( new FullTextResultsType(
 				$this->searchContext->getFetchPhaseBuilder(),
 				$query->getParsedQuery()->isQueryOfClass( BasicQueryClassifier::COMPLEX_QUERY ),
-				$this->titleHelper, [], $this->searchContext->getConfig()->getElement( 'CirrusSearchDeduplicateInMemory' ) === true ) );
+				$this->titleHelper, [],
+					$this->searchContext->getConfig()->getElement( CirrusConfigNames::DeduplicateInMemory ) === true ) );
 			$this->config = $context->getConfig();
 			$this->limit = $iwQuery->getLimit();
 			$this->offset = $iwQuery->getOffset();
+			if ( $context->getProfileContext() === SearchProfileService::CONTEXT_NONE ) {
+				continue;
+			}
 			$this->buildFullTextSearch( $query->getParsedQuery()->getQueryWithoutNsHeader() );
-			$this->indexBaseName = $context->getConfig()->get( 'CirrusSearchIndexBaseName' );
+			$this->indexBaseName = $context->getConfig()->get( CirrusConfigNames::IndexBaseName );
 			$search = $this->buildSearch();
 			if ( $this->searchContext->areResultsPossible() ) {
 				$msearches->addRequest( $interwiki, $search );

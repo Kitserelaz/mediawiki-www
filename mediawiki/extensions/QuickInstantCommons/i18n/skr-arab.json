@@ -1,0 +1,11 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"quickinstantcommons-desc": "Wikimedia Commons توں تصویراں اعلیٰ کارکردگی نال ورتݨ ݙیندا ہے",
+	"quickinstantcommons-missinghandler": "ایں فائل فارمیٹ کیتے میڈیا ہینڈلر ایکسٹینشن گم ہے۔ جدید میڈیا خصوصیات کم کائنی کرسن جݙاں تئیں فائل [$1 $2 تے] نہ ݙٹھی ونڄے۔",
+	"quickinstantcommons-shared-repo": "سانجھا ذخیرہ",
+	"apihelp-query+filerepoinfo-paramvalue-prop-descriptionCacheExpiry": "سیکنڈاں وچ ویلا جیندے بعد وضاحت کیش میعاد ختم تھیسی۔ طے تھیا 43200 (12 گھنٹے) ہے۔"
+}

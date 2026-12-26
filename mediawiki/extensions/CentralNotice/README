@@ -73,11 +73,8 @@ Configuration
   );
 
 * $wgCentralNoticeFallbackHideCookieDuration: Fallback hide cookie duration,
-  for hide reasons without an entry in $wgNoticeCookieDurations, if no duration
-  is specified in the request to Special:HideBanners.
-  Note: This is just to keep things running in an unexpected edge case. It is
-  recommended that this value not be intentionally relied on by banners.
-  Default: 604800
+  for hide reasons without an entry in $wgNoticeCookieDurations.
+  Default: 604800  // One week
 
 * $wgNoticeHideUrls: Locations of Special:HideBanner targets to hit
   when a banner close button is pressed. The hides will then be specific to
@@ -87,13 +84,6 @@ Configuration
   not desired, the leave this as array(). Page code will always hide a banner
   by setting a cookie for that wiki's domain.
   Default: array()
-
-* $wgCentralNoticeHideBannersP3P: A string to use in a P3P privacy policy
-  header set by Special:HideBanners.  The header is needed to make IE keep
-  third-party cookies in default privacy mode. If this is set to false, a
-  default invalid policy containing the URL of Special:HideBanners/P3P will be
-  used, and that subpage will contain a short explanation.
-  Default: false
 
 * $wgNoticeBannerMaxAge: Server-side banner cache timeout, in seconds, for
   anonymous users.

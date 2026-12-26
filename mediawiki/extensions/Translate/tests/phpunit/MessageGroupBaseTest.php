@@ -1,6 +1,9 @@
 <?php
 declare( strict_types = 1 );
 
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroupBase;
 use MediaWiki\Extension\Translate\MessageLoading\Message;
 use MediaWiki\Extension\Translate\MessageProcessing\StringMatcher;
 use MediaWiki\Extension\Translate\TranslatorInterface\Insertable\Insertable;
@@ -11,13 +14,13 @@ use MediaWiki\Extension\Translate\Validation\ValidationRunner;
 
 /**
  * @license GPL-2.0-or-later
- * @covers \MessageGroupBase
+ * @covers \MediaWiki\Extension\Translate\MessageGroups\MessageGroupBase
  */
 class MessageGroupBaseTest extends MediaWikiIntegrationTestCase {
 	private MessageGroup $group;
 	private array $groupConfiguration = [
 		'BASIC' => [
-			'class' => FileBasedMessageGroup::class,
+			'type' => 'file',
 			'id' => 'test-id',
 			'label' => 'Test Label',
 			'namespace' => 'NS_MEDIAWIKI',
@@ -33,6 +36,18 @@ class MessageGroupBaseTest extends MediaWikiIntegrationTestCase {
 	protected function tearDown(): void {
 		unset( $this->group );
 		parent::tearDown();
+	}
+
+	public function testNewFromMessageGroupReturnsFileBasedMessageGroup() {
+		$conf = $this->groupConfiguration;
+		$group = MessageGroupBase::factory( $conf );
+		$fileGroup = FileBasedMessageGroup::newFromMessageGroup( $group );
+		$this->assertInstanceOf(
+			FileBasedMessageGroup::class,
+			$fileGroup,
+			'newFromMessageGroup should return a FileBasedMessageGroup'
+		);
+		$this->assertSame( $group->getId(), $fileGroup->getId() );
 	}
 
 	public function testGetConfiguration() {

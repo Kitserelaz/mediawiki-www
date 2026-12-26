@@ -2,10 +2,13 @@
 
 namespace CirrusSearch\BuildDocument;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\Connection;
 use CirrusSearch\ElasticaErrorHandler;
 use CirrusSearch\ElasticsearchIntermediary;
+use CirrusSearch\LogChannel;
 use CirrusSearch\Search\CirrusIndexField;
+use CirrusSearch\Search\Filters;
 use CirrusSearch\SearchConfig;
 use CirrusSearch\SearchRequestLog;
 use Elastica\Document;
@@ -13,6 +16,7 @@ use Elastica\Exception\ResponseException;
 use Elastica\Multi\ResultSet;
 use Elastica\Multi\Search as MultiSearch;
 use Elastica\Query\BoolQuery;
+use Elastica\Query\Term;
 use Elastica\Query\Terms;
 use Elastica\Search;
 use MediaWiki\Cache\BacklinkCacheFactory;
@@ -82,14 +86,14 @@ class RedirectsAndIncomingLinks extends ElasticsearchIntermediary implements Pag
 	/**
 	 * {@inheritDoc}
 	 */
-	public function initialize( Document $doc, WikiPage $page, RevisionRecord $revision ): void {
+	public function initialize( Document $doc, WikiPage $page, RevisionRecord $revision, bool $isRedirect ): void {
 		$title = $page->getTitle();
 		$this->pageIds[] = $page->getId();
 		$outgoingLinksToCount = [ $title->getPrefixedDBkey() ];
 
 		// Gather redirects to this page
 		$redirectPageIdentities = $this->backlinkCacheFactory->getBacklinkCache( $title )
-			->getLinkPages( 'redirect', false, false, $this->config->get( 'CirrusSearchIndexedRedirects' ) );
+			->getLinkPages( 'redirect', false, false, $this->config->get( CirrusConfigNames::IndexedRedirects ) );
 		$redirects = [];
 		/** @var PageIdentity $redirect */
 		foreach ( $redirectPageIdentities as $redirect ) {
@@ -104,7 +108,7 @@ class RedirectsAndIncomingLinks extends ElasticsearchIntermediary implements Pag
 		}
 		$doc->set( 'redirect', $redirects );
 
-		if ( !$this->config->get( 'CirrusSearchEnableIncomingLinkCounting' ) ) {
+		if ( !$this->config->get( CirrusConfigNames::EnableIncomingLinkCounting ) ) {
 			return;
 		}
 
@@ -164,7 +168,7 @@ class RedirectsAndIncomingLinks extends ElasticsearchIntermediary implements Pag
 			// complain about it and let the remainder of the update continue. The
 			// counts can simply be allowed to drift until resolved.
 			$this->failure( $e );
-			LoggerFactory::getInstance( 'CirrusSearchChangeFailed' )->info(
+			LoggerFactory::getInstance( LogChannel::CHANGE_FAILED )->info(
 				'Links for page ids: ' . implode( ',', $this->pageIds ) );
 		}
 	}
@@ -210,7 +214,12 @@ class RedirectsAndIncomingLinks extends ElasticsearchIntermediary implements Pag
 	 */
 	private function buildCount( array $titles ): Search {
 		$bool = new BoolQuery();
-		$bool->addFilter( new Terms( 'outgoing_link', $titles ) );
+		$bool->addFilter( Filters::unify(
+			// must
+			[ new Terms( 'outgoing_link', $titles ) ],
+			// must_not
+			[ new Term( [ 'page_type' => 'redirect' ] ) ]
+		) );
 
 		$indexPrefix = $this->config->get( SearchConfig::INDEX_BASE_NAME );
 		$index = $this->connection->getIndex( $indexPrefix );

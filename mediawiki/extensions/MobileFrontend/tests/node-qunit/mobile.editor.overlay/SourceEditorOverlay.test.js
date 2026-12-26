@@ -1,4 +1,4 @@
-let sandbox, messageStub, getContentStub, previewResolve,
+let sandbox, messageStub, getContentStub, previewResolve, sessionStore,
 	BlockMessageDetails, EditorGateway, EditorOverlayBase, SourceEditorOverlay;
 const
 	testUrl = '/w/index.php?title=User:Test',
@@ -7,8 +7,11 @@ const
 	util = require( '../../../src/mobile.startup/util' ),
 	oo = require( '../utils/oo' ),
 	dom = require( '../utils/dom' ),
+	makeFakeHookRegistry = require( '../utils/makeFakeHookRegistry' ),
 	mediaWiki = require( '../utils/mw' ),
-	mustache = require( '../utils/mustache' );
+	mustache = require( '../utils/mustache' ),
+	returnToApp = require( '../../../src/mobile.returnToApp/returnToApp' ),
+	returnToAppConfig = require( '../../../src/mobile.returnToApp/config.json' );
 
 QUnit.module( 'MobileFrontend mobile.editor.overlay/SourceEditorOverlay', {
 	beforeEach: function () {
@@ -20,6 +23,13 @@ QUnit.module( 'MobileFrontend mobile.editor.overlay/SourceEditorOverlay', {
 		mediaWiki.setUp( sandbox, global );
 		mustache.setUp( sandbox, global );
 		oo.setUp( sandbox, global );
+		// mw-node-qunit mocks mw.storage, but not the session variant of it
+		sessionStore = {
+			get: sandbox.stub().returns( null ),
+			set: sandbox.stub(),
+			remove: sandbox.stub()
+		};
+		mw.storage.session = sessionStore;
 		global.OO.ui.MultilineTextInputWidget = function () {
 			return {
 				$element: global.$( '<div>' )
@@ -41,6 +51,7 @@ QUnit.module( 'MobileFrontend mobile.editor.overlay/SourceEditorOverlay', {
 		} );
 		sandbox.stub( window, 'scrollTo' );
 		sandbox.stub( mw.util, 'getUrl' ).returns( '/w/index.php?title=User:Test' );
+		returnToAppConfig.MFReturnToAppScheme = 'wikipedia';
 		sandbox.stub( mw.config, 'get' )
 			.withArgs( 'wgPageName' ).returns( 'User:Test' )
 			.withArgs( 'wgRelevantPageName' ).returns( 'User:Test' )
@@ -68,23 +79,12 @@ QUnit.module( 'MobileFrontend mobile.editor.overlay/SourceEditorOverlay', {
 		previewResolve = util.Deferred().resolve( { text: '\npreviewtest' } );
 		sandbox.stub( EditorGateway.prototype, 'getPreview' )
 			.returns( previewResolve );
-		// TODO remove after anonwarning experiment concludes (T408484)
-		sandbox.stub( mw.loader, 'using' ).withArgs( 'ext.testKitchen' ).returns( util.Deferred().resolve() );
-		// HACK sandbox.stub( mw, 'testKitchen' ) complains about testKitchen prop not being
-		// defined, which is true as mw-node-qunit does not define it. What's the pattern for
-		// mocking mw.* optional props provided by extensions?
-		mw.testKitchen = {
-			compat: {
-				getExperiment: () => ( {
-					isAssignedGroup: () => false
-				} )
-			}
-		};
+		this.originalHookFactory = mw.hook;
 	},
 	afterEach: function () {
 		jQuery.tearDown();
 		sandbox.restore();
-		mw.testKitchen = undefined;
+		mw.hook = this.originalHookFactory;
 	}
 } );
 
@@ -175,35 +175,223 @@ QUnit.test( '#initialize, as anonymous', ( assert ) => {
 	} );
 
 	return editorOverlay.getLoadingPromise()
-		.then( () => mw.loader.using( 'ext.testKitchen' ) )
-		.then( () => {
-			assert.true( editorOverlay.$anonWarning.length > 0, 'Editorwarning (IP will be saved) visible.' );
-			assert.true( editorOverlay.$el.find( '.anonymous' ).length > 0, 'Continue login has a second class.' );
-		} );
-} );
-
-// TODO remove after anonwarning experiment concludes (T408484)
-QUnit.test( '#initialize, as anonymous Growth experiment treatment group', ( assert ) => {
-	mw.testKitchen = {
-		compat: {
-			getExperiment: () => ( {
-				isAssignedGroup: () => true
-			} )
-		}
-	};
-	const editorOverlay = new SourceEditorOverlay( {
-		title: 'Main_page',
-		isAnon: true
-	} );
-
-	return editorOverlay.getLoadingPromise()
-		.then( () => mw.loader.using( 'ext.testKitchen' ) )
 		.then( () => {
 			assert.true( editorOverlay.$anonWarning.length > 0, 'Editorwarning (IP will be saved) visible.' );
 			assert.true( editorOverlay.$el.find( '.anonymous' ).length > 0, 'Continue login has a second class.' );
 			assert.true( editorOverlay.$anonWarning.find( '.description' ).length > 0, 'New treatment group text is shown' );
+			assert.strictEqual(
+				mw.util.getUrl.getCalls().find(
+					( call ) => call.args[ 0 ] === 'Special:UserLogin'
+				).args[ 1 ].returntoquery,
+				undefined,
+				'No returntoquery is added without returnToApp.'
+			);
 		} );
 } );
+
+QUnit.test( '#initialize, as anonymous with returnToApp', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'Main_page',
+		isAnon: true,
+		returnToApp: 'android&x'
+	} );
+
+	return editorOverlay.getLoadingPromise()
+		.then( () => {
+			const findCall = ( page ) => mw.util.getUrl.getCalls().find(
+				( call ) => call.args[ 0 ] === page
+			);
+			assert.strictEqual(
+				findCall( 'Special:UserLogin' ).args[ 1 ].returntoquery,
+				'returntoapp=android%26x',
+				'Login link keeps the app handover, value encoded.'
+			);
+			assert.strictEqual(
+				findCall( 'Special:CreateAccount' ).args[ 1 ].returntoquery,
+				'returntoapp=android%26x',
+				'Create account link keeps the app handover.'
+			);
+		} );
+} );
+
+QUnit.test( '#initialize, as anonymous with a valueless returnToApp', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'Main_page',
+		isAnon: true,
+		returnToApp: ''
+	} );
+
+	return editorOverlay.getLoadingPromise()
+		.then( () => {
+			assert.strictEqual(
+				mw.util.getUrl.getCalls().find(
+					( call ) => call.args[ 0 ] === 'Special:UserLogin'
+				).args[ 1 ].returntoquery,
+				undefined,
+				'An empty value is treated as no value at all.'
+			);
+		} );
+} );
+
+QUnit.test( '#initialize, returnToApp needs an app to hand over to', ( assert ) => {
+	returnToAppConfig.MFReturnToAppScheme = '';
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'Main_page',
+		isAnon: true,
+		returnToApp: 'android'
+	} );
+
+	return editorOverlay.getLoadingPromise()
+		.then( () => {
+			assert.strictEqual( editorOverlay.options.returnToApp, null,
+				'The parameter is dropped when the wiki has no app configured.' );
+			assert.strictEqual(
+				mw.util.getUrl.getCalls().find(
+					( call ) => call.args[ 0 ] === 'Special:UserLogin'
+				).args[ 1 ].returntoquery,
+				undefined,
+				'So nothing downstream acts on it.'
+			);
+		} );
+} );
+
+QUnit.test( '#initialize, as anonymous with appInstallId', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'Main_page',
+		isAnon: true,
+		appInstallId: 'install&1'
+	} );
+
+	return editorOverlay.getLoadingPromise()
+		.then( () => {
+			const findCall = ( page ) => mw.util.getUrl.getCalls().find(
+				( call ) => call.args[ 0 ] === page
+			);
+			assert.strictEqual(
+				findCall( 'Special:UserLogin' ).args[ 1 ].returntoquery,
+				'appinstallid=install%261',
+				'Login link keeps the app install id, value encoded.'
+			);
+			assert.strictEqual(
+				findCall( 'Special:CreateAccount' ).args[ 1 ].returntoquery,
+				'appinstallid=install%261',
+				'Create account link keeps the app install id.'
+			);
+		} );
+} );
+
+QUnit.test( '#initialize, as anonymous with returnToApp and appInstallId', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'Main_page',
+		isAnon: true,
+		returnToApp: 'android',
+		appInstallId: 'install1'
+	} );
+
+	return editorOverlay.getLoadingPromise()
+		.then( () => {
+			assert.strictEqual(
+				mw.util.getUrl.getCalls().find(
+					( call ) => call.args[ 0 ] === 'Special:UserLogin'
+				).args[ 1 ].returntoquery,
+				'returntoapp=android&appinstallid=install1',
+				'Both parameters are carried, joined into one query.'
+			);
+		} );
+} );
+
+QUnit.test( '#initialize, as anonymous with a valueless appInstallId', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'Main_page',
+		isAnon: true,
+		appInstallId: ''
+	} );
+
+	return editorOverlay.getLoadingPromise()
+		.then( () => {
+			assert.strictEqual(
+				mw.util.getUrl.getCalls().find(
+					( call ) => call.args[ 0 ] === 'Special:UserLogin'
+				).args[ 1 ].returntoquery,
+				undefined,
+				'An empty value is treated as no value at all.'
+			);
+		} );
+} );
+
+QUnit.test( '#initialize, appInstallId needs no app to hand over to', ( assert ) => {
+	returnToAppConfig.MFReturnToAppScheme = '';
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'Main_page',
+		isAnon: true,
+		returnToApp: 'android',
+		appInstallId: 'install1'
+	} );
+
+	return editorOverlay.getLoadingPromise()
+		.then( () => {
+			assert.strictEqual(
+				mw.util.getUrl.getCalls().find(
+					( call ) => call.args[ 0 ] === 'Special:UserLogin'
+				).args[ 1 ].returntoquery,
+				'appinstallid=install1',
+				'The install id is for tracking, so it survives without an app. ' +
+					'The dropped handover leaves nothing behind.'
+			);
+		} );
+} );
+
+QUnit.test.each( '#onSaveBegin',
+	{
+		'returnToApp option set': { returnToAppOption: true, returntoquery: returnToApp.savedQuery() },
+		'returnToApp option unset': { returnToAppOption: false, returntoquery: undefined }
+	},
+	( assert, { returnToAppOption, returntoquery } ) => {
+		const editorOverlay = new SourceEditorOverlay( { returnToApp: returnToAppOption, title: 'Main_page' } );
+		const saveStub = sandbox.stub( EditorGateway.prototype, 'save' ).returns( util.Deferred().resolve() );
+
+		sandbox.stub( editorOverlay, 'getEditSummary' ).returns( '' );
+		// onSaveComplete calls setTimeout to redirect the browser, which isn't
+		// needed for this test.
+		sandbox.stub( global, 'setTimeout' );
+		editorOverlay.onSaveBegin();
+		assert.strictEqual( saveStub.callCount, 1, 'EditorGateway.save() is called once.' );
+		assert.strictEqual(
+			saveStub.getCalls()[0].args[0].returntoquery,
+			returntoquery,
+			'The returntoquery property is set when needed for returnToApp when appropriate.'
+		);
+	} );
+
+QUnit.test.each(
+	'#onSaveComplete',
+	{
+		'revision ID only': [ 123, null, false ],
+		'revision ID and temp user created': [ 123, null, true ],
+		'revision ID and redirect URL': [ 123, 'http://example.test/opaque', false ],
+		'revision ID, redirect URL, and temp user created': [ 123, 'http://example.test/opaque', true ]
+	},
+	( assert, args ) => {
+		const editorOverlay = new SourceEditorOverlay( { title: 'Main_page' } );
+		const hookListener = sandbox.spy();
+		const superStub = sandbox.stub( EditorOverlayBase.prototype, 'onSaveComplete' );
+
+		sandbox.stub( editorOverlay, 'showSaveCompleteMsg' );
+		// onSaveComplete calls setTimeout to redirect the browser, which isn't
+		// needed for this test.
+		sandbox.stub( global, 'setTimeout' );
+		mw.hook = makeFakeHookRegistry();
+		mw.hook( 'mobileFrontend.sourceEditor.saveComplete' ).add( hookListener );
+		editorOverlay.onSaveComplete( ...args );
+		assert.true(
+			superStub.calledOnceWithExactly( ...args ),
+			'The superclass onSaveComplete is called exactly once with the same args.'
+		);
+		assert.true(
+			hookListener.calledOnceWithExactly( ...args ),
+			'The mobileFrontend.sourceEditor.saveComplete hook is fired exactly once with the revision ID, redirect URL, and temp account creation flag.'
+		);
+	} );
 
 QUnit.test( '#handleCaptcha, falls through to super when hook not stopped', ( assert ) => {
 	const editorOverlay = new SourceEditorOverlay( { title: 'test', sectionId: '0' } );
@@ -214,6 +402,46 @@ QUnit.test( '#handleCaptcha, falls through to super when hook not stopped', ( as
 	editorOverlay.handleCaptcha( details, saveOptions );
 
 	assert.true( superStub.calledWith( details, saveOptions ), 'calls super.handleCaptcha' );
+} );
+
+QUnit.test( '#handleCaptcha, restores default captcha panel DOM when .captcha-word is absent', ( assert ) => {
+	// Simulates an extension having blanked the captcha panel at init time
+	// (e.g. hCaptcha), then the backend falling back to a standard captcha type.
+	const editorOverlay = new SourceEditorOverlay( { title: 'test', sectionId: '0' } );
+	sandbox.stub( EditorOverlayBase.prototype, 'handleCaptcha' );
+
+	editorOverlay.$el.find( '.captcha-panel' ).empty();
+	assert.strictEqual(
+		editorOverlay.$el.find( '.captcha-word' ).length, 0,
+		'precondition: .captcha-word is absent before handleCaptcha'
+	);
+
+	editorOverlay.handleCaptcha( { type: 'simple', mime: 'text/plain', id: '123', question: '19+3' }, {} );
+
+	assert.strictEqual(
+		editorOverlay.$el.find( '.captcha-word' ).length, 1,
+		'restores .captcha-word input after handleCaptcha'
+	);
+} );
+
+QUnit.test( '#handleCaptcha, does not re-render the captcha panel when .captcha-word is already present', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( { title: 'test', sectionId: '0' } );
+	sandbox.stub( EditorOverlayBase.prototype, 'handleCaptcha' );
+
+	const $panel = editorOverlay.$el.find( '.captcha-panel' );
+	const originalHtml = $panel.html();
+
+	assert.strictEqual(
+		editorOverlay.$el.find( '.captcha-word' ).length, 1,
+		'precondition: .captcha-word is present before handleCaptcha'
+	);
+
+	editorOverlay.handleCaptcha( { type: 'simple', mime: 'text/plain', id: '123', question: '19+3' }, {} );
+
+	assert.strictEqual(
+		$panel.html(), originalHtml,
+		'captcha panel HTML is unchanged when .captcha-word was already present'
+	);
 } );
 
 QUnit.test( '#handleCaptcha, does not fall through to super when hook stopped', ( assert ) => {
@@ -233,8 +461,7 @@ QUnit.test( '#handleCaptcha, does not fall through to super when hook stopped', 
 
 QUnit.test( '#handleCaptcha, resume updates save options and retries save', ( assert ) => {
 	const editorOverlay = new SourceEditorOverlay( { title: 'test', sectionId: '0' } );
-	const performSaveStub = sandbox.stub( editorOverlay, '_performSaveRequest' );
-	sandbox.stub( EditorOverlayBase.prototype, 'handleCaptcha' );
+	const saveStub = sandbox.stub( editorOverlay.gateway, 'save' ).returns( util.Deferred().promise() );
 
 	let capturedPayload;
 	sandbox.stub( mw, 'hook' ).returns( {
@@ -249,17 +476,46 @@ QUnit.test( '#handleCaptcha, resume updates save options and retries save', ( as
 	editorOverlay.handleCaptcha( {}, saveOptions );
 	capturedPayload.resume( { captchaWord: 'abc' } );
 
-	assert.true( performSaveStub.calledOnce, 'retried save once' );
+	assert.true( saveStub.calledOnce, 'retried save once' );
 
-	const retriedOptions = performSaveStub.firstCall.args[ 0 ];
+	const retriedOptions = saveStub.firstCall.args[ 0 ];
 	assert.deepEqual(
 		retriedOptions,
 		{
 			summary: 'test',
 			captchaWord: 'abc',
-			isRespondingToForcedCaptcha: true
+			isRespondingToForcedCaptcha: true,
+			editorinterface: 'MobileFrontend-SourceEditor'
 		},
 		'retried save with updated options'
+	);
+} );
+
+QUnit.test( '#handleCaptcha, sets solvingAbuseFilterCaptcha flag when hook stopped', ( assert ) => {
+	mw.hook = makeFakeHookRegistry();
+
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'test',
+		sectionId: '0'
+	} );
+
+	const saveStub = sandbox.stub( editorOverlay.gateway, 'save' ).returns( util.Deferred().promise() );
+
+	sandbox.stub( EditorOverlayBase.prototype, 'handleCaptcha' );
+	sandbox.stub( mw, 'hook' ).returns( {
+		fire: ( payload ) => payload.stop(),
+		add: () => {}
+	} );
+
+	editorOverlay.handleCaptcha( {}, { summary: 'test' } );
+
+	assert.false(
+		saveStub.called,
+		'should not retry save when hook stopped without resume'
+	);
+	assert.true(
+		editorOverlay.solvingAbuseFilterCaptcha,
+		'solvingAbuseFilterCaptcha should be set when hook stopped'
 	);
 } );
 
@@ -280,4 +536,268 @@ QUnit.test( '#handleCaptcha, calls afterRender callback when hook sets template'
 	editorOverlay.handleCaptcha( {}, {} );
 
 	assert.true( afterRender.calledOnce, 'afterRender callback called after template render' );
+} );
+
+QUnit.test( '#onSaveAbort hides the saving panel and shows the error', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( { title: 'test', sectionId: '0' } );
+	const reportErrorStub = sandbox.stub( EditorOverlayBase.prototype, 'reportError' );
+	const showHiddenStub = sandbox.stub( EditorOverlayBase.prototype, 'showHidden' );
+
+	editorOverlay.onSaveAbort( 'Testing error' );
+
+	assert.true( reportErrorStub.calledOnce, 'reportError should be called by onSaveAbort' );
+	assert.strictEqual(
+		reportErrorStub.firstCall.args[ 0 ],
+		'Testing error',
+		'reportError call should have been provided the abort error message'
+	);
+	assert.true( showHiddenStub.calledOnce, 'showHidden should be called by onSaveAbort' );
+	assert.strictEqual(
+		showHiddenStub.firstCall.args[ 0 ],
+		'.save-header, .save-panel',
+		'showHidden should show the non-saving state'
+	);
+} );
+
+QUnit.test( 'When AF filter prevents an edit the UI goes back to the summary screen', ( assert ) => {
+	mw.hook = makeFakeHookRegistry();
+
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'test',
+		sectionId: '0'
+	} );
+
+	editorOverlay.$el.append(
+		'<div class="header-action"><button class="save">Save</button></div>' +
+		'<div class="header-cancel"><button class="back">Back</button></div>'
+	);
+
+	mw.hook( 'mobileFrontend.sourceEditor.handleCaptcha' )
+		.add( ( payload ) => payload.stop() );
+
+	const onStageChangesSpy = sandbox.spy( editorOverlay, 'onStageChanges' );
+	const showHiddenSpy = sandbox.spy( editorOverlay, 'showHidden' );
+
+	editorOverlay.onSaveFailure( {
+		edit: {
+			captcha: {
+				id: '123',
+				type: 'hcaptcha'
+			}
+		}
+	}, {} );
+
+	// Simulate buttons being disabled (as onSaveBegin would have done)
+	editorOverlay._setSubmitButtonsDisabledProperty( true );
+
+	assert.true(
+		editorOverlay.solvingAbuseFilterCaptcha,
+		'solvingAbuseFilterCaptcha should be set after AF captcha'
+	);
+
+	// Buttons must remain disabled while the captcha is open
+	const areButtonsDisabled = () => editorOverlay.$el
+		.find( '.header-action button.save, .header-cancel button.back' )
+		.toArray().every( ( btn ) => btn.disabled );
+
+	assert.true(
+		areButtonsDisabled(),
+		'buttons stay disabled while captcha is pending'
+	);
+
+	mw.hook( 'confirmEdit.hCaptcha.challengeClosed' ).fire( {
+		sourceInterfaceName: 'mobilefrontendeditor'
+	} );
+
+	assert.true(
+		onStageChangesSpy.calledOnce,
+		'onStageChanges should be called when AF captcha is closed unsolved'
+	);
+	assert.strictEqual(
+		showHiddenSpy.lastCall.args[ 0 ],
+		'.save-header, .save-panel, .captcha-panel',
+		'showHidden should be called with the captcha panel specified'
+	);
+	assert.false(
+		areButtonsDisabled(),
+		'buttons re-enabled after challenge closed'
+	);
+} );
+
+QUnit.test( 'A retryable save failure re-enables the publish and back buttons', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( { title: 'test', sectionId: '0' } );
+	sandbox.stub( EditorOverlayBase.prototype, 'reportError' );
+	sandbox.stub( EditorOverlayBase.prototype, 'showHidden' );
+
+	editorOverlay.$el.append(
+		'<div class="header-action"><button class="save submit">Save</button></div>' +
+		'<div class="header-cancel"><button class="back">Back</button></div>'
+	);
+
+	editorOverlay._setSubmitButtonsDisabledProperty( true );
+
+	editorOverlay.onSaveFailure( {
+		edit: {
+			code: 'abusefilter-warning',
+			warning: 'You tripped a filter',
+			result: 'Failure'
+		}
+	}, {} );
+
+	const buttonsDisabled = editorOverlay.$el
+		.find( '.header-action button.save, .header-cancel button.back' )
+		.toArray().some( ( btn ) => btn.disabled );
+
+	assert.false(
+		buttonsDisabled,
+		'publish and back buttons are re-enabled after a retryable (AbuseFilter warn) failure'
+	);
+} );
+
+QUnit.test( 'A non-retryable save failure keeps submit disabled but re-enables back', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( { title: 'test', sectionId: '0' } );
+	sandbox.stub( EditorOverlayBase.prototype, 'reportError' );
+	sandbox.stub( EditorOverlayBase.prototype, 'showHidden' );
+
+	editorOverlay.$el.append(
+		'<div class="header-action"><button class="save submit">Save</button></div>' +
+		'<div class="header-cancel"><button class="back">Back</button></div>'
+	);
+
+	editorOverlay._setSubmitButtonsDisabledProperty( true );
+
+	editorOverlay.onSaveFailure( {
+		errors: [ { code: 'abusefilter-disallowed', html: 'Nope' } ]
+	}, {} );
+
+	assert.true(
+		editorOverlay.$el.find( '.submit' ).prop( 'disabled' ),
+		'submit stays disabled for a non-retryable failure'
+	);
+	assert.false(
+		editorOverlay.$el.find( '.back' ).prop( 'disabled' ),
+		'back is re-enabled so the user can leave'
+	);
+} );
+
+QUnit.test( 'Closing a non-AF captcha does not return to the summary screen', ( assert ) => {
+	mw.hook = makeFakeHookRegistry();
+
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'test',
+		sectionId: '0'
+	} );
+
+	const onStageChangesSpy = sandbox.spy( editorOverlay, 'onStageChanges' );
+
+	mw.hook( 'confirmEdit.hCaptcha.challengeClosed' ).fire( {
+		sourceInterfaceName: 'mobilefrontendeditor'
+	} );
+
+	assert.false(
+		onStageChangesSpy.called,
+		'onStageChanges should not be called when a non-AF captcha is dismissed'
+	);
+} );
+
+QUnit.test( 'Challenge closed handler is no-op if challenge closed hook fired before overlay created', ( assert ) => {
+	mw.hook = makeFakeHookRegistry();
+
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'test',
+		sectionId: '0'
+	} );
+
+	return editorOverlay.getLoadingPromise().then( () => {
+		// We wouldn't be able to spy on the relevant methods if we fired the hook before
+		// creating the object under test, so simulate this by making the $el element undefined
+		// once construction finished
+		const setSubmitButtonsDisabledPropertyStub = sandbox.stub( editorOverlay, '_setSubmitButtonsDisabledProperty' );
+		editorOverlay.$el = undefined;
+
+		mw.hook( 'confirmEdit.hCaptcha.challengeClosed' ).fire( {
+			sourceInterfaceName: 'mobilefrontendeditor'
+		} );
+
+		assert.false(
+			setSubmitButtonsDisabledPropertyStub.called,
+			'Challenge close handler should be a no-op if the dismiss occurred before the overlay was open'
+		);
+	} );
+} );
+
+QUnit.test( '#initialize, read-only because the page is protected', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'test',
+		readOnly: true
+	} );
+
+	return editorOverlay.getLoadingPromise().then( () => {
+		assert.true( editorOverlay.readOnly, 'The overlay is in read-only mode.' );
+		assert.true( editorOverlay.$content.prop( 'readonly' ), 'The textarea cannot be edited.' );
+		assert.strictEqual(
+			editorOverlay.$el.find( '.continue' ).length,
+			0,
+			'There is no button to continue to the save screen.'
+		);
+	} );
+} );
+
+QUnit.test( '#initialize, as anonymous with veaction', ( assert ) => {
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'test',
+		isAnon: true,
+		readOnly: true,
+		veaction: 'editsource'
+	} );
+
+	return editorOverlay.getLoadingPromise().then( () => {
+		assert.strictEqual(
+			mw.util.getUrl.getCalls().find(
+				( call ) => call.args[ 0 ] === 'Special:UserLogin'
+			).args[ 1 ].returntoquery,
+			'veaction=editsource',
+			'The login link keeps the requested editor.'
+		);
+	} );
+} );
+
+QUnit.test( '#showEditNotices, the permission error is always shown', ( assert ) => {
+	// The dialog opens at the end of a chain of promises that the test cannot reach.
+	// Wait for the dialog itself instead.
+	const shown = util.Deferred();
+	const alertStub = sandbox.stub().callsFake( ( $container ) => shown.resolve( $container ) );
+	global.OO.ui.alert = alertStub;
+	sandbox.stub( mw.loader, 'using' ).returns( util.Deferred().resolve() );
+	// An already recorded notice, to show that the suppression does not apply to it
+	sandbox.stub( mw.storage, 'get' ).returns( '1' );
+
+	const editorOverlay = new SourceEditorOverlay( {
+		title: 'test',
+		readOnly: true
+	}, util.Deferred().resolve( {
+		text: 'section 0',
+		notices: {
+			'editnotice-0': '<p>seen before</p>',
+			'editnotice-notext': '<p>blank</p>',
+			talkpagetext: '<p>not an edit notice</p>',
+			semiprotectedpagewarning: '<p>only some users can edit</p>',
+			'permissions-error': '<p>you cannot edit this page</p>'
+		}
+	} ) );
+
+	assert.timeout( 5000 );
+	return shown.then( ( $container ) => {
+		const text = $container.text();
+		assert.true( editorOverlay.readOnly, 'The overlay is in read-only mode.' );
+		assert.true( alertStub.calledOnce, 'A notice dialog is shown.' );
+		assert.true( text.includes( 'you cannot edit this page' ), 'The reason is shown.' );
+		assert.false( text.includes( 'seen before' ), 'A recorded edit notice stays hidden.' );
+		assert.false( text.includes( 'blank' ), 'The empty notice is filtered out.' );
+		assert.false( text.includes( 'not an edit notice' ), 'Other intro messages are filtered out.' );
+		assert.false(
+			text.includes( 'only some users can edit' ),
+			'The protection warning is for users who can edit, so it stays filtered out.'
+		);
+	} );
 } );

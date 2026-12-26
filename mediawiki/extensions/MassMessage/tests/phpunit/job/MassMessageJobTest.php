@@ -9,7 +9,6 @@ use MediaWiki\Json\FormatJson;
 use MediaWiki\Language\RawMessage;
 use MediaWiki\MainConfigNames;
 use MediaWiki\MassMessage\Job\MassMessageJob;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Specials\SpecialPageLanguage;
 use MediaWiki\Title\Title;
@@ -48,7 +47,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 	}
 
 	private function createPage( string $titleStr, string $pageContent ): Title {
-		$title = Title::newFromText( $titleStr );
+		$title = Title::makeTitle( NS_MAIN, $titleStr );
 		$this->createPageByTitle( $title, $pageContent );
 		return $title;
 	}
@@ -99,7 +98,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 			->newFromTitle( $target )->getContent( RevisionRecord::RAW );
 		$text = $content->getText();
 		$this->assertEquals(
-			"== $subj ==\n\nThis is a message.\n<!-- Message sent by User:Admin@metawiki" .
+			"== $subj ==\nThis is a message.\n<!-- Message sent by User:Admin@metawiki" .
 			" using the list at http://meta.wikimedia.org/w/index.php?title=Spamlist&oldid=5 -->",
 			$text
 		);
@@ -111,8 +110,8 @@ class MassMessageJobTest extends MassMessageTestCase {
 	 * @covers \MediaWiki\MassMessage\MessageSender::editPage
 	 */
 	public function testDedupe() {
-		$services = MediaWikiServices::getInstance();
-		$dbr = $services->getDBLoadBalancer()->getConnection( DB_REPLICA );
+		$services = $this->getServiceContainer();
+		$dbr = $services->getConnectionProvider()->getReplicaDatabase();
 
 		$target = $this->getNonexistingTestPage( 'Project:DedupeTest' )->getTitle();
 		[ $subject, ] = $this->simulateJob( $target );
@@ -124,7 +123,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 		$text = $content->getText();
 		// There should only be one copy of the message
 		$this->assertEquals(
-			"== $subject ==\n\nThis is a message.\n<!-- Message sent by User:Admin@metawiki" .
+			"== $subject ==\nThis is a message.\n<!-- Message sent by User:Admin@metawiki" .
 			" using the list at http://meta.wikimedia.org/w/index.php?title=Spamlist&oldid=5 -->",
 			$text
 		);
@@ -147,7 +146,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 	public function testLQTMessageSending() {
 		$this->markTestSkipped( 'broken test, T217553' );
 
-		$proj = MediaWikiServices::getInstance()->getContentLanguage()
+		$proj = $this->getServiceContainer()->getContentLanguage()
 			// Output changes based on wikiname
 			->getFormattedNsText( NS_PROJECT );
 
@@ -243,7 +242,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 		$text = $content->getText();
 		// There should only be one copy of the message
 		$this->assertEquals(
-			"== $subject ==\n\nTest page message.\n\nThis is a message.\n<!-- Message sent by User:Admin@metawiki" .
+			"== $subject ==\nTest page message.\n\nThis is a message.\n<!-- Message sent by User:Admin@metawiki" .
 			" using the list at http://meta.wikimedia.org/w/index.php?title=Spamlist&oldid=5 -->",
 			$text
 		);
@@ -294,7 +293,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 
 		$this->simulateJob( $target, [
 			'page-message' => 'PageMessage',
-			'pageMessageTitle' => Title::newFromText( $pageMessageTitleStr )->getPrefixedText(),
+			'pageMessageTitle' => $pageMessageTitleStr,
 			'isSourceTranslationPage' => true,
 			'originWiki' => WikiMap::getCurrentWikiId()
 		] );
@@ -329,7 +328,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 
 		$this->simulateJob( $target, [
 			'page-message' => 'PageMessage',
-			'pageMessageTitle' => Title::newFromText( $pageMessageTitleStr )->getPrefixedText(),
+			'pageMessageTitle' => $pageMessageTitleStr,
 			'isSourceTranslationPage' => true,
 			'originWiki' => WikiMap::getCurrentWikiId()
 		] );
@@ -364,7 +363,7 @@ class MassMessageJobTest extends MassMessageTestCase {
 
 		$this->simulateJob( $target, [
 			'page-message' => 'PageMessage',
-			'pageMessageTitle' => Title::newFromText( $pageMessageTitleStr )->getPrefixedText(),
+			'pageMessageTitle' => $pageMessageTitleStr,
 			'isSourceTranslationPage' => true,
 			'translationPageSourceLanguage' => 'en',
 			'originWiki' => WikiMap::getCurrentWikiId()

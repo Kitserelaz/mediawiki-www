@@ -2,14 +2,14 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Maintenance;
+namespace Miraheze\RequestImport\Maintenance;
 
 use MediaWiki\Logging\LogEntryBase;
 use MediaWiki\Maintenance\LoggedUpdateMaintenance;
 use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
 use stdClass;
 use Wikimedia\Rdbms\IDatabase;
 use function array_any;
@@ -36,12 +36,12 @@ class MigrateLogParams extends LoggedUpdateMaintenance {
 		);
 
 		$this->setBatchSize( 200 );
-		$this->requireExtension( 'ImportDump' );
+		$this->requireExtension( 'RequestImport' );
 	}
 
 	/** @inheritDoc */
 	protected function getUpdateKey(): string {
-		return 'ImportDump-MigrateLogParams';
+		return 'RequestImport-MigrateLogParams';
 	}
 
 	/** @inheritDoc */

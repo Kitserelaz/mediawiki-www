@@ -22,7 +22,7 @@ class SuggestDump extends FormlessAction {
 
 		$config = MediaWikiServices::getInstance()
 			->getConfigFactory()
-			->makeConfig( 'CirrusSearch' );
+			->makeConfig( CirrusSearch::NAME );
 		/** @phan-suppress-next-line PhanTypeMismatchArgumentSuperType $config is actually a SearchConfig */
 		$conn = new Connection( $config );
 		/** @phan-suppress-next-line PhanTypeMismatchArgumentSuperType $config is actually a SearchConfig */
@@ -41,7 +41,6 @@ class SuggestDump extends FormlessAction {
 		foreach ( $esSources->getValue() as $esResult ) {
 			$result[] = [
 				'_index' => $esResult->getIndex(),
-				'_type' => $esResult->getType(),
 				'_id' => $esResult->getId(),
 				'_version' => $esResult->getVersion(),
 				'_source' => $esResult->getData(),

@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Closure;
 use MediaWiki\Config\ServiceOptions;
@@ -12,7 +12,7 @@ use MediaWiki\Status\Status;
 use MediaWiki\Title\TitleFactory;
 use MediaWiki\Upload\UploadVerification;
 use MediaWiki\Utils\MWFileProps;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use Wikimedia\FileBackend\FSFile\TempFSFile;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use Wikimedia\Mime\MimeAnalyzer;
@@ -177,7 +177,7 @@ class ImageProcessor {
 			}
 
 			$extension = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
-			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'importdump-image', $extension );
+			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'requestimport-image', $extension );
 			if ( !$tempFile ) {
 				return Status::newFatal( 'requestimport-archive-unreadable' );
 			}
@@ -281,7 +281,7 @@ class ImageProcessor {
 			}
 
 			$extension = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
-			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'importdump-held', $extension );
+			$tempFile = $this->tempFSFileFactory->newTempFSFile( 'requestimport-held', $extension );
 			if ( !$tempFile ) {
 				return Status::newFatal( 'requestimport-archive-unreadable' );
 			}

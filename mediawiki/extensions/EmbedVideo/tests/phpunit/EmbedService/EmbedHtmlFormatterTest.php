@@ -32,6 +32,19 @@ class EmbedHtmlFormatterTest extends MediaWikiIntegrationTestCase {
 		$this->assertStringContainsString( 'iframe', EmbedHtmlFormatter::toHtml( $service ) );
 	}
 
+	/** @covers \MediaWiki\Extension\EmbedVideo\EmbedService\EmbedHtmlFormatter::toHtml */
+	public function testIframeWrapperPreservesRequestedAspectRatio(): void {
+		$this->overrideConfigValues( [ 'EmbedVideoRequireConsent' => false ] );
+		$service = EmbedServiceFactory::newFromName( 'youtube', 'IR99DA8KEGU' );
+		$service->setWidth( 640 );
+		$service->setHeight( 480 );
+
+		$html = EmbedHtmlFormatter::toHtml( $service );
+
+		$this->assertStringContainsString( 'style="width:640px"', $html );
+		$this->assertStringContainsString( 'style="aspect-ratio:640 / 480"', $html );
+	}
+
 	/**
 	 * @covers \MediaWiki\Extension\EmbedVideo\EmbedService\EmbedHtmlFormatter::toHtml
 	 * @return void
@@ -46,6 +59,24 @@ class EmbedHtmlFormatterTest extends MediaWikiIntegrationTestCase {
         // phpcs:ignore Generic.Files.LineLength.TooLong
 		$this->assertStringContainsString( 'data-mw-iframeconfig="{&quot;src&quot;:&quot;//archive.org/embed/foo&quot;}"', EmbedHtmlFormatter::toHtml( $service ) );
 		$this->assertStringNotContainsString( '<iframe', EmbedHtmlFormatter::toHtml( $service ) );
+	}
+
+	/**
+	 * @covers \MediaWiki\Extension\EmbedVideo\EmbedService\EmbedHtmlFormatter::toHtml
+	 * @return void
+	 */
+	public function testToHtmlRememberConsent() {
+		$this->overrideConfigValues( [
+			'EmbedVideoRequireConsent' => 'remember',
+		] );
+
+		$service = EmbedServiceFactory::newFromName( 'archiveorg', 'foo' );
+		$output = EmbedHtmlFormatter::toHtml( $service, [
+			'withConsent' => true,
+		] );
+
+		$this->assertStringNotContainsString( '<iframe', $output );
+		$this->assertStringContainsString( 'data-remember-consent="1"', $output );
 	}
 
 	/**
@@ -128,11 +159,9 @@ class EmbedHtmlFormatterTest extends MediaWikiIntegrationTestCase {
 	 * @return void
 	 */
 	public function testMakeThumbHtmlExternalVideo() {
-		$this->overrideConfigValues( [
-			'AllowExternalImagesFrom' => 'foo',
-		] );
+		$this->overrideConfigValue( 'AllowExternalImagesFrom', 'https://media.example.test/' );
 
-		$service = EmbedServiceFactory::newFromName( 'external', 'foo' );
+		$service = EmbedServiceFactory::newFromName( 'external', 'https://media.example.test/clip.mp4' );
 
 		$output = EmbedHtmlFormatter::makeThumbHtml( $service );
 
@@ -179,6 +208,8 @@ class EmbedHtmlFormatterTest extends MediaWikiIntegrationTestCase {
 		$output = EmbedHtmlFormatter::makeConsentContainerHtml( $service, $templateParser );
 
 		$this->assertStringStartsWith( '<div class="embedvideo-consent" data-show-privacy-notice="', $output );
+		$this->assertStringContainsString( '<div class="embedvideo-loader">', $output );
+		$this->assertStringContainsString( '<button type="button" class="embedvideo-loader__fakeButton">', $output );
 	}
 
 	/**
@@ -204,14 +235,12 @@ class EmbedHtmlFormatterTest extends MediaWikiIntegrationTestCase {
 	 * @return void
 	 */
 	public function testMakePrivacyPolicyLinkNoLink() {
-		$this->overrideConfigValues( [
-			'AllowExternalImagesFrom' => 'foo',
-		] );
+		$this->overrideConfigValue( 'AllowExternalImagesFrom', 'https://media.example.test/' );
 
-		$service = EmbedServiceFactory::newFromName( 'external', 'foo' );
+		$service = EmbedServiceFactory::newFromName( 'external', 'https://media.example.test/clip.mp4' );
 
 		$output = EmbedHtmlFormatter::makePrivacyPolicyLink( $service );
 
-		$this->assertEmpty( $output );
+		$this->assertSame( '', $output );
 	}
 }

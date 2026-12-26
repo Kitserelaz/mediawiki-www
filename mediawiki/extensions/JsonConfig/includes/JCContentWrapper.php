@@ -118,7 +118,7 @@ class JCContentWrapper {
 			"dependencies" => array_map( static function ( $link ) {
 				return (object)[
 					'namespace' => $link->getNamespace(),
-					'title' => $link->getDbKey(),
+					'title' => $link->getDBkey(),
 				];
 			}, $this->getDependencies() )
 		];
@@ -136,6 +136,3 @@ class JCContentWrapper {
 		}
 	}
 }
-
-/** @deprecated Temporary backwards-compatible class alias */
-class_alias( JCContentWrapper::class, 'JsonConfig\\JCContentWrapper' );

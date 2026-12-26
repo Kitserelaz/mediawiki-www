@@ -2,9 +2,11 @@
 
 namespace CirrusSearch\Parser;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusTestCase;
 use CirrusSearch\Parser\QueryStringRegex\QueryStringRegexParser;
 use CirrusSearch\Parser\QueryStringRegex\SearchQueryParseException;
+use MediaWiki\MainConfigNames;
 
 /**
  * @covers \CirrusSearch\Parser\QueryParserFactory
@@ -14,32 +16,35 @@ class QueryParserFactoryTest extends CirrusTestCase {
 	public static function provideConfig() {
 		return [
 			'CirrusSearchAllowLeadingWildcard changes parsing behaviors' => [
-				[ 'CirrusSearchAllowLeadingWildcard' => true ],
+				[ CirrusConfigNames::AllowLeadingWildcard => true ],
 				'*help',
 				false
 			],
 			'LanguageCode changes parsing behaviors' => [
-				[ 'LanguageCode' => 'he' ],
+				[ MainConfigNames::LanguageCode => 'he' ],
 				'gershayi"m',
 				false
 			],
 			'CirrusSearchStripQuestionMarks changes parsing behaviors' => [
-				[ 'CirrusSearchStripQuestionMarks' => 'all' ],
+				[ CirrusConfigNames::StripQuestionMarks => 'all' ],
 				'Will this pass?',
 				false
 			],
 			'CirrusSearchEnableRegex changes parsing behaviors' => [
-				[ 'CirrusSearchEnableRegex' => true ],
+				[
+					CirrusConfigNames::EnableRegex => true,
+					CirrusConfigNames::WikimediaExtraPlugin => [ 'regex' => [ 'use' => true ] ],
+				],
 				'intitle:/findit/',
 				false
 			],
 			'CirrusSearchUpdateShardTimeout does not change parsing behaviors' => [
-				[ 'CirrusSearchUpdateShardTimeout' => '20h' ],
+				[ CirrusConfigNames::UpdateShardTimeout => '20h' ],
 				"not sure what I'm looking for",
 				true
 			],
 			'CirrusSearchMaxFullTextQueryLength changes parsing behaviors' => [
-				[ 'CirrusSearchMaxFullTextQueryLength' => 10 ],
+				[ CirrusConfigNames::MaxFullTextQueryLength => 10 ],
 				"not sure what I'm looking for",
 				false
 			],

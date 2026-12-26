@@ -2,11 +2,14 @@
 
 namespace CirrusSearch\Query;
 
+use CirrusSearch\CirrusConfigNames;
+use CirrusSearch\Connection;
 use CirrusSearch\Hooks;
 use CirrusSearch\SearchConfig;
 use CirrusSearch\WarningCollector;
 use Elastica\Query\MoreLikeThis;
 use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\PageIdentity;
 use MediaWiki\Title\Title;
 
 trait MoreLikeTrait {
@@ -14,14 +17,14 @@ trait MoreLikeTrait {
 	 * @param string $key
 	 * @param string $term
 	 * @param WarningCollector $warningCollector
-	 * @return Title[]
+	 * @return PageIdentity[]
 	 */
 	protected function doExpand( $key, $term, WarningCollector $warningCollector ) {
 		// If no fields have been set we return no results. This can happen if
 		// the user override this setting with field names that are not allowed
 		// in $this->getConfig()->get( 'CirrusSearchMoreLikeThisAllowedFields' )
 		// (see Hooks.php)
-		if ( !$this->getConfig()->get( 'CirrusSearchMoreLikeThisFields' ) ) {
+		if ( !$this->getConfig()->get( CirrusConfigNames::MoreLikeThisFields ) ) {
 			$warningCollector->addWarning( "cirrussearch-mlt-not-configured", $key );
 			return [];
 		}
@@ -34,10 +37,10 @@ trait MoreLikeTrait {
 
 	/**
 	 * @param string $term
-	 * @return Title[]
+	 * @return PageIdentity[]
 	 */
 	private function collectTitles( $term ) {
-		if ( $this->getConfig()->getElement( 'CirrusSearchDevelOptions',
+		if ( $this->getConfig()->getElement( CirrusConfigNames::DevelOptions,
 			'morelike_collect_titles_from_elastic' )
 		) {
 			return $this->collectTitlesFromElastic( $term );
@@ -49,7 +52,7 @@ trait MoreLikeTrait {
 	/**
 	 * Use for devel purpose only
 	 * @param string $terms
-	 * @return Title[]
+	 * @return PageIdentity[]
 	 */
 	private function collectTitlesFromElastic( $terms ) {
 		$titles = [];
@@ -65,13 +68,13 @@ trait MoreLikeTrait {
 
 	/**
 	 * @param string $term
-	 * @return Title[]
+	 * @return PageIdentity[]
 	 */
 	private function collectTitlesFromDB( $term ) {
 		$titles = [];
 		$found = [];
 		$titleFactory = MediaWikiServices::getInstance()->getTitleFactory();
-		$wikiPageFactory = MediaWikiServices::getInstance()->getWikiPageFactory();
+		$redirectLookup = MediaWikiServices::getInstance()->getRedirectLookup();
 		foreach ( explode( '|', $term ) as $title ) {
 			$title = $titleFactory->newFromText( trim( $title ) );
 			while ( true ) {
@@ -86,15 +89,11 @@ trait MoreLikeTrait {
 				if ( !$title->exists() ) {
 					continue 2;
 				}
-				if ( !$title->isRedirect() ) {
+				$redirectTarget = $redirectLookup->getRedirectTarget( $title );
+				if ( !$redirectTarget ) {
 					break;
 				}
-				// If the page was a redirect loop the while( true ) again.
-				$page = $wikiPageFactory->newFromTitle( $title );
-				if ( !$page->exists() ) {
-					continue 2;
-				}
-				$title = $page->getRedirectTarget();
+				$title = Title::castFromLinkTarget( $redirectTarget );
 			}
 			$titles[] = $title;
 		}
@@ -109,23 +108,30 @@ trait MoreLikeTrait {
 	 * application side cache key. If the result is unstable we will see a
 	 * reduced hit rate, and waste cache storage space.
 	 *
-	 * @param Title[] $titles
+	 * @param PageIdentity[] $titles
 	 * @return MoreLikeThis
 	 */
 	protected function buildMoreLikeQuery( array $titles ) {
 		sort( $titles, SORT_STRING );
-		$docIds = [];
 		$likeDocs = [];
+		// We pull a connection object to access index names, ideally we should not require this
+		// since we actually don't make any connection but these methods have been available there
+		// for historical reasons.
+		$connection = new Connection( $this->getConfig() );
+		$indexBaseName = $this->getConfig()->get( CirrusConfigNames::IndexBaseName );
 		foreach ( $titles as $title ) {
-			$docId = $this->getConfig()->makeId( $title->getArticleID() );
-			$docIds[] = $docId;
-			$likeDocs[] = [ '_id' => $docId ];
+			$docId = $this->getConfig()->makeId( $title->getId() );
+
+			$likeDocs[] = [
+				'_id' => $docId,
+				'_index' => $connection->getIndexName( $indexBaseName, $connection->getIndexSuffixForNamespace( $title->getNamespace() ) )
+			];
 		}
 
-		$moreLikeThisFields = $this->getConfig()->get( 'CirrusSearchMoreLikeThisFields' );
+		$moreLikeThisFields = $this->getConfig()->get( CirrusConfigNames::MoreLikeThisFields );
 		sort( $moreLikeThisFields );
 		$query = new MoreLikeThis();
-		$query->setParams( $this->getConfig()->get( 'CirrusSearchMoreLikeThisConfig' ) );
+		$query->setParams( $this->getConfig()->get( CirrusConfigNames::MoreLikeThisConfig ) );
 		$query->setFields( $moreLikeThisFields );
 
 		/** @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal library is mis-annotated */

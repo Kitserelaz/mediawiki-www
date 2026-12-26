@@ -3,9 +3,9 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\FileFormatSupport;
 
-use FileBasedMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroupBase;
 use MediaWikiIntegrationTestCase;
-use MessageGroupBase;
 use MockMessageCollectionForExport;
 
 /**
@@ -23,7 +23,7 @@ class JsonFormatTest extends MediaWikiIntegrationTestCase {
 		parent::setUp();
 		$this->groupConfiguration = [
 			'BASIC' => [
-				'class' => FileBasedMessageGroup::class,
+				'type' => 'file',
 				'id' => 'test-id',
 				'label' => 'Test Label',
 				'namespace' => 'NS_MEDIAWIKI',
@@ -154,6 +154,20 @@ class JsonFormatTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertStringContainsString( "\n  \"translatedmsg\"", $data, 'uses the configured indentation' );
 		$this->assertStringNotContainsString( "\t", $data, 'no tabs when a custom indentation is set' );
+	}
+
+	public function testGenerateFileReturnsEmptyStringWhenNoMessages(): void {
+		/** @var FileBasedMessageGroup $group */
+		$group = MessageGroupBase::factory( $this->groupConfiguration );
+		$jsonFormat = new JsonFormat( $group );
+
+		$result = $jsonFormat->generateFile( [
+			'MESSAGES' => [],
+			'AUTHORS' => [ 'SomeAuthor' ],
+			'EXTRA' => [ 'METADATA' => [] ],
+		] );
+
+		$this->assertSame( '', $result );
 	}
 
 	/** @dataProvider provideInvalidIndentStrings */

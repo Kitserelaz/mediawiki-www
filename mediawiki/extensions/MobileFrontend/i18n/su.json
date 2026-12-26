@@ -1,11 +1,11 @@
 {
 	"@metadata": {
 		"authors": [
+			"Deepturquoise",
 			"Kandar",
 			"RXerself",
 			"Uchup19",
-			"WikiKaruhun",
-			"Deepturquoise"
+			"WikiKaruhun"
 		]
 	},
 	"abusefilter-edit-builder-vars-user-mobile": "Nangtukeun yén pamaké téh ngéit maké séluler atawa henteu",
@@ -48,7 +48,6 @@
 	"mf-font-size-description": "Badagan atawa leutikan ukuran téks ngarah bisa dibaca.",
 	"mobile-frontend-generic-404-desc": "Kaca nu keur ditéangan ku anjeun teu bisa kapanggih.",
 	"mobile-frontend-generic-404-title": "Kasalahan - Kaca teu kapanggih",
-	"mobile-frontend-generic-login-new": "<strong>{{SITENAME}} dijieun ku jalma siga anjeun.</strong><br />Asup log pikeun ngontribusi.",
 	"mobile-frontend-joined-just-now": "{{GENDER:$1|Geus aub}} bieu pisan",
 	"mobile-frontend-joined-seconds": "{{GENDER:$1|geus aub}} {{PLURAL:$2|$2 detik}} ka tukang",
 	"mobile-frontend-joined-minutes": "{{GENDER:$1|geus aub}} {{PLURAL:$2|$2 menit}} ka tukang",
@@ -70,8 +69,6 @@
 	"mobile-frontend-last-modified-with-user-years": "[$4 Panungtungan {{GENDER:$1|diédit}} {{PLURAL:$3|$3 taun}} ka tukang] ku {{PLURAL:$5|[$6 $2]|0=saurang pamaké anonim}}",
 	"mobile-frontend-main-menu": "Menu Utama",
 	"mobile-frontend-main-menu-settings-heading": "Pangaturan",
-	"mobile-frontend-media-details": "Wincikan",
-	"mobile-frontend-media-license-link": "Info lisénsi",
 	"mobile-frontend-missing-image": "Gambar",
 	"mobile-frontend-overlay-close": "Tutup",
 	"mobile-frontend-privacy-link-text": "Privasi",
@@ -84,17 +81,7 @@
 	"mobile-frontend-terms-text": "Katangtuan Pamakéan",
 	"mobile-frontend-view": "Pidangan sélulér",
 	"mobile-frontend-view-desktop": "Déstop",
-	"mobile-frontend-watchlist-a-z-empty-howto": "Anjeun teu ngawasan kaca mana waé ogé. Daptar awaseun anjeun nulungan dina niténan kaca-kaca nu ku anjeun dipikataji. Awaskeun kaca ku cara noél iken béntang.",
-	"mobile-frontend-watchlist-a-z-empty-howto-alt": "Klik tanda béntang",
-	"mobile-frontend-watchlist-back-home": "Balik ka tepas",
 	"mobile-frontend-watchlist-cta-button-login": "Asup log",
-	"mobile-frontend-watchlist-cta-button-signup": "Daptar",
-	"mobile-frontend-watchlist-feed-empty": "Taya kaca kalawan parobahan anyar",
-	"mobile-frontend-watchlist-filter-all": "Sakumna",
-	"mobile-frontend-watchlist-filter-articles": "Kaca",
-	"mobile-frontend-watchlist-filter-other": "Lianna",
-	"mobile-frontend-watchlist-filter-talk": "Obrolan",
-	"mobile-frontend-watchlist-more": "lianna",
 	"mobile-frontend-watchlist-purpose": "<strong>Ari daptar awaseun mah nulungan anjeun dina nandaan kaca sarta ngalacak parobahanana.</strong><br />Asup log sangkan bisa nébonganana.",
 	"mobile-frontend-watchlist-signup-action": "<strong>Ari daptar awaseun mah nulungan anjeun dina nandaan kaca sarta ngalacak parobahanana.</strong><br />Asup log sangkan bisa mitembeyanna ayeuna.",
 	"mobile-frontend-user-page-no-owner-page-yet": "Anjeun can miboga kaca pamaké",

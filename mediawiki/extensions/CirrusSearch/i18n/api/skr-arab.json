@@ -24,6 +24,7 @@
 	"apihelp-query+cirrusdoc-example": "ہک CirrusSearch مضمون دا ڈمپ گھنو جیویں جو فی الحال ڳول وچ اشاریہ بند ہے۔",
 	"apihelp-query+cirrusdoc-example-2": "ایں وکی کیتے CirrusSearch سیٹنگاں دا ڈمپ صرف انہاں زمراں نال گھنو جیہڑے 'includes' پیرامیٹر نال چݨے ڳئے ہن",
 	"apihelp-query+cirrusdoc-param-includes": "متعین کرو کہ کہڑے فیلڈ ڳول ولوں واپس کرݨے ہن۔",
+	"apihelp-query+cirrusdoc-param-redirectscope": "ری ڈائریکٹ صفحے دی اپݨی اشاریہ بند دستاویز واپس کرو، ایندے ہدف تئیں سراغ لاوݨ دی بجائے۔",
 	"apihelp-query+cirrusbuilddoc-summary": "ڈیٹا بیس سروراں توں CirrusSearch مضمون دستاویز دا ڈمپ",
 	"apihelp-query+cirrusbuilddoc-example": "ڈیٹا بیس توں بݨائی ڳئی ہک CirrusSearch مضمون دا ڈمپ گھنو۔",
 	"apihelp-query+cirrusbuilddoc-param-builders": "کڈھݨ آلے ڈیٹا دی قسم",

@@ -2,8 +2,10 @@
 
 namespace CirrusSearch\Search;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusDebugOptions;
 use CirrusSearch\CirrusSearchHookRunner;
+use CirrusSearch\Dispatch\DispatchDecision;
 use CirrusSearch\ExternalIndex;
 use CirrusSearch\Fallbacks\FallbackRunner;
 use CirrusSearch\OtherIndexesUpdater;
@@ -53,6 +55,13 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	private $profileContextParams = [];
 
 	/**
+	 * @var DispatchDecision|null Which route this query took and why, for debug output. Null
+	 *  when the context was not built from a SearchQuery, or when the caller named the
+	 *  profile context outright and no route was elected.
+	 */
+	private ?DispatchDecision $dispatchDecision = null;
+
+	/**
 	 * @var string rescore profile to use
 	 */
 	private $rescoreProfile;
@@ -82,6 +91,22 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	 * @var AbstractQuery[] List of filters that query results must not match
 	 */
 	private $notFilters = [];
+
+	/**
+	 * @var RedirectMode How the query treats redirects: which page_type of document is
+	 *  searchable, and whether the target's redirect array takes part in the query.
+	 *  Defaults to the standard mode, which hides redirect documents and queries the
+	 *  redirect array.
+	 */
+	private RedirectMode $redirectMode = RedirectMode::Standard;
+
+	/**
+	 * @var bool True when the target index represents redirects as first-class,
+	 *  page_type-tagged documents (the page index). When false the target index has
+	 *  no page_type field and the redirect-exclusion filter does not apply (the archive
+	 *  index, where deleted redirects exist only as untyped title stubs). Defaults to true.
+	 */
+	private $supportsFirstClassRedirects = true;
 
 	/**
 	 * @var AbstractQuery|null Query that should be used for highlighting if different
@@ -255,7 +280,7 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	private function loadConfig(): void {
 		$this->escaper = new Escaper(
 			$this->config->get( MainConfigNames::LanguageCode ),
-			$this->config->get( 'CirrusSearchAllowLeadingWildcard' )
+			$this->config->get( CirrusConfigNames::AllowLeadingWildcard )
 		);
 	}
 
@@ -317,6 +342,15 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	}
 
 	/**
+	 * Which route this query took, and what every route decided.
+	 *
+	 * @return DispatchDecision|null null when no route was elected for this context
+	 */
+	public function getDispatchDecision(): ?DispatchDecision {
+		return $this->dispatchDecision;
+	}
+
+	/**
 	 * @param string $profileContext
 	 * @param string[] $contextParams
 	 */
@@ -361,6 +395,40 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	public function setResultsPossible( $possible ) {
 		$this->isDirty = true;
 		$this->resultsPossible = $possible;
+	}
+
+	/**
+	 * @param RedirectMode $redirectMode How the query treats redirects. Entered by the
+	 *  withredirects:, onlyredirects: and noredirects: keywords; defaults to
+	 *  RedirectMode::Standard.
+	 */
+	public function setRedirectMode( RedirectMode $redirectMode ): void {
+		$this->isDirty = true;
+		$this->redirectMode = $redirectMode;
+	}
+
+	/**
+	 * @return RedirectMode How the query treats redirects. RedirectMode::Standard by default.
+	 */
+	public function getRedirectMode(): RedirectMode {
+		return $this->redirectMode;
+	}
+
+	/**
+	 * @param bool $supportsFirstClassRedirects Whether the target index represents redirects as
+	 *  first-class, page_type-tagged documents. When false the redirect-exclusion filter is
+	 *  omitted because the index has no page_type field (e.g. the archive index). Defaults to true.
+	 */
+	public function setSupportsFirstClassRedirects( bool $supportsFirstClassRedirects ): void {
+		$this->isDirty = true;
+		$this->supportsFirstClassRedirects = $supportsFirstClassRedirects;
+	}
+
+	/**
+	 * @return bool Whether the target index represents redirects as first-class documents. True by default.
+	 */
+	public function supportsFirstClassRedirects(): bool {
+		return $this->supportsFirstClassRedirects;
 	}
 
 	/**
@@ -472,6 +540,13 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	 * @return array|null Fetch portion of query to be sent to elasticsearch
 	 */
 	public function getHighlight( ResultsType $resultsType, AbstractQuery $mainQuery ) {
+		if ( !$this->redirectMode->queriesRedirectArray() ) {
+			// The redirect array takes no part in this query, so a redirect.title highlight
+			// would be misleading: the matching redirect is either its own result or
+			// something the user asked to ignore. The builder is shared with the results
+			// type, so it picks this up when it assembles the default full text fields.
+			$this->fetchPhaseBuilder->suppressRedirectTitleHighlight();
+		}
 		$highlight = $resultsType->getHighlightingConfiguration( [] );
 		if ( !$highlight ) {
 			return null;
@@ -549,8 +624,17 @@ class SearchContext implements WarningCollector, FilterBuilder {
 			$filters[] = new \Elastica\Query\Terms( 'namespace', array_values( $this->getNamespaces() ) );
 		}
 
+		// Hide redirect documents from standard search. All page index queries should flow through
+		// here, providing a single location to apply the limitation. Indexes without first-class
+		// redirects (e.g. the archive index) have no page_type field, so the filter is skipped.
+		// Copy notFilters rather than mutating it, getQuery() might be called more than once.
+		$notFilters = $this->notFilters;
+		if ( $this->supportsFirstClassRedirects() && !$this->redirectMode->searchesRedirectDocuments() ) {
+			$notFilters[] = new \Elastica\Query\Term( [ 'page_type' => 'redirect' ] );
+		}
+
 		// Wrap $mainQuery in a filtered query if there are any filters
-		$unifiedFilter = Filters::unify( $filters, $this->notFilters );
+		$unifiedFilter = Filters::unify( $filters, $notFilters );
 		if ( $unifiedFilter !== null ) {
 			if ( !( $mainQuery instanceof \Elastica\Query\BoolQuery ) ) {
 				$bool = new \Elastica\Query\BoolQuery();
@@ -683,9 +767,10 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	 */
 	public function addWarning( $message, ...$params ) {
 		$this->isDirty = true;
-		$this->warnings[] = [ $message, ...array_filter( $params, static function ( $v ) {
-			return $v !== null;
-		} ) ];
+		$this->warnings[] = [
+			$message,
+			...array_filter( $params, static fn ( $v ) => $v !== null ),
+		];
 	}
 
 	/**
@@ -820,13 +905,16 @@ class SearchContext implements WarningCollector, FilterBuilder {
 	 * @param SearchQuery $query
 	 * @param FallbackRunner|null $fallbackRunner
 	 * @param CirrusSearchHookRunner|null $cirrusSearchHookRunner
+	 * @param bool $useDefaultRoute skip routing and take the entry points
+	 *  default route, and drop the profile context params
 	 * @return self
 	 * @throws \CirrusSearch\Parser\ParsedQueryClassifierException
 	 */
 	public static function fromSearchQuery(
 		SearchQuery $query,
 		?FallbackRunner $fallbackRunner = null,
-		?CirrusSearchHookRunner $cirrusSearchHookRunner = null
+		?CirrusSearchHookRunner $cirrusSearchHookRunner = null,
+		bool $useDefaultRoute = false
 	): self {
 		$searchContext = new self(
 			$query->getSearchConfig(),
@@ -847,12 +935,21 @@ class SearchContext implements WarningCollector, FilterBuilder {
 
 		$searchContext->rescoreProfile = $query->getForcedProfile( SearchProfileService::RESCORE );
 
-		$profileContext = $query->getSearchConfig()
-			->getProfileService()
-			->getDispatchService()
-			->bestRoute( $query )
-			->getProfileContext();
-		$searchContext->setProfileContext( $profileContext );
+		$dispatchService = $query->getSearchConfig()->getProfileService()->getDispatchService();
+		// Note that setProfileContext() resets the context params, they are set
+		// further down.
+		if ( $useDefaultRoute ) {
+			// Asking the voters is what costs, and a voter is free to talk to the search
+			// backend, so a caller that would throw the answer away never asks the question.
+			$searchContext->setProfileContext(
+				$dispatchService->defaultProfileContext( $query->getSearchEngineEntryPoint() ) );
+		} else {
+			$decision = $dispatchService->dispatch( $query );
+			$searchContext->setProfileContext( $decision->getProfileContext() );
+			// Kept whole, losing routes included, because the question a reader of the dump
+			// has is why the query did not take some other route.
+			$searchContext->dispatchDecision = $decision;
+		}
 		$parsedQuery = $query->getParsedQuery();
 		$basicQueryClasses = [
 			BasicQueryClassifier::SIMPLE_BAG_OF_WORDS,
@@ -866,9 +963,12 @@ class SearchContext implements WarningCollector, FilterBuilder {
 				$searchContext->syntaxUsed[$klass] = 1;
 			}
 		}
-		// TODO: Clarify what happens when user forces a profile, should we disable the dispatch service?
 		$searchContext->fulltextQueryBuilderProfile = $query->getForcedProfile( SearchProfileService::FT_QUERY_BUILDER );
-		$searchContext->profileContextParams = $query->getProfileContextParameters();
+		// A caller that asks for the default route wants the plain default search of
+		// the wiki that it searches. The context params come from the local request,
+		// so they must not select profiles on a different wiki.
+		$searchContext->profileContextParams = $useDefaultRoute
+			? [] : $query->getProfileContextParameters();
 
 		foreach ( $query->getContextualFilters() as $filter ) {
 			$filter->populate( $searchContext );

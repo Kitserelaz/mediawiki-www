@@ -4,7 +4,8 @@
 			"Beginneruser",
 			"Ebrahim",
 			"Ebraminio",
-			"Jeeputer"
+			"Jeeputer",
+			"LProfo"
 		]
 	},
 	"growthexperiments-mentor-dashboard-title": "پیشخوان مربی",
@@ -114,7 +115,7 @@
 	"growthexperiments-mentor-dashboard-mentor-tools-mentor-weight-high": "حدود دو برابر میانگین",
 	"growthexperiments-mentor-dashboard-mentor-tools-mentor-weight-changed": "حجم کارآموزهای {{GENDER:|شما}} به «$1» تغییر یافت.",
 	"growthexperiments-mentor-dashboard-mentor-tools-mentor-weight-error-unknown": "خطای نامعلومی رخ داد. لطفاً بعداً دوباره تلاش کنید.",
-	"growthexperiments-mentor-dashboard-mentor-tools-mentor-weight-info-text-line1": "کارآموزها هنگام ایجاد حساب به‌طور تصادفی به مربی‌ها اختصاص می‌یابند. می‌توانید تعداد کارآموزهای اختصاص‌یافته به خود را مدیریت کنید، اما برخی کارآموزها ممکن است بیش از سایرین از شما سؤال بپرسند",
+	"growthexperiments-mentor-dashboard-mentor-tools-mentor-weight-info-text-line1": "کارآموزها هنگام ایجاد حساب به‌طور تصادفی به مربی‌ها اختصاص می‌یابند. می‌توانید تعداد کارآموزهای اختصاص‌یافته به خود را مدیریت کنید، اما برخی کارآموزها ممکن است بیش از دیگران از شما سؤال بپرسند",
 	"growthexperiments-mentor-dashboard-mentor-tools-mentor-weight-info-text-line2": "توصیه می‌شود که پیش از کاهش یا افزایش حجم کارآموزهای اختصاص‌یافته، کار را با تنظیمات «متوسط» آغاز کنید تا ظرفیت ارائهٔ پشتیبانی از سوی خود را افزایش دهید.",
 	"growthexperiments-mentor-dashboard-mentor-tools-message-change-dialog-title": "پیام معرفی {{GENDER:|خود}} را تغییر دهید",
 	"growthexperiments-mentor-dashboard-mentor-tools-message-change-dialog-save": "ذخیره",
@@ -123,6 +124,7 @@
 	"growthexperiments-mentor-dashboard-mentor-tools-message-change-dialog-success": "پیام معرفی {{GENDER:|شما}} به «$1» تغییر یافت.",
 	"growthexperiments-mentor-dashboard-personalized-praise-page-previous-icon-label": "صفحهٔ قبل",
 	"growthexperiments-mentor-dashboard-personalized-praise-page-next-icon-label": "صفحهٔ بعدی",
+	"growthexperiments-mentor-dashboard-personalized-praise-skip-mentee-cancel": "لغو",
 	"growthexperiments-mentor-dashboard-personalized-praise-send-appreciation-success": "از این که برای {{GENDER:$1|کارآموز}} {{GENDER:|خود}} پیامی ارسال کردید سپاسگزاریم! بازگشت به [[Special:MentorDashboard|پیشخوان مربی]]",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-cog-icon-label": "گشودن پنجرهٔ تنظیمات",
 	"growthexperiments-mentor-dashboard-personalized-praise-settings-title": "تنظیمات",

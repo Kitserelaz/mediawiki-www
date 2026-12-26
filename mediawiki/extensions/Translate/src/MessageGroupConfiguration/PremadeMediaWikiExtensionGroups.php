@@ -5,12 +5,11 @@ namespace MediaWiki\Extension\Translate\MessageGroupConfiguration;
 
 use FileDependency;
 use MediaWiki\Extension\Translate\FileFormatSupport\JsonFormat;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroup;
 use MediaWiki\Extension\Translate\MessageProcessing\StringMatcher;
+use MediaWiki\Extension\Translate\Services;
 use MediaWiki\Extension\Translate\TranslatorInterface\Insertable\MediaWikiInsertablesSuggester;
 use MediaWiki\Extension\Translate\TranslatorInterface\Insertable\UrlInsertablesSuggester;
-use MediaWikiExtensionMessageGroup;
-use MessageGroup;
-use MessageGroupBase;
 use RuntimeException;
 use UnexpectedValueException;
 
@@ -80,7 +79,7 @@ class PremadeMediaWikiExtensionGroups {
 	protected function createMessageGroup( string $id, array $info ): MessageGroup {
 		$conf = [
 			'BASIC' => [
-				'class' => MediaWikiExtensionMessageGroup::class,
+				'type' => 'mediawiki-extension',
 				'id' => $id,
 				'namespace' => $this->getNamespace(),
 				'label' => $info['name'],
@@ -94,6 +93,7 @@ class PremadeMediaWikiExtensionGroups {
 		}
 
 		$conf['FILES'] = [
+			// @todo Use 'format' => 'Json' for consistency with YAML-configured groups
 			'class' => JsonFormat::class,
 			'sourcePattern' => $this->path . '/' . $info['file'],
 		];
@@ -130,6 +130,7 @@ class PremadeMediaWikiExtensionGroups {
 			[ 'id' => 'MediaWikiPageName' ],
 			[ 'id' => 'MediaWikiParameter' ],
 			[ 'id' => 'MediaWikiPlural' ],
+			[ 'id' => 'MediaWikiGender' ],
 		];
 
 		$conf['INSERTABLES'] = [
@@ -165,7 +166,7 @@ class PremadeMediaWikiExtensionGroups {
 			}
 		}
 
-		return MessageGroupBase::factory( $conf );
+		return Services::getInstance()->getMessageGroupFactory()->createGroup( $conf );
 	}
 
 	protected function parseFile(): array {
@@ -304,4 +305,5 @@ class PremadeMediaWikiExtensionGroups {
 	}
 }
 
+/** @deprecated class alias since 2026.09 */
 class_alias( PremadeMediaWikiExtensionGroups::class, 'PremadeMediaWikiExtensionGroups' );

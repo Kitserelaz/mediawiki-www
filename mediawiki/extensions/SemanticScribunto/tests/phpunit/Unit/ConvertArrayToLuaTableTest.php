@@ -25,7 +25,6 @@ class ConvertArrayToLuaTableTest extends TestCase {
 		$instance = ( new ReflectionClass( ScribuntoLuaLibrary::class ) )
 			->newInstanceWithoutConstructor();
 		$method = new ReflectionMethod( ScribuntoLuaLibrary::class, 'convertArrayToLuaTable' );
-		$method->setAccessible( true );
 		return $method->invoke( $instance, $input );
 	}
 
@@ -46,6 +45,20 @@ class ConvertArrayToLuaTableTest extends TestCase {
 		);
 	}
 
+	public function testOneIndexedListKeepsItsKeys(): void {
+		$this->assertSame(
+			[ 1 => 'a', 2 => 'b', 3 => 'c' ],
+			$this->invoke( [ 1 => 'a', 2 => 'b', 3 => 'c' ] )
+		);
+	}
+
+	public function testNonContiguousIntegerKeysAreRenumberedFromOne(): void {
+		$this->assertSame(
+			[ 1 => 'a', 'foo' => 'b', 2 => 'c' ],
+			$this->invoke( [ 2020 => 'a', 'foo' => 'b', 2023 => 'c' ] )
+		);
+	}
+
 	public function testAssociativeKeysUnchanged(): void {
 		$this->assertSame(
 			[ 'foo' => 'a', 'bar' => 'b' ],
@@ -54,7 +67,6 @@ class ConvertArrayToLuaTableTest extends TestCase {
 	}
 
 	public function testMixedKeys(): void {
-		// Integer keys shift by 1; string keys are left untouched by array_unshift().
 		$this->assertSame(
 			[ 1 => 'a', 'foo' => 'b', 2 => 'c' ],
 			$this->invoke( [ 0 => 'a', 'foo' => 'b', 1 => 'c' ] )

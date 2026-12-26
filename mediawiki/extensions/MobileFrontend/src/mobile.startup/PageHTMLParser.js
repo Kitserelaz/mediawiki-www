@@ -1,14 +1,7 @@
-const
-	Thumbnail = require( './Thumbnail' ),
-	HEADING_SELECTOR = '.mw-heading',
-	EXCLUDE_THUMBNAIL_CLASS_SELECTORS = [ 'noviewer', 'metadata' ],
-	NOT_SELECTORS = EXCLUDE_THUMBNAIL_CLASS_SELECTORS.map( ( excludeSelector ) => `:not(.${ excludeSelector })` ).join( '' ),
-	THUMB_SELECTOR = [ 'a.image', 'a.thumbimage, a.mw-file-description' ].map(
-		( selector ) => `${ selector }${ NOT_SELECTORS }`
-	).join( ',' );
+const HEADING_SELECTOR = '.mw-heading';
 
 /**
- * Parses an article and converts it into a queriable object.
+ * Parses an article and converts it into a queryable object.
  */
 class PageHTMLParser {
 	/**
@@ -26,7 +19,7 @@ class PageHTMLParser {
 	/**
 	 * Find the heading in the page.
 	 * This has the benefit of excluding any additional h2s and h3s that may
-	 * have been added programatically.
+	 * have been added programmatically.
 	 *
 	 * @param {number} sectionIndex as defined by the PHP parser.
 	 *  It should correspond to the section id
@@ -153,76 +146,6 @@ class PageHTMLParser {
 	}
 
 	/**
-	 * Returns a Thumbnail object from an anchor element containing an image or
-	 * null if not valid.
-	 *
-	 * @param {jQuery} $a Anchor element that contains the image.
-	 * @return {Thumbnail|null}
-	 */
-	getThumbnail( $a ) {
-		const notSelector = '.' + EXCLUDE_THUMBNAIL_CLASS_SELECTORS.join( ',.' ),
-			$lazyImage = $a.find( '.lazy-image-placeholder' ),
-			href = $a.attr( 'href' ),
-			url = href && new URL( href, location.href ),
-			legacyTitle = url && url.searchParams.get( 'title' ),
-			match = url && url.pathname.match( /[^/]+$/ );
-
-		// Parents need to be checked as well.
-		let valid = $a.parents( notSelector ).length === 0 &&
-			$a.find( notSelector ).length === 0;
-
-		// filter out invalid lazy loaded images if so far image is valid
-		if ( $lazyImage.length && valid ) {
-			// if the regex matches it means the image has one of the classes
-			// thus we must invert the result
-			valid = !new RegExp( '\\b(' + EXCLUDE_THUMBNAIL_CLASS_SELECTORS.join( '|' ) + ')\\b' )
-				.test( $lazyImage.data( 'class' ) );
-		}
-
-		if ( valid && ( legacyTitle !== null || match ) ) {
-			return new Thumbnail( {
-				el: $a,
-				filename: mw.util.percentDecodeFragment(
-					legacyTitle !== null ? legacyTitle : match[0]
-				)
-			} );
-		}
-
-		return null;
-	}
-
-	/**
-	 * Return all the thumbnails in the article.
-	 * Images which have a class or link container (.image|.thumbimage)
-	 * that matches one of the items of the constant EXCLUDE_THUMBNAIL_CLASS_SELECTORS
-	 * will be excluded.
-	 * A thumbnail nested inside one of these classes will still be returned.
-	 * e.g. `<div class="noviewer"><a class="image"><img></a></div>` is not a valid thumbnail
-	 * `<a class="image noviewer"><img></a>` is not a valid thumbnail
-	 * `<a class="image"><img class="noviewer"></a>` is not a valid thumbnail
-	 *
-	 * @param {jQuery} [$el] Container to search, defaults to this.$el.
-	 * @return {Thumbnail[]}
-	 */
-	getThumbnails( $el ) {
-		const thumbs = [];
-
-		$el = $el || this.$el;
-
-		const $thumbs = $el.find( THUMB_SELECTOR );
-
-		$thumbs.each( ( i, thumbEl ) => {
-			const $a = $el.find( thumbEl );
-			const thumb = this.getThumbnail( $a );
-
-			if ( thumb ) {
-				thumbs.push( thumb );
-			}
-		} );
-		return thumbs;
-	}
-
-	/**
 	 * Returns a jQuery object representing all redlinks on the page.
 	 *
 	 * @return {jQuery.Object}
@@ -230,53 +153,12 @@ class PageHTMLParser {
 	getRedLinks() {
 		return this.$el.find( '.new' );
 	}
-
-	/**
-	 * Returns an object consistent with MediaWiki API representing languages
-	 * associated with the page in the user's current language.
-	 *
-	 * @param {string} pageTitle to fallback to if none found
-	 * @return {Object} containing langlinks
-	 *   and variant links as defined @ https://en.m.wikipedia.org/w/api.php?action=help&modules=query%2Blanglinks
-	 */
-	getLanguages( pageTitle ) {
-		const mapLinkToLanguageObj = ( node ) => {
-			// Name of language (e.g. עברית for Hebrew)
-			const autonym = node.textContent;
-			// The name of the language in the current language
-			// e.g. for english this would be Hebrew
-			const langname = node.getAttribute( 'data-language-local-name' ) || autonym;
-			const title = node.getAttribute( 'data-title' ) || pageTitle;
-
-			return {
-				lang: node.getAttribute( 'hreflang' ),
-				autonym,
-				langname,
-				title,
-				url: node.getAttribute( 'href' )
-			};
-		};
-		return {
-			languages: Array.prototype.map.call(
-				document.querySelectorAll( '#p-lang .interlanguage-link a' ),
-				mapLinkToLanguageObj
-			),
-			variants: Array.prototype.map.call(
-				document.querySelectorAll( '#p-variants li a' ),
-				mapLinkToLanguageObj
-			)
-		};
-	}
 }
 
 /**
- * Selector for matching headings
+ * Selector for matching headings.
+ * @internal for use in  Minerva only.
  */
 PageHTMLParser.HEADING_SELECTOR = HEADING_SELECTOR;
-
-/**
- * Selector for thumbnails.
- */
-PageHTMLParser.THUMB_SELECTOR = THUMB_SELECTOR;
 
 module.exports = PageHTMLParser;

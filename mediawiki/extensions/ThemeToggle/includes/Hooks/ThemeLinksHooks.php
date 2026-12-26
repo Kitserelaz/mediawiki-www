@@ -16,12 +16,14 @@ final class ThemeLinksHooks implements
 		private readonly LinkRenderer $linkRenderer,
 		private readonly ThemeAndFeatureRegistry $registry
 	) {
-    }
+	}
 
 	public function onOutputPageParserOutput( $out, $parserOutput ): void {
 		$title = $out->getTitle();
 		// TODO: this needs to support other repos
-		if ( $title->getNamespace() !== NS_MEDIAWIKI || $title->getText() !== MediaWikiTextThemeDefinitions::TITLE_TEXT ) {
+		if ( $title->getNamespace() !== NS_MEDIAWIKI ||
+			$title->getText() !== MediaWikiTextThemeDefinitions::TITLE_TEXT
+		) {
 			return;
 		}
 

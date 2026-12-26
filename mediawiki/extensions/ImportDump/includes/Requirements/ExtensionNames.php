@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Requirements;
+namespace Miraheze\RequestImport\Requirements;
 
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Language\MessageLocalizer;
@@ -48,7 +48,7 @@ class ExtensionNames {
 	/** @return array<string, string> The keys of the name messages, by the name of the extension. */
 	private function getMessageKeys(): array {
 		$this->messageKeys ??= $this->cache->getWithSetCallback(
-			$this->cache->makeGlobalKey( 'ImportDump', 'extension-names', MW_VERSION ),
+			$this->cache->makeGlobalKey( 'RequestImport', 'extension-names', MW_VERSION ),
 			BagOStuff::TTL_DAY,
 			/** @return array<string, string> */
 			function (): array {

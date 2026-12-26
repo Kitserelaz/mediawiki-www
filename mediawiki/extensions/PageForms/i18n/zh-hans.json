@@ -59,6 +59,7 @@
 	"apihelp-pfautoedit-param-target": "要创建或编辑的页面名称",
 	"apihelp-pfautoedit-param-query": "查询字符串",
 	"apihelp-pfautoedit-param-preload": "要在表单内预加载的页面名称",
+	"apihelp-pfautoedit-param-isautoedit": "是否为由#autoedit或#autoedit_rating函数调用的真自动编辑",
 	"createproperty": "创建属性",
 	"pf-createproperty-with-name": "创建属性：$1",
 	"pf_createproperty_allowedvalsinput": "要只允许某些值，请输入值的列表，以半角逗号分隔（如果值含有半角逗号，请将其替换为“\\,”）：",
@@ -341,5 +342,8 @@
 	"pf-blankexturl": "空白的外部URL值。",
 	"pf-externalpageempty": "外部页面不含有内容。",
 	"pf-externalpagebadjson": "无法解析外部页面内的JSON。",
-	"pf-automatic-rename": "根据页面名称公式自动重命名"
+	"pf-automatic-rename": "根据页面名称公式自动重命名",
+	"pf-expand-all-collapsed": "展开表单所有折叠部分",
+	"pf-formdefinition-no-template-name": "错误：每个“for template”标签中都必须指定模板名称。",
+	"pf-formdefinition-end-template-params": "表单定义错误：“end template”标签不能包含任何额外参数。"
 }

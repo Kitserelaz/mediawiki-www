@@ -170,7 +170,9 @@ const php = process.env.EXTENSION_AUDIT_TEST_PHP ?? Bun.which("php");
 test.skipIf(!php)("inventories split registrations, legacy entrypoints, duplicate copies and missing catalog keys", async () => {
   const d = temporary();
   const files: Record<string, string> = {
-    "docs/upgrade-targets.json": '{"extensions":{}}',
+    "docs/upgrade-targets.json": JSON.stringify({
+      extensions: { Wikibase: { repository: "https://github.com/wikimedia/mediawiki-extensions-Wikibase", commit: "a".repeat(40) } },
+    }),
     "docs/upgrade-catalogue-baseline.json": '{"components":[]}',
     "docs/upgrade-catalogue-nonstandard-baseline.json": '{"components":[]}',
     "docs/vendored-source-provenance.json": '{"components":[]}',
@@ -192,7 +194,19 @@ test.skipIf(!php)("inventories split registrations, legacy entrypoints, duplicat
     mkdirSync(join(d, name, ".."), { recursive: true });
     writeFileSync(join(d, name), text);
   }
+  const cwd = join(d, "mediawiki/extensions/Wikibase");
+  for (const args of [
+    ["init", "-b", "old"],
+    ["remote", "add", "origin", "https://github.com/example/stale"],
+    ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.test", "commit", "--allow-empty", "--no-gpg-sign", "-m", "old"],
+  ]) {
+    expect(Bun.spawnSync(["git", ...args], { cwd }).exitCode).toBe(0);
+  }
   const result = await inventory(d, php!, join(d, "rules.json"));
+  expect(result.components.find(item => item.path === "mediawiki/extensions/Wikibase")).toMatchObject({
+    baseline: "a".repeat(40), baselineKind: "source port",
+    repository: "https://github.com/wikimedia/mediawiki-extensions-Wikibase",
+  });
   expect(result.components.map(item => item.path).sort()).toEqual([
     "mediawiki/extensions/Legacy", "mediawiki/extensions/Wikibase", "mediawiki/extensions_staging/Wikibase",
   ]);

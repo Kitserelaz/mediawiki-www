@@ -7,15 +7,19 @@ namespace EDTF\Model;
 use EDTF\EdtfValue;
 use EDTF\Model\SetElement\SingleDateSetElement;
 use EDTF\PackagePrivate\CoversTrait;
+use InvalidArgumentException;
+use OverflowException;
+use Override;
 
 class Set implements EdtfValue {
 	use CoversTrait;
 
+	public const MAX_DATES = 50000;
+
 	/**
-	 * @var array<int, SetElement>
+	 * @var non-empty-list<SetElement>
 	 */
-	private array $elements = [];
-	private bool $isAllMembers;
+	private readonly array $elements;
 
 	/**
 	 * @param array<int, SetElement|ExtDate|Season> $setElements
@@ -33,23 +37,20 @@ class Set implements EdtfValue {
 
 	/**
 	 * @param array<int, SetElement|ExtDate|Season> $setElements
-	 * @param bool $isAllMembers
+	 * @throws InvalidArgumentException
 	 */
 	public function __construct(
 		array $setElements,
-		bool $isAllMembers
+		private readonly bool $isAllMembers
 	) {
-		foreach ( $setElements as $element ) {
-			$this->elements[] = $this->datesToSetElements( $element );
+		if ( $setElements === [] ) {
+			throw new InvalidArgumentException( 'A set needs at least one member' );
 		}
 
-		$this->isAllMembers = $isAllMembers;
+		$this->elements = array_values( array_map( $this->datesToSetElements( ... ), $setElements ) );
 	}
 
-	/**
-	 * @param SetElement|ExtDate|Season $elementOrDate
-	 */
-	private function datesToSetElements( $elementOrDate ): SetElement {
+	private function datesToSetElements( SetElement|ExtDate|Season $elementOrDate ): SetElement {
 		if ( $elementOrDate instanceof SetElement ) {
 			return $elementOrDate;
 		}
@@ -68,14 +69,17 @@ class Set implements EdtfValue {
 		return $this->elements;
 	}
 
+	/**
+	 * @deprecated A set always has a member
+	 */
 	public function isEmpty(): bool {
-		return $this->elements === [];
+		return false;
 	}
 
 	/**
 	 * Computes all dates contained in the set. Ranges are expanded according to their precision.
-	 * This list can be very big, for instance when the set contains 1000-01-01..2000-12-30.
 	 * @return array<int, ExtDate|Season>
+	 * @throws OverflowException when the set contains more than MAX_DATES dates
 	 */
 	public function getDates(): array {
 		$dates = [];
@@ -84,24 +88,30 @@ class Set implements EdtfValue {
 			foreach ( $element->getAllDates() as $date ) {
 				$dates[] = $date;
 			}
+
+			if ( count( $dates ) > self::MAX_DATES ) {
+				throw new OverflowException( 'A set can list at most ' . self::MAX_DATES . ' dates' );
+			}
 		}
 
 		return $dates;
 	}
 
+	#[Override]
 	public function getMax(): int {
 		return max(
 			array_map(
-				fn ( SetElement $element ) => $element->getMaxAsUnixTimestamp(),
+				static fn ( SetElement $element ): int => $element->getMaxAsUnixTimestamp(),
 				$this->elements
 			)
 		);
 	}
 
+	#[Override]
 	public function getMin(): int {
 		return min(
 			array_map(
-				fn ( SetElement $element ) => $element->getMinAsUnixTimestamp(),
+				static fn ( SetElement $element ): int => $element->getMinAsUnixTimestamp(),
 				$this->elements
 			)
 		);

@@ -7,6 +7,7 @@ namespace EDTF\Model;
 use EDTF\EdtfValue;
 use EDTF\PackagePrivate\CoversTrait;
 use InvalidArgumentException;
+use Override;
 
 class Interval implements EdtfValue {
 	use CoversTrait;
@@ -15,27 +16,17 @@ class Interval implements EdtfValue {
 	public const OPEN = 1;
 	public const UNKNOWN = 2;
 
-	private IntervalSide $start;
-	private IntervalSide $end;
-	private ?int $significantDigit;
-	private ?int $estimated;
-
 	/**
 	 * @throws InvalidArgumentException
 	 */
 	public function __construct(
-		IntervalSide $start,
-		IntervalSide $end,
-		?int $significantDigit = null,
-		?int $estimated = null
+		private readonly IntervalSide $start,
+		private readonly IntervalSide $end,
+		private readonly ?int $significantDigit = null,
+		private readonly ?int $estimated = null
 	) {
-		$this->start = $start;
-		$this->end = $end;
-		$this->significantDigit = $significantDigit;
-		$this->estimated = $estimated;
-
 		$this->assertAtLeastOneSideIsNormal();
-		$this->assertEndIsLaterThanStart();
+		$this->assertStartIsNotAfterEnd();
 	}
 
 	private function assertAtLeastOneSideIsNormal(): void {
@@ -44,29 +35,46 @@ class Interval implements EdtfValue {
 		}
 	}
 
-	private function assertEndIsLaterThanStart(): void {
-		if ( $this->hasStartDate() && $this->hasEndDate() ) {
-			// TODO: refactor to earlierThan/laterThan methods on ExtDate
-			if ( $this->getStartDate()->getMax() >= $this->getEndDate()->getMin() ) {
-				throw new InvalidArgumentException( 'The precision of dates in a set range needs to be the same' );
-			}
+	private function assertStartIsNotAfterEnd(): void {
+		if ( $this->startIsAfterEnd() ) {
+			throw new InvalidArgumentException( 'The start date of an interval cannot be after its end date' );
 		}
 	}
 
-	public function getMin(): int {
-		// TODO: handle in IntervalSide
-		return $this->start->getDate()->getMin();
-	}
-
-	public function getMax(): int {
-		// TODO: handle in IntervalSide
-		return $this->end->getDate()->getMax();
-	}
-
 	/**
-	 * @return ExtDate|Season
+	 * Dates both before or both after the int range of timestamps share its limit as bounds. They are ordered by
+	 * year, since a parsed year beyond four digits has no month or day.
 	 */
-	public function getStartDate() {
+	private function startIsAfterEnd(): bool {
+		$min = $this->getMin();
+		$max = $this->getMax();
+
+		if ( $min === $max && $this->isNormalInterval() ) {
+			return $this->getStartDate()->getYear() > $this->getEndDate()->getYear();
+		}
+
+		return $min > $max;
+	}
+
+	#[Override]
+	public function getMin(): int {
+		if ( !$this->hasStartDate() ) {
+			return PHP_INT_MIN;
+		}
+
+		return $this->getStartDate()->getMin();
+	}
+
+	#[Override]
+	public function getMax(): int {
+		if ( !$this->hasEndDate() ) {
+			return PHP_INT_MAX;
+		}
+
+		return $this->getEndDate()->getMax();
+	}
+
+	public function getStartDate(): ExtDate|Season {
 		$date = $this->start->getDate();
 
 		if ( $date === null ) {
@@ -80,10 +88,7 @@ class Interval implements EdtfValue {
 		return $this->start->isNormalInterval();
 	}
 
-	/**
-	 * @return ExtDate|Season
-	 */
-	public function getEndDate() {
+	public function getEndDate(): ExtDate|Season {
 		$date = $this->end->getDate();
 
 		if ( $date === null ) {

@@ -3,7 +3,7 @@
 declare( strict_types = 1 );
 
 // phpcs:disable MediaWiki.NamingConventions.LowerCamelFunctionsName.FunctionName
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Closure;
 use function bin2hex;
@@ -30,7 +30,7 @@ use function substr;
  */
 final class ProgressStream {
 
-	private const string PROTOCOL = 'importdump-progress';
+	private const string PROTOCOL = 'requestimport-progress';
 
 	/** @var array<string, array{string, Closure}> */
 	private static array $sources = [];

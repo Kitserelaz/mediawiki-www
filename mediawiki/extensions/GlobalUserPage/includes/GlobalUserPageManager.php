@@ -9,12 +9,14 @@ use MediaWiki\Linker\LinkTarget;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Title\TitleValue;
 use MediaWiki\User\CentralId\CentralIdLookup;
-use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
+use MediaWiki\User\UserIdentityLookup;
+use MediaWiki\User\UserIdentityValue;
 use MediaWiki\User\UserNameUtils;
 use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\ObjectCache\MapCacheLRU;
 use Wikimedia\Rdbms\IConnectionProvider;
+use Wikimedia\Rdbms\IDBAccessObject;
 
 class GlobalUserPageManager {
 	public const CONSTRUCTOR_OPTIONS = [
@@ -27,10 +29,11 @@ class GlobalUserPageManager {
 	private readonly HookRunner $hookRunner;
 	/** @var string[]|null */
 	private ?array $enabledWikisList = null;
+	private readonly bool $isCentralWiki;
 
 	public function __construct(
 		private readonly IConnectionProvider $connectionProvider,
-		private readonly UserFactory $userFactory,
+		private readonly UserIdentityLookup $userIdentityLookup,
 		private readonly UserNameUtils $userNameUtils,
 		private readonly CentralIdLookup $centralIdLookup,
 		private readonly ServiceOptions $options,
@@ -43,6 +46,8 @@ class GlobalUserPageManager {
 		// called frequently due do the Linker hook
 		$this->displayCache = new MapCacheLRU( 100 );
 		$this->touchedCache = new MapCacheLRU( 100 );
+
+		$this->isCentralWiki = WikiMap::isCurrentWikiId( $options->get( 'GlobalUserPageDBname' ) );
 	}
 
 	/**
@@ -53,39 +58,112 @@ class GlobalUserPageManager {
 	 * @return bool
 	 */
 	public function shouldDisplayGlobalPage( LinkTarget $title ): bool {
-		if ( !$this->canBeGlobal( $title ) ) {
-			return false;
+		return $this->shouldDisplayGlobalPageBatched( [ $title ] )[0];
+	}
+
+	/**
+	 * Batched variant of {@link shouldDisplayGlobalPage}, resolving many titles in a bounded
+	 * number of queries (at most two CentralAuth attachment lookups and one central-touched query).
+	 *
+	 * @param iterable<LinkTarget> $titles
+	 * @return bool[] One entry per input, preserving the input keys.
+	 */
+	public function shouldDisplayGlobalPageBatched( iterable $titles ): array {
+		// Materialize so we can iterate more than once (input may be a generator).
+		$titlesByKey = [];
+		foreach ( $titles as $key => $title ) {
+			$titlesByKey[$key] = $title;
 		}
 
-		$cacheKey = "{$title->getNamespace()}:{$title->getDBkey()}";
-		if ( $this->displayCache->has( $cacheKey ) ) {
-			return $this->displayCache->get( $cacheKey );
+		$results = [];
+
+		// Don't run this code for Hub.
+		if ( $this->isCentralWiki ) {
+			foreach ( $titlesByKey as $key => $title ) {
+				$results[$key] = false;
+			}
+			return $results;
 		}
 
-		// Normalize the username
-		$user = $this->userFactory->newFromName( $title->getText() );
+		// Titles that still need an attachment -> touched resolution, keyed the same
+		// as the input. Value is the normalized username.
+		$candidateUserNames = [];
 
-		if ( !$user ) {
-			$this->displayCache->set( $cacheKey, false );
+		// First pass: apply the cheap cache and canBeGlobal checks and canonicalize the
+		// remaining usernames. The attachment and central-touched lookups below key on
+		// the canonical name only, so no local user table lookup is needed (T408666).
+		foreach ( $titlesByKey as $key => $title ) {
+			$cacheKey = "{$title->getNamespace()}:{$title->getDBkey()}";
+			if ( $this->displayCache->has( $cacheKey ) ) {
+				$results[$key] = $this->displayCache->get( $cacheKey );
+				continue;
+			}
 
-			return false;
+			$canonical = $this->canBeGlobal( $title )
+				? $this->userNameUtils->getCanonical( $title->getText() )
+				: false;
+			if ( $canonical === false ) {
+				$this->displayCache->set( $cacheKey, false );
+				$results[$key] = false;
+				continue;
+			}
+
+			$candidateUserNames[$key] = $canonical;
 		}
 
-		// Make sure that the username represents the same
-		// user on both wikis.
-		if (
-			!$this->centralIdLookup->isAttached( $user ) ||
-			!$this->centralIdLookup->isAttached( $user, $this->options->get( 'GlobalUserPageDBname' ) )
-		) {
-			$this->displayCache->set( $cacheKey, false );
-
-			return false;
+		if ( !$candidateUserNames ) {
+			return $results;
 		}
 
-		$touched = (bool)$this->getCentralTouched( $user );
-		$this->displayCache->set( $cacheKey, $touched );
+		$uniqueNames = array_map(
+			'strval',
+			array_values( array_unique( $candidateUserNames ) )
+		);
 
-		return $touched;
+		// Check for an existing central user page first: it is the more selective filter
+		// (most users have no central user page) and a cheaper query than the CentralAuth
+		// attachment lookups, which then only need to cover the names that pass it.
+		$touchedByName = $this->getCentralTouchedBatch( $uniqueNames );
+
+		$namesWithCentralPage = [];
+		foreach ( $uniqueNames as $name ) {
+			if ( $touchedByName[$name] ) {
+				$namesWithCentralPage[] = $name;
+			}
+		}
+
+		// Make sure that the username represents the same user on both wikis.
+		$attachedBoth = [];
+		if ( $namesWithCentralPage ) {
+			$seed = array_fill_keys( $namesWithCentralPage, 0 );
+			$attachedLocal = $this->centralIdLookup->lookupAttachedUserNames(
+				$seed, CentralIdLookup::AUDIENCE_RAW );
+			$attachedCentral = $this->centralIdLookup->lookupAttachedUserNames(
+				$seed, CentralIdLookup::AUDIENCE_RAW, IDBAccessObject::READ_NORMAL,
+				$this->options->get( 'GlobalUserPageDBname' ) );
+
+			foreach ( $namesWithCentralPage as $name ) {
+				if ( $attachedLocal[$name] !== 0 && $attachedCentral[$name] !== 0 ) {
+					$attachedBoth[$name] = true;
+				}
+			}
+		}
+
+		foreach ( $candidateUserNames as $key => $name ) {
+			$display = isset( $attachedBoth[$name] );
+			$results[$key] = $display;
+
+			$title = $titlesByKey[$key];
+			$this->displayCache->set( "{$title->getNamespace()}:{$title->getDBkey()}", $display );
+		}
+
+		// Return in input order; the loops above populate non-candidates and candidates
+		// in separate passes, so $results is not necessarily in the original order.
+		$ordered = [];
+		foreach ( array_keys( $titlesByKey ) as $key ) {
+			$ordered[$key] = $results[$key];
+		}
+		return $ordered;
 	}
 
 	/**
@@ -96,37 +174,68 @@ class GlobalUserPageManager {
 	 * the __NOGLOBAL__ magic word.
 	 */
 	public function getCentralTouched( UserIdentity $user ) {
-		if ( $this->touchedCache->has( $user->getName() ) ) {
-			return $this->touchedCache->get( $user->getName() );
+		return $this->getCentralTouchedBatch( [ $user->getName() ] )[$user->getName()];
+	}
+
+	/**
+	 * Batched variant of {@link getCentralTouched}, resolving many usernames in one query.
+	 *
+	 * @param string[] $userNames
+	 * @return array<string,string|false> Map of username to MediaWiki timestamp, or `false` if the
+	 * page does not exist or is excluded via the __NOGLOBAL__ magic word.
+	 */
+	public function getCentralTouchedBatch( array $userNames ): array {
+		$results = [];
+		$dbKeyToName = [];
+
+		foreach ( $userNames as $name ) {
+			if ( $this->touchedCache->has( $name ) ) {
+				$results[$name] = $this->touchedCache->get( $name );
+				continue;
+			}
+			$dbKey = ( new TitleValue( NS_USER, $name ) )->getDBkey();
+			$dbKeyToName[$dbKey] = $name;
+		}
+
+		if ( !$dbKeyToName ) {
+			return $results;
 		}
 
 		$dbr = $this->connectionProvider->getReplicaDatabase( $this->options->get( 'GlobalUserPageDBname' ) );
 
-		$userPage = new TitleValue( NS_USER, $user->getName() );
-
-		$row = $dbr->newSelectQueryBuilder()
-			->select( [ 'page_touched', 'pp_propname' ] )
+		$rows = $dbr->newSelectQueryBuilder()
+			->select( [ 'page_title', 'page_touched', 'pp_propname' ] )
 			->from( 'page' )
 			->leftJoin( 'page_props', null, [ 'page_id=pp_page', 'pp_propname' => 'noglobal' ] )
 			->where( [
 				'page_namespace' => NS_USER,
-				'page_title' => $userPage->getDBkey(),
+				'page_title' => array_map( 'strval', array_keys( $dbKeyToName ) ),
 			] )
 			->caller( __METHOD__ )
-			->fetchRow();
-		if ( $row ) {
-			if ( $row->pp_propname == 'noglobal' ) {
-				$touched = false;
-			} else {
-				$touched = $row->page_touched;
-			}
-		} else {
-			$touched = false;
+			->fetchResultSet();
+
+		$touchedByDbKey = [];
+		foreach ( $rows as $row ) {
+			$touchedByDbKey[$row->page_title] = $row->pp_propname == 'noglobal' ? false : $row->page_touched;
 		}
 
-		$this->touchedCache->set( $user->getName(), $touched );
+		foreach ( $dbKeyToName as $dbKey => $name ) {
+			$touched = $touchedByDbKey[$dbKey] ?? false;
+			$this->touchedCache->set( $name, $touched );
+			$results[$name] = $touched;
+		}
 
-		return $touched;
+		return $results;
+	}
+
+	/**
+	 * Whether a page is the global user page on the central wiki
+	 */
+	public function isGlobalPage( LinkTarget $title ): bool {
+		// Global user page must be on the central wiki
+		return $this->isCentralWiki
+			// and match some more criteria
+			&& $this->canBeGlobal( $title );
 	}
 
 	/**
@@ -136,11 +245,6 @@ class GlobalUserPageManager {
 	 * @return bool
 	 */
 	private function canBeGlobal( LinkTarget $title ): bool {
-		// Don't run this code for Hub.
-		if ( WikiMap::getCurrentWikiId() === $this->options->get( 'GlobalUserPageDBname' ) ) {
-			return false;
-		}
-
 		return (
 			// Must be a user page
 			$title->inNamespace( NS_USER ) &&
@@ -149,6 +253,22 @@ class GlobalUserPageManager {
 			// Temporary accounts cannot have global userpages (T326920).
 			!$this->userNameUtils->isTemp( $title->getText() )
 		);
+	}
+
+	public function getUserIdentity( string $userName ): ?UserIdentity {
+		$user = $this->userIdentityLookup->getUserIdentityByName( $userName );
+		if ( $user ) {
+			return $user;
+		}
+
+		// Check if user is invalid, UserIdentityLookup also calls getCanonical, so do this only in the bad case
+		$canonical = $this->userNameUtils->getCanonical( $userName );
+		if ( $canonical !== false ) {
+			// User does not exist locally, create an anonymous identity
+			return UserIdentityValue::newAnonymous( $canonical );
+		}
+
+		return null;
 	}
 
 	public function getEnabledWikis(): array {

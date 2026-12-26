@@ -34,6 +34,7 @@ use MediaWiki\MainConfigNames;
 use MediaWiki\Page\PageIdentity;
 use MediaWiki\Page\PageProps;
 use MediaWiki\Page\PageReference;
+use MediaWiki\Parser\ParserFactory;
 use Mediawiki\Title\Title;
 use Message;
 use Parser;
@@ -45,8 +46,8 @@ class IconManager {
 	/** @var Config */
 	private $config;
 
-	/** @var Parser */
-	private $parser;
+	/** @var ParserFactory */
+	private $parserFactory;
 
 	/** @var TitleParser */
 	private $titleParser;
@@ -72,18 +73,18 @@ class IconManager {
 	/** @var Icon[][] array indexed by page name of title icons that are defined on that page */
 	private $icons;
 
-	/** @var bool */
-	private $hidePageIcons = false;
+	public const HIDE_PROPERTY_NAME = 'hidetitleicon';
 
-	/** @var bool */
-	private $hideCategoryIcons = false;
+	private const HIDE_PAGE = 'page';
+	private const HIDE_CATEGORY = 'category';
+	private const HIDE_NAMESPACE = 'namespace';
 
-	/** @var bool */
-	private $hideNamespaceIcons = false;
+	/** @var true[][] array indexed by page name of the hide flags set by #hidetitleicon on that page */
+	private $hidden = [];
 
 	/**
 	 * @param Config $config
-	 * @param Parser $parser
+	 * @param ParserFactory $parserFactory
 	 * @param TitleParser $titleParser
 	 * @param Language $contentLanguage
 	 * @param PageProps $pageProps
@@ -94,7 +95,7 @@ class IconManager {
 	 */
 	public function __construct(
 		Config $config,
-		Parser $parser,
+		ParserFactory $parserFactory,
 		TitleParser $titleParser,
 		Language $contentLanguage,
 		PageProps $pageProps,
@@ -104,7 +105,7 @@ class IconManager {
 		SMWInterface $smwInterface
 	) {
 		$this->config = $config;
-		$this->parser = $parser;
+		$this->parserFactory = $parserFactory;
 		$this->titleParser = $titleParser;
 		$this->contentLanguage = $contentLanguage;
 		$this->pageProps = $pageProps;
@@ -141,16 +142,16 @@ class IconManager {
 		/** @var PageReference[] $queryTargets */
 		$queryTargets = [];
 
-		$this->queryHideTitleIcon( $page );
+		$hidden = $this->getHiddenFlags( $page );
 
-		if ( !$this->hidePageIcons ) {
+		if ( !isset( $hidden[self::HIDE_PAGE] ) ) {
 			$queryTargets[] = $page;
 			$this->queryPagePropsIcons( $page );
 		} else {
 			$this->icons[$key] = [];
 		}
 
-		if ( !$this->hideCategoryIcons ) {
+		if ( !isset( $hidden[self::HIDE_CATEGORY] ) ) {
 			$categories = $this->getCategories( $page );
 			foreach ( $categories as $category ) {
 				$queryTargets[] = $category;
@@ -164,7 +165,7 @@ class IconManager {
 			}
 		}
 
-		if ( !$this->hideNamespaceIcons ) {
+		if ( !isset( $hidden[self::HIDE_NAMESPACE] ) ) {
 			$namespaceText = $this->contentLanguage->getNsText( $page->getNamespace() );
 			if ( $namespaceText === '' ) {
 				$namespaceText = Message::newFromKey( 'Blanknamespace' )->plain();
@@ -223,13 +224,13 @@ class IconManager {
 	}
 
 	/**
-	 * @param PageReference $source
+	 * @param PageReference|null $source
 	 * @param string $type
 	 * @param string|null $icon
 	 * @param PageReference|null $link
 	 */
-	public function parseIcons( PageReference $source, string $type, ?string $icon, ?PageReference $link ) {
-		if ( !$icon ) {
+	public function parseIcons( ?PageReference $source, string $type, ?string $icon, ?PageReference $link ) {
+		if ( !$source || !$icon ) {
 			return;
 		}
 
@@ -296,40 +297,62 @@ class IconManager {
 	}
 
 	/**
-	 * @param string|null $flag 'page', 'category', or 'all'
+	 * Saves the page's hide flags as each one is parsed, since Parsoid does not run ParserAfterParse.
+	 *
+	 * @param Parser $parser
+	 * @param string|null $flag 'page', 'category', 'namespace', or 'all'
 	 */
-	public function hideTitleIcon( ?string $flag ): void {
-		switch ( $flag ) {
-			case 'page':
-				$this->hidePageIcons = true;
-				break;
-			case 'category':
-				$this->hideCategoryIcons = true;
-				break;
-			case 'namespace':
-				$this->hideNamespaceIcons = true;
-				break;
-			case 'all':
-				$this->hidePageIcons = true;
-				$this->hideCategoryIcons = true;
-				$this->hideNamespaceIcons = true;
+	public function hideTitleIcon( Parser $parser, ?string $flag ): void {
+		$flags = self::parseHideFlag( $flag );
+		if ( !$flags ) {
+			return;
 		}
+		$key = self::getKeyForPage( $parser->getPage() );
+		$this->hidden[$key] = ( $this->hidden[$key] ?? [] ) + $flags;
+		ksort( $this->hidden[$key] );
+		$parser->getOutput()->setPageProperty(
+			self::HIDE_PROPERTY_NAME,
+			implode( ',', array_keys( $this->hidden[$key] ) )
+		);
 	}
 
 	/**
-	 * @param PageReference $page
+	 * @param string|null $flag
+	 * @return true[] the hide flags that $flag sets, as keys
 	 */
-	private function queryHideTitleIcon( PageReference $page ): void {
-		$title = Title::castFromPageReference( $page );
-		if ( $title ) {
-			$results = $this->smwInterface->getPropertyValues(
-				$title,
-				$this->config->get( 'TitleIcon_HideTitleIconPropertyName' )
-			);
-			foreach ( $results as $result ) {
-				$this->hideTitleIcon( $result );
+	private static function parseHideFlag( ?string $flag ): array {
+		switch ( $flag ) {
+			case self::HIDE_PAGE:
+			case self::HIDE_CATEGORY:
+			case self::HIDE_NAMESPACE:
+				return [ $flag => true ];
+			case 'all':
+				return [ self::HIDE_PAGE => true, self::HIDE_CATEGORY => true, self::HIDE_NAMESPACE => true ];
+		}
+		return [];
+	}
+
+	/**
+	 * @param PageIdentity $page
+	 * @return true[] the hide flags set on $page by #hidetitleicon or the SMW hide property, as keys
+	 */
+	private function getHiddenFlags( PageIdentity $page ): array {
+		$hidden = [];
+		$properties = $this->pageProps->getProperties( $page, self::HIDE_PROPERTY_NAME );
+		$pageId = $page->getId();
+		if ( isset( $properties[$pageId] ) ) {
+			foreach ( explode( ',', $properties[$pageId] ) as $flag ) {
+				$hidden += self::parseHideFlag( $flag );
 			}
 		}
+		$results = $this->smwInterface->getPropertyValues(
+			$page,
+			$this->config->get( 'TitleIcon_HideTitleIconPropertyName' )
+		);
+		foreach ( $results as $result ) {
+			$hidden += self::parseHideFlag( $result );
+		}
+		return $hidden;
 	}
 
 	/**
@@ -371,7 +394,7 @@ class IconManager {
 		];
 
 		return Linker::makeImageLink(
-			$this->parser,
+			$this->parserFactory->getMainInstance(),
 			$filetitle,
 			$imagefile,
 			$frameParams,

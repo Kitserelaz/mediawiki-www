@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Api;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\Connection;
 use CirrusSearch\Maintenance\AnalysisConfigBuilder;
 use CirrusSearch\Maintenance\ArchiveMappingConfigBuilder;
@@ -10,8 +11,10 @@ use CirrusSearch\Maintenance\MappingConfigBuilder;
 use CirrusSearch\Maintenance\NullPrinter;
 use CirrusSearch\Maintenance\SuggesterAnalysisConfigBuilder;
 use CirrusSearch\Maintenance\SuggesterMappingConfigBuilder;
+use CirrusSearch\ReplicaCount;
 use CirrusSearch\SearchConfig;
 use MediaWiki\Api\ApiBase;
+use MediaWiki\MainConfigNames;
 use Wikimedia\ParamValidator\ParamValidator;
 
 /**
@@ -124,13 +127,13 @@ class SchemaDump extends ApiBase {
 		$config = $this->getSearchConfig();
 
 		// Get language code
-		$langCode = $config->get( 'LanguageCode' );
+		$langCode = $config->get( MainConfigNames::LanguageCode );
 
 		// Check if plugins were provided via API parameter
 		$pluginsParam = $this->getParameter( 'plugins' );
 
 		$utils = new ConfigUtils( $conn->getClient(), new NullPrinter() );
-		$bannedPlugins = $config->get( 'CirrusSearchBannedPlugins' );
+		$bannedPlugins = $config->get( CirrusConfigNames::BannedPlugins );
 		if ( $pluginsParam !== null ) {
 			$plugins = $utils->removeBannedPlugins( $pluginsParam, $bannedPlugins );
 		} else {
@@ -144,18 +147,18 @@ class SchemaDump extends ApiBase {
 
 		// Get config flags
 		$flags = 0;
-		if ( $config->get( 'CirrusSearchPrefixSearchStartsWithAnyWord' ) ) {
+		if ( $config->get( CirrusConfigNames::PrefixSearchStartsWithAnyWord ) ) {
 			$flags |= MappingConfigBuilder::PREFIX_START_WITH_ANY;
 		}
-		if ( $config->get( 'CirrusSearchPhraseSuggestUseText' ) ) {
+		if ( $config->get( CirrusConfigNames::PhraseSuggestUseText ) ) {
 			$flags |= MappingConfigBuilder::PHRASE_SUGGEST_USE_TEXT;
 		}
 
-		$optimizeForHighlighter = $config->get( 'CirrusSearchOptimizeIndexForExperimentalHighlighter' );
+		$optimizeForHighlighter = $config->get( CirrusConfigNames::OptimizeIndexForExperimentalHighlighter );
 
 		// Get replica and refresh settings
-		$replicas = $config->get( 'CirrusSearchReplicas' );
-		$refreshInterval = $config->get( 'CirrusSearchRefreshInterval' );
+		$replicas = $config->get( CirrusConfigNames::Replicas );
+		$refreshInterval = $config->get( CirrusConfigNames::RefreshInterval );
 
 		return [
 			'langCode' => $langCode,
@@ -244,9 +247,11 @@ class SchemaDump extends ApiBase {
 
 		// Get replica count for this index type
 		$replicas = $context['replicas'];
-		$replicaCount = is_array( $replicas ) && isset( $replicas[$indexSuffix] )
-			? $replicas[$indexSuffix]
-			: '0-2';
+		$replicaCount = ReplicaCount::fromConfigValue(
+			is_array( $replicas ) && isset( $replicas[$indexSuffix] )
+				? $replicas[$indexSuffix]
+				: '0-2'
+		);
 
 		// Build similarity config
 		$analysisBuilder = new AnalysisConfigBuilder(
@@ -259,13 +264,12 @@ class SchemaDump extends ApiBase {
 		// Base settings structure
 		$indexSettings = [
 			'number_of_shards' => $shardCount,
-			'auto_expand_replicas' => $replicaCount,
 			'refresh_interval' => $context['refreshInterval'] . 's',
 			'analysis' => $analysisConfig,
 			'query' => [
 				'default_field' => 'all'
 			],
-		];
+		] + $replicaCount->toCreateSettings();
 
 		// Add similarity if present
 		if ( $similarityConfig ) {
@@ -273,7 +277,7 @@ class SchemaDump extends ApiBase {
 		}
 
 		// Add merge settings if configured
-		$mergeSettings = $config->get( 'CirrusSearchMergeSettings' );
+		$mergeSettings = $config->get( CirrusConfigNames::MergeSettings );
 		if ( is_array( $mergeSettings ) && isset( $mergeSettings[$indexSuffix] ) ) {
 			$indexSettings['merge'] = [ 'policy' => $mergeSettings[$indexSuffix] ];
 		}
@@ -282,7 +286,7 @@ class SchemaDump extends ApiBase {
 		$settings = [ 'index' => $indexSettings ];
 
 		// Add extra settings if configured
-		$extraSettings = $config->get( 'CirrusSearchExtraIndexSettings' );
+		$extraSettings = $config->get( CirrusConfigNames::ExtraIndexSettings );
 		if ( is_array( $extraSettings ) ) {
 			$settings = array_merge( $settings, $extraSettings );
 		}

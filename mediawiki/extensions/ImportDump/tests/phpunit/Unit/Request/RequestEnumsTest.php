@@ -2,21 +2,21 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Unit\Request;
+namespace Miraheze\RequestImport\Tests\Unit\Request;
 
 use Generator;
 use MediaWikiUnitTestCase;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestStage;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use function array_column;
 
 /**
- * @covers \Miraheze\ImportDump\Request\RequestHistory
- * @covers \Miraheze\ImportDump\Request\RequestStage
- * @covers \Miraheze\ImportDump\Request\RequestStatus
- * @covers \Miraheze\ImportDump\Request\RequestType
+ * @covers \Miraheze\RequestImport\Request\RequestHistory
+ * @covers \Miraheze\RequestImport\Request\RequestStage
+ * @covers \Miraheze\RequestImport\Request\RequestStatus
+ * @covers \Miraheze\RequestImport\Request\RequestType
  */
 class RequestEnumsTest extends MediaWikiUnitTestCase {
 
@@ -48,13 +48,13 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertSame(
 			[
 				'download', 'import', 'sitestats', 'textindex',
-				'recentchanges', 'refreshlinks', 'counts', 'afterimport', 'images',
+				'recentchanges', 'refreshlinks', 'counts', 'images',
 			],
 			array_column( RequestStage::cases(), 'value' )
 		);
 
 		$this->assertSame( 0, RequestStage::Download->getPosition() );
-		$this->assertSame( 7, RequestStage::AfterImport->getPosition() );
+		$this->assertSame( 6, RequestStage::Counts->getPosition() );
 	}
 
 	/** @dataProvider provideHasImported */
@@ -66,7 +66,7 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		yield 'download' => [ RequestStage::Download, false ];
 		yield 'import' => [ RequestStage::Import, false ];
 		yield 'sitestats' => [ RequestStage::SiteStats, true ];
-		yield 'afterimport' => [ RequestStage::AfterImport, true ];
+		yield 'counts' => [ RequestStage::Counts, true ];
 		yield 'images' => [ RequestStage::Images, false ];
 	}
 
@@ -74,7 +74,7 @@ class RequestEnumsTest extends MediaWikiUnitTestCase {
 		$this->assertSame( [ RequestStage::Images ], RequestStage::forType( RequestType::Images ) );
 
 		$xml = RequestStage::forType( RequestType::Xml );
-		$this->assertCount( 8, $xml );
+		$this->assertCount( 7, $xml );
 		$this->assertSame( RequestStage::Download, $xml[0] );
 		$this->assertNotContains( RequestStage::Images, $xml );
 	}

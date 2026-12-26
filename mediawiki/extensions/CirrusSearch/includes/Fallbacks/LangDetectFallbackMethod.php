@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Fallbacks;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\InterwikiResolver;
 use CirrusSearch\LanguageDetector\Detector;
 use CirrusSearch\LanguageDetector\LanguageDetectorFactory;
@@ -12,6 +13,7 @@ use CirrusSearch\Search\SearchQuery;
 use CirrusSearch\Search\SearchQueryBuilder;
 use CirrusSearch\SearchConfig;
 use CirrusSearch\Searcher;
+use MediaWiki\MainConfigNames;
 use Wikimedia\Assert\Assert;
 
 class LangDetectFallbackMethod implements FallbackMethod, SearchMetricsProvider {
@@ -68,7 +70,7 @@ class LangDetectFallbackMethod implements FallbackMethod, SearchMetricsProvider 
 		$this->query = $query;
 		$this->detectors = $detectors;
 		$this->interwikiResolver = $interwikiResolver;
-		$this->threshold = $query->getSearchConfig()->get( 'CirrusSearchInterwikiThreshold' );
+		$this->threshold = $query->getSearchConfig()->get( CirrusConfigNames::InterwikiThreshold );
 	}
 
 	/**
@@ -105,7 +107,7 @@ class LangDetectFallbackMethod implements FallbackMethod, SearchMetricsProvider 
 			if ( $lang === null ) {
 				continue;
 			}
-			if ( $lang === $this->query->getSearchConfig()->get( 'LanguageCode' ) ) {
+			if ( $lang === $this->query->getSearchConfig()->get( MainConfigNames::LanguageCode ) ) {
 				// The query is in the wiki language so we
 				// don't need to actually try another wiki.
 				// Note that this may not be very accurate for

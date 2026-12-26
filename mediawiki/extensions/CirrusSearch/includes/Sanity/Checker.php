@@ -51,12 +51,6 @@ class Checker {
 	private $logSane;
 
 	/**
-	 * @var bool inspect WikiPage::isRedirect() instead of WikiPage::getContent()->isRedirect()
-	 * Faster since it does not need to fetch the content but inconsistent in some cases.
-	 */
-	private $fastRedirectCheck;
-
-	/**
 	 * A cache for pages loaded with loadPagesFromDB( $pageIds ). This is only
 	 * useful when multiple Checker are run to check different elastic clusters.
 	 * @var ArrayObject|null
@@ -78,7 +72,6 @@ class Checker {
 	 * @param Searcher $searcher searcher to use for fetches
 	 * @param StatsFactory $statsFactory to use for recording metrics
 	 * @param bool $logSane should we log sane ids
-	 * @param bool $fastRedirectCheck fast but inconsistent redirect check
 	 * @param ArrayObject|null $pageCache cache for WikiPage loaded from db
 	 * @param callable|null $isOldFn Accepts a WikiPage argument and returns boolean true if the page
 	 *  should be reindexed based on time since last reindex.
@@ -90,7 +83,6 @@ class Checker {
 		Searcher $searcher,
 		StatsFactory $statsFactory,
 		$logSane,
-		$fastRedirectCheck,
 		?ArrayObject $pageCache = null,
 		?callable $isOldFn = null
 	) {
@@ -105,11 +97,8 @@ class Checker {
 		);
 		$this->searcher = $searcher;
 		$this->logSane = $logSane;
-		$this->fastRedirectCheck = $fastRedirectCheck;
 		$this->pageCache = $pageCache;
-		$this->isOldFn = $isOldFn ?? static function ( WikiPage $page ) {
-			return false;
-		};
+		$this->isOldFn = $isOldFn ?? static fn ( WikiPage $page ) => false;
 	}
 
 	/**
@@ -158,7 +147,11 @@ class Checker {
 			if ( isset( $pagesFromDb[$pageId] ) ) {
 				$page = $pagesFromDb[$pageId];
 				$updated = $this->checkExisitingPage( $docId, $pageId, $page, $fromIndex );
-				if ( !$updated && ( $this->isOldFn )( $page ) && !$page->isRedirect() ) {
+				// Redirects only carry a first-class document (and thus participate in the
+				// periodic time-based rerender) when redirect documents are built.
+				if ( !$updated && ( $this->isOldFn )( $page )
+					&& ( $this->searchConfig->buildRedirectDocuments() || !$page->isRedirect() )
+				) {
 					$this->remediator->oldDocument( $page );
 					$nbPagesOld++;
 				}
@@ -190,10 +183,7 @@ class Checker {
 	}
 
 	/**
-	 * Check that an existing page is properly indexed:
-	 * - index it if missing in the index
-	 * - delete it if it's a redirect
-	 * - verify it if found in the index
+	 * Check that a page that exists in the db is properly indexed
 	 *
 	 * @param string $docId
 	 * @param int $pageId
@@ -202,42 +192,39 @@ class Checker {
 	 * @return bool true if a modification was needed
 	 */
 	private function checkExisitingPage( $docId, $pageId, $page, array $fromIndex ) {
-		$inIndex = $fromIndex !== [];
-		if ( $this->checkIfRedirect( $page ) ) {
-			if ( $inIndex ) {
-				foreach ( $fromIndex as $indexInfo ) {
-					$indexSuffix = $this->connection->extractIndexSuffix( $indexInfo->getIndex() );
-					$this->remediator->redirectInIndex( $docId, $page, $indexSuffix );
-				}
-				return true;
-			}
-			$this->sane( $pageId, 'Redirect not in index' );
-			return false;
-		}
-		if ( $inIndex ) {
+		if ( $page->isRedirect() && !$this->searchConfig->buildRedirectDocuments() ) {
+			// redirects should not exist without build enabled
+			return $this->checkInexistentRedirect( $docId, $pageId, $page, $fromIndex );
+		} elseif ( $fromIndex !== [] ) {
+			// page exists and doc exists, verify it's recent enough
 			return $this->checkPageInIndex( $docId, $pageId, $page, $fromIndex );
+		} else {
+			// page should have matching doc but does not
+			$this->remediator->pageNotInIndex( $page );
+			return true;
 		}
-		$this->remediator->pageNotInIndex( $page );
-		return true;
 	}
 
 	/**
-	 * Check if the page is a redirect
+	 * Check that a redirect that exists in the db is not directly represented in the index
+	 *
+	 * Only invoked when CirrusSearchRedirectDocuments['build'] is false (the default).
+	 *
+	 * @param string $docId
+	 * @param int $pageId
 	 * @param WikiPage $page
-	 * @return bool true if $page is a redirect
+	 * @param \Elastica\Result[] $fromIndex
+	 * @return bool true if a modification was needed
 	 */
-	private function checkIfRedirect( $page ) {
-		if ( $this->fastRedirectCheck ) {
-			return $page->isRedirect();
+	private function checkInexistentRedirect( $docId, $pageId, WikiPage $page, array $fromIndex ) {
+		if ( $fromIndex !== [] ) {
+			foreach ( $fromIndex as $indexInfo ) {
+				$indexSuffix = $this->connection->extractIndexSuffix( $indexInfo->getIndex() );
+				$this->remediator->redirectInIndex( $docId, $page, $indexSuffix );
+			}
+			return true;
 		}
-
-		$content = $page->getContent();
-		if ( $content == null ) {
-			return false;
-		}
-		if ( is_object( $content ) ) {
-			return $content->isRedirect();
-		}
+		$this->sane( $pageId, 'Redirect not in index' );
 		return false;
 	}
 
@@ -251,8 +238,7 @@ class Checker {
 	 * @return bool true if a modification was needed
 	 */
 	private function checkInexistentPage( $docId, $pageId, array $fromIndex ) {
-		$inIndex = $fromIndex !== [];
-		if ( $inIndex ) {
+		if ( $fromIndex !== [] ) {
 			foreach ( $fromIndex as $r ) {
 				$title = Title::makeTitleSafe( $r->namespace, $r->title ) ??
 					Title::makeTitle( NS_SPECIAL, 'Badtitle/InvalidInDBOrElastic' );
@@ -395,7 +381,7 @@ class Checker {
 	 * @throws CheckerException if an error occurred
 	 */
 	private function loadPagesFromIndex( array $docIds ) {
-		$status = $this->searcher->get( $docIds, [ 'namespace', 'title', 'version' ], false );
+		$status = $this->searcher->get( $docIds, [ 'namespace', 'title', 'version', 'page_type' ], false );
 		if ( !$status->isOK() ) {
 			throw new CheckerException( 'Cannot fetch ids from index' );
 		}

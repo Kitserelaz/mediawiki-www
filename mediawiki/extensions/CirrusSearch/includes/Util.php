@@ -2,6 +2,7 @@
 
 namespace CirrusSearch;
 
+use InvalidArgumentException;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Exception\MWException;
 use MediaWiki\Logger\LoggerFactory;
@@ -10,6 +11,7 @@ use MediaWiki\PoolCounter\PoolCounterWorkViaCallback;
 use MediaWiki\Request\WebRequest;
 use MediaWiki\Status\Status;
 use MediaWiki\Title\Title;
+use MediaWiki\Title\TitleFormatter;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\IPUtils;
@@ -36,13 +38,25 @@ class Util {
 
 	/**
 	 * Get the textual representation of a namespace with underscores stripped, varying
-	 * by gender if need be (using Title::getNsText()).
+	 * by gender if need be.
 	 *
 	 * @param Title $title The page title to use
+	 * @param TitleFormatter|null $formatter When provided, resolve the namespace text via
+	 *  the injected formatter instead of Title::getNsText(); preferred in contexts where
+	 *  global state should be avoided.
 	 * @return string|false
 	 */
-	public static function getNamespaceText( Title $title ) {
-		$ret = $title->getNsText();
+	public static function getNamespaceText( Title $title, ?TitleFormatter $formatter = null ) {
+		if ( $formatter === null ) {
+			$ret = $title->getNsText();
+		} else {
+			try {
+				$ret = $formatter->getNamespaceName( $title->getNamespace(), $title->getDBkey() );
+			} catch ( InvalidArgumentException $ex ) {
+				wfDebug( __METHOD__ . ': ' . $ex->getMessage() );
+				$ret = false;
+			}
+		}
 		return is_string( $ret ) ? strtr( $ret, '_', ' ' ) : $ret;
 	}
 
@@ -54,15 +68,23 @@ class Util {
 	 * @return void
 	 */
 	private static function recordPoolStats( string $type, bool $isSuccess, float $observation ): void {
-		$pos = strpos( $type, '-' );
-		if ( $pos !== false ) {
-			$type = substr( $type, $pos + 1 );
-		}
 		self::getStatsFactory()
 			->getTiming( "pool_counter_seconds" )
-			->setLabel( "type", $type )
+			->setLabel( "type", self::poolCounterLabel( $type ) )
 			->setLabel( "status", $isSuccess ? "success" : "failure" )
 			->observe( $observation );
+	}
+
+	/**
+	 * Metric label for a pool counter, the CirrusSearch prefix removed. Shared by
+	 * pool_counter_seconds and request_time_seconds so both use the same vocabulary.
+	 *
+	 * @param string $type The pool counter type, such as CirrusSearch-Search
+	 * @return string such as Search
+	 */
+	public static function poolCounterLabel( string $type ): string {
+		$pos = strpos( $type, '-' );
+		return $pos === false ? $type : substr( $type, $pos + 1 );
 	}
 
 	/**
@@ -120,7 +142,7 @@ class Util {
 		$errorCallback = static function ( Status $status ) use ( $key, $busyErrorMsg ) {
 			$error = $status->getMessages()[0]->getKey();
 
-			LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 				"Pool error on {key}:  {error}",
 				[ 'key' => $key, 'error' => $error ]
 			);
@@ -212,10 +234,10 @@ class Util {
 	 * @return float[]
 	 */
 	public static function getDefaultBoostTemplates( ?SearchConfig $config = null ) {
-		$config ??= MediaWikiServices::getInstance()->getConfigFactory()->makeConfig( 'CirrusSearch' );
+		$config ??= MediaWikiServices::getInstance()->getConfigFactory()->makeConfig( CirrusSearch::NAME );
 
-		$fromConfig = $config->get( 'CirrusSearchBoostTemplates' );
-		if ( $config->get( 'CirrusSearchIgnoreOnWikiBoostTemplates' ) ) {
+		$fromConfig = $config->get( CirrusConfigNames::BoostTemplates );
+		if ( $config->get( CirrusConfigNames::IgnoreOnWikiBoostTemplates ) ) {
 			// on wiki messages disabled, we can return this config
 			// directly
 			return $fromConfig;
@@ -361,6 +383,42 @@ class Util {
 	}
 
 	/**
+	 * Strips private ip ranges from an x-forwarded-for header
+	 *
+	 * Private IP ranges (like 10.*) are typically added server
+	 * side routing. Strip them to only see the external side
+	 * of xff. Otherwise we would see variance due to internal
+	 * routing changes.
+	 * As a side effect it also normalizes away whitespace from
+	 * the list.
+	 *
+	 * @param string|false $xff x-forwarded-for header
+	 * @return string
+	 */
+	private static function stripPrivateIps( $xff ): string {
+		if ( $xff === false ) {
+			return '';
+		}
+
+		$publicIPs = array_filter(
+			array_map( 'trim', explode( ',', $xff ) ),
+			static function ( string $ip ): bool {
+				if ( !filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+					return false;
+				}
+
+				return (bool)filter_var(
+					$ip,
+					FILTER_VALIDATE_IP,
+					FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE
+				);
+			}
+		);
+
+		return implode( ', ', $publicIPs );
+	}
+
+	/**
 	 * @param string $extraData Extra information to mix into the hash
 	 * @return string A token that identifies the source of the request
 	 */
@@ -375,7 +433,7 @@ class Util {
 		return md5( implode( ':', [
 			$extraData,
 			$ip,
-			$request->getHeader( 'X-Forwarded-For' ),
+			self::stripPrivateIps( $request->getHeader( 'X-Forwarded-For' ) ),
 			$request->getHeader( 'User-Agent' ),
 		] ) );
 	}
@@ -467,7 +525,21 @@ class Util {
 	 * @return StatsFactory prefixed with the "CirrusSearch" component
 	 */
 	public static function getStatsFactory(): StatsFactory {
-		return MediaWikiServices::getInstance()->getStatsFactory()->withComponent( "CirrusSearch" );
+		return MediaWikiServices::getInstance()->getStatsFactory()->withComponent( CirrusSearch::NAME );
+	}
+
+	/**
+	 * Increase the ttl up to $ttl * $jitterRatio. Mainly useful to limit cache stampedes.
+	 * @param int $ttl the initial TTL
+	 * @param float $jitterRatio the ratio of the TTL that is allowed to be added
+	 * @return int the new TTL
+	 */
+	public static function cacheTtl( int $ttl, float $jitterRatio = 0.1 ): int {
+		$maxJitter = (int)( $ttl * $jitterRatio );
+		if ( $maxJitter > 1 ) {
+			return $ttl + mt_rand( 0, $maxJitter );
+		}
+		return $ttl;
 	}
 
 	/**
@@ -479,7 +551,7 @@ class Util {
 	public static function looksLikeAutomation( SearchConfig $config, string $ip, array $headers ): bool {
 		// Is there an http header that can be matched with regex to flag automation,
 		// such as the user-agent or a flag applied by some infrastructure?
-		$automationHeaders = $config->get( 'CirrusSearchAutomationHeaderRegexes' ) ?? [];
+		$automationHeaders = $config->get( CirrusConfigNames::AutomationHeaderRegexes ) ?? [];
 		foreach ( $automationHeaders as $name => $pattern ) {
 			$name = strtoupper( $name );
 			if ( !isset( $headers[$name] ) ) {
@@ -489,13 +561,13 @@ class Util {
 			if ( $ret === 1 ) {
 				return true;
 			} elseif ( $ret === false ) {
-				LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+				LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 					"Invalid regex provided for header `$name` in `CirrusSearchAutomationHeaderRegexes`." );
 			}
 		}
 
 		// Does the ip address fall into a subnet known for automation?
-		$ranges = $config->get( 'CirrusSearchAutomationCIDRs' );
+		$ranges = $config->get( CirrusConfigNames::AutomationCIDRs );
 		if ( IPUtils::isInRanges( $ip, $ranges ) ) {
 			return true;
 		}

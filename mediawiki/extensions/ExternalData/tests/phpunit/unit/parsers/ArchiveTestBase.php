@@ -16,19 +16,10 @@ abstract class ArchiveTestBase extends TestBase {
 	protected static $class = 'EDParserArchive';
 	/** @const array DEPENDENCIES An associative array of 'extension' => 'dependency as class/function'. */
 	protected const DEPENDENCIES = [];
-	/** @var array $activeExtensions Actually parsable, under current configuration, file extensions and examples. */
-	protected $activeExtensions = [];
 
-	/**
-	 * Constructor.
-	 * @param string|null $name
-	 * @param array $data
-	 * @param string $dataName
-	 */
-	public function __construct( ?string $name = null, array $data = [], string $dataName = '' ) {
-		parent::__construct( $name, $data, $dataName );
-
+	public static function getActiveExtensions() {
 		$extensions = call_user_func( [ static::$class, 'extensions' ] );
+		$activeExtensions = [];
 		foreach ( $extensions as $extension ) {
 			if ( isset( static::DEPENDENCIES[$extension] ) ) {
 				$dependency = static::DEPENDENCIES[$extension];
@@ -38,8 +29,9 @@ abstract class ArchiveTestBase extends TestBase {
 				}
 			}
 			$path = __DIR__ . '/../connectors/data/archive.' . $extension;
-			$this->activeExtensions[$extension] = file_get_contents( $path );
+			$activeExtensions[$extension] = file_get_contents( $path );
 		}
+		return $activeExtensions;
 	}
 
 	/**
@@ -47,9 +39,9 @@ abstract class ArchiveTestBase extends TestBase {
 	 *
 	 * @return array Test cases.
 	 */
-	protected function provideInvoke(): array {
+	protected static function provideInvoke(): array {
 		$cases = [];
-		foreach ( $this->activeExtensions as $extension => $archive ) {
+		foreach ( self::getActiveExtensions() as $extension => $archive ) {
 			$path = "archive.$extension";
 			$cases += [
 				$extension . ': one file' => [
@@ -126,9 +118,9 @@ abstract class ArchiveTestBase extends TestBase {
 	 *
 	 * @return array Test cases.
 	 */
-	protected function provideInvokeExceptions(): array {
+	protected static function provideInvokeExceptions(): array {
 		$cases = [];
-		foreach ( $this->activeExtensions as $extension => $archive ) {
+		foreach ( self::getActiveExtensions() as $extension => $archive ) {
 			$path = "archive.$extension";
 			$cases += [
 				$extension . ' corrupt or wrong format: one file' => [
@@ -145,7 +137,25 @@ abstract class ArchiveTestBase extends TestBase {
 					'external-data-archive-could-not-extract',
 					[ $extension, 'absent.csv' ]
 				],
+				$extension . ' wanted file is outside of the archive' => [
+					$archive,
+					[ 'archive path' => '../1.csv' ],
+					'path' => $path,
+					'external-data-archive-illegal-path',
+					[ '../1.csv' ]
+				]
 			];
+			if ( DIRECTORY_SEPARATOR === '/' ) {
+				// '\' is a literal filename character on POSIX, so this escapes the unpack directory;
+				// on Windows it is a separator and the same path stays inside, so the case is POSIX-only.
+				$cases[ $extension . ' wanted file escapes via a backslash-bearing path' ] = [
+					$archive,
+					[ 'archive path' => 'a\\b/../../1.csv' ],
+					'path' => $path,
+					'external-data-archive-illegal-path',
+					[ 'a\\b/../../1.csv' ]
+				];
+			}
 		}
 		return $cases;
 	}

@@ -90,10 +90,12 @@
 	"userprofilev2-wechat-help": "Är WeChat-ID oder Weixin-ID.",
 	"userprofilev2-weibo": "Weibo-ID",
 	"userprofilev2-whatsapp": "WhatsApp-Benotzernumm",
+	"userprofilev2-whatsapp-help": "Äre WhatsApp-Benotzernumm oder Är Telefonsnummer.",
 	"userprofilev2-wikimedia": "Wikimedia-Benotzersäit",
 	"userprofilev2-xiaohongshu": "Xiaohongshu-Benotzer-ID",
 	"userprofilev2-zhihu": "Zhihu-ID",
 	"userprofilev2-zhihu-help": "Är Zhihu-ID, déi Dir an der URL vun Ärem Profil hanner /people/ fannt.",
 	"vanishuser": "E Benotzer opléisen",
-	"vanishuser-action-label": "Wëllt Dir dëse Benotzer '''wierklech''' opléisen?"
+	"vanishuser-action-label": "Wëllt Dir dëse Benotzer '''wierklech''' opléisen?",
+	"echo-pref-tooltip-mirahezemagic-tech-notification": "Mech informéieren, wann et technesch Ännerunge gëtt, déi meng Wiki betreffen."
 }

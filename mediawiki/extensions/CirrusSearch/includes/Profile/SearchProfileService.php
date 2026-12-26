@@ -3,13 +3,14 @@
 namespace CirrusSearch\Profile;
 
 use CirrusSearch\BuildDocument\DocumentSizeLimiter;
-use CirrusSearch\CirrusDebugOptions;
-use CirrusSearch\Dispatch\BasicSearchQueryRoute;
-use CirrusSearch\Dispatch\CirrusDefaultSearchQueryRoute;
 use CirrusSearch\Dispatch\DefaultSearchQueryDispatchService;
+use CirrusSearch\Dispatch\DefaultSearchQueryRoute;
 use CirrusSearch\Dispatch\SearchQueryDispatchService;
 use CirrusSearch\Dispatch\SearchQueryRoute;
-use CirrusSearch\Dispatch\SemanticSearchQueryRoute;
+use CirrusSearch\Dispatch\VotedSearchQueryRoute;
+use CirrusSearch\Dispatch\Voter\AllQueriesCandidateVoter;
+use CirrusSearch\Dispatch\Voter\NamespaceVetoVoter;
+use CirrusSearch\Dispatch\Voter\QueryClassVetoVoter;
 use CirrusSearch\Search\SearchQuery;
 use MediaWiki\Config\Config;
 use MediaWiki\Context\RequestContext;
@@ -29,6 +30,7 @@ use Wikimedia\Assert\Assert;
  * - RESCORE: Controls how elasticsearch rescore queries are built
  * - RESCORE_FUNCTION_CHAINS: Controls the list of functions used by a rescore profile
  * - SANEITIZER: Controls the saneitizer
+ * - QUERY_DISPATCH: The route table, and the voters each route decides with
  * - SIMILARITY: Defines similarity profiles used when building the index
  *
  * Multiple repository per type can be declared, in general we have:
@@ -132,6 +134,15 @@ class SearchProfileService {
 	public const NAMESPACE_MATCHER = 'namespace_matcher';
 
 	/**
+	 * Profile type holding the route table: which routes fulltext queries can take, the
+	 * voters that decide which one each query takes, and the default route a query takes when
+	 * no other route accepted it.
+	 * @see \CirrusSearch\Dispatch\VotedSearchQueryRoute::fromProfileEntry()
+	 * @see \CirrusSearch\Dispatch\DefaultSearchQueryRoute::fromProfileEntry()
+	 */
+	public const QUERY_DISPATCH = 'query_dispatch';
+
+	/**
 	 * Profile context used for prefix search queries
 	 */
 	public const CONTEXT_PREFIXSEARCH = 'prefixsearch';
@@ -150,6 +161,12 @@ class SearchProfileService {
 	 * Profile context used for semantic queries
 	 */
 	public const CONTEXT_SEMANTIC = 'semantic';
+
+	/**
+	 * Profile context of a route that declines the query. It always returns
+	 * an empty result set and a warning.
+	 */
+	public const CONTEXT_NONE = 'none';
 
 	/**
 	 * List of profile repositories, grouped by type and then by repository name.
@@ -197,6 +214,16 @@ class SearchProfileService {
 	private $routes;
 
 	/**
+	 * @var SearchQueryRoute[] default route per search engine entry point
+	 */
+	private array $defaultRoutes = [];
+
+	/**
+	 * @var string|null Dispatch profile the route table came from, for debug output.
+	 */
+	private ?string $queryDispatchProfile = null;
+
+	/**
 	 * @var UserOptionsLookup
 	 */
 	private $userOptionsLookup;
@@ -214,8 +241,10 @@ class SearchProfileService {
 		$this->userOptionsLookup = $userOptionsLookup;
 		$this->request = $request ?? RequestContext::getMain()->getRequest();
 		$this->user = $user ?? RequestContext::getMain()->getUser();
+		// The entry points that can carry routes. The routes themselves, the catch all
+		// included, come from the query dispatch profile.
 		$this->routes = [
-			'searchText' => [ CirrusDefaultSearchQueryRoute::searchTextDefaultRoute() ]
+			SearchQuery::SEARCH_TEXT => []
 		];
 	}
 
@@ -476,24 +505,37 @@ class SearchProfileService {
 	 */
 	public function registerSearchQueryRoute( SearchQueryRoute $route ) {
 		$this->checkFrozen();
-		if ( !isset( $this->routes[$route->getSearchEngineEntryPoint()] ) ) {
-			throw new SearchProfileException( "Unsupported search engine entry point {$route->getSearchEngineEntryPoint()}" );
-		}
+		$this->checkEntryPoint( $route );
 		$this->routes[$route->getSearchEngineEntryPoint()][] = $route;
 	}
 
 	/**
-	 * Register a new static route for semantic search queries
+	 * Register the route a query takes when no other route selects it.
 	 *
-	 * @param int[] $supportedNamespaces
-	 * @param float $score score of the route
+	 * @param string $profileName name of the dispatch profile the routes came from
+	 * @param SearchQueryRoute[] $routes routes that bid for a query
+	 * @param DefaultSearchQueryRoute $defaultRoute route a query takes when none of them did
 	 * @see SearchProfileService::getDispatchService()
-	 * @see SearchQueryDispatchService::CIRRUS_DEFAULTS_SCORE
 	 */
-	public function registerSemanticSearchQueryRoute( array $supportedNamespaces, float $score ) {
-		$debugOptions = CirrusDebugOptions::fromRequest( $this->request );
-		$this->registerSearchQueryRoute( new SemanticSearchQueryRoute(
-			SearchQuery::SEARCH_TEXT, $debugOptions, $supportedNamespaces, $score ) );
+	public function registerQueryDispatchTable(
+		string $profileName,
+		array $routes,
+		DefaultSearchQueryRoute $defaultRoute
+	) {
+		$this->checkFrozen();
+		$this->checkEntryPoint( $defaultRoute );
+		$this->queryDispatchProfile = $profileName;
+		$this->defaultRoutes[$defaultRoute->getSearchEngineEntryPoint()] = $defaultRoute;
+		foreach ( $routes as $route ) {
+			$this->registerSearchQueryRoute( $route );
+		}
+	}
+
+	private function checkEntryPoint( SearchQueryRoute $route ) {
+		if ( !isset( $this->routes[$route->getSearchEngineEntryPoint()] ) ) {
+			throw new SearchProfileException(
+				"Unsupported search engine entry point {$route->getSearchEngineEntryPoint()}" );
+		}
 	}
 
 	/**
@@ -504,7 +546,6 @@ class SearchProfileService {
 	 * @param int[] $supportedNamespaces
 	 * @param string[] $acceptableQueryClasses
 	 * @see SearchProfileService::getDispatchService()
-	 * @see SearchQueryDispatchService::CIRRUS_DEFAULTS_SCORE
 	 */
 	public function registerFTSearchQueryRoute(
 		$profileContext,
@@ -512,12 +553,19 @@ class SearchProfileService {
 		array $supportedNamespaces,
 		array $acceptableQueryClasses = []
 	) {
-		Assert::parameter( $score > SearchQueryDispatchService::CIRRUS_DEFAULTS_SCORE, '$score',
-			"This route will never be selected it must " .
-			"be greater than " . SearchQueryDispatchService::CIRRUS_DEFAULTS_SCORE
-		);
-		$this->registerSearchQueryRoute( new BasicSearchQueryRoute( SearchQuery::SEARCH_TEXT,
-			$supportedNamespaces, $acceptableQueryClasses, $profileContext, $score ) );
+		Assert::parameter( $score > 0.0 && $score <= 1.0, '$score',
+			"must be greater than 0 and at most 1, $score given" );
+		$voters = [];
+		if ( $supportedNamespaces !== [] ) {
+			$voters['namespaces'] = new NamespaceVetoVoter( $supportedNamespaces );
+		}
+		if ( $acceptableQueryClasses !== [] ) {
+			$voters['query_classes'] = new QueryClassVetoVoter( $acceptableQueryClasses );
+		}
+		// Both voters above only ever object, so without this the route would take nothing.
+		$voters['all'] = new AllQueriesCandidateVoter();
+		$this->registerSearchQueryRoute( new VotedSearchQueryRoute( $profileContext,
+			SearchQuery::SEARCH_TEXT, $profileContext, (float)$score, $voters ) );
 	}
 
 	/**
@@ -528,7 +576,8 @@ class SearchProfileService {
 		if ( $this->dispatchService === null ) {
 			Assert::precondition( $this->frozen,
 				"Must be frozen when accessing the SearchQuery dispatch service." );
-			$this->dispatchService = new DefaultSearchQueryDispatchService( $this->routes );
+			$this->dispatchService = new DefaultSearchQueryDispatchService(
+				$this->routes, $this->defaultRoutes, $this->queryDispatchProfile );
 		}
 		return $this->dispatchService;
 	}

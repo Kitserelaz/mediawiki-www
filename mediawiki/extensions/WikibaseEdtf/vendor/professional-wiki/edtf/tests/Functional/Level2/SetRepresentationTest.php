@@ -4,19 +4,27 @@ declare( strict_types = 1 );
 
 namespace EDTF\Tests\Functional\Level2;
 
-use Carbon\Carbon;
 use EDTF\Model\ExtDate;
+use EDTF\Model\Set;
+use EDTF\Model\SetElement\OpenSetElement;
+use EDTF\Model\SetElement\RangeSetElement;
+use EDTF\Model\SetElement\SingleDateSetElement;
+use EDTF\PackagePrivate\Parser\Parser;
 use EDTF\Tests\Unit\FactoryTrait;
+use EDTF\Tests\UtcTimestamp;
+use OverflowException;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @covers \EDTF\PackagePrivate\Parser\Parser
- * @covers \EDTF\Model\Set
- * @covers \EDTF\Model\SetElement\SingleDateSetElement
- * @covers \EDTF\Model\SetElement\RangeSetElement
- * @covers \EDTF\Model\SetElement\OpenSetElement
  * @package EDTF\Tests\Functional
  */
+#[CoversClass( Parser::class )]
+#[CoversClass( Set::class )]
+#[CoversClass( SingleDateSetElement::class )]
+#[CoversClass( RangeSetElement::class )]
+#[CoversClass( OpenSetElement::class )]
 class SetRepresentationTest extends TestCase {
 
 	use FactoryTrait;
@@ -37,10 +45,10 @@ class SetRepresentationTest extends TestCase {
 			$set->getDates()
 		);
 
-		$expectedMin = Carbon::create( 1667 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '1667-01-01' );
 		$this->assertSame( $expectedMin, $set->getMin() );
 
-		$expectedMax = Carbon::create( 1672, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1672-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $set->getMax() );
 	}
 
@@ -56,9 +64,9 @@ class SetRepresentationTest extends TestCase {
 			$set->getDates()
 		);
 
-		$this->assertSame( 0, $set->getMin() );
+		$this->assertSame( PHP_INT_MIN, $set->getMin() );
 
-		$expectedMax = Carbon::create( 1760, 12, 3, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1760-12-03T23:59:59' );
 		$this->assertSame( $expectedMax, $set->getMax() );
 	}
 
@@ -74,10 +82,10 @@ class SetRepresentationTest extends TestCase {
 			$set->getDates()
 		);
 
-		$expectedMin = Carbon::create( 1760, 12, 1 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '1760-12-01' );
 		$this->assertSame( $expectedMin, $set->getMin() );
 
-		$this->assertSame( 0, $set->getMax() );
+		$this->assertSame( PHP_INT_MAX, $set->getMax() );
 	}
 
 	public function testOneOfWithLaterMonthAndPrecision(): void {
@@ -94,10 +102,10 @@ class SetRepresentationTest extends TestCase {
 			$set->getDates()
 		);
 
-		$expectedMin = Carbon::create( 1760 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '1760-01-01' );
 		$this->assertSame( $expectedMin, $set->getMin() );
 
-		$this->assertSame( 0, $set->getMax() );
+		$this->assertSame( PHP_INT_MAX, $set->getMax() );
 	}
 
 	public function testOneOfWithYearPrecisionOrYearMonthPrecision(): void {
@@ -113,10 +121,10 @@ class SetRepresentationTest extends TestCase {
 			$set->getDates()
 		);
 
-		$expectedMin = Carbon::create( 1667 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '1667-01-01' );
 		$this->assertSame( $expectedMin, $set->getMin() );
 
-		$expectedMax = Carbon::create( 1760, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1760-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $set->getMax() );
 	}
 
@@ -132,9 +140,9 @@ class SetRepresentationTest extends TestCase {
 			$set->getDates()
 		);
 
-		$this->assertSame( 0, $set->getMin() );
+		$this->assertSame( PHP_INT_MIN, $set->getMin() );
 
-		$expectedMax = Carbon::create( 1984, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1984-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $set->getMax() );
 	}
 
@@ -146,10 +154,10 @@ class SetRepresentationTest extends TestCase {
 
 		$this->assertCount( 5, $lists );
 
-		$expectedMin = Carbon::create( 1667 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '1667-01-01' );
 		$this->assertSame( $expectedMin, $set->getMin() );
 
-		$expectedMax = Carbon::create( 1672, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1672-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $set->getMax() );
 	}
 
@@ -161,10 +169,10 @@ class SetRepresentationTest extends TestCase {
 
 		$this->assertCount( 2, $lists );
 
-		$expectedMin = Carbon::create( 1960 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '1960-01-01' );
 		$this->assertSame( $expectedMin, $set->getMin() );
 
-		$expectedMax = Carbon::create( 1961, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1961-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $set->getMax() );
 	}
 
@@ -176,9 +184,9 @@ class SetRepresentationTest extends TestCase {
 
 		$this->assertCount( 1, $lists );
 
-		$this->assertSame( 0, $set->getMin() );
+		$this->assertSame( PHP_INT_MIN, $set->getMin() );
 
-		$expectedMax = Carbon::create( 1984, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1984-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $set->getMax() );
 	}
 
@@ -302,5 +310,36 @@ class SetRepresentationTest extends TestCase {
 			new ExtDate( 2003, 1, 2 ),
 			$set->getDates()[730]
 		);
+	}
+
+	public function testRangeOfDaysIntoAnEarlierMonthOfTheNextYearListsEveryDay(): void {
+		$dates = $this->createSet( '{2000-12-30..2001-02-02}' )->getDates();
+
+		$this->assertCount( 35, $dates );
+		$this->assertEquals( new ExtDate( 2001, 2, 2 ), end( $dates ) );
+	}
+
+	public function testRangeOfDaysIntoALaterMonthOfTheNextYearListsEveryDay(): void {
+		$dates = $this->createSet( '{2000-02-10..2001-03-05}' )->getDates();
+
+		$this->assertCount( 390, $dates );
+		$this->assertEquals( new ExtDate( 2001, 3, 5 ), end( $dates ) );
+	}
+
+	#[DataProvider( 'rangeOfMoreThanTheMaximumNumberOfDatesProvider' )]
+	public function testRangeOfMoreThanTheMaximumNumberOfDatesCannotBeListed( string $edtf ): void {
+		$set = $this->createSet( $edtf );
+
+		$this->expectException( OverflowException::class );
+		$set->getDates();
+	}
+
+	/**
+	 * @return iterable<array{string}>
+	 */
+	public static function rangeOfMoreThanTheMaximumNumberOfDatesProvider(): iterable {
+		yield 'years' => [ '{0001..Y999999999}' ];
+		yield 'months' => [ '{0001-01..9999-12}' ];
+		yield 'days' => [ '{0001-01-01..9999-12-31}' ];
 	}
 }

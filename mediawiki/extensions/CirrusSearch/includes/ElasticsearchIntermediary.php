@@ -76,7 +76,7 @@ abstract class ElasticsearchIntermediary {
 	protected function __construct( Connection $connection, ?UserIdentity $user = null, $slowSeconds = null, $extraBackendLatency = 0 ) {
 		$this->connection = $connection;
 		$this->user = $user ?? RequestContext::getMain()->getUser();
-		$this->slowMillis = (int)( 1000 * ( $slowSeconds ?? $connection->getConfig()->get( 'CirrusSearchSlowSearch' ) ) );
+		$this->slowMillis = (int)( 1000 * ( $slowSeconds ?? $connection->getConfig()->get( CirrusConfigNames::SlowSearch ) ) );
 		$this->extraBackendLatency = $extraBackendLatency;
 		if ( self::$requestLogger === null ) {
 			self::$requestLogger = new RequestLogger;
@@ -216,13 +216,34 @@ abstract class ElasticsearchIntermediary {
 		$stats->getCounter( "backend_failures_total" )
 			->setLabel( "search_cluster", $clusterName )
 			->setLabel( "type", $type )
+			->setLabels( $this->getMetricLabels() )
 			->increment();
 
-		LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+		LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 			"Search backend error during {$logType} after {tookMs}: {error_message}",
 			$context
 		);
 		return $status;
+	}
+
+	/**
+	 * Additional low cardinality labels attached to the metrics of this request, on top of
+	 * search_cluster and type. Subclasses override the values they know about.
+	 *
+	 * All keys must always be present: the stats library requires a consistent set of label
+	 * keys per metric name and silently drops observations that do not match.
+	 *
+	 * @return string[] label name => label value
+	 */
+	protected function getMetricLabels(): array {
+		return [
+			// Pool counter the request was throttled by, see Util::poolCounterLabel().
+			// 'none' for requests that do not go through a pool counter at all. Avoid
+			// values needing normalization, StatsUtils rewrites anything but [a-zA-Z0-9_].
+			'pool' => 'none',
+			// Whether the query filters on the weighted_tags field, see T434975.
+			'weighted_tags' => 'no',
+		];
 	}
 
 	/**
@@ -242,7 +263,7 @@ abstract class ElasticsearchIntermediary {
 	 */
 	private function finishRequest( Connection $connection ) {
 		if ( !$this->currentRequestLog ) {
-			LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 				'finishRequest called without staring a request'
 			);
 			return null;
@@ -260,6 +281,7 @@ abstract class ElasticsearchIntermediary {
 		$stats->getTiming( "request_time_seconds" )
 			->setLabel( "search_cluster", $clusterName )
 			->setLabel( "type", $type )
+			->setLabels( $this->getMetricLabels() )
 			->observe( $tookMs );
 		if ( $log->getElasticTookMs() ) {
 			$this->searchMetrics['wgCirrusElasticTime'] = $log->getElasticTookMs();
@@ -311,11 +333,11 @@ abstract class ElasticsearchIntermediary {
 	 * @return string search retrieval timeout
 	 */
 	protected function getTimeout( $searchType = 'default' ) {
-		$timeout = $this->connection->getConfig()->getElement( 'CirrusSearchSearchShardTimeout', $searchType );
+		$timeout = $this->connection->getConfig()->getElement( CirrusConfigNames::SearchShardTimeout, $searchType );
 		if ( $timeout !== null ) {
 			return $timeout;
 		}
-		$timeout = $this->connection->getConfig()->getElement( 'CirrusSearchSearchShardTimeout', 'default' );
+		$timeout = $this->connection->getConfig()->getElement( CirrusConfigNames::SearchShardTimeout, 'default' );
 		if ( $timeout !== null ) {
 			return $timeout;
 		}
@@ -327,11 +349,11 @@ abstract class ElasticsearchIntermediary {
 	 * @return int the client side timeout
 	 */
 	protected function getClientTimeout( $searchType = 'default' ) {
-		$timeout = $this->connection->getConfig()->getElement( 'CirrusSearchClientSideSearchTimeout', $searchType );
+		$timeout = $this->connection->getConfig()->getElement( CirrusConfigNames::ClientSideSearchTimeout, $searchType );
 		if ( $timeout !== null ) {
 			return $timeout;
 		}
-		$timeout = $this->connection->getConfig()->getElement( 'CirrusSearchClientSideSearchTimeout', 'default' );
+		$timeout = $this->connection->getConfig()->getElement( CirrusConfigNames::ClientSideSearchTimeout, 'default' );
 		if ( $timeout !== null ) {
 			return $timeout;
 		}

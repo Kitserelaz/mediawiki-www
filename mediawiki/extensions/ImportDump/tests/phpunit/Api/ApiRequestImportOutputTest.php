@@ -2,32 +2,35 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Api;
+namespace Miraheze\RequestImport\Tests\Api;
 
 use MediaWiki\MainConfigNames;
 use MediaWiki\Permissions\SimpleAuthority;
 use MediaWiki\Tests\Api\ApiTestCase;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
  * @group API
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Api\ApiRequestImportOutput
+ * @covers \Miraheze\RequestImport\Api\ApiRequestImportOutput
  */
 class ApiRequestImportOutputTest extends ApiTestCase {
 
 	use IsolatesManageWikiTrait;
+	use UsesTempFileBackendTrait;
 
 	protected function setUp(): void {
 		parent::setUp();
 		$this->isolateFromManageWiki();
+		$this->useTempFileBackend();
 
 		$this->overrideConfigValues( [
 			MainConfigNames::VirtualDomainsMapping => [

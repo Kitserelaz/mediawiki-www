@@ -36,6 +36,8 @@ unset( $s3Key, $s3Secret );
 // Keep the bucket private, including public wikis, deleted files and thumbnails.
 // img_auth.php applies each wiki's read permissions to requests.
 $wgFileBackends['s3']['privateWiki'] = true;
+// Bucket owner enforced buckets reject object ACLs.
+$wgFileBackends['s3']['useACL'] = false;
 $wgUploadPath = "$wgScriptPath/img_auth.php";
 $wgImgAuthPath = $wgUploadPath;
 
@@ -47,6 +49,7 @@ $wgFileBackends['s3-avatars'] = [
     'domainId' => $wgDBname,
     'lockManager' => 'nullLockManager',
     'privateWiki' => true,
+    'useACL' => false,
     'containerPaths' => [
         "$wgDBname-upv2avatars" => $wgAWSBucketName . $wgAWSBucketTopSubdirectory . '/upv2avatars',
     ],

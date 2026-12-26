@@ -2,20 +2,16 @@
 namespace MediaWiki\Extension\Report;
 
 use MediaWiki\Html\Html;
-use MediaWiki\MediaWikiServices;
-use ReverseChronologicalPager;
-use SpecialPage;
+use MediaWiki\Pager\ReverseChronologicalPager;
+use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\User\UserFactory;
+use stdClass;
 
 class HandleReportsPager extends ReverseChronologicalPager {
-	/** @var array */
-	private $conds;
-
-	/**
-	 * @param array $conds
-	 */
-	public function __construct( $conds ) {
-		$this->conds = $conds;
-
+	public function __construct(
+		private readonly array $conds,
+		private readonly UserFactory $userFactory,
+	) {
 		parent::__construct();
 	}
 
@@ -40,7 +36,7 @@ class HandleReportsPager extends ReverseChronologicalPager {
 	}
 
 	/**
-	 * @param array $row
+	 * @param stdClass $row
 	 * @return string
 	 */
 	public function formatRow( $row ) {
@@ -57,7 +53,7 @@ class HandleReportsPager extends ReverseChronologicalPager {
 			],
 			$row->report_reason
 		) );
-		$user = MediaWikiServices::getInstance()->getUserFactory()->newFromId( $row->report_user );
+		$user = $this->userFactory->newFromId( $row->report_user );
 		$out .= Html::rawElement( 'td', [], Html::element(
 			'a',
 			[

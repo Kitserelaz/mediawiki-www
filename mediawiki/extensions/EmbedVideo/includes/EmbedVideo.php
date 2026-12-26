@@ -5,7 +5,6 @@ declare( strict_types=1 );
 namespace MediaWiki\Extension\EmbedVideo;
 
 use MediaWiki\Config\Config;
-use MediaWiki\Config\ConfigException;
 use MediaWiki\Extension\EmbedVideo\EmbedService\AbstractEmbedService;
 use MediaWiki\Extension\EmbedVideo\EmbedService\EmbedHtmlFormatter;
 use MediaWiki\Extension\EmbedVideo\EmbedService\EmbedServiceFactory;
@@ -14,7 +13,6 @@ use MediaWiki\Html\Html;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\PPFrame;
-use RuntimeException;
 
 class EmbedVideo {
 	/**
@@ -179,7 +177,6 @@ class EmbedVideo {
 
 		try {
 			$ev->init();
-			$ev->addModules();
 
 			if ( empty( $ev->args['text'] ) ) {
 				throw EmbedVideoException::newWithHtml( $ev->errorBoxHtml( 'missingparams', $ev->args['service'] ) );
@@ -192,6 +189,8 @@ class EmbedVideo {
 			];
 		}
 
+		$ev->addModules();
+
 		$linkConfig = [
 			'data-mw-iframeconfig' => $ev->service->getIframeConfig( $ev->args['width'], $ev->args['height'] ),
 			'data-service' => $ev->args['service'],
@@ -200,7 +199,7 @@ class EmbedVideo {
 			'href' => '#',
 		];
 
-		if ( MediaWikiServices::getInstance()->getMainConfig()->get( 'EmbedVideoRequireConsent' ) === true ) {
+		if ( MediaWikiServices::getInstance()->getMainConfig()->get( 'EmbedVideoRequireConsent' ) !== false ) {
 			$linkConfig['data-privacy-url'] = $ev->service->getPrivacyPolicyUrl();
 		}
 
@@ -294,22 +293,11 @@ class EmbedVideo {
 	}
 
 	/**
-	 * Outputs the iframe or error message
+	 * Outputs the embed or an inline error for a known embed failure
 	 *
 	 * @return array
 	 */
 	public function output(): array {
-		$service = $this->args['service'] ?? null;
-
-		try {
-			$enabledServices = $this->config->get( 'EmbedVideoEnabledServices' ) ?? [];
-			if ( !empty( $enabledServices ) && !in_array( $service, $enabledServices, true ) ) {
-				return $this->error( 'service', sprintf( '%s (as it is disabled)', $service ) );
-			}
-		} catch ( ConfigException $e ) {
-			// Pass through
-		}
-
 		try {
 			$this->init();
 		} catch ( EmbedVideoException $e ) {
@@ -410,23 +398,6 @@ class EmbedVideo {
 	}
 
 	/**
-	 * Error Handler
-	 *
-	 * @param string $type [Optional] Error Type; Multiple arguments to be retrieved with func_get_args().
-	 * @return array Printable Error Message
-	 */
-	private function error( $type = 'unknown' ): array {
-		$arguments = func_get_args();
-		array_shift( $arguments );
-
-		return [
-			$this->errorBoxHtml( $type, ...$arguments ),
-			'noparse' => true,
-			'isHTML' => true,
-		];
-	}
-
-	/**
 	 * Build the HTML markup for an error box.
 	 *
 	 * @param string $type
@@ -464,6 +435,22 @@ class EmbedVideo {
 			'title' => $title,
 		] = $this->args;
 
+		if ( !$service || !$id ) {
+			throw EmbedVideoException::newWithHtml( $this->errorBoxHtml( 'missingparams', $service, $id ) );
+		}
+
+		$enabledServices = $this->config->has( 'EmbedVideoEnabledServices' )
+			? $this->config->get( 'EmbedVideoEnabledServices' )
+			: [];
+		if ( !empty( $enabledServices ) ) {
+			$enabledServices = array_map( [ EmbedServiceFactory::class, 'getCanonicalName' ], $enabledServices );
+			if ( !in_array( EmbedServiceFactory::getCanonicalName( $service ), $enabledServices, true ) ) {
+				throw EmbedVideoException::newWithHtml(
+					$this->errorBoxHtml( 'service', sprintf( '%s (as it is disabled)', $service ) )
+				);
+			}
+		}
+
 		$rpl = fn( $input ) => preg_replace( '/[a-z]/i', '', (string)$input );
 
 		// Height only
@@ -476,17 +463,13 @@ class EmbedVideo {
 			$width = $dimensions;
 		}
 
-		if ( !$service || !$id ) {
-			throw EmbedVideoException::newWithHtml( $this->errorBoxHtml( 'missingparams', $service, $id ) );
-		}
-
 		$this->service = EmbedServiceFactory::newFromName( $service, $id );
 
 		// Let the service automatically handle bad dimensional values.
 		$this->service->setWidth( $rpl( (string)$width ) );
 		$this->service->setHeight( $rpl( (string)$height ) );
 
-		if ( $this->config->get( 'EmbedVideoRequireConsent' ) === true ) {
+		if ( $this->config->get( 'EmbedVideoRequireConsent' ) !== false ) {
 			$this->service->setUrlArgs( $this->service->getAutoplayParameter() );
 		}
 
@@ -512,12 +495,9 @@ class EmbedVideo {
 			throw EmbedVideoException::newWithHtml( $this->errorBoxHtml( 'valignment', $vAlignment ) );
 		}
 
-		if ( !empty( $cover ?? $poster ?? '' ) ) {
-			try {
-				$this->service->setLocalThumb( $cover ?? $poster );
-			} catch ( EmbedVideoException | RuntimeException $e ) {
-				wfLogWarning( $e->getMessage() );
-			}
+		$poster = $cover ?? $poster;
+		if ( !empty( $poster ) && $this->showsConsentScreen() ) {
+			$this->service->setLocalThumb( $poster );
 		}
 
 		$this->service->setTitle( $title );
@@ -651,10 +631,14 @@ class EmbedVideo {
 			'style' => $styleString,
 			'service' => $serviceString,
 			'autoresize' => $this->args['autoresize'] === true,
-			// phpcs:ignore Generic.Files.LineLength.TooLong
-			'withConsent' => !( $this->service instanceof OEmbedServiceInterface ) && $this->config->get( 'EmbedVideoRequireConsent' ),
+			'withConsent' => $this->showsConsentScreen(),
 			'description' => $this->description,
 		];
+	}
+
+	private function showsConsentScreen(): bool {
+		return !( $this->service instanceof OEmbedServiceInterface )
+			&& $this->config->get( 'EmbedVideoRequireConsent' );
 	}
 
 	/**
@@ -677,7 +661,7 @@ class EmbedVideo {
 
 		$out?->addModuleStyles( [ 'ext.embedVideo.styles' ] );
 
-		if ( MediaWikiServices::getInstance()->getMainConfig()->get( 'EmbedVideoRequireConsent' ) === true ) {
+		if ( MediaWikiServices::getInstance()->getMainConfig()->get( 'EmbedVideoRequireConsent' ) !== false ) {
 			$out?->addModules( [
 				'ext.embedVideo.consent',
 			] );

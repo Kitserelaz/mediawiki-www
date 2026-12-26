@@ -3,11 +3,11 @@
     "properties": {
         "timestamp": {
             "type": "date",
-            "format": "dateOptionalTime"
+            "format": "date_optional_time"
         },
         "create_timestamp": {
             "type": "date",
-            "format": "dateOptionalTime"
+            "format": "date_optional_time"
         },
         "page_id": {
             "type": "long",
@@ -294,6 +294,63 @@
                         }
                     },
                     "index_options": "offsets"
+                }
+            }
+        },
+        "page_type": {
+            "type": "keyword",
+            "doc_values": false,
+            "normalizer": "keyword"
+        },
+        "redirect_target": {
+            "dynamic": false,
+            "properties": {
+                "namespace": {
+                    "type": "long"
+                },
+                "title": {
+                    "index": false,
+                    "type": "text",
+                    "fields": {
+                        "keyword": {
+                            "type": "keyword",
+                            "doc_values": false,
+                            "normalizer": "keyword"
+                        }
+                    }
+                },
+                "fragment": {
+                    "index": false,
+                    "type": "text",
+                    "fields": {
+                        "keyword": {
+                            "type": "keyword",
+                            "doc_values": false,
+                            "normalizer": "keyword"
+                        }
+                    }
+                },
+                "interwiki": {
+                    "index": false,
+                    "type": "text",
+                    "fields": {
+                        "keyword": {
+                            "type": "keyword",
+                            "doc_values": false,
+                            "normalizer": "keyword"
+                        }
+                    }
+                },
+                "link": {
+                    "index": false,
+                    "type": "text",
+                    "fields": {
+                        "keyword": {
+                            "type": "keyword",
+                            "doc_values": false,
+                            "normalizer": "keyword"
+                        }
+                    }
                 }
             }
         },

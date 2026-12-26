@@ -2,15 +2,18 @@
 
 namespace CirrusSearch\Maintenance;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\Connection;
 use CirrusSearch\ElasticaErrorHandler;
 use CirrusSearch\Maintenance\Validators\MappingValidator;
 use CirrusSearch\Maintenance\Validators\MaxShardsPerNodeValidator;
 use CirrusSearch\Maintenance\Validators\NumberOfShardsValidator;
-use CirrusSearch\Maintenance\Validators\ReplicaRangeValidator;
+use CirrusSearch\Maintenance\Validators\ReplicaCountValidator;
+use CirrusSearch\ReplicaCount;
 use CirrusSearch\SearchConfig;
 use CirrusSearch\Util;
 use MediaWiki\Config\ConfigException;
+use MediaWiki\MainConfigNames;
 use MediaWiki\User\User;
 
 /**
@@ -180,6 +183,8 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 			'defaults to wiki id', false, true );
 		$maintenance->addOption( 'debugCheckConfig', 'Print the configuration as it is checked ' .
 			'to help debug unexpected configuration mismatches.' );
+		$maintenance->addOption( 'greenTimeout', 'Seconds to wait for a newly created index to reach ' .
+			'green status. Defaults to ' . IndexCreator::DEFAULT_GREEN_TIMEOUT . '.', false, true );
 		$maintenance->addOption( 'justAllocation', 'Just validate the shard allocation settings.  Use ' .
 			"when you need to apply new cache warmers but want to be sure that you won't apply any other " .
 			'changes at an inopportune time.' );
@@ -208,17 +213,17 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 			$this->getOption( 'reindexAcceptableCountDeviation', '5%' ) );
 		$this->reindexChunkSize = $this->getOption( 'reindexChunkSize', 100 );
 		$this->printDebugCheckConfig = $this->getOption( 'debugCheckConfig', false );
-		$this->langCode = $this->getSearchConfig()->get( "LanguageCode" );
-		$this->prefixSearchStartsWithAny = $this->getSearchConfig()->get( "CirrusSearchPrefixSearchStartsWithAnyWord" );
-		$this->phraseSuggestUseText = $this->getSearchConfig()->get( "CirrusSearchPhraseSuggestUseText" );
-		$this->bannedPlugins = $this->getSearchConfig()->get( "CirrusSearchBannedPlugins" );
+		$this->langCode = $this->getSearchConfig()->get( MainConfigNames::LanguageCode );
+		$this->prefixSearchStartsWithAny = $this->getSearchConfig()->get( CirrusConfigNames::PrefixSearchStartsWithAnyWord );
+		$this->phraseSuggestUseText = $this->getSearchConfig()->get( CirrusConfigNames::PhraseSuggestUseText );
+		$this->bannedPlugins = $this->getSearchConfig()->get( CirrusConfigNames::BannedPlugins );
 		$this->optimizeIndexForExperimentalHighlighter = $this->getSearchConfig()
-			->get( "CirrusSearchOptimizeIndexForExperimentalHighlighter" );
-		$this->masterTimeout = $this->getSearchConfig()->get( "CirrusSearchMasterTimeout" );
-		$this->refreshInterval = $this->getSearchConfig()->get( "CirrusSearchRefreshInterval" );
+			->get( CirrusConfigNames::OptimizeIndexForExperimentalHighlighter );
+		$this->masterTimeout = $this->getSearchConfig()->get( CirrusConfigNames::MasterTimeout );
+		$this->refreshInterval = $this->getSearchConfig()->get( CirrusConfigNames::RefreshInterval );
 
 		if ( $this->indexSuffix === Connection::ARCHIVE_INDEX_SUFFIX ) {
-			if ( !$this->getSearchConfig()->get( 'CirrusSearchEnableArchive' ) ) {
+			if ( !$this->getSearchConfig()->get( CirrusConfigNames::EnableArchive ) ) {
 				$this->output( "Warning: Not allowing {$this->indexSuffix}, archives are disabled\n" );
 				return true;
 			}
@@ -237,7 +242,7 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 
 			$this->unwrap( $utils->checkElasticsearchVersion() );
 
-			$streamingUsername = $this->getSearchConfig()->get( 'CirrusSearchStreamingUpdaterUsername' );
+			$streamingUsername = $this->getSearchConfig()->get( CirrusConfigNames::StreamingUpdaterUsername );
 			if ( $streamingUsername !== null ) {
 				// Explicitly steal the system user to make sure it's marked correctly
 				User::newSystemUser(
@@ -286,8 +291,6 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 			// reindex into the new index if necessary, promote the new index,
 			// and delete the old index.
 			$this->validateAlias();
-			// Flag the index version information in metadata
-			$this->updateVersions();
 		} catch ( \Elastica\Exception\Connection\HttpException $e ) {
 			$message = $e->getMessage();
 			$this->output( "\nUnexpected Elasticsearch failure.\n" );
@@ -308,27 +311,6 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 		return true;
 	}
 
-	/**
-	 * @suppress PhanUndeclaredMethod createChild technically returns a
-	 *  \Maintenance instance but only \CirrusSearch\Maintenance\Maintenance
-	 *  classes have the done method. Just allow it since we know what type of
-	 *  maint class is being created
-	 */
-	private function updateVersions() {
-		$child = $this->createChild( Metastore::class );
-		$child->done();
-		$child->loadParamsAndArgs(
-			null,
-			array_merge( $this->parameters->getOptions(), [
-				'index-version-basename' => $this->indexBaseName,
-				'update-index-version' => true,
-			] ),
-			$this->parameters->getArgs()
-		);
-		$child->execute();
-		$child->done();
-	}
-
 	private function validateIndex() {
 		if ( $this->startOver ) {
 			$this->createIndex( true, "Blowing away index to start over...\n" );
@@ -344,6 +326,7 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 	 * @param string $msg
 	 */
 	private function createIndex( $rebuild, $msg ) {
+		$greenTimeout = $this->getGreenTimeout();
 		$this->canCleanupCreatedIndex = true;
 		$index = $this->getIndex();
 		$indexCreator = new \CirrusSearch\Maintenance\IndexCreator(
@@ -352,6 +335,7 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 			$this->analysisConfig,
 			$this->mapping,
 			$this->similarityConfig,
+			$greenTimeout
 		);
 
 		$this->outputIndented( $msg );
@@ -363,10 +347,22 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 			$this->getReplicaCount(),
 			$this->refreshInterval,
 			$this->getMergeSettings(),
-			$this->getSearchConfig()->get( "CirrusSearchExtraIndexSettings" )
+			$this->getSearchConfig()->get( CirrusConfigNames::ExtraIndexSettings )
 		) );
 
 		$this->outputIndented( "Index created.\n" );
+	}
+
+	private function getGreenTimeout(): int {
+		$greenTimeout = filter_var(
+			$this->getOption( 'greenTimeout', IndexCreator::DEFAULT_GREEN_TIMEOUT ),
+			FILTER_VALIDATE_INT,
+			[ 'options' => [ 'min_range' => 1 ] ]
+		);
+		if ( $greenTimeout === false ) {
+			$this->fatalError( '--greenTimeout must be a positive integer.' );
+		}
+		return $greenTimeout;
 	}
 
 	/**
@@ -375,7 +371,7 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 	private function getIndexSettingsValidators() {
 		return [
 			new NumberOfShardsValidator( $this->getIndex(), $this->getShardCount(), $this ),
-			new ReplicaRangeValidator( $this->getIndex(), $this->getReplicaCount(), $this ),
+			new ReplicaCountValidator( $this->getIndex(), $this->getReplicaCount(), $this ),
 			$this->getShardAllocationValidator(),
 			new MaxShardsPerNodeValidator( $this->getIndex(), $this->getMaxShardsPerNode(), $this ),
 		];
@@ -430,11 +426,12 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 		$connection = $this->getConnection();
 
 		$fieldsToCleanup = array_filter( explode( ',', $this->getOption( 'fieldsToDelete', '' ) ) );
-		$fieldsToCleanup = array_merge( $fieldsToCleanup, $this->getSearchConfig()->get( "CirrusSearchIndexFieldsToCleanup" ) );
+		$fieldsToCleanup = array_merge(
+			$fieldsToCleanup, $this->getSearchConfig()->get( CirrusConfigNames::IndexFieldsToCleanup ) );
 		$weightedTagsPrefixMap = $this->parsePrefixMap( $this->getOption( 'weightedTagsPrefixMap', '' ) );
 		$weightedTagsPrefixMap = array_merge(
 			$weightedTagsPrefixMap,
-			$this->getSearchConfig()->get( "CirrusSearchIndexWeightedTagsPrefixMap" )
+			$this->getSearchConfig()->get( CirrusConfigNames::IndexWeightedTagsPrefixMap )
 		);
 		$reindexer = new Reindexer(
 			$this->getSearchConfig(),
@@ -495,7 +492,7 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 	 */
 	private function getShardAllocationValidator() {
 		return new \CirrusSearch\Maintenance\Validators\ShardAllocationValidator(
-			$this->getIndex(), $this->getSearchConfig()->get( "CirrusSearchIndexAllocation" ), $this );
+			$this->getIndex(), $this->getSearchConfig()->get( CirrusConfigNames::IndexAllocation ), $this );
 	}
 
 	protected function validateShardAllocation() {
@@ -582,7 +579,7 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 	 * @return array
 	 */
 	private function getMergeSettings() {
-		$mergeSettings = $this->getSearchConfig()->get( "CirrusSearchMergeSettings" );
+		$mergeSettings = $this->getSearchConfig()->get( CirrusConfigNames::MergeSettings );
 
 		return $mergeSettings[$this->indexSuffix]
 			// If there aren't configured merge settings for this index type
@@ -600,9 +597,9 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 	}
 
 	/**
-	 * @return string Number of replicas this index should have. May be a range such as '0-2'
+	 * @return ReplicaCount Number of replicas this index should have
 	 */
-	private function getReplicaCount() {
+	private function getReplicaCount(): ReplicaCount {
 		return $this->getConnection()->getSettings()->getReplicaCount( $this->indexSuffix );
 	}
 
@@ -620,7 +617,7 @@ class UpdateOneSearchIndexConfig extends Maintenance {
 		$this->analysisConfig = $analysisConfigBuilder->buildConfig();
 		if ( $this->safeToOptimizeAnalysisConfig ) {
 			$filter = new AnalysisFilter();
-			$deduplicate = $this->getSearchConfig()->get( 'CirrusSearchDeduplicateAnalysis' );
+			$deduplicate = $this->getSearchConfig()->get( CirrusConfigNames::DeduplicateAnalysis );
 			// A bit adhoc, this is the list of analyzers that should not be renamed, because
 			// they are referenced at query time.
 			$protected = [ 'token_reverse' ];

@@ -2,34 +2,32 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Maintenance;
+namespace Miraheze\RequestImport\Tests\Maintenance;
 
-use MediaWiki\FileRepo\LocalRepo;
-use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Maintenance\MaintenanceFatalError;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Maintenance\ExpireFiles;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Maintenance\ExpireFiles;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use Wikimedia\FileBackend\FileBackend;
-use Wikimedia\FileBackend\FSFileBackend;
-use Wikimedia\Mime\MimeAnalyzer;
-use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\TestingAccessWrapper;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 use Wikimedia\Timestamp\TimestampFormat;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Maintenance\ExpireFiles
+ * @covers \Miraheze\RequestImport\Maintenance\ExpireFiles
  */
 class ExpireFilesTest extends MaintenanceBaseTestCase {
+
+	use UsesTempFileBackendTrait;
 
 	/** @inheritDoc */
 	protected function getMaintenanceClass(): string {
@@ -39,20 +37,7 @@ class ExpireFilesTest extends MaintenanceBaseTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->setService( 'RepoGroup', new RepoGroup(
-			[
-				'class' => LocalRepo::class,
-				'name' => 'temp',
-				'backend' => new FSFileBackend( [
-					'name' => 'temp-backend',
-					'wikiId' => WikiMap::getCurrentWikiId(),
-					'basePath' => $this->getNewTempDirectory(),
-				] ),
-			],
-			[],
-			WANObjectCache::newEmpty(),
-			$this->createMock( MimeAnalyzer::class )
-		) );
+		$this->useTempFileBackend();
 
 		$this->overrideConfigValues( [
 			MainConfigNames::VirtualDomainsMapping => [
@@ -95,7 +80,7 @@ class ExpireFilesTest extends MaintenanceBaseTestCase {
 
 		$id = $dbw->insertId();
 
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 		$path = $this->getRequestManager( $id )->getFilePath();
 
 		if ( $type === RequestType::Images ) {

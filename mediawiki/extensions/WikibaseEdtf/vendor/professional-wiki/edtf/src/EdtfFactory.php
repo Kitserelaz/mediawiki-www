@@ -4,16 +4,10 @@ declare( strict_types = 1 );
 
 namespace EDTF;
 
-use EDTF\PackagePrivate\Humanizer\Internationalization\ArrayMessageBuilder;
-use EDTF\PackagePrivate\Humanizer\Internationalization\FallbackMessageBuilder;
-use EDTF\PackagePrivate\Humanizer\Internationalization\MessageBuilder;
+use EDTF\PackagePrivate\Humanizer\HumanizerFactory;
 use EDTF\PackagePrivate\Humanizer\Internationalization\TranslationsLoader\JsonFileLoader;
 use EDTF\PackagePrivate\Humanizer\Internationalization\TranslationsLoader\LoaderException;
-use EDTF\PackagePrivate\Humanizer\InternationalizedHumanizer;
-use EDTF\PackagePrivate\Humanizer\PrivateStructuredHumanizer;
-use EDTF\PackagePrivate\Humanizer\Strategy\EnglishStrategy;
-use EDTF\PackagePrivate\Humanizer\Strategy\DefaultStrategy;
-use EDTF\PackagePrivate\Humanizer\Strategy\LanguageStrategy;
+use EDTF\PackagePrivate\Normalizer;
 use EDTF\PackagePrivate\SaneParser;
 use EDTF\PackagePrivate\Validator;
 
@@ -27,56 +21,50 @@ class EdtfFactory {
 		return Validator::newInstance();
 	}
 
-	/**
-	 * Humanizer that returns a single string. Does not support sets.
-	 * If you want set support, use the more complex StructuredHumanizer returned by @see newStructuredHumanizerForLanguage.
-	 */
+	public static function newNormalizer(): EdtfNormalizer {
+		return new Normalizer( self::newValidator() );
+	}
+
 	public static function newHumanizerForLanguage(
 		string $languageCode,
 		string $fallbackLanguageCode = 'en'
 	): Humanizer {
-		return new InternationalizedHumanizer(
-			self::newMessageBuilder( $languageCode, $fallbackLanguageCode ),
-			self::getLanguageStrategy( $languageCode )
-		);
+		return self::newHumanizerFactory( $languageCode, $fallbackLanguageCode )->newHumanizer();
 	}
 
 	public static function newStructuredHumanizerForLanguage(
 		string $languageCode,
 		string $fallbackLanguageCode = 'en'
 	): StructuredHumanizer {
-		return new PrivateStructuredHumanizer(
-			self::newHumanizerForLanguage( $languageCode, $fallbackLanguageCode ),
-			self::newMessageBuilder( $languageCode, $fallbackLanguageCode )
-		);
+		return self::newHumanizerFactory( $languageCode, $fallbackLanguageCode )->newStructuredHumanizer();
+	}
+
+	private static function newHumanizerFactory( string $languageCode, string $fallbackLanguageCode ): HumanizerFactory {
+		return new HumanizerFactory( self::loadTranslations( $languageCode, $fallbackLanguageCode ) );
 	}
 
 	/**
-	 * FIXME: catch LoaderException and fall back
 	 * @throws LoaderException
+	 * @return array<string, array<string, string>> Messages by language code, in lookup order, of the languages that
+	 * have translations
 	 */
-	private static function newMessageBuilder(
-		string $languageCode,
-		string $fallbackLanguageCode
-	): MessageBuilder {
+	private static function loadTranslations( string $languageCode, string $fallbackLanguageCode ): array {
 		$loader = new JsonFileLoader( __DIR__ . '/../i18n' );
+		$translations = [];
 
-		if ( $languageCode === $fallbackLanguageCode ) {
-			return new ArrayMessageBuilder( $loader->load( $languageCode ) );
-		}
-
-		return new FallbackMessageBuilder(
-			new ArrayMessageBuilder( $loader->load( $languageCode ) ),
-			new ArrayMessageBuilder( $loader->load( $fallbackLanguageCode ) )
+		$codes = array_map(
+			strtolower( ... ),
+			[ $languageCode, $fallbackLanguageCode, HumanizerFactory::SOURCE_LANGUAGE_CODE ]
 		);
-	}
 
-	private static function getLanguageStrategy( string $languageCode ): LanguageStrategy {
-		switch ( $languageCode ) {
-			case 'en':
-				return new EnglishStrategy();
-			default:
-				return new DefaultStrategy();
+		foreach ( array_unique( $codes ) as $code ) {
+			$messages = $loader->load( $code );
+
+			if ( $messages !== [] ) {
+				$translations[$code] = $messages;
+			}
 		}
+
+		return $translations;
 	}
 }

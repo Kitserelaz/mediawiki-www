@@ -19,37 +19,32 @@ namespace MediaWiki\GlobalUserPage;
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ConfigException;
 use MediaWiki\Config\ConfigFactory;
-use MediaWiki\Content\Content;
-use MediaWiki\Context\IContextSource;
 use MediaWiki\Deferred\Hook\LinksUpdateCompleteHook;
-use MediaWiki\Deferred\LinksUpdate\LinksUpdate;
 use MediaWiki\Hook\GetDoubleUnderscoreIDsHook;
+use MediaWiki\Hook\LinkTargetIsAlwaysKnownBatchHook;
 use MediaWiki\Hook\TitleGetEditNoticesHook;
-use MediaWiki\Hook\TitleIsAlwaysKnownHook;
 use MediaWiki\Http\HttpRequestFactory;
+use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\Logging\ManualLogEntry;
-use MediaWiki\Page\Article;
-use MediaWiki\Page\Hook\ArticleDeleteCompleteHook;
 use MediaWiki\Page\Hook\ArticleFromTitleHook;
+use MediaWiki\Page\Hook\PageDeleteCompleteHook;
 use MediaWiki\Page\Hook\WikiPageFactoryHook;
-use MediaWiki\Page\WikiPage;
+use MediaWiki\Page\PageReference;
+use MediaWiki\Page\ProperPageIdentity;
+use MediaWiki\Permissions\Authority;
 use MediaWiki\Revision\RevisionRecord;
-use MediaWiki\Storage\EditResult;
 use MediaWiki\Storage\Hook\PageSaveCompleteHook;
 use MediaWiki\Title\NamespaceInfo;
-use MediaWiki\Title\Title;
-use MediaWiki\User\User;
-use MediaWiki\User\UserIdentity;
+use MediaWiki\Title\TitleValue;
 use MediaWiki\Utils\UrlUtils;
-use MediaWiki\WikiMap\WikiMap;
 use Wikimedia\ObjectCache\WANObjectCache;
 
 class Hooks implements
-	TitleIsAlwaysKnownHook,
+	LinkTargetIsAlwaysKnownBatchHook,
 	ArticleFromTitleHook,
 	LinksUpdateCompleteHook,
 	PageSaveCompleteHook,
-	ArticleDeleteCompleteHook,
+	PageDeleteCompleteHook,
 	TitleGetEditNoticesHook,
 	GetDoubleUnderscoreIDsHook,
 	WikiPageFactoryHook
@@ -59,10 +54,12 @@ class Hooks implements
 	public function __construct(
 		private readonly GlobalUserPageManager $manager,
 		ConfigFactory $configFactory,
+		private readonly Config $mainConfig,
 		private readonly WANObjectCache $mainWANObjectCache,
 		private readonly HttpRequestFactory $httpRequestFactory,
 		private readonly UrlUtils $urlUtils,
 		private readonly NamespaceInfo $namespaceInfo,
+		private readonly JobQueueGroup $jobQueueGroup,
 	) {
 		$this->config = $configFactory->makeConfig( 'globaluserpage' );
 	}
@@ -81,17 +78,15 @@ class Hooks implements
 	}
 
 	/**
-	 * @param Title $title
-	 * @param Article|null &$page
-	 * @param IContextSource $context
+	 * @inheritDoc
 	 */
-	public function onArticleFromTitle( $title, &$page, $context ) {
+	public function onArticleFromTitle( $title, &$article, $context ): void {
 		// If another extension's hook has already run, don't override it
-		if ( $page === null
+		if ( $article === null
 			&& $title->inNamespace( NS_USER ) && !$title->exists()
 			&& $this->manager->shouldDisplayGlobalPage( $title )
 		) {
-			$page = new GlobalUserPage(
+			$article = new GlobalUserPage(
 				$title,
 				$this->config,
 				$this->mainWANObjectCache,
@@ -104,52 +99,43 @@ class Hooks implements
 	}
 
 	/**
-	 * Mark global user pages as known so they appear in blue
+	 * Mark global user pages as known so they appear in blue, in batch.
 	 *
-	 * @param Title $title title to check
-	 * @param bool &$isKnown Whether the page should be considered known
+	 * @inheritDoc
 	 */
-	public function onTitleIsAlwaysKnown( $title, &$isKnown ) {
-		if ( $this->manager->shouldDisplayGlobalPage( $title ) ) {
-			$isKnown = true;
+	public function onLinkTargetIsAlwaysKnownBatch( array $links, array &$isAlwaysKnown ): void {
+		foreach ( $this->manager->shouldDisplayGlobalPageBatched( $links ) as $i => $shouldDisplay ) {
+			if ( $shouldDisplay ) {
+				$isAlwaysKnown[$i] = true;
+			}
 		}
-	}
-
-	/**
-	 * Whether a page is the global user page on the central wiki
-	 *
-	 * @param Title $title
-	 * @return bool
-	 */
-	protected static function isGlobalUserPage( Title $title ) {
-		global $wgGlobalUserPageDBname;
-
-		// On the central wiki
-		return $wgGlobalUserPageDBname === WikiMap::getCurrentWikiId()
-			// is a user page
-			&& $title->inNamespace( NS_USER )
-			// and is a root page.
-			&& $title->getRootTitle()->equals( $title );
 	}
 
 	/**
 	 * After a LinksUpdate runs for a user page, queue remote squid purges
 	 *
-	 * @param LinksUpdate $lu
-	 * @param mixed $ticket
+	 * @inheritDoc
 	 */
-	public function onLinksUpdateComplete( $lu, $ticket ) {
-		$title = $lu->getTitle();
-		if ( self::isGlobalUserPage( $title ) ) {
-			$inv = new CacheInvalidator( $title->getText() );
+	public function onLinksUpdateComplete( $linksUpdate, $ticket ): void {
+		$title = $linksUpdate->getTitle();
+		if ( $this->manager->isGlobalPage( $title ) ) {
+			$inv = new CacheInvalidator(
+				$this->jobQueueGroup,
+				$this->mainConfig,
+				$title->getText()
+			);
 			$inv->invalidate();
 		}
 	}
 
-	private function invalidCacheIfGlobal( WikiPage $page ): void {
-		$title = $page->getTitle();
-		if ( self::isGlobalUserPage( $title ) ) {
-			$inv = new CacheInvalidator( $title->getText(), [ 'links' ] );
+	private function invalidCacheIfGlobal( PageReference $page ): void {
+		if ( $this->manager->isGlobalPage( TitleValue::newFromPage( $page ) ) ) {
+			$inv = new CacheInvalidator(
+				$this->jobQueueGroup,
+				$this->mainConfig,
+				$page->getDBkey(),
+				[ 'links' ],
+			);
 			$inv->invalidate();
 		}
 	}
@@ -157,31 +143,19 @@ class Hooks implements
 	/**
 	 * Invalidate cache on remote wikis when a new page is created
 	 *
-	 * @param WikiPage $page
-	 * @param UserIdentity $user
-	 * @param string $summary
-	 * @param int $flags
-	 * @param RevisionRecord $revisionRecord
-	 * @param EditResult $editResult
+	 * @inheritDoc
 	 */
-	public function onPageSaveComplete( $page, $user, $summary, $flags, $revisionRecord, $editResult ) {
-		$this->invalidCacheIfGlobal( $page );
+	public function onPageSaveComplete( $wikiPage, $user, $summary, $flags, $revisionRecord, $editResult ): void {
+		$this->invalidCacheIfGlobal( $wikiPage );
 	}
 
 	/**
-	 * Invalidate cache on remote wikis when a user page is deleted
-	 *
-	 * @param WikiPage $page
-	 * @param User $user
-	 * @param string $reason
-	 * @param int $id
-	 * @param Content|null $content
-	 * @param ManualLogEntry $logEntry
-	 * @param int $archivedRevisionCount
+	 * @inheritDoc
 	 */
-	public function onArticleDeleteComplete(
-		$page, $user, $reason, $id, $content, $logEntry, $archivedRevisionCount
-	) {
+	public function onPageDeleteComplete(
+		ProperPageIdentity $page, Authority $deleter, string $reason, int $pageID, RevisionRecord $deletedRev,
+		ManualLogEntry $logEntry, int $archivedRevisionCount
+	): void {
 		$this->invalidCacheIfGlobal( $page );
 	}
 
@@ -189,33 +163,29 @@ class Hooks implements
 	 * Show an edit notice on user pages which displays global user pages
 	 * or on the central global user page.
 	 *
-	 * @param Title $title
-	 * @param int $oldid
-	 * @param array &$notices
+	 * @inheritDoc
 	 */
-	public function onTitleGetEditNotices( $title, $oldid, &$notices ) {
+	public function onTitleGetEditNotices( $title, $oldid, &$notices ): void {
 		if ( !$title->exists() && $this->manager->shouldDisplayGlobalPage( $title ) ) {
 			$notices['globaluserpage'] = '<p><strong>' .
 				wfMessage( 'globaluserpage-editnotice' )->parse()
 				. '</strong></p>';
-		} elseif ( self::isGlobalUserPage( $title ) ) {
+		} elseif ( $this->manager->isGlobalPage( $title ) ) {
 			$notices['centraluserpage'] = wfMessage( 'globaluserpage-central-editnotice' )->parseAsBlock();
 		}
 	}
 
 	/**
-	 * @param array &$ids
+	 * @inheritDoc
 	 */
-	public function onGetDoubleUnderscoreIDs( &$ids ) {
-		$ids[] = 'noglobal';
+	public function onGetDoubleUnderscoreIDs( &$doubleUnderscoreIDs ): void {
+		$doubleUnderscoreIDs[] = 'noglobal';
 	}
 
 	/**
-	 * @param Title $title
-	 * @param WikiPage &$page
-	 * @return bool
+	 * @inheritDoc
 	 */
-	public function onWikiPageFactory( $title, &$page ) {
+	public function onWikiPageFactory( $title, &$page ): bool {
 		if ( $this->manager->shouldDisplayGlobalPage( $title ) ) {
 			$page = new WikiGlobalUserPage(
 				$title,

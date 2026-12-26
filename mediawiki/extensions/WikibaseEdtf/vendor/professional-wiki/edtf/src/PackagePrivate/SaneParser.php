@@ -8,11 +8,13 @@ use EDTF\EdtfParser;
 use EDTF\PackagePrivate\Parser\Parser;
 use EDTF\ParsingResult;
 use InvalidArgumentException;
+use Override;
 
-class SaneParser implements EdtfParser {
+final class SaneParser implements EdtfParser {
 
 	private ?Parser $internalParser = null;
 
+	#[Override]
 	public function parse( string $edtfString ): ParsingResult {
 		try {
 			$edtf = $this->getInternalParser()->createEdtf( $edtfString );
@@ -25,9 +27,7 @@ class SaneParser implements EdtfParser {
 	}
 
 	private function getInternalParser(): Parser {
-		if ( $this->internalParser === null ) {
-			$this->internalParser = new Parser();
-		}
+		$this->internalParser ??= new Parser();
 
 		return $this->internalParser;
 	}

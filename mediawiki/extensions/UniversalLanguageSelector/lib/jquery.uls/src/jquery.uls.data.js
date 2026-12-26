@@ -1870,6 +1870,13 @@
             ],
             "Gàidhlig"
         ],
+        "gdo": [
+            "Cyrl",
+            [
+                "EU"
+            ],
+            "гъибдилӀи мицци"
+        ],
         "gez": [
             "Ethi",
             [
@@ -2805,6 +2812,13 @@
                 "AM"
             ],
             "Denaakkenaageʼ"
+        ],
+        "kqr": [
+            "Latn",
+            [
+                "AS"
+            ],
+            "Kimaragang"
         ],
         "kr": [
             "Latn",
@@ -4603,14 +4617,14 @@
             "Scots"
         ],
         "sd": [
-            "sd-arab"
-        ],
-        "sd-arab": [
             "Arab",
             [
                 "AS"
             ],
             "سنڌي"
+        ],
+        "sd-arab": [
+            "sd"
         ],
         "sd-deva": [
             "Deva",
@@ -6817,7 +6831,7 @@
             "ks",
             "knn",
             "gbm",
-            "sd-arab",
+            "sd",
             "doi",
             "tcy",
             "sd-deva",
@@ -7321,7 +7335,7 @@
             "pa",
             "en",
             "ps",
-            "sd-arab",
+            "sd",
             "skr-arab",
             "hno",
             "brh",
@@ -7856,7 +7870,7 @@
             "tn"
         ]
     },
-    "version": "2026-08-18T14:09:37+00:00"
+    "version": "2026-09-24T23:28:19+00:00"
 }
 
 		}( jQuery ) );

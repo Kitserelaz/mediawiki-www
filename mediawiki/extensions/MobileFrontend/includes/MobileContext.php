@@ -4,6 +4,7 @@ use MediaWiki\Config\Config;
 use MediaWiki\Context\ContextSource;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\MainConfigNames;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Utils\UrlUtils;
 use MobileFrontend\Amc\UserMode;
@@ -135,11 +136,8 @@ class MobileContext extends ContextSource {
 			->detectDeviceProperties( $this->getRequest(), $_SERVER );
 
 		if ( $properties ) {
-			$showMobileViewToTablets = $this->config->get( 'MFShowMobileViewToTablets' );
-
-			$this->isMobileDevice =
-				$properties->isMobileDevice()
-				|| ( $properties->isTabletDevice() && $showMobileViewToTablets );
+			$this->isMobileDevice = $properties->isMobileDevice ||
+				( $properties->isTabletDevice && $this->config->get( 'MFShowMobileViewToTablets' ) );
 		}
 
 		return $this->isMobileDevice;
@@ -312,7 +310,7 @@ class MobileContext extends ContextSource {
 	 * @return string|null
 	 */
 	public function getCookieDomain() {
-		return ( new WMFBaseDomainExtractor() )->getCookieDomain( $this->config->get( 'Server' ) );
+		return ( new WMFBaseDomainExtractor() )->getCookieDomain( $this->config->get( MainConfigNames::Server ) );
 	}
 
 	/**
@@ -353,10 +351,6 @@ class MobileContext extends ContextSource {
 				'httpOnly' => true,
 			]
 		);
-		MediaWikiServices::getInstance()->getStatsFactory()->withComponent( 'MobileFrontend' )
-			->getCounter( 'useformat_cookie_set_total' )
-			->setLabel( 'format', $cookieFormat === '' ? 'cleared' : (string)$cookieFormat )
-			->increment();
 	}
 
 	/**
@@ -408,7 +402,7 @@ class MobileContext extends ContextSource {
 
 		return ( abs( (int)$mobileFrontendFormatCookieExpiry ) > 0 )
 			? $mobileFrontendFormatCookieExpiry
-			: $this->getConfig()->get( 'CookieExpiration' );
+			: $this->getConfig()->get( MainConfigNames::CookieExpiration );
 	}
 
 	/**
@@ -433,7 +427,7 @@ class MobileContext extends ContextSource {
 		$mobileUrlCallback = $this->getMobileUrlCallback();
 		if ( $mobileUrlCallback ) {
 			$urlUtils = MediaWikiServices::getInstance()->getUrlUtils();
-			$server = $urlUtils->expand( $this->getConfig()->get( 'Server' ), PROTO_CANONICAL ) ?? '';
+			$server = $urlUtils->expand( $this->getConfig()->get( MainConfigNames::Server ), PROTO_CANONICAL ) ?? '';
 			$host = $urlUtils->parse( $server )['host'] ?? '';
 			$mobileDomain = $mobileUrlCallback( $host );
 			$this->hasMobileUrl = $mobileDomain !== $host;
@@ -452,14 +446,20 @@ class MobileContext extends ContextSource {
 	 * $wgMobileUrlCallback can convert its domain (so e.g. interwiki links can be
 	 * converted). If the domain is already a mobile domain, or not recognized by
 	 * $wgMobileUrlCallback, or the wiki does not use mobile domains, and so
-	 * $wgMobileUrlCallback is not set, the URL will be returned unchanged (except
-	 * $forceHttps will still be applied).
+	 * $wgMobileUrlCallback is not set, the URL will be returned unchanged.
 	 *
 	 * @param string $url URL to convert
-	 * @param bool $forceHttps Force HTTPS, even if the original URL used HTTP
 	 * @return string|bool
 	 */
-	public function getMobileUrl( $url, $forceHttps = false ) {
+	public function getMobileUrl( $url ) {
+		$mobileUrlCallback = $this->getMobileUrlCallback();
+
+		if ( !$mobileUrlCallback ) {
+			// Optimization: Return original URL instead of parsing and reassembling it if we don't have a
+			// reason to modify it
+			return $url;
+		}
+
 		$urlUtils = MediaWikiServices::getInstance()->getUrlUtils();
 		$parsedUrl = $urlUtils->parse( $url );
 		// if parsing failed, maybe it's a local Url, try to expand and reparse it - task T107505
@@ -473,14 +473,7 @@ class MobileContext extends ContextSource {
 			}
 		}
 
-		$mobileUrlCallback = $this->getMobileUrlCallback();
-		if ( $mobileUrlCallback ) {
-			$parsedUrl['host'] = $mobileUrlCallback( $parsedUrl['host'] );
-		}
-		if ( $forceHttps ) {
-			$parsedUrl['scheme'] = 'https';
-			$parsedUrl['delimiter'] = '://';
-		}
+		$parsedUrl['host'] = $mobileUrlCallback( $parsedUrl['host'] );
 
 		return UrlUtils::assemble( $parsedUrl );
 	}
@@ -527,7 +520,7 @@ class MobileContext extends ContextSource {
 	 */
 	protected function updateDesktopUrlHost( array $parsedUrl ): array {
 		if ( $this->hasMobileDomain() ) {
-			$parsedUrl['host'] = parse_url( $this->getConfig()->get( 'Server' ), PHP_URL_HOST, ) ?: '';
+			$parsedUrl['host'] = parse_url( $this->getConfig()->get( MainConfigNames::Server ), PHP_URL_HOST, ) ?: '';
 		}
 
 		return $parsedUrl;
@@ -634,7 +627,7 @@ class MobileContext extends ContextSource {
 	public function isLocalUrl( $url ) {
 		$urlUtils = MediaWikiServices::getInstance()->getUrlUtils();
 		$parsedTargetHost = $urlUtils->parse( $url )['host'] ?? '';
-		$parsedServerHost = $urlUtils->parse( $this->config->get( 'Server' ) )['host'] ?? '';
+		$parsedServerHost = $urlUtils->parse( $this->config->get( MainConfigNames::Server ) )['host'] ?? '';
 		return $parsedTargetHost === $parsedServerHost;
 	}
 
@@ -718,8 +711,7 @@ class MobileContext extends ContextSource {
 	}
 
 	/**
-	 * Gets whether Wikibase descriptions should be shown in search results,
-	 * and watchlists; or as taglines on article pages.
+	 * Gets whether Wikibase descriptions should be rendered as taglines on article pages.
 	 * Doesn't take into account whether the wikidata descriptions
 	 * feature has been enabled.
 	 *

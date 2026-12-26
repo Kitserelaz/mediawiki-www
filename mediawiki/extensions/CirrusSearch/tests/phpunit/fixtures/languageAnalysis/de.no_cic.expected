@@ -293,9 +293,16 @@
                 "\\u0640=>",
                 "\u066c=>,",
                 "\u060c=>,",
+                "\u0600=>",
+                "\u0601=>",
+                "\u0602=>",
+                "\u06dd=>",
+                "\\ufdf2=>\u0627\u0644\u0644\u0647",
                 "\u055b=>",
                 "\u055c=>",
                 "\u055e=>",
+                "\u058a=>-",
+                "\u0589=>:",
                 "\u00b5=>\u03bc",
                 "\\u05F0=>\\u05D5\\u05D5",
                 "\\u05F1=>\\u05D5\\u05D9",
@@ -314,7 +321,7 @@
         "icu_normalizer": {
             "type": "icu_normalizer",
             "name": "nfkc_cf",
-            "unicodeSetFilter": "[^\u1e9e\u00df]"
+            "unicode_set_filter": "[^\u1e9e\u00df]"
         },
         "near_space_flattener": {
             "type": "limited_mapping",
@@ -392,7 +399,7 @@
         "icu_normalizer": {
             "type": "icu_normalizer",
             "name": "nfkc_cf",
-            "unicodeSetFilter": "[^\u1e9e\u00df]"
+            "unicode_set_filter": "[^\u1e9e\u00df]"
         },
         "lowercase": {
             "type": "lowercase"
@@ -440,7 +447,7 @@
             "max_gram": 255
         },
         "trigram": {
-            "type": "nGram",
+            "type": "ngram",
             "min_gram": 3,
             "max_gram": 3
         }

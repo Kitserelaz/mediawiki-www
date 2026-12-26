@@ -20,35 +20,26 @@ class JsonSchemaValidator implements IValidator {
 	private JsonSchemaReader $jsonSchema;
 	private JsonSchemaBuilder $jsonSchemaBuilder;
 	private Iterator $jsonSchemaIterator;
-	private StatsFactory $statsFactory;
 
 	/**
 	 * @param JsonSchema|string $classNameOrClassInstance JsonSchema derived class name (instance only allowed in tests)
 	 * @param StatsFactory $statsFactory
 	 */
 	public function __construct(
-		$classNameOrClassInstance,
-		StatsFactory $statsFactory
+		string|JsonSchema $classNameOrClassInstance,
+		private readonly StatsFactory $statsFactory
 	) {
 		// @codeCoverageIgnoreStart
-		if ( is_object( $classNameOrClassInstance ) ) {
-			if ( !defined( 'MW_PHPUNIT_TEST' ) ) {
-				throw new InvalidArgumentException(
-					'JsonSchema should never be instantiated in production code'
-				);
-			}
-			if ( !( $classNameOrClassInstance instanceof JsonSchema ) ) {
-				throw new InvalidArgumentException(
-					get_class( $classNameOrClassInstance ) . ' must be instance of ' . JsonSchema::class
-				);
-			}
+		if ( is_object( $classNameOrClassInstance ) && !defined( 'MW_PHPUNIT_TEST' ) ) {
+			throw new InvalidArgumentException(
+				'JsonSchema should never be instantiated in production code'
+			);
 		}
 		// @codeCoverageIgnoreEnd
 
 		$this->jsonSchema = new JsonSchemaReader( $classNameOrClassInstance );
 		$this->jsonSchemaBuilder = new JsonSchemaBuilder( $this->jsonSchema, $statsFactory );
 		$this->jsonSchemaIterator = new JsonSchemaIterator( $this->jsonSchema );
-		$this->statsFactory = $statsFactory;
 	}
 
 	/**
@@ -109,11 +100,15 @@ class JsonSchemaValidator implements IValidator {
 			$rootSchema
 		);
 		if ( $validator->isValid() ) {
+			$timing->stop();
 			return ValidationStatus::newGood();
 		}
 		$status = ValidationStatus::newGood();
 		foreach ( $validator->getErrors() as $error ) {
-			if ( $modeForReading && in_array( $error['constraint'], [ 'required', 'additionalProp', 'enum' ] ) ) {
+			if ( $modeForReading && in_array(
+				$error['constraint']['name'],
+				[ 'required', 'additionalProp', 'enum' ]
+			) ) {
 				$status->addWarning(
 					$error['property'],
 					$error['pointer'],

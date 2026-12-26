@@ -644,19 +644,19 @@ class PagedTiffHandler extends TransformationalImageHandler {
 	 * The function should return false if there is no metadata to display.
 	 *
 	 * @param File $image
-	 * @param bool|IContextSource $context Context to use (optional)
-	 * @return array|bool
+	 * @param IContextSource|false $context Context to use (optional)
+	 * @return array|false
 	 */
 	public function formatMetadata( $image, $context = false ) {
 		$result = [
 			'visible' => [],
 			'collapsed' => []
 		];
-		$metadata = $image->getMetadata();
+		$metadata = $image->getMetadataArray();
 		if ( !$metadata ) {
 			return false;
 		}
-		$exif = unserialize( $metadata );
+		$exif = $metadata;
 		if ( !isset( $exif['exif'] ) || !$exif['exif'] ) {
 			return false;
 		}
@@ -675,7 +675,7 @@ class PagedTiffHandler extends TransformationalImageHandler {
 				$value
 			);
 		}
-		$meta = unserialize( $metadata );
+		$meta = $metadata;
 		$errors_raw = $this->getMetadataErrors( $meta );
 		if ( $errors_raw ) {
 			$errors = $this->joinMessages( $errors_raw );

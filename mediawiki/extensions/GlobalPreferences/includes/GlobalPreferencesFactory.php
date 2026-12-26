@@ -459,7 +459,9 @@ class GlobalPreferencesFactory extends DefaultPreferencesFactory {
 		}
 		// append auto globals to the save
 		foreach ( $this->autoGlobals as $name ) {
-			$prefs[ $name ] = $formData[$name];
+			if ( isset( $formData[$name] ) ) {
+				$prefs[ $name ] = $formData[$name];
+			}
 		}
 		$this->setGlobalPreferences( $user, $prefs, $form->getContext(), $matricesToClear );
 
@@ -546,9 +548,6 @@ class GlobalPreferencesFactory extends DefaultPreferencesFactory {
 		$isAllowedClass = isset( $info['class'] )
 			&& in_array( $info['class'], $this->allowedClasses );
 
-		if ( $this->isAutoGlobal( $name ) ) {
-			return true;
-		}
 		return $isAllowedType || $isAllowedClass;
 	}
 

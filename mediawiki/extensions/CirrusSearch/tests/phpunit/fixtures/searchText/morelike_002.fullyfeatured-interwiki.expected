@@ -151,12 +151,25 @@
                 "bool": {
                     "filter": [
                         {
-                            "terms": {
-                                "namespace": [
-                                    0,
-                                    1,
-                                    2,
-                                    3
+                            "bool": {
+                                "must": [
+                                    {
+                                        "terms": {
+                                            "namespace": [
+                                                0,
+                                                1,
+                                                2,
+                                                3
+                                            ]
+                                        }
+                                    }
+                                ],
+                                "must_not": [
+                                    {
+                                        "term": {
+                                            "page_type": "redirect"
+                                        }
+                                    }
                                 ]
                             }
                         }
@@ -169,10 +182,12 @@
                                 ],
                                 "like": [
                                     {
-                                        "_id": "12345"
+                                        "_id": "12345",
+                                        "_index": "wiki_content"
                                     },
                                     {
-                                        "_id": "23456"
+                                        "_id": "23456",
+                                        "_index": "wiki_content"
                                     }
                                 ],
                                 "max_doc_freq": null,

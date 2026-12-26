@@ -3,8 +3,8 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\FileFormatSupport;
 
-use FileBasedMessageGroup;
 use InvalidArgumentException;
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
 use MediaWiki\Extension\Translate\MessageLoading\Message;
 use MediaWiki\Extension\Translate\MessageLoading\MessageCollection;
 use MediaWiki\Extension\Translate\MessageProcessing\ArrayFlattener;
@@ -80,11 +80,6 @@ class JsonFormat extends SimpleFormat {
 			}
 		}
 
-		// Do not create files without translations
-		if ( $messages === [] ) {
-			return '';
-		}
-
 		$template['MESSAGES'] = $messages;
 		$template['AUTHORS'] = $authors;
 
@@ -93,6 +88,9 @@ class JsonFormat extends SimpleFormat {
 
 	public function generateFile( array $template ): string {
 		$messages = $template['MESSAGES'];
+		if ( $messages === [] ) {
+			return '';
+		}
 		$authors = $template['AUTHORS'];
 
 		if ( $this->flattener ) {
@@ -171,4 +169,5 @@ class JsonFormat extends SimpleFormat {
 	}
 }
 
+/** @deprecated class alias since 2026.09 */
 class_alias( JsonFormat::class, 'JsonFFS' );

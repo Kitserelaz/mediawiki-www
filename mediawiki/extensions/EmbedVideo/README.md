@@ -145,14 +145,15 @@ Alternatively each parameter can be used in any order as a named parameter. The 
 * `container`
 * `urlArgs`
 * `autoresize`
-  * Set `|autoresize=true` to have the embed automatically use all available width of the parent element
+  * Set `|autoresize=true` to use the available width.
+  * Unaligned iframe embeds fit beside a floating element when there is enough room. Otherwise, they move below it.
 * `vAlignment`
 * `width`
 * `height`
 * `poster` / `cover`
-  * This only has an effect if `$wgEmbedVideoRequireConsent` is set to true
+  * This only has an effect if `$wgEmbedVideoRequireConsent` is not set to false
 * `title`
-  * This only has an effect if `$wgEmbedVideoRequireConsent` is set to true
+  * This only has an effect if `$wgEmbedVideoRequireConsent` is not set to false
 
 **Do note** mixing named and unnamed parameters will require you to add all unnamed parameters (and blanks) in the previously mentioned order.
 E.g. using named id and unnamed description `{{#ev:service||||This is the Description|id=abc}}`/ `{{#ev:service|id=abc|||This is the Description}}`
@@ -202,6 +203,35 @@ When `defaultid` is omitted, a placeholder player is shown until a link is click
 ```
 
 Tip: `<evlplayer>` accepts either `id` or `player` as the player name; if both are provided, `player` takes precedence.
+
+## Gadget integration
+
+EmbedVideo fires `embedVideo.iframeChanged` after it inserts an iframe on consent.
+It also fires after `#evl` sets a new source on an existing iframe.
+The hook passes the iframe, its container, and the container's current `data-service` value.
+The hook does not mean that the player is ready.
+
+```js
+mw.hook( 'embedVideo.iframeChanged' ).add( ( { iframe, container, service } ) => {
+	// Attach your gadget's controls to this embed.
+} );
+```
+
+Use `wikipage.content` to find `.embedvideo[data-service] .embedvideo-wrapper > iframe` elements already in the page.
+This covers iframes that the server renders when consent is off.
+MediaWiki replays only the last hook event to a late listener.
+
+### YouTube player API
+
+Use `urlArgs` to enable the [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) on the embeds your gadget controls:
+
+```mediawiki
+{{#ev:youtube|id=VIDEO_ID|urlArgs=enablejsapi=1&origin=https%3A%2F%2Fwiki.example}}
+```
+
+Replace the example `origin` with the URL-encoded origin of the page.
+Set the same `urlArgs` on any `#evl` links that load videos your gadget controls.
+Load the API script from your gadget only when an opted-in iframe exists.
 
 ## Examples
 
@@ -279,7 +309,7 @@ or
 As of version 3.x, EmbedVideo supports embedding video content from the following services:
 
 | Site                                                     | Service Name(s)                     | ID Example                              | URL Example(s)                                                                                       |
-|----------------------------------------------------------|-------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+|----------------------------------------------------------|-------------------------------------|-----------------------------------------|------------------------------------------------------------------------------------------------------|
 | [Alugha](https://alugha.com/)                            | `alugha`                            | b92c4508-faeb-11e9-bc4c-93211a9e934f    | https://alugha.com/embed/web-player?v=b92c4508-faeb-11e9-bc4c-93211a9e934f                 |
 | [Amazon Music](https://music.amazon.com)                 | `amazonmusic`                       | B00A9SD43S                              | https://music.amazon.com/tracks/B00A9SD43S                  |
 | [Aparat](https://www.aparat.com/)                        | `aparat`                            | rajj65c                                 | https://www.aparat.com/v/rajj65c<br/>https://www.aparat.com/video/video/embed/videohash/rajj65c/vt/frame |
@@ -300,6 +330,7 @@ As of version 3.x, EmbedVideo supports embedding video content from the followin
 | [Loom](https://www.loom.com/)                            | `loom`                              | e5b8c04bca094dd8a5507925ab887002        | https://www.loom.com/share/e5b8c04bca094dd8a5507925ab887002 |
 | [NaverTV](https://tv.naver.com/)                         | `navertv`                           | 27831593                                | https://tv.naver.com/embed/27831593                         |
 | [Niconico](http://nicovideo.jp/)                         | `niconico`                          | sm40807360                              | https://embed.nicovideo.jp/watch/sm40807360                 |
+| [Peertube](https://peertube.tv/)                         | `peertube`                          | oLTHURYb8rAe9SnRAFFaLo                  | https://peertube.tv/videos/embed/oLTHURYb8rAe9SnRAFFaLo     |
 | [Podbean](https://www.podbean.com/)                      | `podbean`                           | re9b6-13cbd09-pb                        | https://www.podbean.com/player-v2/?i=re9b6-13cbd09-pb       |
 | [Qobuz](https://qobuz.com)                               | `qobuzalbum` - Album embed          | a1nkwok5snthb                           | https://open.qobuz.com/album/a1nkwok5snthb                  |
 | [Qobuz](https://qobuz.com)                               | `qobuztrack` - Song embed           | 359452978                               | https://open.qobuz.com/track/359452978                      |
@@ -313,6 +344,7 @@ As of version 3.x, EmbedVideo supports embedding video content from the followin
 | [Spotify](http://spotify.com/)                           | `spotifyshow` - Podcasts / Shows    | 7AWhoFQ3SIkEc6Yp1aOiIM                  | https://open.spotify.com/show/7AWhoFQ3SIkEc6Yp1aOiIM        |
 | [Spotify](http://spotify.com/)                           | `spotify`/`spotifytrack` - Song     | 6ZFbXIJkuI1dVNWvzJzown                  | https://open.spotify.com/track/6ZFbXIJkuI1dVNWvzJzown       |
 | [Takhtesefid](https://takhtesefid.org/)                  | `takhtesefid`                       | 123456789                               | https://takhtesefid.org/watch?v=123456789<br/>https://takhtesefid.org/embed?v=123456789    |
+| [Tencent Video](https://v.qq.com/)                       | `tencentvideo`                      | v0362qi3ghq                             | https://v.qq.com/x/page/v0362qi3ghq.html<br/>https://v.qq.com/txp/iframe/player.html?vid=v0362qi3ghq |
 | [Tidal](http://tidal.com/)                               | `tidalalbum` - Album                | 32571279                                | https://tidal.com/album/32571279                            |
 | [Tidal](http://tidal.com/)                               | `tidalmix` - Radio/mix stations     | 00030606a9be498d25333827fc6fcf          | https://tidal.com/mix/00030606a9be498d25333827fc6fcf        |
 | [Tidal](http://tidal.com/)                               | `tidaltrack` - Song                 | 32571291                                | https://tidal.com/track/32571291                            |
@@ -343,9 +375,37 @@ New services can be requested by using the following [link](https://github.com/S
 | $wgEmbedVideoMinWidth                    | null             | Integer - Minimum width of video players. Widths specified below this value will be automatically bounded to it.                                                  |
 | $wgEmbedVideoMaxWidth                    | null             | Integer - Maximum width of video players. Widths specified above this value will be automatically bounded to it.                                                  |
 | $wgFFprobeLocation                       | /usr/bin/ffprobe | String  - Set the location of the ffprobe binary.                                                                                                                 |
+| $wgEmbedVideoUseShellbox                 | false            | Boolean - Run ffprobe as a boxed command via [Shellbox](https://www.mediawiki.org/wiki/Shellbox). See [Shellbox](#shellbox) below.                               |
 | $wgEmbedVideoEnabledServices             | null             | Array   - Array of service names that are allowed, if empty all services are available.                                                                           |
-| $wgEmbedVideoRequireConsent              | true             | Boolean - Set to true to _only_ load the iframe if the user clicks it.                                                                                            |
+| $wgEmbedVideoRequireConsent              | true             | Boolean or `"remember"` - Set to true to _only_ load the iframe if the user clicks it (consent is remembered for the browser session). Set to `"remember"` to only ask once per service, stored in the browser. Set to false to always load iframes directly. |
 | $wgEmbedVideoFetchExternalThumbnails     | true             | Boolean - Set to false to disable fetching video thumbnails from the external video provider. Currently only works for YouTube and Vimeo.                         |
+
+## Shellbox
+
+ffprobe reads every uploaded audio and video file, so you may prefer to run it in an isolated [Shellbox](https://www.mediawiki.org/wiki/Shellbox)
+instead of on the main web server. If you already have a Shellbox configured, you should just need to set 3 variables:
+
+```php
+$wgEmbedVideoUseShellbox = true;
+// Either a dedicated Shellbox for EmbedVideo, or a 'default' entry shared with other extensions
+$wgShellboxUrls['embedvideo'] = 'http://shellbox.internal:8080/shellbox';
+// Path to ffprobe *on the Shellbox host*
+$wgFFProbeLocation = '/usr/bin/ffprobe';
+```
+
+The Shellbox server needs ffprobe installed. We use the service name `embedvideo` and the route
+name `embedvideo-ffprobe`, which you can use to restrict allowed commands on the Shellbox side.
+
+With `$wgEmbedVideoUseShellbox` enabled, MediaWiki selects remote execution only if it has a Shellbox URL
+for `embedvideo` or `default` and a `$wgShellboxSecretKey`. Otherwise, it runs a local boxed command if
+the wiki host allows shell execution and has `ffprobe` at `$wgFFProbeLocation`.
+If a remote probe fails, MediaWiki does not retry it locally.
+
+The input file is named `input.<extension>` after the uploaded file's extension
+(or just `input`), so add any other extensions you allow in `$wgFileExtensions`.
+
+The extension will send **The Entire Audio/Video File** to the shellbox so make sure the server
+accepts request bodies as large as your upload limit (e.g. PHP's `post_max_size` / `upload_max_filesize` and any reverse proxy limits).
 
 # Credits
 

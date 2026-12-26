@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Jobs;
+namespace Miraheze\RequestImport\Tests\Jobs;
 
 use Generator;
 use MediaWiki\FileRepo\LocalRepo;
@@ -12,16 +12,17 @@ use MediaWiki\Upload\Exception\UploadStashFileNotFoundException;
 use MediaWiki\Upload\UploadStash;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
-use Miraheze\ImportDump\Tests\IsolatesManageWikiTrait;
-use Miraheze\ImportDump\Tests\Upload\TarFixture;
-use Miraheze\ImportDump\Tests\Upload\ZipFixture;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Tests\Upload\TarFixture;
+use Miraheze\RequestImport\Tests\Upload\ZipFixture;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use Wikimedia\FileBackend\FileBackend;
 use Wikimedia\FileBackend\FSFileBackend;
 use Wikimedia\Mime\MimeAnalyzer;
@@ -37,14 +38,15 @@ use function substr;
 use function substr_count;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Jobs\ProcessUploadJob
+ * @covers \Miraheze\RequestImport\Jobs\ProcessUploadJob
  */
 class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 
 	use IsolatesManageWikiTrait;
+	use UsesTempFileBackendTrait;
 
 	private const string DUMP = '<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11">' .
 		'<page><title>A</title><ns>0</ns><id>1</id>' .
@@ -73,6 +75,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 			WANObjectCache::newEmpty(),
 			$this->createMock( MimeAnalyzer::class )
 		) );
+		$this->useTempFileBackend();
 
 		$this->overrideConfigValues( [
 			MainConfigNames::VirtualDomainsMapping => [
@@ -125,7 +128,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 			->execute();
 
 		$manager = $this->getManager( $dbw->insertId() );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 		$path = $manager->getUnverifiedFilePath();
 
 		$this->assertStatusGood( $backend->prepare( [ 'dir' => FileBackend::parentStoragePath( $path ) ] ) );
@@ -151,7 +154,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 	}
 
 	private function fileContents( string $path ): string|false {
-		return $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend()
+		return $this->getFileBackend()
 			->getFileContents( [ 'src' => $path ] );
 	}
 
@@ -285,7 +288,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 	public function testHeldImagesAreAddedWhenTheTargetAcceptsThemNow(): void {
 		$target = WikiMap::getCurrentWikiId();
 		$this->overrideConfigValue( MainConfigNames::LocalDatabases, [ $target ] );
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				string $target,
@@ -344,7 +347,7 @@ class ProcessUploadJobTest extends MediaWikiIntegrationTestCase {
 		$this->overrideConfigValue( MainConfigNames::LocalDatabases, [ $target ] );
 
 		$received = null;
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				string $target,
 				// @phan-suppress-next-line PhanUnusedClosureParameter

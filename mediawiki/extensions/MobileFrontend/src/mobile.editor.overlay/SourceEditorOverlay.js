@@ -5,12 +5,14 @@ const mobile = require( 'mobile.startup' ),
 	Section = mobile.class.Section,
 	saveFailureMessage = require( './saveFailureMessage.js' ),
 	EditorGateway = require( './EditorGateway.js' ),
-	MessageBox = mobile.class.MessageBox,
-	setPreferredEditor = require( './setPreferredEditor.js' ),
+	MessageBox = require( './MessageBox.js' ),
+	returnToApp = require( 'mobile.returnToApp' ),
 	VisualEditorOverlay = require( './VisualEditorOverlay.js' ),
 	SourceEditorSaveEventHookPayload = require( './SourceEditorSaveEventHookPayload.js' ),
 	currentPage = mobile.currentPage,
 	CAPTCHA_PANEL = 'captcha-panel';
+
+const INTERFACE_NAME = 'mobilefrontendeditor';
 
 /**
  * @ignore
@@ -26,6 +28,12 @@ const mobile = require( 'mobile.startup' ),
  * @typedef {Object} SaveFailureData
  * @property {{ captcha: SaveFailureCaptcha, result: string }} [edit]
  * @property {Array<{ code: string }>} [errors]
+ */
+
+/**
+ * @ignore
+ * @typedef {Object} CaptchaChallengeEventData
+ * @property {string} sourceInterfaceName Name of the interface the captcha is rendered in.
  */
 
 /**
@@ -63,7 +71,8 @@ class SourceEditorOverlay extends EditorOverlayBase {
 			preloadparams: options.preloadparams,
 			editintro: options.editintro
 		} );
-		this.readOnly = !!options.oldId; // If old revision, readOnly mode
+		// An old revision and a page the user cannot edit are both read-only
+		this.readOnly = !!options.oldId || !!options.readOnly;
 		this.dataPromise = options.dataPromise || this.gateway.getContent();
 		this.currentPage = currentPage();
 		if ( this.currentPage.isVEVisualAvailable() ) {
@@ -89,6 +98,31 @@ class SourceEditorOverlay extends EditorOverlayBase {
 		} else {
 			super.initialize( options );
 		}
+
+		/**
+		 * Controls whether we are solving a captcha triggered by an Abuse
+		 * Filter.
+		 *
+		 * @type {boolean}
+		 */
+		this.solvingAbuseFilterCaptcha = false;
+
+		/**
+		 * Reference to the function used to handle the challengeClosed hook.
+		 *
+		 * @type {Function}
+		 */
+		this.challengeClosedHook = this._onCaptchaChallengeClosed.bind( this );
+
+		mw.hook( 'confirmEdit.hCaptcha.challengeClosed' )
+			.add( this.challengeClosedHook );
+	}
+
+	onExit() {
+		mw.hook( 'confirmEdit.hCaptcha.challengeClosed' )
+			.remove( this.challengeClosedHook );
+
+		super.onExit();
 	}
 
 	get editor() {
@@ -445,34 +479,18 @@ class SourceEditorOverlay extends EditorOverlayBase {
 				const options = this.options;
 				const showAnonWarning = options.isAnon && !options.switched;
 
-				const renderWarnings = () => {
+				if ( showAnonWarning ) {
+					this.$anonWarning = this.createAnonWarning( options );
 					this.$anonTalkWarning = this.createAnonTalkWarning();
 					this.$el.find( '.editor-container' ).append( [ this.$anonTalkWarning, this.$anonWarning ] );
 					this.$content.hide();
 					// the user has to click login, signup or edit without login,
 					// disable "Next" button on top right
 					this.$anonHiddenButtons = this.$el.find( '.overlay-header .continue' ).hide();
-				};
-
-				if ( showAnonWarning ) {
-					mw.loader.using( 'ext.testKitchen' ).then( () => {
-						const experiment = mw.testKitchen.compat.getExperiment(
-							'growthexperiments-editattempt-anonwarning'
-						);
-						if ( experiment.isAssignedGroup( 'treatment' ) ) {
-							this.$anonWarning = this.createAnonWarningSoft( options );
-						} else {
-							this.$anonWarning = this.createAnonWarning( options );
-						}
-						renderWarnings();
-					}, () => {
-						this.$anonWarning = this.createAnonWarning( options );
-						renderWarnings();
-					} );
 				}
 
 				if ( this.gateway.fromModified ) {
-					// Trigger intial EditorGateway#setContent and update save button
+					// Trigger initial EditorGateway#setContent and update save button
 					this.onInputWikitextEditor();
 				}
 
@@ -498,8 +516,7 @@ class SourceEditorOverlay extends EditorOverlayBase {
 			action: 'visual-mobile'
 		} );
 
-		// Save a user setting indicating that this user prefers using the VisualEditor
-		setPreferredEditor( 'VisualEditor' );
+		this.rememberPreferredEditor( 'VisualEditor' );
 
 		this.$el.addClass( 'switching' );
 		this.$el.find( '.overlay-header-container' ).hide();
@@ -595,38 +612,56 @@ class SourceEditorOverlay extends EditorOverlayBase {
 	 * @inheritdoc
 	 */
 	onSaveBegin() {
-		const options = {
-			summary: this.getEditSummary()
-		};
+		this._setSubmitButtonsDisabledProperty( true );
 
-		if ( this.sectionNumber === '0' ) {
-			options.summary = '/* */ ' + options.summary;
-		} else if ( this.sectionLine !== '' ) {
-			options.summary = '/* ' + this.sectionLine + ' */ ' + options.summary;
+		let saveCalled = false;
+		let wasStopped = false;
+
+		try {
+			const options = {
+				summary: this.getEditSummary()
+			};
+
+			if ( this.sectionNumber === '0' ) {
+				options.summary = '/* */ ' + options.summary;
+			} else if ( this.sectionLine !== '' ) {
+				options.summary = '/* ' + this.sectionLine + ' */ ' + options.summary;
+			}
+			super.onSaveBegin();
+			if ( this.confirmAborted ) {
+				return;
+			}
+			if ( this.captchaId ) {
+				options.captchaId = this.captchaId;
+				options.captchaWord = this.$el.find( '.captcha-word' ).val();
+			}
+
+			const payload = new SourceEditorSaveEventHookPayload(
+				this.currentPage,
+				this.readOnly,
+				options,
+				this._performSaveRequest.bind( this ),
+				this.onSaveAbort.bind( this )
+			);
+
+			mw.hook( 'mobileFrontend.sourceEditor.saveBegin' ).fire( payload );
+
+			if ( payload.isStopped() || payload.isAborted() ) {
+				wasStopped = true;
+				return;
+			}
+
+			saveCalled = true;
+			this._performSaveRequest( payload.options );
+		} finally {
+			// Don't re-enable the buttons if saving was stopped due to a filter
+			// being triggered or if the save API request is already in-flight.
+			// If a filter is showing a captcha, onCaptchaChallengeClosed will
+			// re-enable the buttons if the user closes it.
+			if ( !saveCalled && !wasStopped ) {
+				this._setSubmitButtonsDisabledProperty( false );
+			}
 		}
-		super.onSaveBegin();
-		if ( this.confirmAborted ) {
-			return;
-		}
-		if ( this.captchaId ) {
-			options.captchaId = this.captchaId;
-			options.captchaWord = this.$el.find( '.captcha-word' ).val();
-		}
-
-		const payload = new SourceEditorSaveEventHookPayload(
-			this.currentPage,
-			this.readOnly,
-			options,
-			this._performSaveRequest.bind( this )
-		);
-
-		mw.hook( 'mobileFrontend.sourceEditor.saveBegin' ).fire( payload );
-
-		if ( payload.isStopped() ) {
-			return;
-		}
-
-		this._performSaveRequest( payload.options );
 	}
 
 	/**
@@ -643,6 +678,10 @@ class SourceEditorOverlay extends EditorOverlayBase {
 		// used unless the caller provided its own value.
 		if ( !Object.keys( options ).includes( 'editorinterface' ) ) {
 			options.editorinterface = 'MobileFrontend-SourceEditor';
+		}
+
+		if ( this.options.returnToApp ) {
+			options.returntoquery = returnToApp.savedQuery();
 		}
 
 		this.gateway.save( options )
@@ -676,7 +715,7 @@ class SourceEditorOverlay extends EditorOverlayBase {
 	 */
 	onSaveComplete( newRevId, redirectUrl, tempUserCreated ) {
 		super.onSaveComplete( newRevId, redirectUrl, tempUserCreated );
-		mw.hook( 'mobileFrontend.sourceEditor.saveComplete' ).fire( newRevId );
+		mw.hook( 'mobileFrontend.sourceEditor.saveComplete' ).fire( newRevId, redirectUrl, tempUserCreated );
 
 		// The parent class changes the location hash in a setTimeout, so wait
 		// for that to happen before reloading.
@@ -719,6 +758,8 @@ class SourceEditorOverlay extends EditorOverlayBase {
 	 * @param {Object} saveOptions Options for the save request that failed
 	 */
 	onSaveFailure( data, saveOptions ) {
+		this._setSubmitButtonsDisabledProperty( false );
+
 		if ( data.edit && data.edit.captcha ) {
 			this.captchaId = data.edit.captcha.id;
 			this.handleCaptcha( data.edit.captcha, saveOptions );
@@ -741,6 +782,19 @@ class SourceEditorOverlay extends EditorOverlayBase {
 	}
 
 	/**
+	 * Handles an aborted save, which happens when an error is encountered before submission of the
+	 * edit and that requires the user to press "Save changes" again to restart their edit
+	 *
+	 * @param {string} abortMessage HTML to be displayed as an error to the user
+	 * @return {void}
+	 */
+	onSaveAbort( abortMessage ) {
+		this._setSubmitButtonsDisabledProperty( false );
+		this.reportError( abortMessage );
+		this.showHidden( '.save-header, .save-panel' );
+	}
+
+	/**
 	 * @inheritdoc
 	 */
 	handleCaptcha( details, saveOptions ) {
@@ -756,13 +810,27 @@ class SourceEditorOverlay extends EditorOverlayBase {
 					captchaWord: resumeArgs.captchaWord,
 					isRespondingToForcedCaptcha: true
 				} ) );
-			}
+			},
+			this.onSaveAbort.bind( this )
 		);
 
 		if ( this._runHandleCaptchaHook( payload, details ) ) {
 			// No extension requested to stop handling the edit, so we defer
 			// handling the captcha to the parent class.
+			// An extension may have blanked the captcha panel at init time to
+			// render its own widget elsewhere. If the backend then falls back to
+			// a standard captcha type, restore the default panel HTML so the
+			// parent can find the expected DOM elements.
+			if ( !this.$el.find( '.captcha-word' ).length ) {
+				this.$el.find( '.captcha-panel' ).html(
+					util.template(
+						EditorOverlayBase.DEFAULT_CAPTCHA_PANEL_TEMPLATE
+					).render( this.options )
+				);
+			}
 			super.handleCaptcha( details, saveOptions );
+		} else {
+			this.solvingAbuseFilterCaptcha = true;
 		}
 	}
 
@@ -861,7 +929,7 @@ class SourceEditorOverlay extends EditorOverlayBase {
 	_runHandleCaptchaHook( payload, details ) {
 		mw.hook( 'mobileFrontend.sourceEditor.handleCaptcha' ).fire( payload, details, this.$el );
 
-		if ( !payload.isStopped() ) {
+		if ( !payload.isStopped() && !payload.isAborted() ) {
 			return true;
 		}
 
@@ -896,6 +964,43 @@ class SourceEditorOverlay extends EditorOverlayBase {
 		if ( afterRender ) {
 			afterRender();
 		}
+	}
+
+	/**
+	 * Handler fired when a captcha challenge is closed.
+	 *
+	 * @param {CaptchaChallengeEventData} payload Data associated with the closed event
+	 *
+	 * @returns {void}
+	 * @private
+	 */
+	_onCaptchaChallengeClosed( payload ) {
+		const { sourceInterfaceName } = payload;
+
+		if ( sourceInterfaceName !== INTERFACE_NAME || !this.$el ) {
+			return;
+		}
+
+		this._setSubmitButtonsDisabledProperty( false );
+
+		if ( this.solvingAbuseFilterCaptcha ) {
+			this.solvingAbuseFilterCaptcha = false;
+			this.onStageChanges();
+			this.showHidden( '.save-header, .save-panel, .captcha-panel' );
+		}
+	}
+
+	/**
+	 * Disables or enables the submit buttons.
+	 *
+	 * @param {bool} disabled Whether to disable or enable the buttons
+	 *
+	 * @returns {void}
+	 * @private
+	 */
+	_setSubmitButtonsDisabledProperty( disabled ) {
+		this.$el.find( '.header-action button.save, .header-cancel button.back' )
+			.prop( 'disabled', disabled );
 	}
 }
 

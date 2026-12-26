@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Irus",
-			"ObaTango",
-			"Kallmemel"
+			"Kallmemel",
+			"ObaTango"
 		]
 	},
 	"abusefilter-edit-builder-vars-user-mobile": "Si un usadó ta editá òf nò via interface móbil ($1)",
@@ -12,8 +12,8 @@
 	"mobile-frontend-desc": "Ta yuda mehorá e presensia móbil di un instalashon di MediaWiki",
 	"mobile-frontend-editor-anon": "Editá sin inisiá seshon",
 	"mobile-frontend-editor-anonwarning": "<strong>Aviso:</strong> Bo no a inisiá un seshon. Bo IP adrès lo ta visibel pa públiko ku kalke adaptashon bo hasi. Si <strong>bo inisiá un seshon</strong> òf <strong>krea un kuenta</strong>, bo redakshonnan lo ta atribuí na bo nòmber di usadó, inkluso otro benifisionan.",
-	"mobile-frontend-editor-anonwarning-soft-description": "Haña akseso na hèrmèntnan útil, midi bo impakto, i djòin un komunidat vibrante.",
-	"mobile-frontend-editor-anonwarning-soft-separator": "òf",
+	"mobile-frontend-editor-anonwarning-description": "Haña akseso na hèrmèntnan útil, midi bo impakto, i djòin un komunidat vibrante.",
+	"mobile-frontend-editor-anonwarning-separator": "òf",
 	"mobile-frontend-editor-autocreatewarning-soft-publish-description": "Asina ku bo publiká, un [[$1|kuenta temporal]] lo wòrdu kreá pa bo.",
 	"mobile-frontend-editor-autocreatewarning": "<strong>Aviso:</strong> Bo no a inisiá un seshon. Asina ku bo hasi un adaptashon, un kuenta temporal lo wòrdu kreá pa bo. [[$1|Mas informashon]]. <strong>Outentiká bo mes</strong> òf <strong>krea un kuenta</strong> pa sigui risibí notifikashon despues ku e kuenta aki kaduká, i pa haña akseso na otro funshonnan.",
 	"mobile-frontend-editor-blocked-drawer-action-login": "Registrá",
@@ -80,7 +80,6 @@
 	"mf-font-size-large-label": "Grandi",
 	"mobile-frontend-generic-404-desc": "E página ku bo ta listra pe no por a wòrdu hañá.",
 	"mobile-frontend-generic-404-title": "Eror - Pagina no hañá",
-	"mobile-frontend-generic-login-new": "<strong>{{SITENAME}} ta trahá dor di hende manera abo.</strong><br>Inisiá un seshon pa kontribuí.",
 	"mobile-frontend-joined-just-now": "A kab'i {{GENDER:$1|djòin}} aworat'ei",
 	"mobile-frontend-joined-seconds": "A kab'i {{GENDER:$1|djòin}} {{PLURAL:$2|$2 sèkonde}} pasá",
 	"mobile-frontend-joined-minutes": "A kab'i {{GENDER:$1|djòin}} {{PLURAL:$2|$2 minüt}} pasá",
@@ -105,12 +104,6 @@
 	"mobile-frontend-last-modified-with-user-years": "[$4 Lastu {{GENDER:$1|adaptashon}} {{PLURAL:$3|$3 aña}} pasá] dor di {{PLURAL:$5|[$6 $2]|0=un usadó anonimo}}",
 	"mobile-frontend-main-menu": "Menú Prinsipal",
 	"mobile-frontend-main-menu-settings-heading": "Konfigurashon",
-	"mobile-frontend-media-details": "Detaye",
-	"mobile-frontend-media-license-link": "Informashon di lisensia",
-	"mobile-frontend-media-load-fail-message": "Tabatin un eror ora di karga e imágen aki.",
-	"mobile-frontend-media-load-fail-retry": "Refreská",
-	"mobile-frontend-media-next": "Mustra siguiente imágen",
-	"mobile-frontend-media-prev": "Mustra imágen previo",
 	"mobile-frontend-missing-image": "Imágen",
 	"mobile-frontend-overlay-close": "Sera",
 	"mobile-frontend-privacy-link-text": "Privasidat",
@@ -125,17 +118,8 @@
 	"mobile-frontend-terms-text": "Kontenido ta Uza",
 	"mobile-frontend-view": "Bista móbil",
 	"mobile-frontend-view-desktop": "Bista di desktop",
-	"mobile-frontend-watchlist-a-z-empty-howto": "Aktualmente, bo no ta opservá página. Bo lista di opservashon ta yudabo tene kuenta ku e páginanan ku bo ta interesá aden. Opservá e páginanan dor di primi e íkono di strea.",
-	"mobile-frontend-watchlist-a-z-empty-howto-alt": "Klek íkono di strea",
-	"mobile-frontend-watchlist-back-home": "Bai bèk na inisio",
 	"mobile-frontend-watchlist-cta-button-login": "Registrá",
 	"mobile-frontend-watchlist-cta-button-createaccount": "Krea kuenta",
-	"mobile-frontend-watchlist-feed-empty": "No tin página ku kambionan resien.",
-	"mobile-frontend-watchlist-filter-all": "Tur",
-	"mobile-frontend-watchlist-filter-articles": "Página",
-	"mobile-frontend-watchlist-filter-other": "Otro",
-	"mobile-frontend-watchlist-filter-talk": "Diskushon",
-	"mobile-frontend-watchlist-more": "mas",
 	"mobile-frontend-watchlist-purpose": "<strong>Un lista di opservashon ta yudabo marka páginanan komo bukelèger i tene kuenta ku kambionan.</strong><br /> Mèldu pa mir'é.",
 	"mobile-frontend-watchlist-signup-action": "<strong>Un lista di opservashon ta yudabo marka páginanan komo bukelèger i tene kuenta ku kambionan.</strong><br /> Registrá pa start.",
 	"mobile-frontend-user-page-no-owner-page-yet": "Bo no tin un página di usadó ainda",
@@ -163,6 +147,5 @@
 	"mobile-frontend-user-pref-description": "Modifiká bo preferensia, inkluso kontraseña, aparensia di wèpsait, konfigurashon di notifikashon, i mas.",
 	"mobile-frontend-user-pref-link": "Habri preferensia",
 	"mobile-frontend-console-recruit": "Pa sa mas tokante kon nos ta krea nos wèpsait móbil  @ https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:MobileFrontend",
-	"mobile-frontend-special-pages-pref": "Optimalisá i simplifiká páginanan spesial ora bo ta riba mobil (rekomendá)",
 	"prefs-mobile": "Preferensianan móbil"
 }

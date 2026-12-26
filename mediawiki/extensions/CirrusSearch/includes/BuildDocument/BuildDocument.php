@@ -3,6 +3,7 @@
 namespace CirrusSearch\BuildDocument;
 
 use CirrusSearch\Connection;
+use CirrusSearch\LogChannel;
 use CirrusSearch\Search\CirrusIndexField;
 use CirrusSearch\SearchConfig;
 use Elastica\Document;
@@ -106,18 +107,22 @@ class BuildDocument {
 	public function initialize( array $pagesOrRevs, int $flags ): array {
 		$documents = [];
 		$builders = $this->createBuilders( $flags );
+		$buildRedirectDocs = $this->config->buildRedirectDocuments();
 		foreach ( $pagesOrRevs as $pageOrRev ) {
 			if ( $pageOrRev instanceof RevisionRecord ) {
 				$revision = $pageOrRev;
 				$page = $this->wikiPageFactory->newFromTitle( $revision->getPage() );
-				$isRedirect = $revision->getContent( SlotRecord::MAIN )->isRedirect();
+				// getContent() returns null for suppressed/corrupt content; treat an
+				// inaccessible main slot as not-a-redirect.
+				$content = $revision->getContent( SlotRecord::MAIN );
+				$isRedirect = $content && $content->isRedirect();
 			} else {
 				$revision = $pageOrRev->getRevisionRecord();
 				$page = $pageOrRev;
 				$isRedirect = $page->isRedirect();
 			}
 			if ( !$page->exists() ) {
-				LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+				LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 					'Attempted to build a document for a page that doesn\'t exist.  This should be caught ' .
 					"earlier but wasn't.  Page: {title}",
 					[ 'title' => (string)$page->getTitle() ]
@@ -125,8 +130,8 @@ class BuildDocument {
 				continue;
 			}
 
-			if ( $isRedirect ) {
-				LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+			if ( $isRedirect && !$buildRedirectDocs ) {
+				LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 					'Attempted to build a document for a redirect.  This should be caught ' .
 					"earlier but wasn't.  Page: {title}",
 					[ 'title' => (string)$page->getTitle() ]
@@ -138,7 +143,7 @@ class BuildDocument {
 			}
 
 			if ( $revision == null ) {
-				LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+				LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 					'Attempted to build a document for a page that doesn\'t have a revision. This should be caught ' .
 					"earlier but wasn't.  Page: {title}",
 					[ 'title' => (string)$page->getTitle() ]
@@ -146,7 +151,7 @@ class BuildDocument {
 				continue;
 			}
 
-			$documents[$page->getId()] = $this->initializeDoc( $page, $builders, $flags, $revision );
+			$documents[$page->getId()] = $this->initializeDoc( $page, $builders, $flags, $revision, $isRedirect );
 		}
 
 		foreach ( $builders as $builder ) {
@@ -184,7 +189,7 @@ class BuildDocument {
 				$revision = null;
 			}
 			if ( !$title || !$revision ) {
-				LoggerFactory::getInstance( 'CirrusSearch' )
+				LoggerFactory::getInstance( LogChannel::DEFAULT )
 					->warning( 'Ignoring a page/revision that no longer exists {rev_id}',
 						[ 'rev_id' => $docRevision ] );
 
@@ -193,7 +198,7 @@ class BuildDocument {
 			if ( $enforceLatest && $title->getLatestRevID() !== $docRevision ) {
 				// Something has changed since the job was enqueued, this is no longer
 				// a valid update.
-				LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+				LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 					'Skipping a page/revision update for revision {rev} because a new one is available',
 					[ 'rev' => $docRevision ] );
 				return false;
@@ -218,7 +223,7 @@ class BuildDocument {
 	protected function createBuilders( int $flags ): array {
 		$skipLinks = $flags & self::SKIP_LINKS;
 		$skipParse = $flags & self::SKIP_PARSE;
-		$builders = [ new DefaultPageProperties( $this->db ) ];
+		$builders = [ new DefaultPageProperties( $this->db, $this->titleFormatter ) ];
 		if ( !$skipParse ) {
 			$builders[] = new ParserOutputPageProperties( $this->config );
 		}
@@ -264,9 +269,12 @@ class BuildDocument {
 	 * @param PagePropertyBuilder[] $builders
 	 * @param int $flags
 	 * @param RevisionRecord $revision
+	 * @param bool $isRedirect
 	 * @return Document
 	 */
-	private function initializeDoc( WikiPage $page, array $builders, int $flags, RevisionRecord $revision ): Document {
+	private function initializeDoc(
+		WikiPage $page, array $builders, int $flags, RevisionRecord $revision, bool $isRedirect
+	): Document {
 		$docId = $this->config->makeId( $page->getId() );
 		$doc = new \Elastica\Document( $docId, [] );
 		// allow self::finalize to recreate the same set of builders
@@ -277,7 +285,7 @@ class BuildDocument {
 			$doc, 'version', 'documentVersion' );
 
 		foreach ( $builders as $builder ) {
-			$builder->initialize( $doc, $page, $revision );
+			$builder->initialize( $doc, $page, $revision, $isRedirect );
 		}
 
 		return $doc;

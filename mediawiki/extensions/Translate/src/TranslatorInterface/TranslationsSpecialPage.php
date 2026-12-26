@@ -184,7 +184,8 @@ class TranslationsSpecialPage extends IncludableSpecialPage {
 				[],
 				Html::element( 'th', [], $this->msg( 'allmessagesname' )->text() ) .
 					Html::element( 'th', [], $this->msg( 'allmessagescurrent' )->text() ) .
-					Html::element( 'th', [], $this->msg( 'translate-translations-last-edit-header' )->text() )
+					Html::element( 'th', [], $this->msg( 'translate-translations-last-edit-header' )->text() ) .
+					Html::element( 'th', [], $this->msg( 'translate-translations-status-header' )->text() )
 			),
 		];
 
@@ -225,21 +226,17 @@ class TranslationsSpecialPage extends IncludableSpecialPage {
 				continue;
 			}
 
-			$class = '';
-			if ( MessageHandle::hasFuzzyString( $pageText ) || $tHandle->isFuzzy() ) {
-				$class = 'mw-sp-translate-fuzzy';
-			}
+			$isFuzzy = MessageHandle::hasFuzzyString( $pageText ) || $tHandle->isFuzzy();
+			$class = $isFuzzy ? 'mw-sp-translate-fuzzy' : '';
 
-			$languageAttributes = [];
+			$contentCellAttributes = [ 'class' => 'mw-translate-table-message-cell' ];
 			if ( $this->languageNameUtils->isKnownLanguageTag( $code ) ) {
 				$language = $tHandle->getEffectiveLanguage();
-				$languageAttributes = [
-					'lang' => $language->getHtmlCode(),
-					'dir' => $language->getDir(),
-				];
+				$contentCellAttributes['lang'] = $language->getHtmlCode();
+				$contentCellAttributes['dir'] = $language->getDir();
 			}
 
-			$formattedContent = Utilities::convertWhiteSpaceToHTML( $pageText );
+			$formattedContent = htmlspecialchars( $pageText );
 
 			// Build the last-edit cell with a sortable Unix timestamp and a linked username.
 			$revTimestamp = $revision->getTimestamp();
@@ -262,12 +259,17 @@ class TranslationsSpecialPage extends IncludableSpecialPage {
 				->rawParams( $userLinkHtml )
 				->escaped();
 
+			$statusCellHtml = $isFuzzy
+				? $this->msg( 'translate-translations-status-outdated' )->escaped()
+				: '';
+
 			$rows[] = Html::rawElement(
 				'tr',
 				[ 'class' => $class ],
 				Html::rawElement( 'td', [], $tools['history'] . $tools['edit'] ) .
-					Html::rawElement( 'td', $languageAttributes, $formattedContent ) .
-					Html::rawElement( 'td', [ 'data-sort-value' => $unixTimestamp ], $lastEditHtml )
+					Html::rawElement( 'td', $contentCellAttributes, $formattedContent ) .
+					Html::rawElement( 'td', [ 'data-sort-value' => $unixTimestamp ], $lastEditHtml ) .
+					Html::rawElement( 'td', [], $statusCellHtml )
 			);
 		}
 

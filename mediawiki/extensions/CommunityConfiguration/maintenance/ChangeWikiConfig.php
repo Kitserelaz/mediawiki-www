@@ -8,12 +8,11 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\CommunityConfiguration\CommunityConfigurationServices;
 use MediaWiki\Extension\CommunityConfiguration\Provider\ConfigurationProviderFactory;
 use MediaWiki\Extension\CommunityConfiguration\Provider\IConfigurationProvider;
+use MediaWiki\Extension\CommunityConfiguration\Provider\IVersionedConfigurationProvider;
 use MediaWiki\Json\FormatJson;
 use MediaWiki\Language\FormatterFactory;
 use MediaWiki\Language\MessageLocalizer;
 use MediaWiki\Maintenance\Maintenance;
-use MediaWiki\Maintenance\MaintenanceFatalError;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\User\User;
 use stdClass;
 
@@ -81,7 +80,7 @@ class ChangeWikiConfig extends Maintenance {
 	}
 
 	private function initServices(): void {
-		$services = MediaWikiServices::getInstance();
+		$services = $this->getServiceContainer();
 		$ccServices = CommunityConfigurationServices::wrap( $services );
 		$this->providerFactory = $ccServices->getConfigurationProviderFactory();
 		$this->formatterFactory = $services->getFormatterFactory();
@@ -90,13 +89,20 @@ class ChangeWikiConfig extends Maintenance {
 
 	/**
 	 * @inheritDoc
-	 * @throws MaintenanceFatalError
 	 */
 	public function execute(): bool {
 		$this->initServices();
 
 		$provider = $this->providerFactory->newProvider( $this->getArg( 'provider' ) );
 
+		// NOTE: the version is read here and the configuration separately below, so the two do
+		// not come from a single read of the store. What matters is that this read is uncached,
+		// like every configuration load in this script: IConfigurationStore::getVersion() uses
+		// the cached path, and would pair a possibly stale version with freshly read data. Both
+		// reads being uncached, with nothing writing between them, makes them agree in practice;
+		// a load returning both would remove the second read. See VersionedConfiguration.
+		$versionStatus = $provider->getStore()->loadVersionedConfigurationUncached();
+		$storedVersion = $versionStatus->isOK() ? $versionStatus->getValue()->getVersion() : null;
 		if ( $this->hasOption( 'null-edit' ) ) {
 			$config = $this->executeNullEdit( $provider );
 		} elseif ( $this->hasOption( 'delete' ) ) {
@@ -113,7 +119,8 @@ class ChangeWikiConfig extends Maintenance {
 		if ( $this->hasOption( 'dry-run' ) ) {
 			$this->output( "Would save:\n" );
 			$this->output( FormatJson::encode( $config, true ) . "\n" );
-			$validationStatus = $provider->getValidator()->validateStrictly( $config );
+			$this->output( 'With version: ' . ( $storedVersion ?? '(none)' ) . "\n" );
+			$validationStatus = $provider->getValidator()->validateStrictly( $config, $storedVersion );
 			$this->output( "Validation status:\n" );
 			$this->output( $validationStatus->__toString() );
 			$this->output( "\n" );
@@ -125,7 +132,7 @@ class ChangeWikiConfig extends Maintenance {
 		)->params( $this->getOption( 'summary', '' ) )->inContentLanguage()->text();
 		$saveStatus = $provider->getStore()->alwaysStoreConfiguration(
 			$config,
-			null,
+			$storedVersion,
 			$user,
 			$summaryAsWikitext
 		);
@@ -167,7 +174,6 @@ class ChangeWikiConfig extends Maintenance {
 	}
 
 	/**
-	 * @throws MaintenanceFatalError
 	 * @return mixed The decoded json from the argument
 	 */
 	private function getValueFromString( string $arg ) {
@@ -233,9 +239,6 @@ class ChangeWikiConfig extends Maintenance {
 		}
 	}
 
-	/**
-	 * @throws MaintenanceFatalError
-	 */
 	public function executeDeleteOperation( IConfigurationProvider $provider ): stdClass {
 		$key = $this->getArg( 'key' );
 		if ( $key === null ) {
@@ -253,9 +256,6 @@ class ChangeWikiConfig extends Maintenance {
 		return $config;
 	}
 
-	/**
-	 * @throws MaintenanceFatalError
-	 */
 	public function executeSetOperation( IConfigurationProvider $provider ): stdClass {
 		$key = $this->getArg( 'key' );
 		if ( $key === null ) {
@@ -270,9 +270,6 @@ class ChangeWikiConfig extends Maintenance {
 		return $config;
 	}
 
-	/**
-	 * @throws MaintenanceFatalError
-	 */
 	private function executeNullEdit( IConfigurationProvider $provider ): stdClass {
 		if ( $this->getArg( 'key' ) !== null ) {
 			$this->fatalError( '"key" argument must not be set when performing a null-edit!' );
@@ -287,9 +284,6 @@ class ChangeWikiConfig extends Maintenance {
 		return $this->loadFullConfigurationWithDefaultsAndNormalization( $provider );
 	}
 
-	/**
-	 * @throws MaintenanceFatalError
-	 */
 	private function loadConfigurationDirectlyFromFile( IConfigurationProvider $provider ): stdClass {
 		$configStatus = $provider->getStore()->loadConfigurationUncached();
 		if ( !$configStatus->isGood() ) {
@@ -299,11 +293,12 @@ class ChangeWikiConfig extends Maintenance {
 		return $configStatus->value;
 	}
 
-	/**
-	 * @throws MaintenanceFatalError
-	 */
-	private function loadFullConfigurationWithDefaultsAndNormalization( IConfigurationProvider $provider ): stdClass {
-		$configStatus = $provider->loadValidConfigurationUncached();
+	private function loadFullConfigurationWithDefaultsAndNormalization(
+		IConfigurationProvider $provider,
+	): stdClass {
+		$configStatus = $provider instanceof IVersionedConfigurationProvider
+			? $provider->loadValidConfigurationUncachedUnconverted()
+			: $provider->loadValidConfigurationUncached();
 		if ( !$configStatus->isGood() ) {
 			$this->output( "Failed to load config with validation:\n" );
 			$this->fatalError( $configStatus );

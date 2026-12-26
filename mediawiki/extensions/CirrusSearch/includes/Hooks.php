@@ -33,6 +33,7 @@ use MediaWiki\Specials\Hook\SpecialStatsAddExtraHook;
 use MediaWiki\Specials\SpecialSearch;
 use MediaWiki\Title\Title;
 use MediaWiki\User\Hook\UserGetDefaultOptionsHook;
+use MediaWiki\User\Hook\UserGetReservedNamesHook;
 use MediaWiki\User\User;
 use Wikimedia\HtmlArmor\HtmlArmor;
 
@@ -54,7 +55,8 @@ class Hooks implements
 	SoftwareInfoHook,
 	SpecialSearchResultsHook,
 	SpecialSearchResultsAppendHook,
-	SpecialStatsAddExtraHook
+	SpecialStatsAddExtraHook,
+	UserGetReservedNamesHook
 {
 	/** @var ConfigFactory */
 	private $configFactory;
@@ -341,7 +343,7 @@ class Hooks implements
 			$value = $status->getValue();
 			$desc = $distributions[$value['distribution']] ?? null;
 			if ( $desc === null ) {
-				LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+				LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 					'Unexpected software distribution [{name}] returned by Version check',
 					[ 'name' => $value['distribution'] ]
 				);
@@ -357,7 +359,7 @@ class Hooks implements
 	 * @param string $term
 	 */
 	public function onSpecialSearchResultsAppend( $specialSearch, $out, $term ) {
-		$feedbackLink = $out->getConfig()->get( 'CirrusSearchFeedbackLink' );
+		$feedbackLink = $out->getConfig()->get( CirrusConfigNames::FeedbackLink );
 
 		if ( $feedbackLink ) {
 			self::addSearchFeedbackLink( $feedbackLink, $specialSearch, $out );
@@ -398,7 +400,7 @@ class Hooks implements
 	 */
 	public static function handleSearchGetNearMatch( $term, &$titleResult ) {
 		global $wgSearchType;
-		if ( $wgSearchType !== 'CirrusSearch' ) {
+		if ( $wgSearchType !== CirrusSearch::NAME ) {
 			return true;
 		}
 
@@ -448,7 +450,7 @@ class Hooks implements
 	 */
 	public function onResourceLoaderGetConfigVars( array &$vars, $skin, Config $config ): void {
 		$vars += [
-			'wgCirrusSearchFeedbackLink' => $config->get( 'CirrusSearchFeedbackLink' ),
+			'wgCirrusSearchFeedbackLink' => $config->get( CirrusConfigNames::FeedbackLink ),
 		];
 	}
 
@@ -459,7 +461,7 @@ class Hooks implements
 		// @phan-suppress-next-line PhanTypeMismatchReturnSuperType
 		return MediaWikiServices::getInstance()
 			->getConfigFactory()
-			->makeConfig( 'CirrusSearch' );
+			->makeConfig( CirrusSearch::NAME );
 	}
 
 	/**
@@ -604,7 +606,7 @@ class Hooks implements
 	/** @inheritDoc */
 	public function onUserGetDefaultOptions( &$defaultOptions ) {
 		$defaultOptions['cirrussearch-pref-completion-profile'] =
-			$this->configFactory->makeConfig( 'CirrusSearch' )->get( 'CirrusSearchCompletionSettings' );
+			$this->configFactory->makeConfig( CirrusSearch::NAME )->get( CirrusConfigNames::CompletionSettings );
 	}
 
 	/** @inheritDoc */
@@ -615,5 +617,13 @@ class Hooks implements
 	/** @inheritDoc */
 	public function onAPIQuerySiteInfoStatisticsInfo( &$extraStats ) {
 		self::addWordCount( $extraStats );
+	}
+
+	/** @inheritDoc */
+	public function onUserGetReservedNames( &$reservedUsernames ) {
+		$username = self::getConfig()->get( CirrusConfigNames::StreamingUpdaterUsername );
+		if ( $username !== null ) {
+			$reservedUsernames[] = $username;
+		}
 	}
 }

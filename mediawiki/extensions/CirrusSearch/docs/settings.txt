@@ -148,6 +148,11 @@ higher levels of replication. If you need more redundancy you could
 adjust this to '0-10' or '0-all' or even 'false' (string, not boolean) to
 disable the behavior entirely. The default should be fine for most people.
 
+A single number, such as 2, asks for exactly that many replicas instead of
+letting Elasticsearch pick a number from a range. It is highly recommended
+that any cluster with a large number of indices uses single numbers and
+does not use a range.
+
 You can also specify this as an array of index type to replica count.  If you
 do then you must specify all index types.  For example:
     $wgCirrusSearchReplicas = array( 'content' => '0-3', 'general' => '0-2' );
@@ -541,6 +546,14 @@ Connection timeout (in seconds) for HTTP requests done to another wiki API.
 Default:
     $wgCirrusSearchInterwikiHTTPConnectTimeout = 5
 
+; wgCirrusSearchInterwikiFallbackWithFakeConfig
+
+Fallback to a "constructed" config for the target wiki when performing cross
+project searches. May be enabled on simple setups running a single cluster.
+
+Default:
+    $wgCirrusSearchInterwikiFallbackWithFakeConfig = false;
+
 ; $wgCirrusSearchPhraseSuggestReverseField
 
 Default:
@@ -655,15 +668,6 @@ Default:
     ];
 
 Weight of fields in prefix search.  It is safe to change these at any time.
-
-; $wgCirrusSearchBoostOpening
-
-Default:
-    $wgCirrusSearchBoostOpening = 'first_heading';
-
-The method Cirrus will use to extract the opening section of the text.  Valid values are:
-* first_heading - Wikipedia style.  Grab the text before the first heading (h1-h6) tag.
-* none - Do not extract opening text and do not search it.
 
 ; $wgCirrusSearchNearMatchWeight
 
@@ -823,20 +827,6 @@ Default:
 
 List of fields allowed for the more like this queries.
 
-; $wgCirrusSearchMoreLikeThisUseFields
-
-Default:
-    $wgCirrusSearchMoreLikeThisUseFields = false;
-
-When set to false cirrus will use the text content to build the query
-and search on the field listed in $wgCirrusSearchMoreLikeThisFields.
-Set to true if you want to use field data as input text to build the initial
-query.
-
-Note that if the all field is used then this setting will be forced to true.
-This is because the all field is not part of the _source and its content cannot
-be retrieved by elasticsearch.
-
 ; $wgCirrusSearchClusterOverrides
 
 Default:
@@ -860,13 +850,6 @@ Default:
 More like this queries can be quite expensive. Set this to > 0 to cache the
 results for the specified # of seconds into ObjectCache (memcache, redis, or
 whatever is configured).
-
-; $wgCirrusSearchShowNowUsing
-
-Default:
-    $wgCirrusSearchShowNowUsing = false;
-
-Show the notification about this wiki using CirrusSearch on the search page.
 
 ; $wgCirrusSearchFetchConfigFromApi
 
@@ -895,20 +878,6 @@ Set the order of crossproject side boxes. Possible values:
 - static: output crossproject results in the order provided by the interwiki
   resolver (order set in wgCirrusSearchInterwikiSources or SiteMatrix)
 - recall: based on total hits
-
-; $wgCirrusSearchInterwikiLoadTest
-
-Default:
-    $wgCirrusSearchInterwikiLoadTest = null;
-
-Temporary special configuration for load testing the addition of interwiki
-search results to a wiki. If this value is null then nothing special
-happens, and wgCirrusSearchInterwikiSources is treated as usual. If this is
-set to a value between 0 and 1 that is treated as the % of requests to
-Special:Search that should use wgCirrusSearchInterwikiSources to make a
-query. The results of this query will not be attached to the
-SearchResultSet, and will not be displayed to the user. This is to estimate
-the effect of adding this additional load onto a search cluster.
 
 ; $wgCirrusSearchRefreshInterval
 
@@ -1337,27 +1306,6 @@ Overrides the master timeout on cluster wide actions, such as mapping updates.
 It may be necessary to increase this on clusters that support a large number
 of wikis.
 
-; $wgCirrusSearchSanityCheck
-
-Default:
-    $wgCirrusSearchSanityCheck = true;
-
-Activate/Deactivate continuous sanity check.
-The process will scan and check discrepancies between mysql and
-elasticsearch for all possible ids in the database.
-
-Settings will be automatically chosen according to wiki size (see
-profiles/SaneitizeProfiles.php).
-
-The script responsible for pushing sanitization jobs is saneitizeJobs.php.
-It needs to be scheduled by cron, default settings provided are suited
-for a bi-hourly schedule (--refresh-freq=7200).
-
-Setting $wgCirrusSearchSanityCheck to false will prevent the script from
-pushing new jobs even if it's still scheduled by cron.
-
-All writable clusters are checked.
-
 ; $wgCirrusSearchIndexBaseName
 
 Default:
@@ -1751,10 +1699,10 @@ When enabled, adds a secondary phrase suggester field to page documents. This is
 facilitate AB testing and should not be enabled in most circumstances. By default nothing is copied
 into this field. Custom code is typically needed to support individual AB tests.
 
-; $wgCirrusSearchAlternateIndices
+; $wgCirrusSearchAlternativeIndices
 
 Default:
-  $wgCirrusSearchAlternateIndices = [
+  $wgCirrusSearchAlternativeIndices = [
     "completion" []
   ];
 
@@ -1762,7 +1710,7 @@ Allows to set alternative indices to be built and used. Only completion suggeste
 Useful to A/B test different setups of the completion suggester.
 
 Examples:
-  $wgCirrusSearchAlternateIndices = [
+  $wgCirrusSearchAlternativeIndices = [
     "completion" [
       [
         # the ID of the alternative index
@@ -1817,5 +1765,55 @@ Force the use of this second-try search profile instead of the 'default' one.
 Default
   $wgCirrusSearchDefaultSemanticProfile = null;
 
-EXPERIMENTAL. Selects the profile to use when CirrusDebugOptions requests the use
-of semantic search.
+EXPERIMENTAL. Selects the fulltext query builder profile used for semantic
+retrieval. Null means the wiki cannot do semantic retrieval at all, and the
+semantic route is left out of whatever query dispatch profile is in use. Setting
+it does not by itself send any query to semantic retrieval, see
+$wgCirrusSearchQueryDispatchProfile for that.
+
+; $wgCirrusSearchQueryDispatchProfile
+
+Default:
+  $wgCirrusSearchQueryDispatchProfile = 'default';
+
+Names the profile which defines the route table that decides which retrieval
+strategy runs for full text search. A profile lists the routes a query can
+take, a fixed score deciding priority, and voters to decide if the route
+can be taken.
+
+The default profiles limit semantic retrieval to simple bag of words queries,
+any special syntax or keywords cause the semantic route to be rejected.
+
+The profiles that ship with Cirrus are:
+* default: Simple lexical retrieval
+* semantic_by_query_length: queries of at least
+  $wgCirrusSearchSemanticQueryLengthThreshold tokens get routed to semantic
+  search.
+* semantic_by_query_length_unless_title_match: as above, except that a query
+  naming a page that exists stays lexical.
+
+Cross-wiki searches never dispatch. They take the default route of the wiki
+being searched. A request that names a query builder or a rescore profile does
+not dispatch either, since it has already made the choice.
+
+A route with the 'none' context refuses serve the query. The search returns
+an empty result set along with a warning. This allows special-case dispatch
+profiles to serve a subset of requests via voters with no fallback when the
+query is unsupported.
+
+; $wgCirrusSearchSemanticQueryLengthThreshold
+
+Default:
+  $wgCirrusSearchSemanticQueryLengthThreshold = null;
+
+Smallest number of whitespace separated tokens a query must have before the
+query length voter proposes the semantic route. Null leaves that voter out, so
+a route whose only proposing voter is that one then takes nothing.
+
+; $wgCirrusSearchQueryDispatchProfiles
+
+Default:
+  $wgCirrusSearchQueryDispatchProfiles = [];
+
+Query dispatching profiles
+(see profiles/QueryDispatchProfiles.config.php)

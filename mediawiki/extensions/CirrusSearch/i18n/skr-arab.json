@@ -18,6 +18,7 @@
 	"cirrussearch-pref-label": "نویں ڳول",
 	"cirrussearch-pref-desc": "ساݙی نویں ڳول آزماؤ جیہڑی زیادہ زباناں دی مدد کریندی ہے، زیادہ تازہ نتیجے ݙیندی ہے، تے سانچیاں دے اندر عبارت وی لبھ سڳدی ہے۔",
 	"cirrussearch-give-feedback": "ساکوں آپݨی رائے ݙیوو",
+	"cirrussearch-query-too-complex-error": "تہاݙا ڳول استفسار ٻہوں پیچیدہ ہے۔ ایندے وچ ٻہوں زیادہ وائلڈ کارڈ حرف تھی سڳدن، جیہڑے سرور دی پروسیس کرݨ دی صلاحیت توں زیادہ شرطاں بݨا سڳدن۔ اپݨا استفسار سادہ کر تے ول ڳولو۔",
 	"cirrussearch-query-too-long": "ڳول درخواست منظور ودھ توں ودھ لمبائی توں لمبی ہے۔ (اصل: $1؛ منظور: $2)",
 	"cirrussearch-query-too-long-with-exemptions": "ڳول درخواست منظور ودھ توں ودھ لمبائی توں لمبی ہے۔ (اصل: $1، منظور: $2، $3 کوں ڳنے بغیر)",
 	"cirrussearch-completion-profile-strict": "سخت پروفائل جیندے وچ کجھ رموز اوقاف حرف ہٹائے ڳئین پر اعراب تے زور نشان رکھے ڳئین۔",
@@ -68,6 +69,7 @@
 	"cirrussearch-explore-similar-related-none": "متعلقہ ورقے کوئی کائنی",
 	"cirrussearch-article-words": "سارے مواد ورقیاں وچ الفاظ",
 	"cirrussearch-keyword-prefix-ns-mismatch": "تلاش لفظ <code>prefix:</code> وچ لبھیا ناں تھاں منگیاں ڳئیاں ناں تھاواں نال میل کائنی کھاندا۔ تساں اپݨے استفسار دے اڳوں <code>all:</code> لا تے اینکوں درست کر سڳدے ہو۔",
+	"cirrussearch-keyword-prefix-exclusion-on-unselected-namespace": "<code>-prefix:</code> نظر انداز کیتا ویندا ہے کیوں جو ایہ اوں ناں تھاں دے صفحے خارج کریندا ہے جیندے وچ تساں تلاش کائنی کریندے پئے۔",
 	"cirrussearch-autoselect-profile": "تلاش انجن کوں ورتݨ کیتے سب توں چنڳا پروفائل چُݨݨ ݙیو۔",
 	"cirrussearch-offset-too-large": "نتیجے حاصل کائنی تھی سڳے۔ $1 تائیں تلاش نتیجےآں دی حمایت ہے، پر $2 توں شروع تھیوݨ آلے نتیجے منگے ڳئے۔",
 	"cirrussearch-offset-not-allowed-with-random-sort": "بے ترتیب درجہ بند نتیجےآں کوں صفحہ وار کرݨ دی درخواست نظر انداز کیتی ویندی ہے۔",
@@ -76,5 +78,8 @@
 	"cirrussearch-invalid-keyword-boost": "غلط بوسٹ قدر '$1' ݙتی ڳئی۔ مثبت اعشاری عدد دی توقع ہئی۔",
 	"cirrussearch-invalid-keyword-threshold": "غلط حد قدر '$1' ݙتی ڳئی۔ 0 تے 1 دے درمیان اعشاری عدد دی توقع ہئی۔",
 	"cirrussearch-semantic-empty-query": "معنوی تلاش کوں خالی نہ ہووݨ آلا تلاش لفظ چاہیدا ہے۔",
-	"cirrussearch-semantic-too-many-results": "معنوی تلاش توں ٻہوں زیادہ نتیجے منگے ڳئے۔ صرف اُتے آلے $1 دی درست درجہ بندی تھیسی۔"
+	"cirrussearch-semantic-too-many-results": "معنوی تلاش توں ٻہوں زیادہ نتیجے منگے ڳئے۔ صرف اُتے آلے $1 دی درست درجہ بندی تھیسی۔",
+	"cirrussearch-feature-not-negatable": "'$1' کلیدی لفظ کوں '-' یا '!' نال منفی کائنی کیتا ون٘ڄ سڳدا",
+	"cirrussearch-keyword-not-at-query-start": "'$1' کلیدی لفظ لاڳو کائنی تھیا۔ ایہ کلیدی لفظ صرف تلاش دی شروعات وچ کم کریندا ہے۔",
+	"cirrussearch-query-declined": "کوئی تلاش کائنی کیتی ڳئی: $1 پروفائل ایہ استفسار چلاوݨ توں انکار کر ݙتا"
 }

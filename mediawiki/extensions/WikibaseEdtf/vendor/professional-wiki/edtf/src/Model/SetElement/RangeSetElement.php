@@ -4,31 +4,83 @@ declare( strict_types = 1 );
 
 namespace EDTF\Model\SetElement;
 
-use Carbon\Carbon;
 use EDTF\Model\ExtDate;
+use EDTF\Model\Set;
 use EDTF\Model\SetElement;
+use EDTF\PackagePrivate\Calendar;
+use Generator;
 use InvalidArgumentException;
+use LogicException;
+use OverflowException;
+use Override;
 
 /**
  * 2011..2042
  */
 class RangeSetElement implements SetElement {
 
-	private ExtDate $start;
-	private ExtDate $end;
+	private readonly ExtDate $start;
+	private readonly ExtDate $end;
+
+	/**
+	 * @var array{int, int, int} The year, month and day of the first day in the range
+	 */
+	private readonly array $first;
+
+	/**
+	 * @var array{int, int, int} The year, month and day of the last day in the range
+	 */
+	private readonly array $last;
 
 	public function __construct( ExtDate $start, ExtDate $end ) {
+		$this->assertIsNotQualified( $start );
+		$this->assertIsNotQualified( $end );
+
+		if ( $start->unspecified() || $end->unspecified() ) {
+			throw new InvalidArgumentException( 'Dates in set ranges cannot have unspecified digits' );
+		}
+
 		if ( $start->precision() !== $end->precision() ) {
 			throw new InvalidArgumentException( 'The precision of dates in a set range needs to be the same' );
 		}
 
-		// TODO: refactor to earlierThan/laterThan methods on ExtDate
-		if ( $start->getMax() >= $end->getMin() ) {
-			throw new InvalidArgumentException( 'The precision of dates in a set range needs to be the same' );
+		$startYear = $start->getYear();
+		$endYear = $end->getYear();
+
+		if ( $startYear === null || $endYear === null ) {
+			throw new InvalidArgumentException( 'Dates in a set range need a known year' );
+		}
+
+		if ( self::hasDayWithoutMonth( $start ) || self::hasDayWithoutMonth( $end ) ) {
+			throw new InvalidArgumentException( 'Days in a set range need a known month' );
+		}
+
+		$endMonth = $end->getMonth() ?? 12;
+		$first = [ $startYear, $start->getMonth() ?? 1, $start->getDay() ?? 1 ];
+		$last = [ $endYear, $endMonth, $end->getDay() ?? Calendar::daysInMonth( $endYear, $endMonth ) ];
+
+		if ( $first > $last ) {
+			throw new InvalidArgumentException( 'The start date of a set range cannot be after its end date' );
 		}
 
 		$this->start = $start;
 		$this->end = $end;
+		$this->first = $first;
+		$this->last = $last;
+	}
+
+	private function assertIsNotQualified( ExtDate $date ): void {
+		if ( $date->isUncertain() ) {
+			throw new InvalidArgumentException( 'Dates in set ranges cannot be uncertain' );
+		}
+
+		if ( $date->isApproximate() ) {
+			throw new InvalidArgumentException( 'Dates in set ranges cannot be approximate' );
+		}
+	}
+
+	private static function hasDayWithoutMonth( ExtDate $date ): bool {
+		return $date->getDay() !== null && $date->getMonth() === null;
 	}
 
 	public function getStart(): ExtDate {
@@ -42,128 +94,105 @@ class RangeSetElement implements SetElement {
 	/**
 	 * @return array<int, ExtDate>
 	 */
+	#[Override]
 	public function getAllDates(): array {
-		switch ( $this->start->precision() ) {
-			case ExtDate::PRECISION_YEAR:
-				return $this->resolveSetValuesForYearPrecision();
-			case ExtDate::PRECISION_MONTH:
-				return $this->resolveSetValuesForMonthPrecision();
-			case ExtDate::PRECISION_DAY:
-				return $this->resolveSetValuesForDayPrecision();
-			default:
-				throw new \LogicException();
+		$dates = [];
+
+		foreach ( $this->datesByPrecision() as $date ) {
+			if ( count( $dates ) === Set::MAX_DATES ) {
+				throw new OverflowException( 'A set range can list at most ' . Set::MAX_DATES . ' dates' );
+			}
+
+			$dates[] = $date;
+		}
+
+		return $dates;
+	}
+
+	/**
+	 * @return Generator<int, ExtDate>
+	 */
+	private function datesByPrecision(): Generator {
+		return match ( $this->start->precision() ) {
+			ExtDate::PRECISION_YEAR => $this->years(),
+			ExtDate::PRECISION_MONTH => $this->months(),
+			ExtDate::PRECISION_DAY => $this->days(),
+			default => throw new LogicException(),
+		};
+	}
+
+	/**
+	 * @return Generator<int, ExtDate>
+	 */
+	private function years(): Generator {
+		foreach ( $this->yearNumbers() as $year ) {
+			yield new ExtDate( $year );
 		}
 	}
 
 	/**
-	 * @return array<int, ExtDate>
+	 * Counting past the end year, which can be PHP_INT_MAX, would turn the year into a float
+	 *
+	 * @return Generator<int, int>
 	 */
-	private function resolveSetValuesForYearPrecision(): array {
-		$values = [];
+	private function yearNumbers(): Generator {
+		$year = $this->first[0];
+		yield $year;
 
-		for ( $i = $this->start->getYear(); $i <= $this->end->getYear(); $i++ ) {
-			$values[] = new ExtDate( $i );
+		while ( $year < $this->last[0] ) {
+			yield ++$year;
 		}
-
-		return $values;
 	}
 
 	/**
-	 * @return array<int, ExtDate>
+	 * @return Generator<int, ExtDate>
 	 */
-	private function resolveSetValuesForMonthPrecision(): array {
-		$yearTurnsLeft = $this->end->getYear() - $this->start->getYear();
-		return $this->monthRecursion( $yearTurnsLeft, $this->start, $this->end );
+	private function months(): Generator {
+		foreach ( $this->yearsAndMonths() as $year => $month ) {
+			yield new ExtDate( $year, $month );
+		}
 	}
 
 	/**
-	 * @return array<int, ExtDate>
+	 * @return Generator<int, int> The months of the range, keyed by their year
 	 */
-	private function resolveSetValuesForDayPrecision(): array {
-		$progressionStart = $this->start;
-		$progressionEnd = $this->end;
+	private function yearsAndMonths(): Generator {
+		[ $firstYear, $firstMonth ] = $this->first;
+		[ $lastYear, $lastMonth ] = $this->last;
 
-		$monthTurnsLeft = $progressionEnd->getMonth() - $progressionStart->getMonth();
-		$yearTurnsLeft = $progressionEnd->getYear() - $progressionStart->getYear();
+		foreach ( $this->yearNumbers() as $year ) {
+			$fromMonth = $year === $firstYear ? $firstMonth : 1;
+			$toMonth = $year === $lastYear ? $lastMonth : 12;
 
-		$values = [];
-		while ( $yearTurnsLeft > 0 ) {
-			$currentYear = $progressionStart->getYear();
-			$values = array_merge(
-				$values,
-				$this->resolveSetValuesForDayPrecisionWithinAYear(
-					$progressionStart,
-					new ExtDate( $currentYear, 12, 31 )
-				)
-			);
-			$progressionStart = new ExtDate( ++$currentYear, 1, 1 );
-			$yearTurnsLeft--;
+			for ( $month = $fromMonth; $month <= $toMonth; $month++ ) {
+				yield $year => $month;
+			}
 		}
-
-		return array_merge( $values, $this->dayRecursion( $monthTurnsLeft, $progressionStart, $progressionEnd ) );
 	}
 
-	private function resolveSetValuesForDayPrecisionWithinAYear( ExtDate $progressionStart, ExtDate $progressionEnd ) {
-		$monthTurnsLeft = $progressionEnd->getMonth() - $progressionStart->getMonth();
-		return $this->dayRecursion( $monthTurnsLeft, $progressionStart, $progressionEnd );
+	/**
+	 * @return Generator<int, ExtDate>
+	 */
+	private function days(): Generator {
+		[ $firstYear, $firstMonth, $firstDay ] = $this->first;
+		[ $lastYear, $lastMonth, $lastDay ] = $this->last;
+
+		foreach ( $this->yearsAndMonths() as $year => $month ) {
+			$fromDay = $year === $firstYear && $month === $firstMonth ? $firstDay : 1;
+			$toDay = $year === $lastYear && $month === $lastMonth ? $lastDay : Calendar::daysInMonth( $year, $month );
+
+			for ( $day = $fromDay; $day <= $toDay; $day++ ) {
+				yield new ExtDate( $year, $month, $day );
+			}
+		}
 	}
 
-	private function dayRecursion( int $monthTurnsLeft, ExtDate $progressionStart, ExtDate $progressionEnd ): array {
-		$values = [];
-
-		$currentYear = $progressionStart->getYear();
-		$currentMonth = $progressionStart->getMonth();
-
-		if ( $monthTurnsLeft === 0 ) {
-			$limit = $progressionEnd->getDay();
-		} else {
-			$limit = Carbon::create( $currentYear, $currentMonth )->lastOfMonth()->day;
-		}
-
-		for ( $i = $progressionStart->getDay(); $i <= $limit; $i++ ) {
-			$values[] = new ExtDate( $currentYear, $currentMonth, $i );
-		}
-
-		if ( $monthTurnsLeft === 0 ) {
-			return $values;
-		}
-
-		$monthTurnsLeft--;
-
-		return array_merge(
-			$values,
-			$this->dayRecursion( $monthTurnsLeft, new ExtDate( $currentYear, ++$currentMonth, 1 ), $progressionEnd )
-		);
-	}
-
-	private function monthRecursion( int $yearTurnsLeft, ExtDate $progressionStart, ExtDate $progressionEnd ): array {
-		$values = [];
-		$currentYear = $progressionStart->getYear();
-		if ( $yearTurnsLeft === 0 ) {
-			$limit = $progressionEnd->getMonth();
-		} else {
-			$limit = 12;
-		}
-
-		for ( $i = $progressionStart->getMonth(); $i <= $limit; $i++ ) {
-			$values[] = new ExtDate( $currentYear, $i );
-		}
-
-		if ( $yearTurnsLeft === 0 ) {
-			return $values;
-		}
-		$yearTurnsLeft--;
-
-		return array_merge(
-			$values,
-			$this->monthRecursion( $yearTurnsLeft, new ExtDate( ++$currentYear, 1 ), $progressionEnd )
-		);
-	}
-
+	#[Override]
 	public function getMinAsUnixTimestamp(): int {
 		return $this->start->getMin();
 	}
 
+	#[Override]
 	public function getMaxAsUnixTimestamp(): int {
 		return $this->end->getMax();
 	}

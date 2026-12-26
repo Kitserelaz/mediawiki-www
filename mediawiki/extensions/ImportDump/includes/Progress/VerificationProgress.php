@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Progress;
+namespace Miraheze\RequestImport\Progress;
 
 use Wikimedia\ObjectCache\BagOStuff;
 use function is_array;
@@ -44,6 +44,6 @@ class VerificationProgress {
 	}
 
 	private function getKey( int $requestID ): string {
-		return $this->stash->makeGlobalKey( 'ImportDump', 'verification', $requestID );
+		return $this->stash->makeGlobalKey( 'RequestImport', 'verification', $requestID );
 	}
 }

@@ -4,6 +4,7 @@
 
 namespace MediaWiki\Extension\Translate\PageTranslation;
 
+use Collator;
 use Exception;
 use MediaWiki\Category\Category;
 use MediaWiki\CommentStore\CommentStoreComment;
@@ -18,6 +19,8 @@ use MediaWiki\Exception\UserBlockedError;
 use MediaWiki\Extension\Translate\LogNames;
 use MediaWiki\Extension\Translate\MessageBundleTranslation\MessageBundleContent;
 use MediaWiki\Extension\Translate\MessageBundleTranslation\MessageBundleMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\WikiPageMessageGroup;
 use MediaWiki\Extension\Translate\MessageLoading\MessageHandle;
 use MediaWiki\Extension\Translate\Services;
 use MediaWiki\Extension\Translate\Statistics\MessageGroupStats;
@@ -42,6 +45,7 @@ use MediaWiki\Parser\Parser;
 use MediaWiki\Parser\ParserOutput;
 use MediaWiki\Parser\ParserOutputFlags;
 use MediaWiki\Parser\PPFrame;
+use MediaWiki\Parser\Sanitizer;
 use MediaWiki\ResourceLoader\Context;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\RenderedRevision;
@@ -55,11 +59,9 @@ use MediaWiki\StubObject\StubUserLang;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
-use MessageGroup;
 use StatusValue;
 use Wikimedia\Rdbms\IDBAccessObject;
 use Wikimedia\ScopedCallback;
-use WikiPageMessageGroup;
 
 /**
  * Hooks for page translation.
@@ -130,6 +132,9 @@ class Hooks {
 				$langConv = MediaWikiServices::getInstance()->getLanguageConverterFactory()
 					->getLanguageConverter( $wikitextParser->getTargetLanguage() );
 				$name = $langConv->convert( $name );
+				// The display title must be safe HTML; it is also stored in the
+				// 'displaytitle' page property, which is output unescaped.
+				$name = Sanitizer::removeSomeTags( $name );
 				$wikitextParser->getOutput()->setDisplayTitle( $name );
 			}
 			self::$renderingContext = false;
@@ -608,8 +613,12 @@ class Hooks {
 			$languages[ $name ] = Html::rawElement( 'li', [], $contents );
 		}
 
-		// Sort languages by autonym
-		ksort( $languages );
+		// Sort languages by autonym, case- and diacritic-insensitive (T385230)
+		$collator = Collator::create( 'root' );
+		uksort(
+			$languages,
+			$collator->compare( ... )
+		);
 		$languages = array_values( $languages );
 		$languages = implode( "\n", $languages );
 

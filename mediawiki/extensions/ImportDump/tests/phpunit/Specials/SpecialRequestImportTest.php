@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Specials;
+namespace Miraheze\RequestImport\Tests\Specials;
 
 use Generator;
 use MediaWiki\Context\DerivativeContext;
@@ -21,16 +21,17 @@ use MediaWiki\Upload\UploadStash;
 use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Api\ApiRequestImportUpload;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Specials\SpecialRequestImport;
-use Miraheze\ImportDump\Tests\Upload\ZipFixture;
-use Miraheze\ImportDump\Upload\UploadedParts;
 use Miraheze\ManageWiki\Helpers\Factories\ModuleFactory;
+use Miraheze\RequestImport\Api\ApiRequestImportUpload;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Specials\SpecialRequestImport;
+use Miraheze\RequestImport\Tests\Upload\ZipFixture;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
+use Miraheze\RequestImport\Upload\UploadedParts;
 use Wikimedia\Rdbms\SelectQueryBuilder;
 use Wikimedia\TestingAccessWrapper;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
@@ -48,12 +49,14 @@ use function unlink;
 use const UPLOAD_ERR_OK;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
- * @coversDefaultClass \Miraheze\ImportDump\Specials\SpecialRequestImport
+ * @coversDefaultClass \Miraheze\RequestImport\Specials\SpecialRequestImport
  */
 class SpecialRequestImportTest extends SpecialPageTestBase {
+
+	use UsesTempFileBackendTrait;
 
 	private const string DUMP = '<?xml version="1.0"?>' .
 		'<mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/" version="0.11">' .
@@ -76,6 +79,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getService( 'RequestImport.AttentionNotifier' ),
 			$services->getService( 'RequestImport.DumpProcessor' ),
 			$services->getService( 'RequestImport.RequestManager' ),
+			$services->getService( 'RequestImport.Storage' ),
 			$services->getJobQueueGroup(),
 			$services->getMimeAnalyzer(),
 			$notifications,
@@ -93,6 +97,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			'virtual-requestimport' => [ 'db' => WikiMap::getCurrentWikiId() ],
 		] );
 
+		$this->useTempFileBackend();
 		$this->specialRequestImport = $this->newSpecialPage();
 	}
 
@@ -505,7 +510,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 		$specialRequestImport->addChunkedUploadModule();
 
 		$out = $this->specialRequestImport->getOutput();
-		$this->assertContains( 'ext.importdump.chunkedupload', $out->getModules() );
+		$this->assertContains( 'ext.requestimport.chunkedupload', $out->getModules() );
 
 		$vars = $out->getJsConfigVars()['wgRequestImportChunkedUpload'];
 		$this->assertSame( 'xml', $vars['type'] );
@@ -797,6 +802,7 @@ class SpecialRequestImportTest extends SpecialPageTestBase {
 			$services->getService( 'RequestImport.AttentionNotifier' ),
 			$services->getService( 'RequestImport.DumpProcessor' ),
 			$manager,
+			$services->getService( 'RequestImport.Storage' ),
 			$services->getJobQueueGroup(),
 			$services->getMimeAnalyzer(),
 			$services->getNotificationService(),

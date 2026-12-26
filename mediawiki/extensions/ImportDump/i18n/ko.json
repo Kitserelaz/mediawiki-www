@@ -2,6 +2,7 @@
 	"@metadata": {
 		"authors": [
 			"Cerulean",
+			"Suleiman the Magnificent Television",
 			"Tensama0415",
 			"YeBoy371",
 			"Ykhwong"
@@ -11,6 +12,10 @@
 	"action-handle-import-requests": "사용자 가져오기 요청 처리",
 	"action-request-import": "가져오기 요청",
 	"action-view-private-import-requests": "비공개 가져오기 요청 보기",
+	"apihelp-requestimportoutput-param-part": "가져올 출력의 일부입니다. 대신 부분을 나열하려면 생략하세요.",
+	"apihelp-requestimportoutput-param-requestid": "신청 ID.",
+	"apihelp-requestimportoutput-summary": "요청의 파일을 가져오는 스크립트가 지금까지 출력한 내용을 가져옵니다. 요청을 처리할 수 있는 사용자만 이용할 수 있습니다.",
+	"apihelp-requestimportprogress-param-requestid": "신청 ID.",
 	"echo-category-title-requestimport-import-failed": "가져오기 요청 실패",
 	"echo-category-title-requestimport-new-request": "새 가져오기 요청",
 	"echo-category-title-requestimport-request-comment": "가져오기 요청에 댓글 추가됨",

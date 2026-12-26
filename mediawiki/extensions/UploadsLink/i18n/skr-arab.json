@@ -1,8 +1,13 @@
 {
 	"@metadata": {
 		"authors": [
-			"Saraiki"
+			"Saraiki",
+			"Tauqeerkhansurani"
 		]
 	},
-	"uploadslink-portlet-label": "اپلوڈاں"
+	"uploadslink-desc": "موجودہ ورتن آلے دی اپ لوڈاں دی فہرست دا لنک ذاتی اوزار مینو وچ شامل کریندے اتے متعلقہ ورتن آلے دی اپ لوڈ فہرست دا لنک سائیڈ بار اوزار مینو وچ شامل کریندے",
+	"uploadslink-portlet-label": "اپلوڈاں",
+	"tooltip-pt-uploads": "فائلز دی فہرست جیہڑیاں تساں اپ لوڈ کیتیاں ہن",
+	"uploadslink-toobox-label": "{{GENDER:$1|صارف}} اپ لوڈز",
+	"tooltip-tb-uploads": "ایں {{GENDER:$1|صارف}} دیاں اپ لوڈز دی فہرست"
 }

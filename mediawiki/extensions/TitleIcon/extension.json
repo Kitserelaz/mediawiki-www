@@ -1,6 +1,6 @@
 {
 	"name": "Title Icon",
-	"version": "6.3.0",
+	"version": "6.4.0",
 	"author": [
 		"[https://www.mediawiki.org/wiki/User:Cindy.cicalese Cindy Cicalese]"
 	],
@@ -25,12 +25,15 @@
 	"Hooks": {
 		"ParserFirstCallInit": "init",
 		"BeforePageDisplay": "main",
-		"ShowSearchHitTitle": "main",
-		"ParserAfterParse": "main"
+		"ShowSearchHitTitle": "main"
 	},
 	"HookHandlers": {
 		"init": {
-			"class": "MediaWiki\\Extension\\TitleIcon\\InitHookHandler"
+			"class": "MediaWiki\\Extension\\TitleIcon\\InitHookHandler",
+			"services": [
+				"TitleIcon:IconManager",
+				"TitleParser"
+			]
 		},
 		"main": {
 			"class": "MediaWiki\\Extension\\TitleIcon\\MainHookHandler",

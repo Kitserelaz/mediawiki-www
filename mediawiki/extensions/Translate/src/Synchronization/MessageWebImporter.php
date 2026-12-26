@@ -9,6 +9,7 @@ use MediaWiki\Content\ContentHandler;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Diff\DifferenceEngine;
 use MediaWiki\Extension\Translate\MessageGroupProcessing\MessageGroups;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroup;
 use MediaWiki\Extension\Translate\MessageLoading\MessageCollection;
 use MediaWiki\Extension\Translate\MessageLoading\MessageHandle;
 use MediaWiki\Extension\Translate\Utilities\Utilities;
@@ -19,7 +20,6 @@ use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\Revision\MutableRevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
-use MessageGroup;
 use RuntimeException;
 
 /**
@@ -183,7 +183,7 @@ class MessageWebImporter {
 				$para = '<code class="mw-tmi-new">' . htmlspecialchars( $key ) . '</code>';
 				$name = $context->msg( 'translate-manage-import-new' )->rawParams( $para )
 					->escaped();
-				$text = Utilities::convertWhiteSpaceToHTML( $value );
+				$text = htmlspecialchars( $value );
 				$changed[] = self::makeSectionElement( $name, 'new', $text );
 			} else {
 				// No changes at all, ignore
@@ -321,7 +321,7 @@ class MessageWebImporter {
 			foreach ( $diff as $s ) {
 				$para = '<code class="mw-tmi-deleted">' . htmlspecialchars( $s ) . '</code>';
 				$name = $context->msg( 'translate-manage-import-deleted' )->rawParams( $para )->escaped();
-				$text = Utilities::convertWhiteSpaceToHTML( $collection[$s]->translation() );
+				$text = htmlspecialchars( $collection[$s]->translation() );
 				$changed[] = self::makeSectionElement( $name, 'deleted', $text );
 			}
 		}

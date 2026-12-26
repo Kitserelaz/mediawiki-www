@@ -182,7 +182,7 @@ Then( /^I get api near matches for (.+)$/, function ( search ) {
 function checkApiSearchResultStep( title, in_ok, indexes ) {
 	indexes = indexes.split( ' or ' ).map( ( index ) => namedPositions.indexOf( index ) );
 	if ( title === 'none' ) {
-		expect( this.apiResponse.query.search ).to.have.lengthOf.below( 1 + Math.min.apply( null, indexes ) );
+		expect( this.apiResponse.query.search, `Expected no results but got  ${ JSON.stringify( this.apiResponse ) }` ).to.have.lengthOf.below( 1 + Math.min.apply( null, indexes ) );
 	} else {
 		const found = indexes.map( ( pos ) => {
 			if ( this.apiResponse.query.search[ pos ] ) {
@@ -229,7 +229,9 @@ When( /^I api search( for entities)?( with rewrites enabled)?(?: with query inde
 	const prefix = forEntities ? 'gsr' : 'sr';
 	const options = {};
 	options[ prefix + 'namespace' ] = ( namespaces || '0' ).split( ' ' ).join( ',' );
-	options[ prefix + 'enablerewrites' ] = enableRewrites ? 1 : 0;
+	if ( enableRewrites ) {
+		options[ prefix + 'enablerewrites' ] = 1;
+	}
 	if ( offset ) {
 		options[ prefix + 'offset' ] = offset;
 	}
@@ -283,6 +285,19 @@ Then( /^(.+) is( not)? in the api search results$/, function ( title, not ) {
 			expect( titles ).to.not.include( title );
 		} else {
 			expect( titles ).to.include( title );
+		}
+	} );
+} );
+
+// redirectsnippet is the API field carrying the result's redirectTitle ("redirected from X").
+Then( /^(.+) has( no)? redirectsnippet in the api search results$/, function ( title, no ) {
+	return withApi( this, () => {
+		const result = this.apiResponse.query.search.find( ( res ) => res.title === title );
+		expect( result, `Expected ${ title } in the api search results` ).to.not.equal( undefined );
+		if ( no ) {
+			expect( result ).to.not.have.property( 'redirectsnippet' );
+		} else {
+			expect( result ).to.have.property( 'redirectsnippet' );
 		}
 	} );
 } );
@@ -496,6 +511,35 @@ Then( /^I wait for (.+) to have (.+) of (.+)$/, function ( title, field, value )
 	} ) );
 } );
 
+Then( /^I wait for (.+) to not have (.+) in (.+)$/, function ( title, field, value ) {
+	return withApi( this, () => this.stepHelpers.waitForDocument( title, ( doc ) => {
+		expect( String( JSON.stringify( doc.source[ field ] ) ) ).to.not.include( value );
+	} ) );
+} );
+
+// Redirect-scope variants: assert against a redirect page's own first-class document
+// (cdredirectscope) rather than the target the redirect resolves to. Phrased without the
+// "to have X of Y" template so they don't collide with the generic field-assertion step.
+Then( /^I wait for the redirect document (.+) to have page_type (.+)$/, function ( title, value ) {
+	return withApi( this, () => this.stepHelpers.waitForDocument( title, ( doc ) => {
+		expect( String( doc.source.page_type ) ).to.equal( value );
+	}, true ) );
+} );
+
+Then( /^I wait for the redirect document (.+) to have redirect_target title (.+)$/, function ( title, value ) {
+	return withApi( this, () => this.stepHelpers.waitForDocument( title, ( doc ) => {
+		expect( doc.source.redirect_target?.title ).to.equal( value );
+	}, true ) );
+} );
+
+// Asserts the primary document has no redirect_target, e.g. after a redirect->primary
+// conversion clears it (super_detect_noop removes the field from _source).
+Then( /^I wait for (.+) to not have a redirect_target$/, function ( title ) {
+	return withApi( this, () => this.stepHelpers.waitForDocument( title, ( doc ) => {
+		expect( doc.source ).to.not.include.keys( 'redirect_target' );
+	} ) );
+} );
+
 When( /^I dump the cirrus config$/, async function () {
 	const client = await this.onWiki();
 	try {
@@ -545,7 +589,11 @@ Then( /^A valid mapping dump is produced$/, function () {
 		expect( this.apiResponse.archive.mappings ).to.have.all.keys(
 			'dynamic', 'properties' );
 		expect( this.apiResponse.content.mappings.properties ).to.include.keys(
-			'all', 'all_near_match', 'title', 'category', 'redirect' );
+			'all', 'all_near_match', 'title', 'category', 'redirect',
+			'page_type', 'redirect_target' );
+		expect( this.apiResponse.content.mappings.properties.page_type.type ).to.equal( 'keyword' );
+		expect( this.apiResponse.content.mappings.properties.redirect_target.properties ).to.include.keys(
+			'namespace', 'title', 'interwiki', 'link' );
 	} );
 } );
 
@@ -582,6 +630,60 @@ Then( /^A valid query dump for (.+) is produced$/, function ( query ) {
 			'description', 'path', 'params', 'query', 'options' );
 		expect( this.apiResponse.__main__.description ).to.equal(
 			`full_text search for '${ query }'` );
+	} );
+} );
+
+When( /^I request an explain for page (.+) with query (.+?)(?: in namespace (\d+))?$/, async function ( title, query, namespace ) {
+	const pageId = await this.stepHelpers.pageIdOf( title );
+	const options = namespace !== undefined ? { srnamespace: namespace } : {};
+	return this.stepHelpers.explainPage( pageId, query, options );
+} );
+
+When( /^I request an explain for the unknown page id (.+) with query (.+?)$/, function ( pageId, query ) {
+	return this.stepHelpers.explainPage( pageId, query );
+} );
+
+Then( /^the explain result reports the page as found$/, function () {
+	return withApi( this, () => expect( this.apiResponse.found ).to.equal( true ) );
+} );
+
+Then( /^the explain result reports the page as not found$/, function () {
+	return withApi( this, () => expect( this.apiResponse.found ).to.equal( false ) );
+} );
+
+Then( /^the explain result reports the page as matched$/, function () {
+	return withApi( this, () => expect( this.apiResponse.matched ).to.equal( true ) );
+} );
+
+Then( /^the explain result reports the page as not matched$/, function () {
+	return withApi( this, () => expect( this.apiResponse.matched ).to.equal( false ) );
+} );
+
+Then( /^the explain result includes a raw explanation$/, function () {
+	return withApi( this, () => {
+		expect( this.apiResponse.explanation ).to.be.an( 'object' );
+		// The raw Lucene tree, passed through verbatim (no server-side formatting).
+		expect( this.apiResponse.explanation ).to.include.keys( 'value', 'description' );
+	} );
+} );
+
+Then( /^the explain result includes the rendered query$/, function () {
+	return withApi( this, () => {
+		expect( this.apiResponse.query ).to.be.an( 'object' );
+		expect( Object.keys( this.apiResponse.query ) ).to.have.length.above( 0 );
+	} );
+} );
+
+Then( /^the explain result explanation references the (.+) field$/, function ( field ) {
+	return withApi( this, () => expect( JSON.stringify( this.apiResponse.explanation ) ).to.include( field ) );
+} );
+
+Then( /^the explain result echoes the index and doc id of (.+)$/, async function ( title ) {
+	const pageId = await this.stepHelpers.pageIdOf( title );
+	return withApi( this, () => {
+		expect( this.apiResponse.index ).to.be.a( 'string' );
+		expect( this.apiResponse.index ).to.have.length.above( 0 );
+		expect( String( this.apiResponse.docId ) ).to.include( String( pageId ) );
 	} );
 } );
 

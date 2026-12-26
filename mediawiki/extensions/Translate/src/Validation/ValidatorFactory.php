@@ -13,6 +13,7 @@ use MediaWiki\Extension\Translate\Validation\Validators\InsertableRegexValidator
 use MediaWiki\Extension\Translate\Validation\Validators\InsertableRubyVariableValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\IosVariableValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\MatchSetValidator;
+use MediaWiki\Extension\Translate\Validation\Validators\MediaWikiGenderValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\MediaWikiLinkValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\MediaWikiPageNameValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\MediaWikiParameterValidator;
@@ -22,8 +23,11 @@ use MediaWiki\Extension\Translate\Validation\Validators\NewlineValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\NotEmptyValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\NotSupportedValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\NumericalParameterValidator;
+use MediaWiki\Extension\Translate\Validation\Validators\PercentEscapeValidator;
+use MediaWiki\Extension\Translate\Validation\Validators\PrintfIndexedParameterValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\PrintfValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\PythonInterpolationValidator;
+use MediaWiki\Extension\Translate\Validation\Validators\PythonNamedParameterValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\ReplacementValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\SmartFormatPluralValidator;
 use MediaWiki\Extension\Translate\Validation\Validators\UnicodePluralValidator;
@@ -48,6 +52,14 @@ class ValidatorFactory {
 		'InsertableRubyVariable' => InsertableRubyVariableValidator::class,
 		'IosVariable' => IosVariableValidator::class,
 		'MatchSet' => MatchSetValidator::class,
+		'MediaWikiGender' => [
+			'class' => MediaWikiGenderValidator::class,
+			'services' => [
+				'LanguageFactory',
+				'ParserFactory',
+				'UserFactory'
+			]
+		],
 		'MediaWikiLink' => MediaWikiLinkValidator::class,
 		'MediaWikiPageName' => MediaWikiPageNameValidator::class,
 		'MediaWikiParameter' => MediaWikiParameterValidator::class,
@@ -64,8 +76,11 @@ class ValidatorFactory {
 		'NotEmpty' => NotEmptyValidator::class,
 		'NotSupported' => NotSupportedValidator::class,
 		'NumericalParameter' => NumericalParameterValidator::class,
+		'PercentEscape' => PercentEscapeValidator::class,
 		'Printf' => PrintfValidator::class,
+		'PrintfIndexedParameter' => PrintfIndexedParameterValidator::class,
 		'PythonInterpolation' => PythonInterpolationValidator::class,
+		'PythonNamedParameter' => PythonNamedParameterValidator::class,
 		'Replacement' => ReplacementValidator::class,
 		'SmartFormatPlural' => SmartFormatPluralValidator::class,
 		'UnicodePlural' => UnicodePluralValidator::class,
@@ -100,7 +115,7 @@ class ValidatorFactory {
 	/**
 	 * Takes a Validator class name, and returns an instance of that class.
 	 *
-	 * @param string $class Custom validator class name
+	 * @param class-string<MessageValidator> $class Custom validator class name
 	 * @param mixed|null $params
 	 * @throws InvalidArgumentException
 	 * @return MessageValidator

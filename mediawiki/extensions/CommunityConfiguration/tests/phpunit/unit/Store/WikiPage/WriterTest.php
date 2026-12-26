@@ -9,15 +9,17 @@ use MediaWiki\Json\FormatJson;
 use MediaWiki\Page\PageIdentity;
 use MediaWiki\Page\WikiPage;
 use MediaWiki\Page\WikiPageFactory;
-use MediaWiki\Permissions\Authority;
+use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Permissions\SimpleAuthority;
 use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Storage\PageUpdater;
 use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
+use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityValue;
 use MediaWikiUnitTestCase;
+use Wikimedia\ScopedCallback;
 
 /**
  * @covers \MediaWiki\Extension\CommunityConfiguration\Store\WikiPage\Writer
@@ -26,13 +28,13 @@ class WriterTest extends MediaWikiUnitTestCase {
 
 	private function getWikiPageFactory(
 		PageUpdater $updater,
-		Authority $authority,
+		UserIdentity $user,
 		PageIdentity $configPage
 	) {
 		$wikiPage = $this->createMock( WikiPage::class );
 		$wikiPage->expects( $this->once() )
 			->method( 'newPageUpdater' )
-			->with( $authority )
+			->with( $user )
 			->willReturn( $updater );
 		$wikiPageFactoryMock = $this->createMock( WikiPageFactory::class );
 		$wikiPageFactoryMock->expects( $this->once() )
@@ -104,10 +106,18 @@ class WriterTest extends MediaWikiUnitTestCase {
 			->with( 'EditFilterMergedContent', $this->anything() )
 			->willReturn( true );
 
+		// The captcha has no solution in this context, so the performer skips it (T439782).
+		$permissionManager = $this->createMock( PermissionManager::class );
+		$permissionManager->expects( $this->once() )
+			->method( 'addTemporaryUserRights' )
+			->with( $this->anything(), 'skipcaptcha' )
+			->willReturn( new ScopedCallback( null ) );
+
 		$writer = new Writer(
-			$this->getWikiPageFactory( $updater, $authority, $configPageMock ),
+			$this->getWikiPageFactory( $updater, $authority->getUser(), $configPageMock ),
 			$userFactoryMock,
-			$hookContainer
+			$hookContainer,
+			$permissionManager
 		);
 		$status = $writer->save(
 			$configPageMock,

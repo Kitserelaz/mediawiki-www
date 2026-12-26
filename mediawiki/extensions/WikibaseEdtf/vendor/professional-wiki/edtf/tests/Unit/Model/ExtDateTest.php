@@ -1,22 +1,23 @@
 <?php
 
+declare( strict_types = 1 );
+
 namespace EDTF\Tests\Unit\Model;
 
-use Carbon\Carbon;
 use EDTF\Model\ExtDate;
 use EDTF\Model\Qualification;
 use EDTF\Model\UnspecifiedDigit;
-use EDTF\PackagePrivate\Carbon\CarbonFactory;
-use EDTF\PackagePrivate\Carbon\DatetimeFactoryException;
 use EDTF\Tests\Unit\FactoryTrait;
+use EDTF\Tests\UtcTimestamp;
+use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 /**
- * @covers \EDTF\Model\ExtDate
- * @covers \EDTF\PackagePrivate\Carbon\CarbonFactory
  * @package EDTF\Tests\Unit
  */
+#[CoversClass( ExtDate::class )]
 class ExtDateTest extends TestCase {
 
 	use FactoryTrait;
@@ -34,63 +35,152 @@ class ExtDateTest extends TestCase {
 		$this->assertSame( $u, $d->getUnspecifiedDigit() );
 	}
 
-	/**
-	 * @param ExtDate $extDate
-	 * @param int $expectedMin
-	 *
-	 * @throws RuntimeException
-	 * @dataProvider minDataProvider
-	 */
-	public function testGetMin( ExtDate $extDate, int $expectedMin ) {
-		$this->assertSame( $expectedMin, $extDate->getMin() );
+	#[DataProvider( 'boundsProvider' )]
+	public function testDateWithoutUnspecifiedDigitsSpansItsDays( ExtDate $date, string $firstDay, string $lastDay ): void {
+		$this->assertSpansDays( $firstDay, $lastDay, $date );
 	}
 
 	/**
-	 * @param ExtDate $extDate
-	 * @param int $expectedMax
-	 *
-	 * @dataProvider maxDataProvider
+	 * @return iterable<array{ExtDate, string, string}>
 	 */
-	public function testGetMax( ExtDate $extDate, int $expectedMax ) {
-		$this->assertSame( $expectedMax, $extDate->getMax() );
+	public static function boundsProvider(): iterable {
+		yield 'day' => [ new ExtDate( 1985, 4, 12 ), '1985-04-12', '1985-04-12' ];
+		yield 'month of 30 days' => [ new ExtDate( 1985, 4 ), '1985-04-01', '1985-04-30' ];
+		yield 'year' => [ new ExtDate( 1985 ), '1985-01-01', '1985-12-31' ];
+		yield 'February of a common year' => [ new ExtDate( 1900, 2 ), '1900-02-01', '1900-02-28' ];
+		yield 'February of a leap year' => [ new ExtDate( 2000, 2 ), '2000-02-01', '2000-02-29' ];
+		yield 'leap day' => [ new ExtDate( 2000, 2, 29 ), '2000-02-29', '2000-02-29' ];
+		yield 'day of an unknown month' => [ new ExtDate( 2001, null, 31 ), '2001-01-31', '2001-12-31' ];
+		yield 'month without a year, as XXXX-12' => [ new ExtDate( null, 12 ), '0000-12-01', '9999-12-31' ];
+		yield 'year 0' => [ new ExtDate( 0 ), '0000-01-01', '0000-12-31' ];
+		yield 'negative year' => [ new ExtDate( -45 ), '-0045-01-01', '-0045-12-31' ];
 	}
 
-	public function testGetMinThrowsException(): void {
-		$year = 1987;
-		$month = 12;
-		$day = 100;
+	public function testBoundsAreInUtcWhateverTheDefaultTimeZone(): void {
+		$date = new ExtDate( 1985, 4, 12 );
+		$originalTimeZone = date_default_timezone_get();
+		date_default_timezone_set( 'Europe/Berlin' );
 
-		$date = new ExtDate( $year, $month, $day );
+		try {
+			$bounds = [ $date->getMin(), $date->getMax() ];
+		} finally {
+			date_default_timezone_set( $originalTimeZone );
+		}
 
-		$dateTimeFactoryMock = $this->createMock( CarbonFactory::class );
-		$dateTimeFactoryMock->method( 'create' )
-			->with( $year, $month, $day )
-			->willThrowException( new DatetimeFactoryException() );
-
-		$this->expectException( RuntimeException::class );
-		$this->expectExceptionMessage( "Can't generate minimum date." );
-
-		$date->setDatetimeFactory( $dateTimeFactoryMock );
-		$date->getMin();
+		$this->assertSame( [ UtcTimestamp::of( '1985-04-12' ), UtcTimestamp::of( '1985-04-12T23:59:59' ) ], $bounds );
 	}
 
-	public function testGetMaxThrowsException(): void {
-		$year = 1987;
-		$month = 100;
+	#[DataProvider( 'monthOutOfRangeProvider' )]
+	public function testMonthOutsideOneToTwelveIsRejected( int $month ): void {
+		$this->expectException( InvalidArgumentException::class );
 
-		$date = new ExtDate( $year, $month );
+		new ExtDate( 1985, $month );
+	}
 
-		$dateTimeFactoryMock = $this->createMock( CarbonFactory::class );
-		$dateTimeFactoryMock->expects( $this->once() )
-			->method( 'create' )
-			->with( $year, $month )
-			->willThrowException( new DatetimeFactoryException() );
+	/**
+	 * @return iterable<array{int}>
+	 */
+	public static function monthOutOfRangeProvider(): iterable {
+		yield 'zero' => [ 0 ];
+		yield 'thirteen' => [ 13 ];
+	}
 
-		$date->setDatetimeFactory( $dateTimeFactoryMock );
+	#[DataProvider( 'dayOutOfRangeProvider' )]
+	public function testDayOutsideOneToThirtyOneIsRejected( int $day ): void {
+		$this->expectException( InvalidArgumentException::class );
 
-		$this->expectException( RuntimeException::class );
-		$this->expectExceptionMessage( "Can't generate max value" );
-		$date->getMax();
+		new ExtDate( 1985, 6, $day );
+	}
+
+	/**
+	 * @return iterable<array{int}>
+	 */
+	public static function dayOutOfRangeProvider(): iterable {
+		yield 'zero' => [ 0 ];
+		yield 'thirty-two' => [ 32 ];
+	}
+
+	#[DataProvider( 'dayAfterTheEndOfItsMonthProvider' )]
+	public function testDayAfterTheEndOfItsMonthIsRejected( int $year, int $month, int $day ): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		new ExtDate( $year, $month, $day );
+	}
+
+	/**
+	 * @return iterable<array{int, int, int}>
+	 */
+	public static function dayAfterTheEndOfItsMonthProvider(): iterable {
+		yield '31 April' => [ 2001, 4, 31 ];
+		yield '29 February of a common year' => [ 2001, 2, 29 ];
+		yield '29 February of a century year that is not a leap year' => [ 1900, 2, 29 ];
+	}
+
+	#[DataProvider( 'dayInNoYearTheDigitsAllowProvider' )]
+	public function testFebruaryDayInNoYearTheUnspecifiedDigitsAllowIsRejected(
+		int $year,
+		string $yearDigits,
+		int $day
+	): void {
+		$unspecifiedDigit = new UnspecifiedDigit( $yearDigits, '02', (string)$day );
+
+		$this->expectException( InvalidArgumentException::class );
+
+		new ExtDate( $year, 2, $day, null, $unspecifiedDigit );
+	}
+
+	/**
+	 * @return iterable<array{int, string, int}>
+	 */
+	public static function dayInNoYearTheDigitsAllowProvider(): iterable {
+		yield '29th, in years that are none of them leap years' => [ 1901, '19X1', 29 ];
+		yield '30th, in years that include a leap year' => [ 2000, '200X', 30 ];
+	}
+
+	public function testDayInAnotherMonthTheUnspecifiedDigitsAllowIsAccepted(): void {
+		$date = new ExtDate( 2001, 2, 29, null, new UnspecifiedDigit( '2001', 'X2', '29' ) );
+
+		$this->assertSpansDays( '2001-12-29', '2001-12-29', $date );
+	}
+
+	public function testLeapDayInALaterYearTheUnspecifiedDigitsAllowIsAccepted(): void {
+		$date = new ExtDate( 1990, 2, 29, null, new UnspecifiedDigit( '199X', '02', '29' ) );
+
+		$this->assertSpansDays( '1992-02-29', '1996-02-29', $date );
+	}
+
+	public function testLeapDayWithoutAYearSpansTheLeapDaysOfEveryFourDigitYear(): void {
+		$this->assertSpansDays( '0000-02-29', '9996-02-29', new ExtDate( null, 2, 29 ) );
+	}
+
+	public function testDayAfterThe28thOfAnUnspecifiedMonthAndYearIsAccepted(): void {
+		$date = new ExtDate( null, null, 30, null, new UnspecifiedDigit( 'XXXX', 'XX', '3X' ) );
+
+		$this->assertSpansDays( '0000-01-30', '9999-12-31', $date );
+	}
+
+	private function assertSpansDays( string $firstDay, string $lastDay, ExtDate $date ): void {
+		$this->assertSame(
+			[ UtcTimestamp::of( $firstDay ), UtcTimestamp::of( $lastDay . 'T23:59:59' ) ],
+			[ $date->getMin(), $date->getMax() ]
+		);
+	}
+
+	public function testDateWhoseUnspecifiedDigitsContradictItsNumbersStaysInItsYear(): void {
+		$date = new ExtDate( 2001, 2, null, null, new UnspecifiedDigit( '2001', '02', '3X' ) );
+
+		$this->assertGreaterThanOrEqual( UtcTimestamp::of( '2001-01-01' ), $date->getMin() );
+		$this->assertLessThanOrEqual( UtcTimestamp::of( '2001-12-31T23:59:59' ), $date->getMax() );
+	}
+
+	public function testEarliestAcceptedYearIsAccepted(): void {
+		$this->assertSame( -PHP_INT_MAX, ( new ExtDate( -PHP_INT_MAX ) )->getYear() );
+	}
+
+	public function testYearBeforeTheEarliestAcceptedYearIsRejected(): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		new ExtDate( PHP_INT_MIN );
 	}
 
 	public function testShouldProvideUncertainInfo(): void {
@@ -98,7 +188,6 @@ class ExtDateTest extends TestCase {
 		$d = new ExtDate( null, null, null, $q );
 
 		$this->assertTrue( $d->isUncertain() );
-		$this->assertTrue( $d->uncertain() );
 
 		$this->assertTrue( $d->getQualification()->yearIsUncertain() );
 		$this->assertFalse( $d->getQualification()->monthIsUncertain() );
@@ -110,7 +199,6 @@ class ExtDateTest extends TestCase {
 		$d = new ExtDate( null, null, null, $q );
 
 		$this->assertTrue( $d->isApproximate() );
-		$this->assertTrue( $d->approximate() );
 
 		$this->assertFalse( $d->getQualification()->yearIsApproximate() );
 		$this->assertTrue( $d->getQualification()->monthIsApproximate() );
@@ -151,22 +239,57 @@ class ExtDateTest extends TestCase {
 		$this->assertNull( $date->getDay() );
 	}
 
+	#[DataProvider( 'dateWithoutYearProvider' )]
+	public function testDateWithoutYearNumberIsInYearZeroOnlyWithoutMonthOrDayNumber(
+		?int $month,
+		?int $day,
+		?int $year
+	): void {
+		$this->assertSame( $year, ( new ExtDate( null, $month, $day ) )->getYear() );
+	}
+
 	/**
-	 * @dataProvider datePrecisionProvider
+	 * @return iterable<array{?int, ?int, ?int}>
 	 */
+	public static function dateWithoutYearProvider(): iterable {
+		yield 'no month or day' => [ null, null, 0 ];
+		yield 'month' => [ 12, null, null ];
+		yield 'day' => [ null, 25, null ];
+	}
+
+	#[DataProvider( 'dateNumbersProvider' )]
+	public function testDateBuiltFromNumbersHasTheirDigitsWithTwoDigitMonthAndDay(
+		int $year,
+		?int $month,
+		?int $day,
+		UnspecifiedDigit $digits
+	): void {
+		$this->assertEquals( $digits, ( new ExtDate( $year, $month, $day ) )->getUnspecifiedDigit() );
+	}
+
+	/**
+	 * @return iterable<array{int, ?int, ?int, UnspecifiedDigit}>
+	 */
+	public static function dateNumbersProvider(): iterable {
+		yield 'year' => [ 1985, null, null, new UnspecifiedDigit( '1985' ) ];
+		yield 'day' => [ 1985, 4, 2, new UnspecifiedDigit( '1985', '04', '02' ) ];
+	}
+
+	#[DataProvider( 'datePrecisionProvider' )]
 	public function testPrecision( ExtDate $edtf, ?int $expectedPrecisionInt, string $expectedPrecisionString ): void {
 		$this->assertEquals( $expectedPrecisionInt, $edtf->precision() );
 		$this->assertEquals( $expectedPrecisionString, $edtf->precisionAsString() );
 	}
 
-	/**
-	 * @dataProvider isoDateProvider
-	 */
+	#[DataProvider( 'isoDateProvider' )]
 	public function testIsoDate( ExtDate $edtf, string $expectedIsoString ): void {
-		$this->assertEquals( $expectedIsoString, $edtf->iso8601() );
+		$this->assertSame( $expectedIsoString, $edtf->iso8601() );
 	}
 
-	public function datePrecisionProvider(): array {
+	/**
+	 * @return array<array{ExtDate, int, string}>
+	 */
+	public static function datePrecisionProvider(): array {
 		return [
 			[ new ExtDate( 2000 ), ExtDate::PRECISION_YEAR, 'year' ],
 			[ new ExtDate( 2001, 02 ), ExtDate::PRECISION_MONTH, 'month' ],
@@ -175,41 +298,10 @@ class ExtDateTest extends TestCase {
 		];
 	}
 
-	public function minDataProvider(): array {
-		return [
-			[
-				new ExtDate( 1987, 10, 1 ),
-				Carbon::create( 1987, 10 )->timestamp
-			],
-			[
-				new ExtDate( 1987 ),
-				Carbon::create( 1987 )->timestamp
-			],
-			[
-				new ExtDate( 1987, 12 ),
-				Carbon::create( 1987, 12 )->timestamp
-			]
-		];
-	}
-
-	public function maxDataProvider(): array {
-		return [
-			[
-				new ExtDate( 1987, 10, 1 ),
-				Carbon::create( 1987, 10, 1, 23, 59, 59 )->timestamp
-			],
-			[
-				new ExtDate( 1988 ),
-				Carbon::create( 1988, 12, 31, 23, 59, 59 )->timestamp
-			],
-			[
-				new ExtDate( 1987, 2 ),
-				$daysInMonth = Carbon::create( 1987, 2 )->lastOfMonth()->endOfDay()->timestamp
-			]
-		];
-	}
-
-	public function isoDateProvider(): array {
+	/**
+	 * @return array<array{ExtDate, string}>
+	 */
+	public static function isoDateProvider(): array {
 		return [
 			[
 				new ExtDate( 1987 ),
@@ -234,17 +326,42 @@ class ExtDateTest extends TestCase {
 				),
 				'1987-10-01'
 			],
+			[
+				new ExtDate( 985, 4, 12 ),
+				'0985-04-12'
+			],
+			[
+				new ExtDate( 0 ),
+				'0000'
+			],
+			[
+				new ExtDate( -45 ),
+				'-0045'
+			],
+			[
+				new ExtDate( null, 12 ),
+				''
+			],
+			[
+				new ExtDate( null, null, null, null, new UnspecifiedDigit( 'XXXX' ) ),
+				''
+			],
+			[
+				new ExtDate( 0, 12, null, null, new UnspecifiedDigit( 'XXXX', '12' ) ),
+				''
+			],
 		];
 	}
 
-	/**
-	 * @dataProvider uniformQualificationProvider
-	 */
+	#[DataProvider( 'uniformQualificationProvider' )]
 	public function testIsUniformlyQualified( ExtDate $date ): void {
 		$this->assertTrue( $date->isUniformlyQualified() );
 	}
 
-	public function uniformQualificationProvider(): iterable {
+	/**
+	 * @return iterable<array{ExtDate}>
+	 */
+	public static function uniformQualificationProvider(): iterable {
 		yield [
 			new ExtDate( 1987, 10, 1 )
 		];
@@ -278,14 +395,15 @@ class ExtDateTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider mixedQualificationProvider
-	 */
+	#[DataProvider( 'mixedQualificationProvider' )]
 	public function testIsNotUniformlyQualified( ExtDate $date ): void {
 		$this->assertFalse( $date->isUniformlyQualified() );
 	}
 
-	public function mixedQualificationProvider(): iterable {
+	/**
+	 * @return iterable<array{ExtDate}>
+	 */
+	public static function mixedQualificationProvider(): iterable {
 		yield [
 			new ExtDate(
 				1987, 10, 1,

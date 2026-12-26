@@ -23,12 +23,18 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"callback": "Flow\\Hooks::registerExtension",
 	"APIModules": {
 		"flow-parsoid-utils": "Flow\\Api\\ApiParsoidUtilsFlow",
-		"flow": "Flow\\Api\\ApiFlow"
+		"flow": {
+			"class": "Flow\\Api\\ApiFlow",
+			"services": [
+				"HookContainer",
+				"ObjectFactory"
+			]
+		}
 	},
 	"APIPropModules": {
 		"flowinfo": "Flow\\Api\\ApiQueryPropFlowInfo"
@@ -114,7 +120,13 @@
 	},
 	"SpecialPages": {
 		"StructuredDiscussions": "Flow\\Specials\\SpecialStructuredDiscussions",
-		"EnableStructuredDiscussions": "Flow\\Specials\\SpecialEnableStructuredDiscussions"
+		"EnableStructuredDiscussions": {
+			"class": "Flow\\Specials\\SpecialEnableStructuredDiscussions",
+			"services": [
+				"ConnectionProvider",
+				"ParserFactory"
+			]
+		}
 	},
 	"MessagesDirs": {
 		"Flow": [
@@ -664,7 +676,17 @@
 			"class": "Flow\\EchoHooks"
 		},
 		"main": {
-			"class": "Flow\\Hooks"
+			"class": "Flow\\Hooks",
+			"services": [
+				"ConnectionProvider",
+				"ContentHandlerFactory",
+				"ContentRenderer",
+				"FlowTalkpageManager",
+				"HTMLCacheUpdater",
+				"LinkRenderer",
+				"TempUserConfig",
+				"UserFactory"
+			]
 		},
 		"schema": {
 			"class": "Flow\\SchemaHooks"
@@ -715,7 +737,7 @@
 		"WatchlistEditorBuildRemoveLine": "main",
 		"WatchlistEditorBeforeFormRender": "main",
 		"CategoryViewer::doCategoryQuery": "main",
-		"CategoryViewer::generateLink": "main",
+		"CategoryViewerGenerateLink": "main",
 		"ArticleConfirmDelete": "main",
 		"ArticleDelete": "main",
 		"ArticleDeleteComplete": "main",
@@ -755,9 +777,6 @@
 		}
 	],
 	"config": {
-		"FlowHelpPage": {
-			"value": "//www.mediawiki.org/wiki/Special:MyLanguage/Extension:Flow"
-		},
 		"FlowNotificationTruncateLength": {
 			"value": 200,
 			"description": "If set to an integer value, this is the maximum length in characters to use for content in Flow-generated notifications. \"null\" disables truncation, though a hard-coded maximum will apply."
@@ -781,9 +800,6 @@
 			"value": null
 		},
 		"FlowParsoidTimeout": {
-			"value": null
-		},
-		"FlowParsoidHTTPProxy": {
 			"value": null
 		},
 		"FlowParsoidForwardCookies": {

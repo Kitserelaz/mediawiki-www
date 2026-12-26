@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Request;
+namespace Miraheze\RequestImport\Request;
 
 use function array_column;
 use function array_filter;
@@ -19,7 +19,6 @@ enum RequestStage: string {
 	case RecentChanges = 'recentchanges';
 	case RefreshLinks = 'refreshlinks';
 	case Counts = 'counts';
-	case AfterImport = 'afterimport';
 	case Images = 'images';
 
 	/**

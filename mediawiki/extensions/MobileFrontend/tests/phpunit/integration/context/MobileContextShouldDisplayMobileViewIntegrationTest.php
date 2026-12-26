@@ -7,11 +7,12 @@ use MobileContext;
 
 /**
  * This suite of tests cases tests the behaviour of
- * `MobileContext#shouldDisplayMobileView` and `#shoudDisplayMobileViewInternal`
+ * `MobileContext#shouldDisplayMobileView` and `#shouldDisplayMobileViewInternal`
  * with no stubbed dependencies.
  *
  * @group MobileFrontend
  * @group integration
+ * @covers \MobileContext
  */
 class MobileContextShouldDisplayMobileViewIntegrationTest extends MediaWikiIntegrationTestCase {
 
@@ -24,17 +25,13 @@ class MobileContextShouldDisplayMobileViewIntegrationTest extends MediaWikiInteg
 		$this->context = $this->getServiceContainer()->getService( 'MobileFrontend.Context' );
 	}
 
-	/**
-	 * @covers MobileContext::shouldDisplayMobileView
-	 */
-	public function testItCanBeOverriden() {
+	public function testItCanBeOverridden() {
 		$this->context->setForceMobileView( true );
 
 		$this->assertTrue( $this->context->shouldDisplayMobileView() );
 	}
 
 	/**
-	 * @covers MobileContext::shouldDisplayMobileView
 	 * @dataProvider shouldDisplayMobileViewProvider
 	 */
 	public function testShouldDisplayMobileView(

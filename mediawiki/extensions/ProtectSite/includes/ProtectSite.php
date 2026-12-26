@@ -19,20 +19,22 @@
  */
 
 use MediaWiki\MediaWikiServices;
+use Wikimedia\ObjectCache\WANObjectCache;
 
 class ProtectSite extends FormSpecialPage {
 	/** @var SqlBagOStuff */
 	public $persist_data;
-	/** @var WANObjectCache */
-	public $wanCache;
 	/** @var array */
 	public $prot;
 
-	/**
-	 * Constructor
-	 */
-	public function __construct() {
-		parent::__construct( 'ProtectSite' );
+	public function __construct(
+		private readonly WANObjectCache $wanCache,
+	) {
+		if ( version_compare( MW_VERSION, '1.46', '>=' ) ) {
+			parent::__construct( 'ProtectSite' );
+		} else {
+			parent::__construct( 'ProtectSite', 'protectsite' );
+		}
 	}
 
 	/** @inheritDoc */
@@ -62,7 +64,6 @@ class ProtectSite extends FormSpecialPage {
 		}
 
 		$this->persist_data = ObjectCache::getInstance( CACHE_DB );
-		$this->wanCache = MediaWikiServices::getInstance()->getMainWANObjectCache();
 
 		/* Get data into the value variable/array */
 		$this->prot = $this->wanCache->get( $this->wanCache->makeKey( 'protectsite' ) );
@@ -204,10 +205,10 @@ class ProtectSite extends FormSpecialPage {
 	 */
 	public static function setup() {
 		/* Globals */
-		global $wgGroupPermissions, $wgProtectSiteExempt, $wgCommandLineMode;
+		global $wgGroupPermissions, $wgProtectSiteExempt;
 
 		// macbre: don't run code below when running in command line mode (memcache starts to act strange)
-		if ( !empty( $wgCommandLineMode ) ) {
+		if ( MW_ENTRY_POINT === 'cli' ) {
 			return;
 		}
 

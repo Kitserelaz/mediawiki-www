@@ -2,8 +2,10 @@
 
 namespace CirrusSearch\Tests\Api;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusIntegrationTestCaseTrait;
 use CirrusSearch\CirrusSearch;
+use CirrusSearch\Util;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Tests\Api\ApiTestCase;
@@ -20,7 +22,7 @@ class QueryBuildDocumentTest extends ApiTestCase {
 	private const PAGE_TITLE = 'QueryBuildDocumentTest test page';
 	private const CONTENT_FIRST_REV = "== Head ==\n " .
 			"First revision " .
-			"[[http://test.local/1 ref1]] " .
+			"[http://test.local/1 ref1] " .
 			"[[Page1]] " .
 			"[[Category:Category1]] " .
 			"{{template1}} " .
@@ -29,7 +31,7 @@ class QueryBuildDocumentTest extends ApiTestCase {
 
 	private const CONTENT_SECOND_REV = "== Head ==\n" .
 			"Second revision " .
-			"[[http://test.local/2]] " .
+			"[http://test.local/2 ref2] " .
 			"[[Page1]] [[Page2]]" .
 			"[[Category:Category2]] " .
 			"{{template2}} " .
@@ -41,10 +43,10 @@ class QueryBuildDocumentTest extends ApiTestCase {
 		$this->overrideConfigValues( [
 			MainConfigNames::SearchType => CirrusSearch::class,
 			MainConfigNames::RestrictDisplayTitle => false,
-			'CirrusSearchWikimediaExtraPlugin' => [ 'documentVersion' ],
-			'CirrusSearchDefaultCluster' => 'my_replica',
-			'CirrusSearchReplicaGroup' => 'my_group',
-			'CirrusSearchClusters' => [
+			CirrusConfigNames::WikimediaExtraPlugin => [ 'documentVersion' ],
+			CirrusConfigNames::DefaultCluster => 'my_replica',
+			CirrusConfigNames::ReplicaGroup => 'my_group',
+			CirrusConfigNames::Clusters => [
 				[
 					[ "connection info" ],
 					'group' => 'my_group',
@@ -58,15 +60,22 @@ class QueryBuildDocumentTest extends ApiTestCase {
 	 * @covers \CirrusSearch\Api\QueryBuildDocument
 	 */
 	public function test_content_extraction() {
-		$this->overrideConfigValues( [ 'CapitalLinks' => true ] );
+		$this->overrideConfigValues( [
+			MainConfigNames::CapitalLinks => true,
+			// getDefaultWikitextNS() may return a non-content namespace (e.g. Help) when
+			// NS_MAIN is claimed by another extension's content model. Mark it as a content
+			// namespace so the document routes to the _content index deterministically.
+			MainConfigNames::ContentNamespaces => [ $this->getDefaultWikitextNS() ],
+		] );
 		$expectedMetadata = [
 			'cluster_group' => 'my_group',
 			'noop_hints' => [
 				'version' => 'documentVersion',
+				'redirect_target' => 'equals',
 			],
 		];
 
-		$page = $this->getNonexistingTestPage( Title::makeTitle( NS_MAIN, self::PAGE_TITLE ) );
+		$page = $this->getNonexistingTestPage( Title::makeTitle( $this->getDefaultWikitextNS(), self::PAGE_TITLE ) );
 
 		$status = $this->editPage( $page, self::CONTENT_FIRST_REV );
 		$firstRevision = $status->getNewRevision();
@@ -151,26 +160,90 @@ class QueryBuildDocumentTest extends ApiTestCase {
 	}
 
 	/**
+	 * @covers \CirrusSearch\Api\QueryBuildDocument
+	 */
+	public function test_redirect_marked_unrenderable_when_build_disabled() {
+		$this->overrideConfigValues( [
+			CirrusConfigNames::RedirectDocuments => [ 'build' => false, 'use' => false ],
+		] );
+		[ , $redirectId ] = $this->createRedirect();
+
+		$data = $this->doApiRequest( [
+			"action" => "query",
+			"pageids" => $redirectId,
+			"prop" => "cirrusbuilddoc",
+			"cbbuilders" => "content",
+		] );
+		$page = $data[0]["query"]["pages"][$redirectId];
+		$this->assertTrue( $page["unrenderable"] ?? false );
+		$this->assertArrayNotHasKey( "cirrusbuilddoc", $page );
+	}
+
+	/**
+	 * @covers \CirrusSearch\Api\QueryBuildDocument
+	 */
+	public function test_redirect_document_built_when_build_enabled() {
+		$this->overrideConfigValues( [
+			CirrusConfigNames::RedirectDocuments => [ 'build' => true, 'use' => false ],
+		] );
+		[ $targetTitle, $redirectId ] = $this->createRedirect();
+
+		$data = $this->doApiRequest( [
+			"action" => "query",
+			"pageids" => $redirectId,
+			"prop" => "cirrusbuilddoc",
+			"cbbuilders" => "content",
+		] );
+		$page = $data[0]["query"]["pages"][$redirectId];
+		$this->assertArrayNotHasKey( "unrenderable", $page );
+		$doc = $page["cirrusbuilddoc"];
+		$this->assertSame( 'redirect', $doc['page_type'] );
+		$this->assertSame( $targetTitle->getText(), $doc['redirect_target']['title'] );
+
+		$noopHints = $data[0]["query"]["pages"][$redirectId]["cirrusbuilddoc_metadata"]["noop_hints"];
+		$this->assertSame( 'equals', $noopHints['redirect_target'] ?? null );
+	}
+
+	/**
+	 * Create a target page and a redirect pointing at it.
+	 * @return array{0:Title,1:int} the target title and the redirect's page id
+	 */
+	private function createRedirect(): array {
+		$target = $this->getNonexistingTestPage( Title::makeTitle( $this->getDefaultWikitextNS(), 'RedirDocTarget' ) );
+		$this->editPage( $target, 'Target content' );
+
+		$redirect = $this->getNonexistingTestPage( Title::makeTitle( $this->getDefaultWikitextNS(), 'RedirDocAlpha' ) );
+		$status = $this->editPage( $redirect, '#REDIRECT [[' . $target->getTitle()->getPrefixedText() . ']]' );
+		$redirectId = $status->getNewRevision()->getPage()->getId();
+
+		// See parser-cache note in test_content_extraction().
+		$this->getServiceContainer()->resetServiceForTesting( 'ParserOutputAccess' );
+
+		return [ $target->getTitle(), $redirectId ];
+	}
+
+	/**
 	 * @param RevisionRecord $revision
 	 * @param RevisionRecord $firstRevision
 	 * @return array
 	 */
 	private function expectedSecondDoc( RevisionRecord $revision, RevisionRecord $firstRevision ): array {
+		$title = Title::makeTitle( $this->getDefaultWikitextNS(), self::PAGE_TITLE );
 		return [
 			'version' => $revision->getId(),
-			'namespace' => 0,
-			'namespace_text' => '',
+			'namespace' => $title->getNamespace(),
+			'namespace_text' => Util::getNamespaceText( $title ),
 			'wiki' => WikiMap::getCurrentWikiId(),
-			'title' => self::PAGE_TITLE,
+			'title' => $title->getText(),
 			'timestamp' => MWTimestamp::convert( TS_ISO_8601, $revision->getTimestamp() ),
 			'create_timestamp' => MWTimestamp::convert( TS_ISO_8601, $firstRevision->getTimestamp() ),
 			'category' => [ "Category2" ],
 			'external_link' => [ "http://test.local/2" ],
 			'outgoing_link' => [ "Page1", "Page2", "Template:Template2" ],
 			'template' => [ "Template:Template2" ],
-			'text' => "Second revision [[1]] Page1 Page2 Template:Template2",
+			'text' => "Second revision ref2 Page1 Page2 Template:Template2",
 			'source_text' => self::CONTENT_SECOND_REV,
-			'text_bytes' => 172,
+			'text_bytes' => 175,
 			'content_model' => 'wikitext',
 			'language' => 'en',
 			'heading' => [ 'Head' ],
@@ -182,21 +255,22 @@ class QueryBuildDocumentTest extends ApiTestCase {
 	}
 
 	private function expectedFirstDoc( RevisionRecord $revision, RevisionRecord $firstRevision ): array {
+		$title = Title::makeTitle( $this->getDefaultWikitextNS(), self::PAGE_TITLE );
 		return [
 			'version' => $revision->getId(),
-			'namespace' => 0,
-			'namespace_text' => '',
+			'namespace' => $title->getNamespace(),
+			'namespace_text' => Util::getNamespaceText( $title ),
 			'wiki' => WikiMap::getCurrentWikiId(),
-			'title' => self::PAGE_TITLE,
+			'title' => $title->getText(),
 			'timestamp' => MWTimestamp::convert( TS_ISO_8601, $revision->getTimestamp() ),
 			'create_timestamp' => MWTimestamp::convert( TS_ISO_8601, $firstRevision->getTimestamp() ),
 			'category' => [ "Category1" ],
 			'external_link' => [ "http://test.local/1" ],
 			'outgoing_link' => [ "Page1", "Template:Template1" ],
 			'template' => [ "Template:Template1" ],
-			'text' => "First revision [ref1] Page1 Template:Template1",
+			'text' => "First revision ref1 Page1 Template:Template1",
 			'source_text' => self::CONTENT_FIRST_REV,
-			'text_bytes' => 164,
+			'text_bytes' => 162,
 			'content_model' => 'wikitext',
 			'language' => 'en',
 			'heading' => [ 'Head' ],

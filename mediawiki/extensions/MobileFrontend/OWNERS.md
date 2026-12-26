@@ -53,31 +53,24 @@ into articles; and modifications to user pages.
   - /includes/ExtMobileFrontend.php
   - /includes/MobileFormatter.php
   - /includes/templates/UserPageCta.mustache
-  - /resources/dist/mobile.config.js
   - /resources/dist/mobile.init.js
   - /src/mobile.init/Toggler.js
   - /tests/node-qunit/mobile.init/Toggler.test.js
   - /tests/node-qunit/mobile.init/sectionCollapsing.test.js
-  - /tests/node-qunit/mobile.startup/Toggler.test.js
-  - /tests/node-qunit/mobile.startup/sectionCollapsing.test.js
   - /tests/phpunit/integration/MobileContextTest.php
   - /tests/phpunit/integration/MobileFormatterTest.php
   - /tests/phpunit/integration/api/ApiParseExtenderTest.php
   - /tests/phpunit/integration/context/MobileContextShouldDisplayMobileViewIntegrationTest.php
   - /tests/phpunit/integration/context/MobileContextWikibaseDescriptionsTest.php
   - /src/mobile.init/isCollapsedByDefault.js
-  - /src/mobile.init/lazyLoadedImages.js
   - /src/mobile.init/mobile.init.js
   - /src/mobile.init/sectionCollapsing.js
   - /src/mobile.init/toggling.js
   - /resources/mobile.init.styles/main.less
-  - /tests/node-qunit/mobile.init/lazyLoadedImages.test.js
-  - /tests/phpunit/unit/MobileFormatterUnitTest.php
 * Folders:
   - /includes/Transforms
+  - /resources/mobile.quickFacts
   - /resources/mobile.userpage.styles
-  - /src/mobile.startup/lazyImages
-  - /tests/node-qunit/mobile.startup/lazyImages
   - /tests/phpunit/unit/transforms
 * Contact: [Reader Growth][1]
 * Phabricator: https://phabricator.wikimedia.org/project/view/8173/
@@ -87,7 +80,7 @@ into articles; and modifications to user pages.
 Disables MediaWiki:Common.js from running on mobile site.
 
 * Since: Sept 2025
-* Files:
+* Folders:
   - /includes/ResourceLoaderModules
   - /tests/phpunit/integration/rlmodules
 * Contact: [Reader Growth][1]
@@ -98,8 +91,6 @@ Disables MediaWiki:Common.js from running on mobile site.
 Provides an advanced mode for logged in users and encourages logged in users to use.
 
 * Since: Sept 2025
-* Files:
-  - /resources/mobile.startup/amcOutreach/amcOutreachDrawer.less
 * Folders:
   - /includes/Amc
   - /src/mobile.startup/amcOutreach
@@ -124,7 +115,6 @@ MediaWiki core.
 * Since: Sept 2025
 * Files:
   - /resources/dist/mobile.common.js
-  - /resources/dist/mobile.config.js
   - /resources/dist/mobile.startup.js
   - /resources/dist/mobile.startup.runtime.js
   - /resources/mobile.startup/exports.js
@@ -136,22 +126,18 @@ MediaWiki core.
   - /src/mobile.startup/Drawer.js
   - /src/mobile.startup/Icon.js
   - /src/mobile.startup/IconButton.js
-  - /src/mobile.startup/MessageBox.js
   - /src/mobile.startup/Overlay.js
   - /src/mobile.startup/OverlayManager.js
   - /src/mobile.startup/Page.js
   - /src/mobile.startup/PageHTMLParser.js
   - /src/mobile.startup/Skin.js
   - /src/mobile.startup/View.js
-  - /src/mobile.startup/actionParams.js
   - /src/mobile.startup/currentPage.js
   - /src/mobile.startup/currentPageHTMLParser.js
   - /src/mobile.startup/eventBusSingleton.js
   - /src/mobile.startup/headers.js
   - /src/mobile.startup/icons.js
   - /src/mobile.startup/mobile.startup.js
-  - /src/mobile.startup/moduleLoader.js
-  - /src/mobile.startup/moduleLoaderSingleton.js
   - /src/mobile.startup/promisedView.js
   - /src/mobile.startup/showOnPageReload.js
   - /src/mobile.startup/time.js
@@ -170,7 +156,6 @@ MediaWiki core.
   - /tests/node-qunit/mobile.startup/PageHTMLParser.test.js
   - /tests/node-qunit/mobile.startup/View.test.js
   - /tests/node-qunit/mobile.startup/icons.test.js
-  - /tests/node-qunit/mobile.startup/moduleLoader.test.js
   - /tests/node-qunit/mobile.startup/promisedView.test.js
   - /tests/node-qunit/mobile.startup/time.test.js
   - /tests/node-qunit/mobile.startup/util.test.js
@@ -216,69 +201,11 @@ The editor.
   - resources/mobile.init/fakeToolbar.less
 * Folders:
   - /src/mobile.editor.overlay
+  - /src/mobile.returnToApp
+  - /tests/node-qunit/mobile.returnToApp
   - /tests/node-qunit/mobile.editor.overlay/
 * Contact: [Editing Team][2]
 * Phabricator: https://phabricator.wikimedia.org/project/view/5654/
-
-
-## MobileFrontend image carousel (media viewer)
-
-The image lightbox for mobile. Please do not make changes in this part of the
-codebase without consulting the Readers Growth team.
-
-* Since: Sept 2025
-* Files:
-  - /resources/dist/mobile.mediaViewer.js
-  - /src/mobile.startup/Thumbnail.js
-* Folders:
-  - /resources/mobile.mediaViewer
-  - /src/mobile.mediaViewer
-  - /src/mobile.startup/mediaViewer
-  - /tests/node-qunit/mobile.mediaViewer
-* Contact: [Readers Growth][1]
-* Phabricator: https://phabricator.wikimedia.org/project/view/8170/
-
-
-## MobileFrontend language overlay
-
-The language overlay on mobile. Language team will investigate UBN bugs only.
-Please do not make changes in this part of the codebase without consulting the
-language team.
-
-* Since: Sept 2025
-* Files:
-  - /resources/dist/mobile.languages.structured.js
-  - /src/mobile.startup/LanguageInfo.js
-* Folders:
-  - /resources/mobile.languages.structured
-  - /src/mobile.languages.structured
-  - /src/mobile.startup/languageOverlay
-  - /tests/node-qunit/mobile.languages.structured/
-  - /tests/node-qunit/mobile.startup/languageOverlay
-* Contact: [Language and Product Localization][2]
-* Phabricator: https://phabricator.wikimedia.org/project/view/8169/
-
-## Special:EditWatchlist reading list feature
-
-To be removed once the reading list feature is ready.
-
-* Since: Sept 2025
-* Files:
-  - /includes/specials/SpecialMobileEditWatchlist.php
-  - /resources/dist/mobile.special.watchlist.scripts.js
-  - /resources/mobile.special.styles/ajax-loader.gif
-  - /resources/mobile.special.styles/editwatchlist.less
-  - /resources/mobile.special.styles/icons.less
-  - /resources/mobile.special.styles/pagelist.less
-  - /resources/mobile.special.styles/pagesummary.less
-  - /resources/mobile.special.styles/watchstar.less
-* Folders:
-  - /includes/Models
-  - /src/mobile.special.watchlist.scripts
-  - /tests/node-qunit/mobile.special.watchlist.scripts/
-  - /tests/phpunit/integration/models
-* Contact: [Reader Experience][4]
-* Phabricator: https://phabricator.wikimedia.org/project/view/8168/
 
 ## Special:MobileOptions
 

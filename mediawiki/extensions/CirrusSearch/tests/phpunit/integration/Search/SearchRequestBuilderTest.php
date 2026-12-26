@@ -2,11 +2,13 @@
 
 namespace CirrusSearch\Search;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusDebugOptions;
 use CirrusSearch\CirrusIntegrationTestCase;
 use CirrusSearch\Connection;
 use CirrusSearch\HashSearchConfig;
 use CirrusSearch\SearchConfig;
+use Elastica\Search;
 
 /**
  * @covers \CirrusSearch\Search\SearchRequestBuilder
@@ -19,9 +21,10 @@ class SearchRequestBuilderTest extends CirrusIntegrationTestCase {
 		$indexBaseName = 'trebuchet'
 	): SearchRequestBuilder {
 		$defaults = [
-			'CirrusSearchDefaultCluster' => 'dc1',
-			'CirrusSearchReplicaGroup' => 'a',
-			'CirrusSearchClusters' => [
+			CirrusConfigNames::NamespaceWeights => [],
+			CirrusConfigNames::DefaultCluster => 'dc1',
+			CirrusConfigNames::ReplicaGroup => 'a',
+			CirrusConfigNames::Clusters => [
 				'a' => [ 'replica' => 'dc1', 'group' => 'a', '10.1.2.3:9200' ],
 				'b' => [ 'replica' => 'dc1', 'group' => 'b', '10.3.2.1:9201' ],
 			],
@@ -32,6 +35,7 @@ class SearchRequestBuilderTest extends CirrusIntegrationTestCase {
 		$otherWikiConfig = new HashSearchConfig( $otherOverride + $hostOverrides );
 
 		$context = new SearchContext( $otherWikiConfig, $namespaces, CirrusDebugOptions::forDumpingQueriesInUnitTests() );
+		$context->setResultsType( new TitleResultsType() );
 		$conn = new Connection( new SearchConfig() );
 		return new SearchRequestBuilder( $context, $conn, $indexBaseName );
 	}
@@ -46,21 +50,21 @@ class SearchRequestBuilderTest extends CirrusIntegrationTestCase {
 	public function testGetPageTypeWithCrossClusterSearch() {
 		// Disabled: no prefix
 		$builder = $this->searchRequestBuilder( [
-			'CirrusSearchCrossClusterSearch' => false,
+			CirrusConfigNames::CrossClusterSearch => false,
 		] );
 		$this->assertEquals( 'trebuchet', $builder->getIndex()->getName() );
 
 		// Cross cluster assigned to same replica group: no prefix
 		$builder = $this->searchRequestBuilder( [
-			'CirrusSearchCrossClusterSearch' => true,
+			CirrusConfigNames::CrossClusterSearch => true,
 		] );
 		$this->assertEquals( 'trebuchet', $builder->getIndex()->getName() );
 
 		// Cross cluster assigned to different replica group: apply prefix
 		$builder = $this->searchRequestBuilder( [
-			'CirrusSearchCrossClusterSearch' => true,
+			CirrusConfigNames::CrossClusterSearch => true,
 		], [
-			'CirrusSearchReplicaGroup' => 'b',
+			CirrusConfigNames::ReplicaGroup => 'b',
 		] );
 		$this->assertEquals( 'b:trebuchet', $builder->getIndex()->getName() );
 	}
@@ -99,14 +103,37 @@ class SearchRequestBuilderTest extends CirrusIntegrationTestCase {
 		$expectedIndexName
 	) {
 		$builder = $this->searchRequestBuilder(
-			[ 'CirrusSearchCrossClusterSearch' => true ],
+			[ CirrusConfigNames::CrossClusterSearch => true ],
 			[
-				'CirrusSearchReplicaGroup' => $targetGroup,
+				CirrusConfigNames::ReplicaGroup => $targetGroup,
 				'CirrusSearchConcreteNamespaceMap' => $concreteNamespaceMap,
 			],
 			$searchNamespace,
 			$indexBaseName
 		);
 		$this->assertEquals( $expectedIndexName, $builder->getIndex()->getName() );
+	}
+
+	public function testIgnoreUnavailable(): void {
+		$builder = $this->searchRequestBuilder( [
+			CirrusConfigNames::CrossClusterSearch => true,
+		], [
+			CirrusConfigNames::ReplicaGroup => 'b',
+		] );
+		$search = $builder->build();
+		$this->assertArrayHasKey( Search::OPTION_SEARCH_IGNORE_UNAVAILABLE, $search->getOptions() );
+		$this->assertTrue( $search->getOptions()[Search::OPTION_SEARCH_IGNORE_UNAVAILABLE] );
+
+		$builder = $this->searchRequestBuilder( [
+			CirrusConfigNames::CrossClusterSearch => true,
+		] );
+		$search = $builder->build();
+		$this->assertArrayNotHasKey( Search::OPTION_SEARCH_IGNORE_UNAVAILABLE, $search->getOptions() );
+
+		$builder = $this->searchRequestBuilder( [
+			CirrusConfigNames::CrossClusterSearch => false,
+		] );
+		$search = $builder->build();
+		$this->assertArrayNotHasKey( Search::OPTION_SEARCH_IGNORE_UNAVAILABLE, $search->getOptions() );
 	}
 }

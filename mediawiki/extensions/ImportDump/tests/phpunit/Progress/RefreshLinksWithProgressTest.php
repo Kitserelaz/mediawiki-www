@@ -2,15 +2,15 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Progress;
+namespace Miraheze\RequestImport\Tests\Progress;
 
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Progress\RefreshLinksWithProgress;
+use Miraheze\RequestImport\Progress\RefreshLinksWithProgress;
 use Wikimedia\TestingAccessWrapper;
 
 /**
- * @group ImportDump
- * @covers \Miraheze\ImportDump\Progress\RefreshLinksWithProgress
+ * @group RequestImport
+ * @covers \Miraheze\RequestImport\Progress\RefreshLinksWithProgress
  */
 class RefreshLinksWithProgressTest extends MediaWikiIntegrationTestCase {
 

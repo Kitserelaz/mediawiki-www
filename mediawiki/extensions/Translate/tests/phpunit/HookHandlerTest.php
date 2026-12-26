@@ -5,11 +5,16 @@ namespace MediaWiki\Extension\Translate;
 
 use MediaWiki\CommentStore\CommentStoreComment;
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Content\TextContent;
+use MediaWiki\Context\IContextSource;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
+use MediaWiki\Title\TitleValue;
+use MediaWiki\User\User;
 use MediaWikiLangTestCase;
 use MessageGroupTestTrait;
 use MockWikiMessageGroup;
+use StatusValue;
 
 /**
  * Test for various code using hooks.
@@ -86,6 +91,66 @@ class HookHandlerTest extends MediaWikiLangTestCase {
 		$this->assertEquals( [], $title->getParentCategories(), 'unknown message' );
 	}
 
+	private function getHookHandler(): HookHandler {
+		return new HookHandler(
+			$this->getServiceContainer()->getRevisionLookup(),
+			$this->getServiceContainer()->getConnectionProvider(),
+			$this->getServiceContainer()->getMainConfig(),
+			$this->getServiceContainer()->getLanguageNameUtils(),
+			$this->getServiceContainer()->getLinkBatchFactory(),
+			$this->getServiceContainer()->getSpecialPageFactory()
+		);
+	}
+
+	public function testOnLinkTargetIsAlwaysKnownBatch_nonSpecialNamespace_leavesKnownUnset(): void {
+		$isAlwaysKnown = [ null ];
+		$this->getHookHandler()->onLinkTargetIsAlwaysKnownBatch(
+			[ new TitleValue( NS_MAIN, 'Foo' ) ], $isAlwaysKnown
+		);
+		$this->assertNull( $isAlwaysKnown[0] );
+	}
+
+	public function testOnLinkTargetIsAlwaysKnownBatch_specialNotMyLanguage_leavesKnownUnset(): void {
+		$isAlwaysKnown = [ null ];
+		$this->getHookHandler()->onLinkTargetIsAlwaysKnownBatch(
+			[ new TitleValue( NS_SPECIAL, 'RecentChanges' ) ], $isAlwaysKnown
+		);
+		$this->assertNull( $isAlwaysKnown[0] );
+	}
+
+	public function testOnLinkTargetIsAlwaysKnownBatch_myLanguageNoSubpage_leavesKnownUnset(): void {
+		$isAlwaysKnown = [ null ];
+		$this->getHookHandler()->onLinkTargetIsAlwaysKnownBatch(
+			[ new TitleValue( NS_SPECIAL, 'MyLanguage' ) ], $isAlwaysKnown
+		);
+		$this->assertNull( $isAlwaysKnown[0] );
+	}
+
+	public function testOnLinkTargetIsAlwaysKnownBatch_myLanguageSubpageNotExists_setsKnownFalse(): void {
+		$isAlwaysKnown = [ null ];
+		$this->getHookHandler()->onLinkTargetIsAlwaysKnownBatch(
+			[ new TitleValue( NS_SPECIAL, 'MyLanguage/PageThatDoesNotExist' ) ], $isAlwaysKnown
+		);
+		$this->assertFalse( $isAlwaysKnown[0] );
+	}
+
+	public function testOnLinkTargetIsAlwaysKnownBatch_myLanguageSubpageExists_leavesKnownUnset(): void {
+		$this->editPage( 'ExistingPage', 'content' );
+		$isAlwaysKnown = [ null ];
+		$this->getHookHandler()->onLinkTargetIsAlwaysKnownBatch(
+			[ new TitleValue( NS_SPECIAL, 'MyLanguage/ExistingPage' ) ], $isAlwaysKnown
+		);
+		$this->assertNull( $isAlwaysKnown[0] );
+	}
+
+	public function testOnLinkTargetIsAlwaysKnownBatch_respectsPriorDecision(): void {
+		$isAlwaysKnown = [ true ];
+		$this->getHookHandler()->onLinkTargetIsAlwaysKnownBatch(
+			[ new TitleValue( NS_SPECIAL, 'MyLanguage/PageThatDoesNotExist' ) ], $isAlwaysKnown
+		);
+		$this->assertTrue( $isAlwaysKnown[0] );
+	}
+
 	public function testSearchProfile() {
 		$profiles = [
 			'files' => [],
@@ -98,6 +163,18 @@ class HookHandlerTest extends MediaWikiLangTestCase {
 		HookHandler::searchProfile( $profiles );
 
 		$this->assertEquals( $expected, array_keys( $profiles ) );
+	}
+
+	public function testValidateMessageWithNoTitle(): void {
+		$context = $this->createMock( IContextSource::class );
+		$context->method( 'getTitle' )->willReturn( null );
+
+		$content = $this->createMock( TextContent::class );
+		$status = new StatusValue();
+		$user = $this->createMock( User::class );
+
+		$result = HookHandler::validateMessage( $context, $content, $status, 'Summary', $user );
+		$this->assertTrue( $result );
 	}
 
 }

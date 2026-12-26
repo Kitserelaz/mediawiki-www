@@ -2,6 +2,24 @@
 
 This is an inventory of **known** local changes that need review when updating the vendored extensions. It is based on the source-port reports, patch files, migration records and the working-tree catalog repairs present on 2026-10-26. It is not a complete upstream comparison of every extension: absence from this list does not prove an extension is unmodified. A source-port report records differences against its stated baseline, including translations and packaging omissions; those differences are not all intentional product customizations.
 
+## December 2026 refresh for MediaWiki 1.47.2
+
+The [extension rollout](upgrade-extension-rollout.json) records the comparison bases, target revisions and local differences for the December refresh. Use [upgrade-targets.json](upgrade-targets.json) for the current pins. Reports from previous upgrades still describe the revisions they were written against. The audit uses the tracked pins in preference to leftover component Git directories.
+
+| Extension | Farm behavior and verification |
+| --- | --- |
+| AWS | Keep private delivery through `img_auth.php` and disable object ACLs on both backends through the 0.15.0 `useACL` option. The [mock upload test](../docker/tests/s3.php) checks ordinary files and avatars. |
+| CirrusSearch | Keep the narrow Elasticsearch 7.10 compatibility check in `ConfigUtils` on REL1_47 and the Elastica class alias. On a disposable search wiki configure the index, run both backfill passes, drain jobs, refresh the index and run [the query test](../docker/tests/search.php). |
+| ExternalData, CirrusSearch, Lingo and WikibaseEdtf | Ship their component locks and production dependencies. Keep the component autoloaders after core. Retain Composer security blocking when refreshing manifests. |
+| Lingo and ImageRating | Retain Lingo's parser output handling and the farm exclusion of the obsolete API hook. Keep ImageRating's linktarget queries. Review these patches before accepting any future upstream replacements. |
+| RequestImport | Upstream renamed ImportDump. Keep the existing directory, the `wfLoadExtension` path and the ResourceLoader path together. The registered name is RequestImport. The shared queue uses `virtual-requestimport` on metawiki. Files go in `request-import` below the private dump directory. Automatic execution stays off. |
+| ThemeToggle and UserProfileV2 | Follow the Wikimedia REL1_47 branch for ThemeToggle and the publisher's main branch for UserProfileV2. The standalone release tags predate the installed source histories. |
+| WikiForum | Route `BeforeCreateEchoEvent` to the `echo` handler. The main handler owns the parser and schema hooks. Test with Echo loaded. |
+
+### Upgrading existing import queues
+
+For an older MariaDB queue, the [installer](../mediawiki/extensions/ImportDump/includes/Hooks/Handlers/Installer.php) expands the original nine-column schema and creates the handler table. The upstream history column remains a separate update. Back up the shared database and run the farm updater with shared updates enabled. A targeted run uses `php maintenance/run.php update --quick --doshared --wiki=metawiki` in the configured PHP environment. Check that the shared table has 19 columns and that the comments and handler tables are present. Repeating the updater must leave existing requests, privacy flags and comments unchanged. The [repair fixture](../docker/tests/extension-repairs.php) exercises the pages, database fields and private storage on the disposable farm.
+
 ## Behavioral and compatibility changes
 
 The [farm integration record](upgrade-farm-ports.json) tracks the coordinated CreateWiki, ManageWiki and ConfirmEdit ports. The isolated CreateWiki suite loads ConfirmEdit and the SkyWikiMagic category helper. Keep explicit cache refreshes and provisioning receipts synchronous when updating CreateWiki. Check the ManageWiki API with multiple wikis, including a private fixture.

@@ -25,18 +25,15 @@ namespace MediaWiki\Extension\TitleIcon;
 use Config;
 use HtmlArmor;
 use MediaWiki\Hook\BeforePageDisplayHook;
-use MediaWiki\Hook\ParserAfterParseHook;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Search\Hook\ShowSearchHitTitleHook;
 use MediaWiki\Title\Title;
 use OutputPage;
-use Parser;
 use SearchResult;
 use Skin;
 use SpecialSearch;
-use StripState;
 
-class MainHookHandler implements BeforePageDisplayHook, ShowSearchHitTitleHook, ParserAfterParseHook {
+class MainHookHandler implements BeforePageDisplayHook, ShowSearchHitTitleHook {
 	/** @var IconManager */
 	private $iconManager;
 
@@ -106,15 +103,5 @@ class MainHookHandler implements BeforePageDisplayHook, ShowSearchHitTitleHook, 
 		if ( strlen( $html ) > 0 ) {
 			$titleSnippet = new HtmlArmor( $html . $this->linkRenderer->makeLink( $title ) );
 		}
-	}
-
-	/**
-	 * @param Parser $parser
-	 * @param string &$text
-	 * @param StripState $stripState
-	 * @return bool|void
-	 */
-	public function onParserAfterParse( $parser, &$text, $stripState ) {
-		$this->iconManager->saveIcons( $parser );
 	}
 }

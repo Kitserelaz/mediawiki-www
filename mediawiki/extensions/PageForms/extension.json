@@ -1,7 +1,7 @@
 {
 	"name": "PageForms",
 	"namemsg": "pageforms-name",
-	"version": "6.0.11",
+	"version": "6.2.1",
 	"author": [
 		"Yaron Koren",
 		"Stephan Gambke",
@@ -297,11 +297,8 @@
 		},
 		"ext.pageforms.autoeditrating": {
 			"scripts": [
-				"libs/foreign/jquery.rateyo/jquery.rateyo.js",
+				"libs/foreign/rater-js/rater-js.iife.min.js",
 				"libs/PF_AutoEditRating.js"
-			],
-			"styles": [
-				"libs/foreign/jquery.rateyo/jquery.rateyo.css"
 			],
 			"dependencies": [
 				"oojs-ui-windows"
@@ -415,7 +412,7 @@
 		},
 		"ext.pageforms.rating": {
 			"scripts": [
-				"libs/foreign/jquery.rateyo/jquery.rateyo.js",
+				"libs/foreign/rater-js/rater-js.iife.min.js",
 				"libs/PF_rating.js"
 			],
 			"dependencies": [
@@ -425,9 +422,6 @@
 				"desktop",
 				"mobile"
 			]
-		},
-		"ext.pageforms.rating.styles": {
-			"styles": "libs/foreign/jquery.rateyo/jquery.rateyo.css"
 		},
 		"ext.pageforms.simpleupload": {
 			"scripts": [
@@ -445,7 +439,8 @@
 		},
 		"ext.pageforms.select2": {
 			"scripts": [
-				"libs/foreign/select2/select2.js",
+				"libs/PF_select2.js",
+				"libs/foreign/select2/select2.full.js",
 				"libs/foreign/jquery.mousewheel/jquery.mousewheel.js",
 				"libs/ext.pf.select2.base.js",
 				"libs/ext.pf.select2.tokens.js"
@@ -553,6 +548,7 @@
 		"ext.pageforms.spreadsheet": {
 			"scripts": [
 				"libs/foreign/jsuites/jsuites.js",
+				"libs/PF_jspreadsheet.js",
 				"libs/foreign/jspreadsheet/jexcel.js",
 				"libs/PF_spreadsheet.js",
 				"libs/PF_SpreadsheetAutocompleteWidget.js",
@@ -689,6 +685,17 @@
 		"localBasePath": "",
 		"remoteExtPath": "PageForms"
 	},
+	"QUnitTestModule": {
+		"localBasePath": "tests/qunit",
+		"remoteExtPath": "PageForms/tests/qunit",
+		"scripts": [
+			"PF_dateInput.test.js",
+			"PF_submit.test.js"
+		],
+		"dependencies": [
+			"ext.pageforms.main"
+		]
+	},
 	"Hooks": {
 		"SkinTemplateNavigation::Universal": [
 			"PFFormEditAction::displayTab",
@@ -705,6 +712,7 @@
 		],
 		"MultiContentSave": "PFFormUtils::purgeCacheOnSave",
 		"HtmlPageLinkRendererEnd": "PFFormLinker::setBrokenLink",
+		"ParserOutputPostCacheTransform": "PFFormLinker::setBrokenLinkParsoid",
 		"AdminLinks": "PFHooks::addToAdminLinks",
 		"CargoTablesActionLinks": "PFHooks::addToCargoTablesLinks",
 		"CargoTablesSetAllowedActions": "PFHooks::addToCargoTablesColumns",

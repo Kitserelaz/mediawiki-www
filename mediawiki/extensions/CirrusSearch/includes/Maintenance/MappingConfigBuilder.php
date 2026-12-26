@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Maintenance;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusSearch;
 use CirrusSearch\CirrusSearchHookRunner;
 use CirrusSearch\Search\CirrusIndexField;
@@ -23,14 +24,6 @@ class MappingConfigBuilder {
 	public const PREFIX_START_WITH_ANY = 1;
 	public const PHRASE_SUGGEST_USE_TEXT = 2;
 	public const OPTIMIZE_FOR_EXPERIMENTAL_HIGHLIGHTER = 4;
-
-	/**
-	 * Version number for the core analysis. Increment the major
-	 * version when the analysis changes in an incompatible way,
-	 * and change the minor version when it changes but isn't
-	 * incompatible
-	 */
-	public const VERSION = '1.10';
 
 	/**
 	 * @var bool should the index be optimized for the experimental highlighter?
@@ -101,7 +94,7 @@ class MappingConfigBuilder {
 	}
 
 	private function validatePlugins( array $plugins ) {
-		if ( $this->config->get( 'CirrusSearchOptimizeForExperimentalHighlighter' ) &&
+		if ( $this->config->get( CirrusConfigNames::OptimizeForExperimentalHighlighter ) &&
 			!Plugins::contains( 'experimental-highlighter', $plugins )
 		) {
 			throw new \InvalidArgumentException(
@@ -110,7 +103,7 @@ class MappingConfigBuilder {
 			);
 		}
 
-		if ( $this->config->getElement( 'CirrusSearchNaturalTitleSort', 'build' ) && !$this->icu ) {
+		if ( $this->config->getElement( CirrusConfigNames::NaturalTitleSort, 'build' ) && !$this->icu ) {
 			throw new \InvalidArgumentException(
 				"wgCirrusSearchNaturalTitleSort is set to build but the 'analysis-icu' plugin " .
 				"is not available."
@@ -145,7 +138,7 @@ class MappingConfigBuilder {
 				'index_options' => 'docs'
 			];
 		}
-		if ( $this->icu && $this->config->getElement( 'CirrusSearchNaturalTitleSort', 'build' ) ) {
+		if ( $this->icu && $this->config->getElement( CirrusConfigNames::NaturalTitleSort, 'build' ) ) {
 			$titleExtraAnalyzers[] = [
 				'fieldName' => 'natural_sort',
 				'type' => 'icu_collation_keyword',
@@ -167,7 +160,7 @@ class MappingConfigBuilder {
 			'analyzer' => 'suggest',
 		];
 
-		if ( $this->config->getElement( 'CirrusSearchPhraseSuggestReverseField', 'build' ) ) {
+		if ( $this->config->getElement( CirrusConfigNames::PhraseSuggestReverseField, 'build' ) ) {
 			$suggestField['fields'] = [
 				'reverse' => [
 					'type' => 'text',
@@ -183,11 +176,11 @@ class MappingConfigBuilder {
 			'properties' => [
 				'timestamp' => [
 					'type' => 'date',
-					'format' => 'dateOptionalTime',
+					'format' => 'date_optional_time',
 				],
 				'create_timestamp' => [
 					'type' => 'date',
-					'format' => 'dateOptionalTime',
+					'format' => 'date_optional_time',
 				],
 				'page_id' => [
 					'type' => 'long',
@@ -207,7 +200,6 @@ class MappingConfigBuilder {
 					->newStringField( 'title',
 						TextIndexField::ENABLE_NORMS
 						| TextIndexField::COPY_TO_SUGGEST
-						| TextIndexField::COPY_TO_SUGGEST_VARIANT
 						| TextIndexField::SUPPORT_REGEX,
 						$titleExtraAnalyzers )
 					->setMappingFlags( $this->flags )
@@ -228,12 +220,58 @@ class MappingConfigBuilder {
 							->newStringField( 'redirect.title', TextIndexField::ENABLE_NORMS
 								| TextIndexField::SPEED_UP_HIGHLIGHTING
 								| TextIndexField::COPY_TO_SUGGEST
-								| TextIndexField::COPY_TO_SUGGEST_VARIANT
 								| TextIndexField::SUPPORT_REGEX,
 								$titleExtraAnalyzers
 							)
 							->setMappingFlags( $this->flags )
 							->getMapping( $this->engine ),
+					]
+				],
+				'page_type' => $this->searchIndexFieldFactory
+					->newKeywordField( 'page_type' )
+					->getMapping( $this->engine ),
+				'redirect_target' => [
+					'dynamic' => false,
+					'properties' => [
+						'namespace' => $this->searchIndexFieldFactory
+							->newLongField( 'redirect_target.namespace' )
+							->getMapping( $this->engine ),
+						'title' => [
+							'index' => false,
+							'type' => 'text',
+							'fields' => [
+								'keyword' => $this->searchIndexFieldFactory
+									->newKeywordField( 'redirect_target.title.keyword' )
+									->getMapping( $this->engine ),
+							],
+						],
+						'fragment' => [
+							'index' => false,
+							'type' => 'text',
+							'fields' => [
+								'keyword' => $this->searchIndexFieldFactory
+									->newKeywordField( 'redirect_target.fragment.keyword' )
+									->getMapping( $this->engine ),
+							],
+						],
+						'interwiki' => [
+							'index' => false,
+							'type' => 'text',
+							'fields' => [
+								'keyword' => $this->searchIndexFieldFactory
+									->newKeywordField( 'redirect_target.interwiki.keyword' )
+									->getMapping( $this->engine ),
+							],
+						],
+						'link' => [
+							'index' => false,
+							'type' => 'text',
+							'fields' => [
+								'keyword' => $this->searchIndexFieldFactory
+									->newKeywordField( 'redirect_target.link.keyword' )
+									->getMapping( $this->engine ),
+							],
+						],
 					]
 				],
 				'incoming_links' => $this->searchIndexFieldFactory
@@ -247,7 +285,7 @@ class MappingConfigBuilder {
 			]
 		];
 
-		if ( $this->config->get( 'CirrusSearchPhraseSuggestBuildVariant' ) ) {
+		if ( $this->config->get( CirrusConfigNames::PhraseSuggestBuildVariant ) ) {
 			$page['properties']['suggest_variant'] = $suggestField;
 		}
 

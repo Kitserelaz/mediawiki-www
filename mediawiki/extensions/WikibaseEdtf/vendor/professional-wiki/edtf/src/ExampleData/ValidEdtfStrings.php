@@ -9,12 +9,16 @@ use Generator;
 /**
  * Valid EDTF strings that can be used for automated testing.
  *
- * @codeCoverageIgnore (since PHPUnit fails to mark code executed via dataProvider as covered)
+ * Ignored for coverage, since PHPUnit fails to mark code executed via dataProvider as covered.
+ *
+ * @codeCoverageIgnore
  */
 class ValidEdtfStrings {
 
 	/**
 	 * Values taken from https://www.loc.gov/standards/datetime/
+	 *
+	 * @return Generator<int, string>
 	 */
 	public static function allFromStandard(): Generator {
 		yield from self::level0();
@@ -22,11 +26,17 @@ class ValidEdtfStrings {
 		yield from self::level2();
 	}
 
+	/**
+	 * @return Generator<int, string>
+	 */
 	public static function all(): Generator {
 		yield from self::allFromStandard();
 		yield from self::luxSample();
 	}
 
+	/**
+	 * @return Generator<int, string>
+	 */
 	public static function level0(): Generator {
 		yield '1985-04-12';
 		yield '1904-02-29';
@@ -46,6 +56,9 @@ class ValidEdtfStrings {
 		yield '2005/2006-02';
 	}
 
+	/**
+	 * @return Generator<int, string>
+	 */
 	public static function level1(): Generator {
 		yield 'Y170000002';
 		yield 'Y-170000002';
@@ -81,6 +94,9 @@ class ValidEdtfStrings {
 		yield '-1985';
 	}
 
+	/**
+	 * @return Generator<int, string>
+	 */
 	public static function level2(): Generator {
 		yield 'Y-17E7';
 
@@ -122,6 +138,9 @@ class ValidEdtfStrings {
 		yield '2004-06-XX/2004-07-03';
 	}
 
+	/**
+	 * @return Generator<int, string>
+	 */
 	public static function luxSample(): Generator {
 		yield '-0044';
 		yield '-0100';
@@ -157,7 +176,6 @@ class ValidEdtfStrings {
 		yield '1985-XX-XX';
 		yield '2004-XX';
 		yield '201X';
-		yield '20xx';
 		yield '2XXX';
 		yield '1985-04-12/..';
 		yield '1986-04/';
@@ -171,17 +189,10 @@ class ValidEdtfStrings {
 		yield 'Y3388E2S3';
 		yield '2001-34';
 		yield '2001-30';
-		yield '{1960, 1961-12}';
-		yield '[1667, 1760-12]';
 		yield '{..1983-12-31,1984-10-10..1984-11-01,1984-11-05..}';
-		yield '12004-06~-11';
-		yield '22004?-06-11';
 		yield '?2004-06-~11';
 		yield '2004-06-~01/2004-06-~20';
 		//yield '..2004-06-01/~2004-06-20';
-		yield '1156X-12-25';
-		yield '2XXXX-12-XX';
-		yield '31XXX-XX';
 
 		// These are from the ISO standard document, should validate
 		yield '1985-04-12';
@@ -222,8 +233,6 @@ class ValidEdtfStrings {
 		yield 'Y171010000S3';
 		yield 'Y3388E2S3';
 		yield '2001-34';
-		yield '{1960, 1961-12}';
-		yield '[1667, 1760-12]';
 //		yield '..1984';
 //		yield '1984..';
 //		yield '1670..1673';

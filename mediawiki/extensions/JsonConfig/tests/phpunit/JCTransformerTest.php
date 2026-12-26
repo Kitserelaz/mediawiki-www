@@ -2,13 +2,14 @@
 
 namespace MediaWiki\Extension\JsonConfig\Tests;
 
+use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\JsonConfig\JCSingleton;
 use MediaWiki\Extension\JsonConfig\JCTabularContent;
 use MediaWiki\Extension\JsonConfig\JCTransform;
 use MediaWiki\Json\FormatJson;
 
 /**
- * @covers \JsonConfig\JCTransformer
+ * @covers \MediaWiki\Extension\JsonConfig\JCTransformer
  * @group Database
  */
 class JCTransformerTest extends JCTransformTestCase {

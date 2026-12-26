@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\SecondTry;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusTestCase;
 use CirrusSearch\Profile\SearchProfileService;
 use MediaWiki\Language\ILanguageConverter;
@@ -60,8 +61,8 @@ class SecondTryRunnerTest extends CirrusTestCase {
 		$languageConverterFactory->method( 'getLanguageConverter' )
 			->willReturn( $languageConverter );
 		$config = $this->newHashSearchConfig( [
-			'CirrusSearchCompletionUseSecondTryProfile' => 'my_profile',
-			'CirrusSearchSecondTryProfiles' => [
+			CirrusConfigNames::CompletionUseSecondTryProfile => 'my_profile',
+			CirrusConfigNames::SecondTryProfiles => [
 				'my_profile' => [
 					'strategies' => [
 						'russian_keyboard' => 1.0,
@@ -86,14 +87,14 @@ class SecondTryRunnerTest extends CirrusTestCase {
 			'hebrew_keyboard' => [ 'כםם' ],
 			'language_converter' => [ 'conv' ]
 		], $candidates );
-		$actual_weights = array_map( static fn ( $s ) => $runner->weight( $s ), array_keys( $candidates ) );
+		$actual_weights = array_map( $runner->weight( ... ), array_keys( $candidates ) );
 		$this->assertEquals( [ 1.0, 0.9, 0.8 ], $actual_weights );
 	}
 
 	public function testOneWayDwimProfile() {
 		$config = $this->newHashSearchConfig( [
-			'CirrusSearchCompletionUseSecondTryProfile' => 'my_profile',
-			'CirrusSearchSecondTryProfiles' => [
+			CirrusConfigNames::CompletionUseSecondTryProfile => 'my_profile',
+			CirrusConfigNames::SecondTryProfiles => [
 				'my_profile' => [
 					'strategies' => [
 						'russian_keyboard' => [
@@ -115,7 +116,9 @@ class SecondTryRunnerTest extends CirrusTestCase {
 			'russian_keyboard' => [ 'ащщ ащщ כםם' ],
 			'hebrew_keyboard' => [ 'foo ащщ foo' ],
 		], $candidates );
-		$actual_weights = array_map( static fn ( $s ) => $runner->weight( $s ), array_keys( $candidates ) );
+		$actual_weights = array_map( $runner->weight( ... ), array_keys( $candidates ) );
 		$this->assertEquals( [ 1.0, 0.9 ], $actual_weights );
+		$candidates = iterator_to_array( $runner->candidatesGenerator( 'foo ащщ כםם' ) );
+		$this->assertEquals( [ 'ащщ ащщ כםם', 'foo ащщ foo' ], $candidates );
 	}
 }

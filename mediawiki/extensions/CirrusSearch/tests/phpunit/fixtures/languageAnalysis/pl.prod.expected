@@ -305,9 +305,16 @@
                 "\\u0640=>",
                 "\u066c=>,",
                 "\u060c=>,",
+                "\u0600=>",
+                "\u0601=>",
+                "\u0602=>",
+                "\u06dd=>",
+                "\\ufdf2=>\u0627\u0644\u0644\u0647",
                 "\u055b=>",
                 "\u055c=>",
                 "\u055e=>",
+                "\u058a=>-",
+                "\u0589=>:",
                 "\u00b5=>\u03bc",
                 "\\u05F0=>\\u05D5\\u05D5",
                 "\\u05F1=>\\u05D5\\u05D9",
@@ -394,7 +401,7 @@
         },
         "icu_folding": {
             "type": "icu_folding",
-            "unicodeSetFilter": "[^\u0104\u0105\u0106\u0107\u0118\u0119\u0141\u0142\u0143\u0144\u00d3\u00f3\u015a\u015b\u0179\u017a\u017b\u017c]"
+            "unicode_set_filter": "[^\u0104\u0105\u0106\u0107\u0118\u0119\u0141\u0142\u0143\u0144\u00d3\u00f3\u015a\u015b\u0179\u017a\u017b\u017c]"
         },
         "icu_nfkc_normalization": {
             "type": "icu_normalizer",
@@ -609,7 +616,7 @@
         },
         "stempel_pattern_filter": {
             "type": "pattern_replace",
-            "pattern": "^([a-z\u0105\u0142]?[a-z\u0107\u0144]|..\u0107|\\d.*\u0107)$",
+            "pattern": "^([a-z\u0105\u0142\u015b\u017a]?[a-z\u0107\u0144]|..\u0107|\\d.*\u0107)$",
             "replacement": ""
         },
         "stempel_stop": {
@@ -620,6 +627,7 @@
                 "obi\u0107",
                 "sn\u0105\u0107",
                 "ywa\u0107",
+                "iec",
                 "ium",
                 "my",
                 "um"
@@ -647,7 +655,8 @@
             "type": "custom",
             "filter": [
                 "truncate_keyword",
-                "icu_normalizer"
+                "icu_normalizer",
+                "icu_folding"
             ]
         }
     },
@@ -660,7 +669,7 @@
             "max_gram": 255
         },
         "trigram": {
-            "type": "nGram",
+            "type": "ngram",
             "min_gram": 3,
             "max_gram": 3
         }

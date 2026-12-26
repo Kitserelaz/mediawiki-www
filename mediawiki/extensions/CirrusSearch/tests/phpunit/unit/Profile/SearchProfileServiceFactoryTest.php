@@ -2,6 +2,8 @@
 
 namespace CirrusSearch\Profile;
 
+use CirrusSearch\CirrusConfigNames;
+use CirrusSearch\CirrusDebugOptions;
 use CirrusSearch\CirrusSearchHookRunner;
 use CirrusSearch\CirrusTestCase;
 use CirrusSearch\HashSearchConfig;
@@ -99,7 +101,7 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 			],
 			'rescore fulltext by config' => [
 				SearchProfileService::RESCORE, SearchProfileService::CONTEXT_DEFAULT,
-				'config', 'CirrusSearchRescoreProfile', [ 'unittest' => [] ]
+				'config', CirrusConfigNames::RescoreProfile, [ 'unittest' => [] ]
 			],
 			'rescore prefix by uri' => [
 				SearchProfileService::RESCORE, SearchProfileService::CONTEXT_PREFIXSEARCH,
@@ -107,15 +109,15 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 			],
 			'rescore prefix by config' => [
 				SearchProfileService::RESCORE, SearchProfileService::CONTEXT_PREFIXSEARCH,
-				'config', 'CirrusSearchPrefixSearchRescoreProfile', [ 'unittest' => [] ]
+				'config', CirrusConfigNames::PrefixSearchRescoreProfile, [ 'unittest' => [] ]
 			],
 			'similarity by config' => [
 				SearchProfileService::SIMILARITY, SearchProfileService::CONTEXT_DEFAULT,
-				'config', 'CirrusSearchSimilarityProfile', [ 'unittest' => [] ]
+				'config', CirrusConfigNames::SimilarityProfile, [ 'unittest' => [] ]
 			],
 			'crossproject block scorer by config' => [
 				SearchProfileService::CROSS_PROJECT_BLOCK_SCORER, SearchProfileService::CONTEXT_DEFAULT,
-				'config', 'CirrusSearchCrossProjectOrder', [ 'unittest' => [] ]
+				'config', CirrusConfigNames::CrossProjectOrder, [ 'unittest' => [] ]
 			],
 			'completion by user pref' => [
 				SearchProfileService::COMPLETION, SearchProfileService::CONTEXT_COMPLETION,
@@ -123,11 +125,11 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 			],
 			'completion by config' => [
 				SearchProfileService::COMPLETION, SearchProfileService::CONTEXT_COMPLETION,
-				'config', 'CirrusSearchCompletionSettings', [ 'unittest' => [] ],
+				'config', CirrusConfigNames::CompletionSettings, [ 'unittest' => [] ],
 			],
 			'fallbacks by config' => [
 				SearchProfileService::FALLBACKS, SearchProfileService::CONTEXT_DEFAULT,
-				'config', 'CirrusSearchFallbackProfile', [ 'unittest' => [] ],
+				'config', CirrusConfigNames::FallbackProfile, [ 'unittest' => [] ],
 			],
 			'fallbacks by uri' => [
 				SearchProfileService::FALLBACKS, SearchProfileService::CONTEXT_DEFAULT,
@@ -139,11 +141,11 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 			],
 			'fulltext query builder by config' => [
 				SearchProfileService::FT_QUERY_BUILDER, SearchProfileService::CONTEXT_DEFAULT,
-				'config', 'CirrusSearchFullTextQueryBuilderProfile', [ 'unittest' => [] ],
+				'config', CirrusConfigNames::FullTextQueryBuilderProfile, [ 'unittest' => [] ],
 			],
 			'second try prefix search by config' => [
 				SearchProfileService::SECOND_TRY, SearchProfileService::CONTEXT_COMPLETION,
-				'config', 'CirrusSearchCompletionUseSecondTryProfile', [ 'unittest' => [] ],
+				'config', CirrusConfigNames::CompletionUseSecondTryProfile, [ 'unittest' => [] ],
 			],
 			'second try prefix search by uri' => [
 				SearchProfileService::SECOND_TRY, SearchProfileService::CONTEXT_COMPLETION,
@@ -151,7 +153,7 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 			],
 			'namespace matcher by config' => [
 				SearchProfileService::NAMESPACE_MATCHER, SearchProfileService::CONTEXT_DEFAULT,
-				'config', 'CirrusSearchNamespaceResolutionMethod', [ 'unittest' => [] ],
+				'config', CirrusConfigNames::NamespaceResolutionMethod, [ 'unittest' => [] ],
 			],
 			'namespace matcher by uri' => [
 				SearchProfileService::NAMESPACE_MATCHER, SearchProfileService::CONTEXT_DEFAULT,
@@ -162,14 +164,14 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 
 	public static function provideTestInterwikiOverrides() {
 		$baseConfig = [
-			'CirrusSearchInterwikiSources' => [
+			CirrusConfigNames::InterwikiSources => [
 				'my' => 'mywiki',
 			],
 		];
 		return [
 			'rescore' => [
 				$baseConfig + [
-					'CirrusSearchCrossProjectProfiles' => [
+					CirrusConfigNames::CrossProjectProfiles => [
 						'my' => [
 							'rescore' => 'overridden'
 						]
@@ -177,18 +179,18 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 				],
 				[
 					'_wikiID' => 'mywiki',
-					'CirrusSearchRescoreProfiles' => [
+					CirrusConfigNames::RescoreProfiles => [
 						'default' => [],
 						'overridden' => [ 'INTERWIKI' ]
 					],
-					'CirrusSearchRescoreProfile' => 'default',
+					CirrusConfigNames::RescoreProfile => 'default',
 				],
 				SearchProfileService::RESCORE,
 				'overridden'
 			],
 			'ftbuilder' => [
 				$baseConfig + [
-					'CirrusSearchCrossProjectProfiles' => [
+					CirrusConfigNames::CrossProjectProfiles => [
 						'my' => [
 							'ftbuilder' => 'overridden'
 						]
@@ -196,11 +198,11 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 				],
 				[
 					'_wikiID' => 'mywiki',
-					'CirrusSearchFullTextQueryBuilderProfiles' => [
+					CirrusConfigNames::FullTextQueryBuilderProfiles => [
 						'default' => [],
 						'overridden' => [ 'INTERWIKI' ]
 					],
-					'CirrusSearchFullTextQueryBuilderProfile' => 'test',
+					CirrusConfigNames::FullTextQueryBuilderProfile => 'test',
 				],
 				SearchProfileService::FT_QUERY_BUILDER,
 				'overridden'
@@ -234,7 +236,7 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 			}
 		] );
 		$factory = $this->getFactory( [], $cirrusSearchHookRunner, [] );
-		$config = new HashSearchConfig( [ 'CirrusSearchDefaultSemanticProfile' => 'default_semantic' ] );
+		$config = new HashSearchConfig( [ CirrusConfigNames::DefaultSemanticProfile => 'default_semantic' ] );
 		$service = $factory->loadService( $config, null, null, true );
 		$this->assertEquals( 'default_semantic',
 			$service->getProfileName( SearchProfileService::FT_QUERY_BUILDER, SearchProfileService::CONTEXT_SEMANTIC ) );
@@ -243,22 +245,141 @@ class SearchProfileServiceFactoryTest extends CirrusTestCase {
 	}
 
 	public function testSemanticSearchRouteRegistered() {
-		$cirrusSearchHookRunner = $this->createCirrusSearchHookRunner( [
+		$factory = $this->getFactory( [], $this->semanticHookRunner(), [] );
+		$config = new HashSearchConfig( [ CirrusConfigNames::DefaultSemanticProfile => 'default_semantic' ] );
+		$service = $factory->loadService( $config, new FauxRequest( [] ), null, true );
+
+		$dispatch = $service->getDispatchService();
+		$query = $this->getNewFTSearchQueryBuilder( $config, 'foo' )
+			->setInitialNamespaces( [ NS_MAIN ] )
+			->setDebugOptions( CirrusDebugOptions::forSemanticSearchUnitTests() )
+			->build();
+		$this->assertEquals( SearchProfileService::CONTEXT_SEMANTIC,
+			$dispatch->dispatch( $query )->getProfileContext() );
+	}
+
+	/**
+	 * The dispatch profiles must be registered before the route table is built from them, so
+	 * config alone is enough to send long queries to semantic search.
+	 */
+	public function testSemanticRouteWiredFromConfig() {
+		$factory = $this->getFactory( [], $this->semanticHookRunner(), [] );
+		$config = new HashSearchConfig( [
+			CirrusConfigNames::DefaultSemanticProfile => 'default_semantic',
+			CirrusConfigNames::QueryDispatchProfile => 'semantic_by_query_length',
+			CirrusConfigNames::SemanticQueryLengthThreshold => 4,
+		] );
+		$service = $factory->loadService( $config, new FauxRequest( [] ), null, true );
+
+		$dispatch = $service->getDispatchService();
+		$longQuery = $this->getNewFTSearchQueryBuilder( $config, 'how do catapults work' )
+			->setInitialNamespaces( [ NS_MAIN ] )
+			->build();
+		$this->assertEquals( SearchProfileService::CONTEXT_SEMANTIC,
+			$dispatch->dispatch( $longQuery )->getProfileContext() );
+
+		$shortQuery = $this->getNewFTSearchQueryBuilder( $config, 'catapult' )
+			->setInitialNamespaces( [ NS_MAIN ] )
+			->build();
+		$this->assertNotEquals( SearchProfileService::CONTEXT_SEMANTIC,
+			$dispatch->dispatch( $shortQuery )->getProfileContext() );
+	}
+
+	/**
+	 * A wiki that cannot do semantic retrieval must not get a semantic route it would have to
+	 * veto on every query.
+	 */
+	public function testSemanticRouteLeftOutWithoutASemanticProfile() {
+		$factory = $this->getFactory( [], $this->createCirrusSearchHookRunner( [] ), [] );
+		$config = new HashSearchConfig( [
+			CirrusConfigNames::QueryDispatchProfile => 'semantic_by_query_length',
+			CirrusConfigNames::SemanticQueryLengthThreshold => 4,
+		] );
+		$service = $factory->loadService( $config, new FauxRequest( [] ), null, true );
+
+		$query = $this->getNewFTSearchQueryBuilder( $config, 'how do catapults work' )
+			->setInitialNamespaces( [ NS_MAIN ] )
+			->build();
+		$decision = $service->getDispatchService()->dispatch( $query );
+		$this->assertEquals( SearchProfileService::CONTEXT_DEFAULT, $decision->getProfileContext() );
+		$this->assertArrayNotHasKey( 'semantic', $decision->getDecisions() );
+	}
+
+	public static function provideBrokenDispatchProfiles() {
+		$route = [ 'context' => SearchProfileService::CONTEXT_DEFAULT ];
+		return [
+			'names no default route' => [ [ 'routes' => [ 'cirrus_default' => $route ] ] ],
+			'names one it does not declare' => [ [
+				'default_route' => 'typo',
+				'routes' => [ 'cirrus_default' => $route ],
+			] ],
+		];
+	}
+
+	/**
+	 * A profile with nowhere to send a query no route wanted would fail on every such search.
+	 * It fails once, when the profile is loaded, instead.
+	 *
+	 * @dataProvider provideBrokenDispatchProfiles
+	 */
+	public function testDispatchProfileMustNameADefaultRouteItDeclares( array $profile ) {
+		$factory = $this->getFactory( [], $this->createCirrusSearchHookRunner( [] ), [] );
+		$config = new HashSearchConfig( [
+			CirrusConfigNames::QueryDispatchProfiles => [ 'broken' => $profile ],
+			CirrusConfigNames::QueryDispatchProfile => 'broken',
+		] );
+
+		$this->expectException( SearchProfileException::class );
+		$factory->loadService( $config, new FauxRequest( [] ), null, true );
+	}
+
+	private function semanticHookRunner(): CirrusSearchHookRunner {
+		return $this->createCirrusSearchHookRunner( [
 			'CirrusSearchProfileService' => static function ( SearchProfileService $service ) {
 				$service->registerArrayRepository( SearchProfileService::FT_QUERY_BUILDER,
 					'unit_test', [ 'default_semantic' => [] ] );
 			}
 		] );
-		$factory = $this->getFactory( [], $cirrusSearchHookRunner, [] );
-		$config = new HashSearchConfig( [ 'CirrusSearchDefaultSemanticProfile' => 'default_semantic' ] );
-		$request = new FauxRequest( [ 'cirrusSemanticSearch' => '1' ] );
-		$service = $factory->loadService( $config, $request, null, true );
+	}
 
-		$dispatch = $service->getDispatchService();
+	/**
+	 * A service loaded from config alone must be able to route a query, without any hook
+	 * registering a default route by hand.
+	 */
+	public function testEmptyConfigStillRoutes() {
+		$factory = $this->getFactory( [], $this->createCirrusSearchHookRunner( [] ), [] );
+		$config = new HashSearchConfig( [] );
+		$service = $factory->loadService( $config, new FauxRequest( [] ), null, true );
+
 		$query = $this->getNewFTSearchQueryBuilder( $config, 'foo' )
 			->setInitialNamespaces( [ NS_MAIN ] )
 			->build();
-		$this->assertEquals( SearchProfileService::CONTEXT_SEMANTIC, $dispatch->bestRoute( $query )->getProfileContext() );
+		$this->assertEquals( SearchProfileService::CONTEXT_DEFAULT,
+			$service->getDispatchService()->dispatch( $query )->getProfileContext() );
+	}
+
+	public function testDefaultRouteTakesWhatNoOtherRouteWanted() {
+		$cirrusSearchHookRunner = $this->createCirrusSearchHookRunner( [
+			'CirrusSearchProfileService' => static function ( SearchProfileService $service ) {
+				$service->registerFTSearchQueryRoute( 'unit_test_context', 0.5, [ NS_MAIN ] );
+			}
+		] );
+		$factory = $this->getFactory( [], $cirrusSearchHookRunner, [] );
+		$service = $factory->loadService( new HashSearchConfig( [] ), null, null, true );
+
+		$dispatch = $service->getDispatchService();
+		$inMain = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
+			->setInitialNamespaces( [ NS_MAIN ] )
+			->build();
+		$this->assertEquals( 'unit_test_context',
+			$dispatch->dispatch( $inMain )->getProfileContext() );
+
+		// Outside the namespaces the better route accepts we fall back to the default route
+		$inTalk = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
+			->setInitialNamespaces( [ NS_TALK ] )
+			->build();
+		$this->assertEquals( SearchProfileService::CONTEXT_DEFAULT,
+			$dispatch->dispatch( $inTalk )->getProfileContext() );
 	}
 
 	private function getFactory( array $hostWikiConfig = [],

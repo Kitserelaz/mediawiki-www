@@ -10,7 +10,7 @@
 	"type": "other",
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"namespaces": [
 		{
@@ -249,11 +249,11 @@
 			"description": "Enable use of Lua transforms on Data: page loaders through JCContentLoader and action=jsontransform. Requires Scribunto and $wgJsonConfigEnableLuaSupport to function."
 		},
 		"JsonConfigUseCodeEditor": {
-			"value": true,
+			"value": false,
 			"description": "Use CodeEditor for editing JsonConfig pages."
 		},
 		"JsonConfigUseCodeMirror": {
-			"value": false,
+			"value": true,
 			"description": "Use CodeMirror for editing JsonConfig pages."
 		}
 	},

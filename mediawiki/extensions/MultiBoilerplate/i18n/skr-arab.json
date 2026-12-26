@@ -1,0 +1,16 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"multiboilerplate-desc": "صفحیاں دی ترمیم ویلے ترمیم فارم اتے ڈراپ ڈاؤن خانے توں بوائلر پلیٹ چݨݨ ݙیندا ہے",
+	"multiboilerplate-legend": "بوائلر پلیٹ چݨو",
+	"multiboilerplate-submit": "لوڈ کرو",
+	"boilerplates": "بوائلر پلیٹ",
+	"multiboilerplate-special-pagetext": "ایہ سانچے صفحہ بݨاوݨ تے پہلے چاڑھے ونڄ سڳدن۔ (<span class=plainlinks>[{{fullurl:This page does not exist|action=edit}} نمونہ]</span>)",
+	"multiboilerplate-special-define-in-localsettings": "Boilerplate LocalSettings وچ مقرر ہن۔",
+	"multiboilerplate-special-define-in-interface": "Boilerplate [[MediaWiki:Multiboilerplate]] وچ مقرر ہن۔",
+	"multiboilerplate-special-no-boilerplates": "Boilerplate کہیں وی مقرر کائنی۔",
+	"multiboilerplate-nonexistant-page": "بوائلرپلیٹ صفحہ موجود کائنی: \"$1\""
+}

@@ -230,6 +230,11 @@
 	"centralnotice-start-time": "Ora de scominsio (UTC)",
 	"centralnotice-end-date": "Data de fine (UTC)",
 	"centralnotice-end-time": "Data de fine (UTC)",
+	"centralnotice-legacy-support-help": "Inpostasion par ła conpatibiłità coi banner pì veci che i dòpara /beacon/impression o i conprende JavaScript che'l sconde el banner.",
+	"centralnotice-set-record-impression-sample-rate": "Inposta ła frecuensa de canpionamento par /beacon/impression",
+	"centralnotice-custom-record-impression-sample-rate": "Frecuensa de canpionamento de /beacon/impression (ła ga da èsar fra 0 e 1 conprexi)",
+	"centralnotice-impression-diet-daily-limit": "Łimite jornaiło de łe vizuałizasion",
+	"centralnotice-impression-diet-daily-limit-help": "El vałor predefinìo el xe 0, che'l vol dir sensa łimite jornaiło. El łimite jornaiło el funsiona dentro de un sicło e del so màsimo, sospendendo łe vizuałizasion e retomandołe dopo l'inisio del dì dopo (04:00 de matina in ora łocałe). No'l ga efeto se'l łimite jornaiło el xe sora el màsimo.",
 	"centralnotice-multiple-countries": "Pì stasti",
 	"centralnotice-multiple-regions": "Pì rejon",
 	"centralnotice-multiple-languages": "Pì łéngue",
@@ -250,5 +255,10 @@
 	"centralnotice-campaign-type-maintenance": "Manutension",
 	"centralnotice-campaign-type-photography": "Fotogràfego",
 	"centralnotice-campaign-type-special": "Speciałi",
-	"centralnotice-user-prefs-intro": "I banner i fa védare anunsi de intarese par łe comunità e łe utense de Wikimèdia.\n\nDe sèvito łe ze reportae łe opsion che łe te permete de zestionar i tipi de anunsi vizuałizai. I vegnarà senpre vizuałizai racuanti avizi de ła piataforma, cofà chełi so ła manutension del sito e avizi speciałi ritegnesti nesesari a tute łe utense. Par piasè informasion, lezi so [[metawikimedia:Special:MyLanguage/CentralNotice|documentation Meta-Wiki]]."
+	"centralnotice-user-prefs-intro": "I banner i fa védare anunsi de intarese par łe comunità e łe utense de Wikimèdia.\n\nDe sèvito łe ze reportae łe opsion che łe te permete de zestionar i tipi de anunsi vizuałizai. I vegnarà senpre vizuałizai racuanti avizi de ła piataforma, cofà chełi so ła manutension del sito e avizi speciałi ritegnesti nesesari a tute łe utense. Par piasè informasion, lezi so [[metawikimedia:Special:MyLanguage/CentralNotice|documentation Meta-Wiki]].",
+	"centralnotice-blackout": "Ore de sospension de ła canpagna (in ora łocałe)",
+	"centralnotice-blackout-help": "Ore inte łe cuałi no vegnarà mostrà nisun banner de sta canpagna. L'ora de inisio ła pol èsar dopo cueła de fine, indicando che l'intervało de sospension el pasa ła mezanoite łocałe.",
+	"centralnotice-blackout-start-time": "Inisio de l'intervało de sospension",
+	"centralnotice-blackout-time-help": "Par piaser dòpara el formato HH:MM de 24 ore, par exenpio 18:30.",
+	"centralnotice-blackout-end-time": "Fine de l'intervało de sospension"
 }

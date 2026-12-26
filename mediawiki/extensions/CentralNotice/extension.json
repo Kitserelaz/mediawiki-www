@@ -9,13 +9,13 @@
 		"Trevor Parscal",
 		"Matthew Walker",
 		"Adam Roses Wight",
-		"Brion Vibber"
+		"Brooke Vibber"
 	],
 	"url": "https://www.mediawiki.org/wiki/Extension:CentralNotice",
 	"descriptionmsg": "centralnotice-desc",
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.46",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"EventLogging": "*"
 		}
@@ -157,7 +157,8 @@
 				{
 					"name": "config.json",
 					"config": {
-						"categoriesUsingLegacy": "CentralNoticeCategoriesUsingLegacy"
+						"categoriesUsingLegacy": "CentralNoticeCategoriesUsingLegacy",
+						"prohibitedExperiments": "CentralNoticeProhibitedExperiments"
 					}
 				}
 			],
@@ -231,6 +232,12 @@
 			"messages": [
 				"centralnotice-csp-violation-alert"
 			]
+		},
+		"ext.centralNotice.localBlackoutTimes": {
+			"scripts": "subscribing/ext.centralNotice.localBlackoutTimes.js",
+			"dependencies": [
+				"ext.centralNotice.display"
+			]
 		}
 	},
 	"ResourceFileModulePaths": {
@@ -247,6 +254,7 @@
 			"tests/qunit/ext.centralNotice.kvStore/kvStore.tests.js",
 			"tests/qunit/ext.centralNotice.startUp/kvStoreMaintenance.tests.js",
 			"tests/qunit/subscribing/ext.centralNotice.bannerSequence.tests.js",
+			"tests/qunit/subscribing/ext.centralNotice.impressionDiet.tests.js",
 			"tests/qunit/subscribing/ext.centralNotice.geoIP.tests.js"
 		],
 		"dependencies": [
@@ -255,6 +263,7 @@
 			"ext.centralNotice.display",
 			"ext.centralNotice.kvStore",
 			"ext.centralNotice.bannerSequence",
+			"ext.centralNotice.impressionDiet",
 			"ext.centralNotice.geoIP"
 		]
 	},
@@ -338,9 +347,6 @@
 		},
 		"NoticeHideUrls": {
 			"value": []
-		},
-		"CentralNoticeHideBannersP3P": {
-			"value": false
 		},
 		"NoticeBannerMaxAge": {
 			"value": 600
@@ -446,6 +452,11 @@
 							"labelMsg": "centralnotice-impression-diet-maximum-seen",
 							"helpMsg": "centralnotice-impression-diet-maximum-seen-help"
 						},
+						"dailyLimit": {
+							"type": "integer",
+							"labelMsg": "centralnotice-impression-diet-daily-limit",
+							"helpMsg": "centralnotice-impression-diet-daily-limit-help"
+						},
 						"restartCycleDelay": {
 							"type": "integer",
 							"labelMsg": "centralnotice-impression-diet-restart-cycle-delay",
@@ -505,6 +516,23 @@
 							"defaultValue": 0
 						}
 					}
+				},
+				"localBlackoutTimes": {
+					"subscribingModule": "ext.centralNotice.localBlackoutTimes",
+					"nameMsg": "centralnotice-blackout",
+					"helpMsg": "centralnotice-blackout-help",
+					"parameters": {
+						"startTime": {
+							"type": "string",
+							"labelMsg": "centralnotice-blackout-start-time",
+							"helpMsg": "centralnotice-blackout-time-help"
+						},
+						"endTime": {
+							"type": "string",
+							"labelMsg": "centralnotice-blackout-end-time",
+							"helpMsg": "centralnotice-blackout-time-help"
+						}
+					}
 				}
 			}
 		},
@@ -533,6 +561,10 @@
 		},
 		"CentralNoticeContentSecurityPolicy": {
 			"value": false
+		},
+		"CentralNoticeProhibitedExperiments": {
+			"value": [],
+			"description": "Suppress banners for these experiments. Entries can be strings or objects with properties 'name' and 'bannerExperiment' (bool). Experiments with bannerExperiment: true MUST add a handler for the 'centralnotice.prohibitedExperiment' hook to either cede the pageview back to CentralNotice by calling the function passed as the first argument or log the hidden banner impression by calling the function passed as the second argument."
 		},
 		"CentralNoticeMaxCampaignFallback": {
 			"value": 5

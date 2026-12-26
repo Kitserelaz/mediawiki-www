@@ -194,6 +194,13 @@
                                             ]
                                         }
                                     }
+                                ],
+                                "must_not": [
+                                    {
+                                        "term": {
+                                            "page_type": "redirect"
+                                        }
+                                    }
                                 ]
                             }
                         }
@@ -373,7 +380,8 @@
                                 ],
                                 "like": [
                                     {
-                                        "_id": "12345"
+                                        "_id": "12345",
+                                        "_index": "wiki_content"
                                     }
                                 ],
                                 "max_doc_freq": null,
@@ -459,7 +467,7 @@
                                 "field": "suggest",
                                 "max_term_freq": 0.5,
                                 "min_doc_freq": 0,
-                                "prefix_length": 2,
+                                "prefix_length": 1,
                                 "size": 5,
                                 "suggest_mode": "always"
                             },
@@ -469,7 +477,7 @@
                                 "min_doc_freq": 0,
                                 "post_filter": "token_reverse",
                                 "pre_filter": "token_reverse",
-                                "prefix_length": 2,
+                                "prefix_length": 1,
                                 "suggest_mode": "always"
                             }
                         ],

@@ -4,42 +4,43 @@ declare( strict_types = 1 );
 
 namespace EDTF\Model;
 
-use DateInterval;
-use DateTime;
-use DateTimeZone;
 use EDTF\EdtfValue;
 use EDTF\PackagePrivate\CoversTrait;
+use InvalidArgumentException;
+use Override;
 
 class ExtDateTime implements EdtfValue {
 	use CoversTrait;
 
-	private ExtDate $date;
-	private int $hour;
-	private int $minute;
-	private int $second;
-	private ?string $tzSign;
-	private ?int $tzMinute;
-	private ?int $tzHour;
-	private ?int $timezoneOffset = null;
+	private readonly int $year;
+	private readonly int $month;
+	private readonly int $day;
+	private readonly ?int $timezoneOffset;
 
 	// TODO: replace 3 time zone fields with 1 required one: int offset or null for local time
+	/**
+	 * @throws InvalidArgumentException
+	 */
 	public function __construct(
-		ExtDate $date,
-		int $hour,
-		int $minute,
-		int $second,
-		?string $tzSign = null,
-		?int $tzHour = null,
-		?int $tzMinute = null
+		private readonly ExtDate $date,
+		private readonly int $hour,
+		private readonly int $minute,
+		private readonly int $second,
+		private readonly ?string $tzSign = null,
+		private readonly ?int $tzHour = null,
+		private readonly ?int $tzMinute = null
 	) {
-		$this->date = $date;
-		$this->hour = $hour;
-		$this->minute = $minute;
-		$this->second = $second;
-		$this->tzSign = $tzSign;
-		$this->tzMinute = $tzMinute;
-		$this->tzHour = $tzHour;
+		$year = $date->getYear();
+		$month = $date->getMonth();
+		$day = $date->getDay();
 
+		if ( $year === null || $month === null || $day === null ) {
+			throw new InvalidArgumentException( 'A date-time needs a date with a year, month and day' );
+		}
+
+		$this->year = $year;
+		$this->month = $month;
+		$this->day = $day;
 		$this->timezoneOffset = $this->calculateTimeZoneOffset( $tzSign, $tzHour, $tzMinute );
 	}
 
@@ -92,26 +93,44 @@ class ExtDateTime implements EdtfValue {
 		return $this->timezoneOffset;
 	}
 
+	#[Override]
 	public function getMax(): int {
-		// FIXME: this is not correct
-		return $this->date->getMax();
+		return $this->inOwnTimeZone( $this->date->getMax() );
 	}
 
+	#[Override]
 	public function getMin(): int {
-		// FIXME: this is not correct
-		return $this->date->getMin();
+		return $this->inOwnTimeZone( $this->date->getMin() );
+	}
+
+	/**
+	 * A date-time without an offset is in local time, whose offset is unknown, so it gets the bounds of its day in UTC.
+	 * A limit of the int range stands for a day beyond it, so the offset moves no bound past a limit or off one.
+	 */
+	private function inOwnTimeZone( int $utcBound ): int {
+		$offsetInSeconds = 60 * ( $this->timezoneOffset ?? 0 );
+
+		if ( $utcBound <= PHP_INT_MIN + max( $offsetInSeconds, 0 ) ) {
+			return PHP_INT_MIN;
+		}
+
+		if ( $utcBound >= PHP_INT_MAX + min( $offsetInSeconds, 0 ) ) {
+			return PHP_INT_MAX;
+		}
+
+		return $utcBound - $offsetInSeconds;
 	}
 
 	public function getYear(): int {
-		return $this->date->getYear();
+		return $this->year;
 	}
 
 	public function getMonth(): int {
-		return $this->date->getMonth();
+		return $this->month;
 	}
 
 	public function getDay(): int {
-		return $this->date->getDay();
+		return $this->day;
 	}
 
 	public function getDate(): ExtDate {
@@ -119,30 +138,23 @@ class ExtDateTime implements EdtfValue {
 	}
 
 	public function iso8601(): string {
-		$date = new DateTime();
-		$date->setDate( $this->getYear(), $this->getMonth(), $this->getDay() );
-		$date->setTime( $this->getHour(), $this->getMinute(), $this->getSecond() );
+		return $this->date->iso8601()
+			. sprintf( 'T%02d:%02d:%02d', $this->hour, $this->minute, $this->second )
+			. $this->iso8601TimeZoneOffset();
+	}
 
-		// The hour, minute, and second are stored as given, but adding the timezone
-		// on to the DateTime will shift the time, so we need to pull it back off.
-		if ( !is_null( $this->timezoneOffset ) ) {
-			if ( $this->timezoneOffset > 0 ) {
-				$date->sub( new DateInterval( 'PT' . $this->timezoneOffset . 'M' ) );
-			} else {
-				$date->add( new DateInterval( 'PT' . abs( $this->timezoneOffset ) . 'M' ) );
-			}
-			if ( $this->getTzSign() == 'Z') {
-				$date->setTimezone(new DateTimeZone('Z'));
-			} else {
-				$date->setTimezone(
-					new DateTimeZone(
-						$this->getTzSign() . sprintf( "%02s:%02s", $this->getTzHour(), $this->getTzMinute() )
-					)
-				);
-			}
-			return $date->format( 'c' );
+	private function iso8601TimeZoneOffset(): string {
+		if ( $this->timezoneOffset === null ) {
+			return '';
 		}
 
-		return $date->format( 'Y-m-d\Th:i:s' );
+		$offsetInMinutes = abs( $this->timezoneOffset );
+
+		return sprintf(
+			'%s%02d:%02d',
+			$this->timezoneOffset < 0 ? '-' : '+',
+			intdiv( $offsetInMinutes, 60 ),
+			$offsetInMinutes % 60
+		);
 	}
 }

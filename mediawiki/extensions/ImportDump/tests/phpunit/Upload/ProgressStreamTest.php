@@ -2,10 +2,10 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\Upload\ProgressStream;
+use Miraheze\RequestImport\Upload\ProgressStream;
 use Wikimedia\AtEase\AtEase;
 use XMLReader;
 use function end;
@@ -16,9 +16,9 @@ use function str_repeat;
 use const LIBXML_NONET;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group medium
- * @covers \Miraheze\ImportDump\Upload\ProgressStream
+ * @covers \Miraheze\RequestImport\Upload\ProgressStream
  */
 class ProgressStreamTest extends MediaWikiIntegrationTestCase {
 
@@ -83,7 +83,7 @@ class ProgressStreamTest extends MediaWikiIntegrationTestCase {
 		// @phan-suppress-next-line PhanUnusedPublicNoOverrideMethodParameter
 		ProgressStream::url( $this->newFile( 'content' ), static fn ( int $percent ) => null );
 
-		$this->assertFalse( AtEase::quietCall( 'file_get_contents', 'importdump-progress://unknown' ) );
+		$this->assertFalse( AtEase::quietCall( 'file_get_contents', 'requestimport-progress://unknown' ) );
 	}
 
 	public function testReleasedUrlCannotBeOpened(): void {

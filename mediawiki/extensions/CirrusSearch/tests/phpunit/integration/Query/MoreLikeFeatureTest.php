@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Query;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusIntegrationTestCase;
 use CirrusSearch\CrossSearchStrategy;
 use CirrusSearch\HashSearchConfig;
@@ -10,6 +11,7 @@ use CirrusSearch\SearchConfig;
 use Elastica\Query\AbstractQuery;
 use Elastica\Query\BoolQuery;
 use LinkCacheTestTrait;
+use MediaWiki\Page\RedirectLookup;
 use MediaWiki\Title\Title;
 use MediaWiki\Title\TitleFactory;
 use Wikimedia\TestingAccessWrapper;
@@ -63,13 +65,13 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 					] )
 					->setFields( [ 'text' ] )
 					->setLike( [
-						[ '_id' => '12345' ],
+						[ '_id' => '12345', '_index' => 'mywiki_content' ],
 					] ),
 				true,
 				MoreLikeFeature::class,
 			],
 			'morelike: multi page' => [
-				'morelike:Some page|Other page',
+				'morelike:Some page|Category:Other page',
 				( new \Elastica\Query\MoreLikeThis() )
 					->setParams( [
 						'min_doc_freq' => 2,
@@ -82,8 +84,8 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 					] )
 					->setFields( [ 'text' ] )
 					->setLike( [
-						[ '_id' => '23456' ],
-						[ '_id' => '12345' ],
+						[ '_id' => '23456', '_index' => 'mywiki_general' ],
+						[ '_id' => '12345', '_index' => 'mywiki_content' ],
 					] ),
 				true,
 				MoreLikeFeature::class
@@ -102,7 +104,7 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 					] )
 					->setFields( [ 'text' ] )
 					->setLike( [
-						[ '_id' => '12345' ],
+						[ '_id' => '12345', '_index' => 'mywiki_content' ],
 					] ),
 				true,
 				MoreLikeFeature::class
@@ -127,7 +129,7 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 					] )
 					->setFields( [ 'text' ] )
 					->setLike( [
-						[ '_id' => '12345' ],
+						[ '_id' => '12345', '_index' => 'mywiki_content' ],
 					] ) ),
 				true,
 				MoreLikeThisFeature::class,
@@ -153,13 +155,13 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 					] )
 					->setFields( [ 'text' ] )
 					->setLike( [
-						[ '_id' => '12345' ],
+						[ '_id' => '12345', '_index' => 'mywiki_content' ],
 					] ) ),
 				true,
 				MoreLikeThisFeature::class,
 			],
 			'morelikethis: multi page' => [
-				'morelikethis:"Some page|Other page"',
+				'morelikethis:"Some page|Category:Other page"',
 				self::wrapInMust( ( new \Elastica\Query\MoreLikeThis() )
 					->setParams( [
 						'min_doc_freq' => 2,
@@ -172,8 +174,8 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 					] )
 					->setFields( [ 'text' ] )
 					->setLike( [
-						[ '_id' => '23456' ],
-						[ '_id' => '12345' ],
+						[ '_id' => '23456', '_index' => 'mywiki_general' ],
+						[ '_id' => '12345', '_index' => 'mywiki_content' ],
 					] ) ),
 				true,
 				MoreLikeThisFeature::class,
@@ -192,7 +194,7 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 					] )
 					->setFields( [ 'text' ] )
 					->setLike( [
-						[ '_id' => '12345' ],
+						[ '_id' => '12345', '_index' => 'mywiki_content' ],
 					] ) ),
 				true,
 				MoreLikeThisFeature::class,
@@ -207,7 +209,7 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 		// Inject fake pages for MoreLikeTrait::collectTitles() to find
 		$fakeTitleIDs = [
 			'Some page' => 12345,
-			'Other page' => 23456
+			'Category:Other page' => 23456
 		];
 		$titleFactory = $this->getMockBuilder( TitleFactory::class )
 			->onlyMethods( [ 'newFromText' ] )
@@ -225,9 +227,15 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 		foreach ( $fakeTitleIDs as $titleText => $id ) {
 			$this->addGoodLinkObject( $id, Title::newFromText( $titleText ) );
 		}
+		$redirectLookup = $this->createMock( RedirectLookup::class );
+		$redirectLookup->method( 'getRedirectTarget' )->willReturn( null );
+		$this->setService( 'RedirectLookup', $redirectLookup );
 
 		// @todo Use a HashConfig with explicit values?
-		$config = new HashSearchConfig( [ 'CirrusSearchMoreLikeThisTTL' => 600 ], [ HashSearchConfig::FLAG_INHERIT ] );
+		$config = new HashSearchConfig(
+			[ CirrusConfigNames::MoreLikeThisTTL => 600, CirrusConfigNames::IndexBaseName => 'mywiki' ],
+			[ HashSearchConfig::FLAG_INHERIT ]
+		);
 
 		$context = new SearchContext( $config );
 
@@ -249,8 +257,9 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 		if ( $expectedQuery === null ) {
 			$this->assertFalse( $context->areResultsPossible() );
 		} else {
-			$this->assertEquals( $expectedQuery, $context->getQuery() );
-			if ( $expectedQuery instanceof \Elastica\Query\MatchAll ) {
+			$isNoOp = $expectedQuery instanceof \Elastica\Query\MatchAll;
+			$this->assertEquals( self::withRedirectExclusion( $expectedQuery ), $context->getQuery() );
+			if ( $isNoOp ) {
 				$this->assertSame( $term, $result, 'Term must be unchanged' );
 			} else {
 				$this->assertSame( $remainingText, $result, 'Term must be empty string' );
@@ -260,7 +269,7 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 
 	public function testExpandedData() {
 		$config = new SearchConfig();
-		$title = Title::newFromText( 'Some page' );
+		$title = Title::makeTitle( NS_MAIN, 'Some page' );
 
 		// Force the article ID and the redirect flag to avoid DB queries.
 		$title->resetArticleID( 12345 );
@@ -281,6 +290,9 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 				return $ret;
 			} );
 		$this->setService( 'TitleFactory', $titleFactory );
+		$redirectLookup = $this->createMock( RedirectLookup::class );
+		$redirectLookup->method( 'getRedirectTarget' )->willReturn( null );
+		$this->setService( 'RedirectLookup', $redirectLookup );
 		$feature = new MoreLikeFeature( $config );
 
 		$this->assertExpandedData(
@@ -312,5 +324,22 @@ class MoreLikeFeatureTest extends CirrusIntegrationTestCase {
 		$boolQuery = new BoolQuery();
 		$boolQuery->addMust( $query );
 		return $boolQuery;
+	}
+
+	/**
+	 * Mirror the default redirect-exclusion filter the assembled query applies: wrap a non-bool
+	 * query in a must, then attach a must_not page_type:redirect filter.
+	 */
+	private static function withRedirectExclusion( AbstractQuery $query ): BoolQuery {
+		if ( $query instanceof BoolQuery ) {
+			$bool = $query;
+		} else {
+			$bool = new BoolQuery();
+			$bool->addMust( $query );
+		}
+		$filter = new BoolQuery();
+		$filter->addMustNot( new \Elastica\Query\Term( [ 'page_type' => 'redirect' ] ) );
+		$bool->addFilter( $filter );
+		return $bool;
 	}
 }

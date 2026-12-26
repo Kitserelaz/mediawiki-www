@@ -72,9 +72,6 @@ class Drawer extends View {
 		this.$mask.addClass( 'drawer-container__mask--visible' );
 		if ( !$drawer.hasClass( 'visible' ) ) {
 			$drawer.addClass( 'visible' );
-			// IntersectionObserver doesn't fire for content
-			// in drawers, so trigger manually (T361212)
-			mw.hook( 'mobileFrontend.loadLazyImages' ).fire( this.$el );
 			if ( this.options.onShow ) {
 				this.options.onShow( d );
 			}
@@ -101,7 +98,7 @@ class Drawer extends View {
 		requestAnimationFrame( () => {
 			this.options.onBeforeHide( this );
 			// Should really use 'transitionend' event here, but as the
-			// parent $drawer element is often detatched as well, this
+			// parent $drawer element is often detached as well, this
 			// might not fire until the next show animation.
 			setTimeout( () => {
 				this.$mask.detach();

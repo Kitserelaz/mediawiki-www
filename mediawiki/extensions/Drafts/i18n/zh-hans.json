@@ -3,6 +3,7 @@
 		"authors": [
 			"Angrydog001",
 			"Chenxiaoqino",
+			"GuoPC",
 			"Gzdavidwong",
 			"Hydra",
 			"Lantianjialiang",
@@ -12,8 +13,7 @@
 			"StarrySky",
 			"Wmr",
 			"Wmr89502270",
-			"Yfdyh000",
-			"GuoPC"
+			"Yfdyh000"
 		]
 	},
 	"drafts": "草稿",
@@ -31,6 +31,7 @@
 	"drafts-save": "把此页面以草稿形式保存",
 	"drafts-save-save": "保存草稿",
 	"drafts-save-saved": "已保存",
+	"drafts-save-saved-no-js": "草稿已保存。您现在可以继续编辑草稿，或者您可以离开此页面而不会丢失已做出的更改。",
 	"drafts-save-saving": "保存中",
 	"drafts-save-error": "保存草稿时发生错误",
 	"drafts-enable": "启用保存编辑表单为草稿的功能",

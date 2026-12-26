@@ -14,10 +14,10 @@ class CirrusConfigInterwikiResolver extends BaseInterwikiResolver {
 	 * @return bool true if this resolver can run with the specified config
 	 */
 	public static function accepts( SearchConfig $config ) {
-		if ( $config->get( 'CirrusSearchInterwikiSources' ) ) {
+		if ( $config->get( CirrusConfigNames::InterwikiSources ) ) {
 			return true;
 		}
-		if ( $config->get( 'CirrusSearchWikiToNameMap' ) ) {
+		if ( $config->get( CirrusConfigNames::WikiToNameMap ) ) {
 			return true;
 		}
 		return false;
@@ -25,12 +25,10 @@ class CirrusConfigInterwikiResolver extends BaseInterwikiResolver {
 
 	/** @inheritDoc */
 	protected function loadMatrix() {
-		$sisterProjects = $this->config->get( 'CirrusSearchInterwikiSources' ) ?? [];
-		$languageMap = $this->config->get( 'CirrusSearchLanguageToWikiMap' ) ?? [];
-		$crossLanguage = $this->config->get( 'CirrusSearchWikiToNameMap' ) ?? [];
-		$crossLanguage = array_filter( $crossLanguage, function ( $entry ) {
-			return $entry !== $this->config->getWikiId();
-		} );
+		$sisterProjects = $this->config->get( CirrusConfigNames::InterwikiSources ) ?? [];
+		$languageMap = $this->config->get( CirrusConfigNames::LanguageToWikiMap ) ?? [];
+		$crossLanguage = $this->config->get( CirrusConfigNames::WikiToNameMap ) ?? [];
+		$crossLanguage = array_diff( $crossLanguage, [ $this->config->getWikiId() ] );
 		$prefixesByWiki = array_flip( $sisterProjects ) + array_flip( $crossLanguage );
 		return [
 			'sister_projects' => $sisterProjects,

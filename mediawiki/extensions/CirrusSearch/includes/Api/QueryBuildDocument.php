@@ -4,7 +4,9 @@ namespace CirrusSearch\Api;
 
 use CirrusSearch\BuildDocument\BuildDocument;
 use CirrusSearch\BuildDocument\DocumentSizeLimiter;
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusSearch;
+use CirrusSearch\PoolCounterKey;
 use CirrusSearch\Profile\SearchProfileService;
 use CirrusSearch\Search\CirrusIndexField;
 use CirrusSearch\SearchConfig;
@@ -35,14 +37,14 @@ class QueryBuildDocument extends ApiQueryBase {
 			throw new \RuntimeException( 'Could not create cirrus engine' );
 		}
 
-		if ( $this->getUser()->getName() === $engine->getConfig()->get( "CirrusSearchStreamingUpdaterUsername" ) ) {
+		if ( $this->getUser()->getName() === $engine->getConfig()->get( CirrusConfigNames::StreamingUpdaterUsername ) ) {
 			// Bypass poolcounter protection for the internal cirrus user
 			$this->doExecute( $engine );
 		} else {
 			// Protect against too many concurrent requests
 			// Use a global key this API is internal and could only be useful for manual debugging purposes
 			// so no real need to have it on per user basis.
-			$worker = new PoolCounterWorkViaCallback( 'CirrusSearch-QueryBuildDocument', 'QueryBuildDocument',
+			$worker = new PoolCounterWorkViaCallback( PoolCounterKey::QUERY_BUILD_DOCUMENT, 'QueryBuildDocument',
 				[
 					'doWork' => function () use ( $engine ) {
 						return $this->doExecute( $engine );
@@ -70,6 +72,12 @@ class QueryBuildDocument extends ApiQueryBase {
 			$flags |= BuildDocument::SKIP_LINKS;
 		}
 
+		$searchConfig = $engine->getConfig();
+		// When building redirect documents is enabled redirects flow through the normal
+		// builder pipeline and are returned as ordinary documents rather than being marked
+		// unrenderable.
+		$buildRedirects = $searchConfig->buildRedirectDocuments();
+
 		$pages = [];
 		$wikiPageFactory = $services->getWikiPageFactory();
 		$revisionStore = $services->getRevisionStore();
@@ -85,9 +93,10 @@ class QueryBuildDocument extends ApiQueryBase {
 						$revId => [ 'revid' => $revId, 'missing' => true ]
 					] );
 				} elseif ( $rev->audienceCan( $rev::DELETED_TEXT, $rev::FOR_PUBLIC ) ) {
-					// Redirects are not directly represented as searchable documents.
-					// They are unrenderable.
-					if ( $rev->getContent( SlotRecord::MAIN )->isRedirect() ) {
+					// redirects should only exist if enabled; treat an
+					// inaccessible main slot as not-a-redirect.
+					$content = $rev->getContent( SlotRecord::MAIN );
+					if ( $content && $content->isRedirect() && !$buildRedirects ) {
 						$this->markUnrenderable( $result, $pageId );
 					} else {
 						$pages[$pageId] = $rev;
@@ -107,7 +116,7 @@ class QueryBuildDocument extends ApiQueryBase {
 		} else {
 			foreach ( $this->getPageSet()->getGoodPages() as $pageId => $title ) {
 				$page = $wikiPageFactory->newFromTitle( $title );
-				if ( $page->isRedirect() ) {
+				if ( $page->isRedirect() && !$buildRedirects ) {
 					$this->markUnrenderable( $result, $pageId );
 				} else {
 					$pages[$pageId] = $page;
@@ -115,7 +124,6 @@ class QueryBuildDocument extends ApiQueryBase {
 			}
 		}
 
-		$searchConfig = $engine->getConfig();
 		$builder = new BuildDocument(
 			$this->getCirrusConnection(),
 			$this->getDB(),

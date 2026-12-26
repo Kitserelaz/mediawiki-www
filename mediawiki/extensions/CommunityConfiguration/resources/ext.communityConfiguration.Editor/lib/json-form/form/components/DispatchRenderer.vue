@@ -40,7 +40,7 @@ module.exports = exports = {
 			/* eslint-disable vue/no-undef-properties */
 			const renderer = maxBy(
 				this.renderer.renderers,
-				( r ) => r.tester( this.renderer.uischema, this.renderer.schema, this.rootSchema )
+				( r ) => r.tester( this.renderer.uischema, this.renderer.schema, this.rootSchema ),
 			);
 			/* eslint-enable vue/no-undef-properties */
 			if (
@@ -48,10 +48,16 @@ module.exports = exports = {
 				renderer.tester(
 					this.renderer.uischema,
 					this.renderer.schema,
-					this.rootSchema
+					this.rootSchema,
 				) === -1
 			) {
-				// REVIEW should we fail for unkown controls? Render something?
+				// An element with no renderer used to be impossible, because a tester always
+				// matched on the data type. A UI schema can now ask for a control that is not
+				// available, so say so instead of rendering nothing without a word.
+				mw.log.warn(
+					'json-form: no renderer matches the element',
+					this.renderer.uischema,
+				);
 				return () => {};
 			} else {
 				return renderer.renderer;

@@ -4,25 +4,28 @@ declare( strict_types = 1 );
 
 namespace EDTF\Tests\Functional\Level1;
 
+use EDTF\Model\ExtDateTime;
+use EDTF\Model\Interval;
+use EDTF\Model\Qualification;
+use EDTF\PackagePrivate\Parser\Parser;
 use EDTF\Tests\Unit\FactoryTrait;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @covers \EDTF\PackagePrivate\Parser\Parser
- * @covers \EDTF\Model\Interval
- * @covers \EDTF\Model\ExtDateTime
- * @covers \EDTF\Model\Qualification
- */
+#[CoversClass( Parser::class )]
+#[CoversClass( Interval::class )]
+#[CoversClass( ExtDateTime::class )]
+#[CoversClass( Qualification::class )]
 class QualificationTest extends TestCase {
 
 	use FactoryTrait;
 
-	public function testUncertainYear() {
+	public function testUncertainYear(): void {
 		$date = $this->createExtDate( '1984?' );
 		$this->assertTrue( $date->getQualification()->yearIsUncertain() );
 	}
 
-	public function testApproximateYearAndMonth() {
+	public function testApproximateYearAndMonth(): void {
 		$date = $this->createExtDate( "2004-06~" );
 
 		$this->assertTrue( $date->getQualification()->yearIsApproximate() );
@@ -32,7 +35,7 @@ class QualificationTest extends TestCase {
 		$this->assertSame( 6, $date->getMonth() );
 	}
 
-	public function testApproximateAndUncertainYearMonthDay() {
+	public function testApproximateAndUncertainYearMonthDay(): void {
 		$date = $this->createExtDate( "2004-06-11%" );
 
 		$this->assertTrue( $date->isUncertain() );

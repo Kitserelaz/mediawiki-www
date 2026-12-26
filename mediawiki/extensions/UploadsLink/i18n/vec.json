@@ -1,8 +1,13 @@
 {
 	"@metadata": {
 		"authors": [
-			"Fierodelveneto"
+			"Fierodelveneto",
+			"Vajotwo"
 		]
 	},
-	"uploadslink-portlet-label": "Cargamenti"
+	"uploadslink-desc": "El zonta un łigamento a l’elenco dei cargamenti de l’utensa corente inte el menù dei strumenti personałi e un łigamento a l’elenco dei cargamenti de l’utensa in cuestion inte el menù Strumenti de ła bara łaterałe",
+	"uploadslink-portlet-label": "Cargamenti",
+	"tooltip-pt-uploads": "Elenco dei file che te ghe cargà",
+	"uploadslink-toobox-label": "Cargamenti de {{GENDER:$1|l’utensa}}",
+	"tooltip-tb-uploads": "Un elenco dei cargamenti de sta {{GENDER:$1|utensa}}"
 }

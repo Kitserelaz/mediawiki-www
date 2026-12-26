@@ -4,19 +4,22 @@ declare( strict_types = 1 );
 
 namespace EDTF\Tests\Functional\Level0;
 
+use EDTF\Model\ExtDateTime;
+use EDTF\PackagePrivate\Parser\Parser;
 use EDTF\Tests\Unit\FactoryTrait;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @covers \EDTF\PackagePrivate\Parser\Parser
- * @covers \EDTF\Model\ExtDateTime
  * @package EDTF\Tests\Unit
  */
+#[CoversClass( Parser::class )]
+#[CoversClass( ExtDateTime::class )]
 class DateTimeTest extends TestCase {
 
 	use FactoryTrait;
 
-	public function testCompleteRepresentationsForDateAndLocalTime() {
+	public function testCompleteRepresentationsForDateAndLocalTime(): void {
 		$t = $this->createExtDateTime( '1985-04-12T23:20:30' );
 
 		$this->assertSame( 1985, $t->getYear() );
@@ -26,9 +29,10 @@ class DateTimeTest extends TestCase {
 		$this->assertSame( 20, $t->getMinute() );
 		$this->assertSame( 30, $t->getSecond() );
 		$this->assertNull( $t->getTzSign() );
+		$this->assertNull( $t->getTzHour() );
 	}
 
-	public function testCompleteRepresentationsForDateAndUtcTime() {
+	public function testCompleteRepresentationsForDateAndUtcTime(): void {
 		$t = $this->createExtDateTime( '1985-04-12T23:20:30Z' );
 
 		$this->assertSame( 1985, $t->getYear() );
@@ -40,7 +44,7 @@ class DateTimeTest extends TestCase {
 		$this->assertSame( "Z", $t->getTzSign() );
 	}
 
-	public function testWithTimeShiftInHoursOnly() {
+	public function testWithTimeShiftInHoursOnly(): void {
 		$t = $this->createExtDateTime( '1985-04-12T23:20:30-04' );
 
 		$this->assertSame( 1985, $t->getYear() );
@@ -57,7 +61,7 @@ class DateTimeTest extends TestCase {
 		$this->assertSame( -240, $t->getTimezoneOffset() );
 	}
 
-	public function testWithTimeShiftInHoursAndMinutes() {
+	public function testWithTimeShiftInHoursAndMinutes(): void {
 		$t = $this->createExtDateTime( '1985-04-12T23:20:30+04:30' );
 
 		$this->assertSame( 1985, $t->getYear() );

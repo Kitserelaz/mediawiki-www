@@ -2,6 +2,8 @@
 
 namespace CirrusSearch\Maintenance;
 
+use CirrusSearch\CirrusConfigNames;
+use CirrusSearch\CirrusSearch;
 use CirrusSearch\SearchConfig;
 use MediaWiki\MediaWikiServices;
 
@@ -11,14 +13,6 @@ use MediaWiki\MediaWikiServices;
  * @license GPL-2.0-or-later
  */
 class SuggesterMappingConfigBuilder {
-	/**
-	 * Version number for the core analysis. Increment the major
-	 * version when the analysis changes in an incompatible way,
-	 * and change the minor version when it changes but isn't
-	 * incompatible
-	 */
-	public const VERSION = '3.0';
-
 	/** @var SearchConfig */
 	private $config;
 
@@ -27,7 +21,7 @@ class SuggesterMappingConfigBuilder {
 	 */
 	public function __construct( ?SearchConfig $config = null ) {
 		$this->config = $config ?? MediaWikiServices::getInstance()->getConfigFactory()
-			->makeConfig( 'CirrusSearch' );
+			->makeConfig( CirrusSearch::NAME );
 	}
 
 	/**
@@ -60,7 +54,7 @@ class SuggesterMappingConfigBuilder {
 				],
 			]
 		];
-		if ( $this->config->getElement( 'CirrusSearchCompletionSuggesterSubphrases', 'build' ) ) {
+		if ( $this->config->getElement( CirrusConfigNames::CompletionSuggesterSubphrases, 'build' ) ) {
 			$suggest['properties']['suggest-subphrases'] = [
 				'type' => 'completion',
 				'analyzer' => 'subphrases',

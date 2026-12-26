@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Comfyquiettree",
 			"Mormegil",
-			"Walter Klosse",
-			"Comfyquiettree"
+			"Walter Klosse"
 		]
 	},
 	"apihelp-cirrus-config-dump-example": "Výpis konfigurace CirrusSearch."

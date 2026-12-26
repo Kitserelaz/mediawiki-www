@@ -2,7 +2,6 @@
 
 namespace MediaWiki\Extension\GlobalWatchlist\Tests\Unit;
 
-use MediaWiki\Api\ApiOptions;
 use MediaWiki\Extension\GlobalWatchlist\GlobalWatchlistHooks;
 use MediaWiki\Extension\GlobalWatchlist\SettingsManager;
 use MediaWiki\HTMLForm\Field\HTMLInfoField;
@@ -13,7 +12,6 @@ use MediaWiki\SpecialPage\SpecialPageFactory;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
 use MediaWikiUnitTestCase;
-use Wikimedia\Stats\StatsFactory;
 
 /**
  * Tests for the hook handler
@@ -26,34 +24,10 @@ class GlobalWatchlistHooksTest extends MediaWikiUnitTestCase {
 	private function getHookHandler( $options = [] ) {
 		$specialPageFactory = $options['specialPageFactory'] ??
 			$this->createNoOpMock( SpecialPageFactory::class );
-		$statsFactory = $options['statsFactory'] ??
-			$this->createMock( StatsFactory::class );
 
 		return new GlobalWatchlistHooks(
-			$specialPageFactory,
-			$statsFactory
+			$specialPageFactory
 		);
-	}
-
-	public function testApiOptions() {
-		$statsFactory = $this->createMock( StatsFactory::class );
-		$statsFactory->expects( $this->once() )
-			->method( 'getCounter' )
-			->with(
-				'globalwatchlist_settings_manual_change_total'
-			);
-		$hookHandler = $this->getHookHandler( [
-			'statsFactory' => $statsFactory
-		] );
-
-		$apiModule = $this->createMock( ApiOptions::class );
-		$user = $this->createMock( User::class );
-		$changes = [
-			SettingsManager::PREFERENCE_NAME => 'Value does not matter'
-		];
-		$resetKinds = [];
-
-		$hookHandler->onApiOptions( $apiModule, $user, $changes, $resetKinds );
 	}
 
 	public function testLinkNotAdded() {

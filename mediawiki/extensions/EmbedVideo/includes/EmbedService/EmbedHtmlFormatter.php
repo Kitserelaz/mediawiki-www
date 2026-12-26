@@ -41,6 +41,7 @@ final class EmbedHtmlFormatter {
 		$height = (int)$service->getHeight();
 		$hasWidth = $width > 0;
 		$hasHeight = $height > 0;
+		$isIframe = !( $service instanceof LocalVideo || $service instanceof ExternalVideo );
 
 		$config = array_merge(
 			[
@@ -80,19 +81,30 @@ final class EmbedHtmlFormatter {
 
 		if ( $config['autoresize'] === true ) {
 			$config['class'] .= ' embedvideo--autoresize';
+			$fitFloat = $isIframe &&
+				( $args['alignment'] ?? '' ) === '' &&
+				( $args['vAlignment'] ?? '' ) === '' &&
+				( $args['container'] ?? '' ) !== 'frame';
+			if ( $fitFloat ) {
+				$config['class'] .= ' embedvideo--autoresize-fit';
+			}
 			if ( isset( $args['width'] ) && $hasWidth ) {
 				$inlineStyles['container'] .= sprintf( 'max-width:%dpx', $width );
+				if ( $fitFloat ) {
+					$inlineStyles['container'] .= sprintf( ';--embedvideo-autoresize-width:%dpx', $width );
+				}
 			}
 			if ( isset( $args['height'] ) && $hasHeight ) {
 				$inlineStyles['wrapper'] .= sprintf( 'max-height:%dpx', $height );
 			}
 		} else {
-			// Autoresize does not need inline width and height
 			if ( $hasWidth ) {
 				$inlineStyles['container'] .= sprintf( 'width:%dpx', $width );
 			}
 
-			if ( $hasHeight ) {
+			if ( $hasWidth && $hasHeight && $isIframe ) {
+				$inlineStyles['wrapper'] .= sprintf( 'aspect-ratio:%d / %d', $width, $height );
+			} elseif ( $hasHeight ) {
 				$inlineStyles['wrapper'] .= sprintf( 'height:%dpx', $height );
 			}
 		}
@@ -109,7 +121,7 @@ final class EmbedHtmlFormatter {
 					->getConfigFactory()
 					->makeConfig( 'EmbedVideo' )
 					->get( 'EmbedVideoRequireConsent' );
-				if ( $consent === true ) {
+				if ( $consent !== false ) {
 					$templateArgs['iframeConfig'] = $service->getIframeConfig( $width, $height );
 				}
 			} catch ( JsonException | ConfigException $e ) {
@@ -179,7 +191,7 @@ final class EmbedHtmlFormatter {
 				->getConfigFactory()
 				->makeConfig( 'EmbedVideo' )
 				->get( 'EmbedVideoRequireConsent' );
-			if ( $consent === true ) {
+			if ( $consent !== false ) {
 				// Iframe is created through JS
 				return '';
 			}
@@ -311,6 +323,16 @@ final class EmbedHtmlFormatter {
 			//
 		}
 
+		$rememberConsent = false;
+		try {
+			$rememberConsent = MediaWikiServices::getInstance()
+				->getConfigFactory()
+				->makeConfig( 'EmbedVideo' )
+				->get( 'EmbedVideoRequireConsent' ) === 'remember';
+		} catch ( ConfigException $e ) {
+			//
+		}
+
 		$serviceNameMsg = MessageValue::new( 'embedvideo-service-' . $service->getServiceKey() );
 		$contentTypeMsg = MessageValue::new( 'embedvideo-type-' . $service->getContentType() );
 
@@ -318,6 +340,7 @@ final class EmbedHtmlFormatter {
 			'consent-container',
 			[
 				'showPrivacyNotice' => $showPrivacyNotice,
+				'rememberConsent' => $rememberConsent,
 				'thumbnailHtml' => self::makeThumbHtml( $service ),
 				'titleHtml' => self::makeTitleHtml( $service ),
 				'fakeButtonText' => wfMessage( 'embedvideo-load', $contentTypeMsg )->text(),

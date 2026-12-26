@@ -7,6 +7,7 @@ use MediaWiki\Config\Config;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Extension\Translate\MessageGroupProcessing\MessageGroups;
+use MediaWiki\Extension\Translate\MessageGroups\MessagePrefixMessageGroup;
 use MediaWiki\Extension\Translate\MessageProcessing\MessageGroupMetadata;
 use MediaWiki\Extension\Translate\TranslatorInterface\EntitySearch;
 use MediaWiki\Html\Html;
@@ -14,7 +15,6 @@ use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\Language\LanguageNameUtils;
 use MediaWiki\SpecialPage\SpecialPage;
-use MessagePrefixMessageGroup;
 
 /**
  * Implements includable special page Special:MessageGroupStats which provides
@@ -145,7 +145,7 @@ class MessageGroupStatsSpecialPage extends SpecialPage {
 				$this->noEmpty
 			) : '';
 			// If description is present parse it to HTML and show it above the stats
-			if ( $description ) {
+			if ( $description && !$this->including() ) {
 				$this->getOutput()->addWikiTextAsContent( $description );
 			}
 

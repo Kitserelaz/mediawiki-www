@@ -202,12 +202,12 @@ class CargoExport extends UnlistedSpecialPage {
 				$curEvent = [
 					// Get first field for the title - not
 					// necessarily the page name.
-					'title' => $eventTitle,
+					'title' => htmlspecialchars( $eventTitle ),
 					'start' => $eventStart,
 					'end' => $eventEnd,
-					'color' => $eventColor,
-					'textColor' => $eventTextColor,
-					'description' => $eventDescription
+					'color' => htmlspecialchars( $eventColor ),
+					'textColor' => htmlspecialchars( $eventTextColor ),
+					'description' => htmlspecialchars( $eventDescription )
 				];
 				if ( array_key_exists( '_pageName', $queryResult ) ) {
 					$title = Title::newFromText( $queryResult['_pageName'] );
@@ -223,7 +223,7 @@ class CargoExport extends UnlistedSpecialPage {
 			}
 		}
 
-		print json_encode( $displayedArray );
+		print json_encode( $displayedArray, JSON_HEX_TAG | JSON_HEX_QUOT );
 	}
 
 	/**
@@ -274,7 +274,7 @@ class CargoExport extends UnlistedSpecialPage {
 
 				$data = [
 					'id' => $eventID,
-					'text' => $eventTitle,
+					'text' => htmlspecialchars( urldecode( $eventTitle ) ),
 					'start_date' => $eventStart,
 					'end_date' => $eventEnd,
 					'duration' => $eventDuration
@@ -428,7 +428,7 @@ class CargoExport extends UnlistedSpecialPage {
 					if ( trim( $fieldValue ?? '' ) == '' ) {
 						continue;
 					}
-					$eventDescription .= "<strong>$fieldName:</strong> $fieldValue<br />\n";
+					$eventDescription .= Html::element( 'strong', [], "$fieldName:" ) . " $fieldValue<br />\n";
 				}
 
 				if ( array_key_exists( 'name', $queryResult ) ) {
@@ -557,8 +557,7 @@ class CargoExport extends UnlistedSpecialPage {
 	}
 
 	private function displayCSVData( $sqlQueries, $delimiter, $filename, $parseValues ) {
-		header( 'Content-Encoding: UTF-16' );
-		header( "Content-Type: text/csv; charset=UTF-16" );
+		header( "Content-Type: text/csv; charset=UTF-8" );
 		header( "Content-Disposition: attachment; filename=$filename" );
 
 		$queryResultsArray = [];
@@ -577,8 +576,15 @@ class CargoExport extends UnlistedSpecialPage {
 
 		$out = fopen( 'php://output', 'w' );
 
+		// The values are UTF-8. Start with a byte order mark, so that Excel
+		// reads them as UTF-8 too (T274102); browsers drop it when they
+		// decode the text (T388621).
+		fwrite( $out, "\u{FEFF}" );
+
 		// Display header row.
-		fputcsv( $out, $allHeaders, $delimiter );
+		// PHP 8.4 deprecates leaving out $escape; pass today's default ('\\')
+		// so that the output stays the same.
+		fputcsv( $out, $allHeaders, $delimiter, '"', '\\' );
 
 		// Display the data.
 		foreach ( $queryResultsArray as $queryResults ) {
@@ -594,7 +600,7 @@ class CargoExport extends UnlistedSpecialPage {
 						$displayedRow[$header] = null;
 					}
 				}
-				fputcsv( $out, $displayedRow, $delimiter );
+				fputcsv( $out, $displayedRow, $delimiter, '"', '\\' );
 			}
 		}
 		fclose( $out );

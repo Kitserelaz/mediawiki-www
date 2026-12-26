@@ -6,25 +6,28 @@ namespace EDTF\PackagePrivate\Humanizer;
 
 use EDTF\EdtfValue;
 use EDTF\HumanizationResult;
-use EDTF\Humanizer;
 use EDTF\Model\Set;
 use EDTF\Model\SetElement;
 use EDTF\Model\SetElement\OpenSetElement;
 use EDTF\Model\SetElement\RangeSetElement;
 use EDTF\Model\SetElement\SingleDateSetElement;
+use EDTF\PackagePrivate\Humanizer\Internationalization\Capitalizer;
 use EDTF\PackagePrivate\Humanizer\Internationalization\MessageBuilder;
 use EDTF\StructuredHumanizer;
+use Override;
 
-class PrivateStructuredHumanizer implements StructuredHumanizer {
+final class PrivateStructuredHumanizer implements StructuredHumanizer {
 
-	private Humanizer $humanizer;
-	private MessageBuilder $messageBuilder;
+	private const MOST_MEMBERS_IN_ONE_MESSAGE = 3;
 
-	public function __construct( Humanizer $humanizer, MessageBuilder $messageBuilder ) {
-		$this->humanizer = $humanizer;
-		$this->messageBuilder = $messageBuilder;
+	public function __construct(
+		private readonly InternationalizedHumanizer $humanizer,
+		private readonly MessageBuilder $messageBuilder,
+		private readonly Capitalizer $capitalizer
+	) {
 	}
 
+	#[Override]
 	public function humanize( EdtfValue $edtf ): HumanizationResult {
 		if ( $edtf instanceof Set ) {
 			return $this->humanizeSet( $edtf );
@@ -40,104 +43,49 @@ class PrivateStructuredHumanizer implements StructuredHumanizer {
 	}
 
 	private function humanizeSet( Set $set ): HumanizationResult {
-		if ( $set->isEmpty() ) {
-			return HumanizationResult::newSimpleHumanization( $this->message( 'edtf-empty-set' ) );
+		if ( $this->readsAsOneMessage( array_values( $set->getElements() ) ) ) {
+			return HumanizationResult::newSimpleHumanization( $this->humanizer->humanize( $set ) );
 		}
 
-		if ( count( $set->getElements() ) === 1 ) {
-			$element = $set->getElements()[0];
-
-			if ( $element instanceof OpenSetElement || $element instanceof RangeSetElement ) {
-				return HumanizationResult::newSimpleHumanization(
-					$this->humanizeSetElement( $element, $set->isAllMembers() )
-				);
-			}
-		}
-
-		$humanizedDates = $this->getHumanizedDatesFromSet( $set );
-
-		if ( $humanizedDates->shouldUseList() ) {
-			return HumanizationResult::newStructuredHumanization(
-				$humanizedDates->humanizedDates,
-				$this->message( $set->isAllMembers() ? 'edtf-all-of-these' : 'edtf-one-of-these' )
-			);
-		}
-
-		return HumanizationResult::newSimpleHumanization(
-			$this->humanizeSetDatesToSingleMessage( $humanizedDates, $set->isAllMembers() )
+		return HumanizationResult::newStructuredHumanization(
+			array_map(
+				$this->capitalizer->capitalizeFirstCharacter( ... ),
+				$this->humanizer->humanizeSetMembers( $set, CommonEraLabel::isNeededFor( $set ) )
+			),
+			$this->messageBuilder->buildMessage( $set->isAllMembers() ? 'edtf-all-of-these' : 'edtf-one-of-these' )
 		);
 	}
 
-	private function message( string $key, string ...$parameters ): string {
-		return $this->messageBuilder->buildMessage( $key, ...$parameters );
+	/**
+	 * A member with an open start or end reads as a clause of its own, and members of different precision run together,
+	 * as a year after a day reads as that day in another year ("April 12, 1985 or 1987"), so either makes a list. The
+	 * rule is the same in every language, so that the shape of a humanization does not depend on its language.
+	 *
+	 * @param list<SetElement> $elements
+	 */
+	private function readsAsOneMessage( array $elements ): bool {
+		if ( count( $elements ) === 1 ) {
+			return true;
+		}
+
+		return count( $elements ) <= self::MOST_MEMBERS_IN_ONE_MESSAGE
+			&& array_filter( $elements, fn ( SetElement $element ): bool => $element instanceof OpenSetElement ) === []
+			&& count( array_unique( array_map( $this->precisionOf( ... ), $elements ) ) ) === 1;
 	}
 
-	private function getHumanizedDatesFromSet( Set $set ): HumanizedSetDates {
-		$humanizedDates = [];
-
-		foreach ( $set->getElements() as $setElement ) {
-			$humanizedDates[] = $this->humanizeSetElement( $setElement, $set->isAllMembers() );
+	/**
+	 * A range has the precision of its ends, which share one
+	 */
+	private function precisionOf( SetElement $element ): ?string {
+		if ( $element instanceof RangeSetElement ) {
+			return $element->getStart()->precisionAsString();
 		}
 
-		return new HumanizedSetDates( $humanizedDates );
-	}
-
-	private function humanizeSetElement( SetElement $setElement, bool $isAllMembers ): string {
-		if ( $setElement instanceof SingleDateSetElement ) {
-			return $this->humanizer->humanize( $setElement->getDate() );
+		if ( $element instanceof SingleDateSetElement ) {
+			return $element->getDate()->precisionAsString();
 		}
 
-		if ( $setElement instanceof RangeSetElement ) {
-			return $this->humanizeRangeSetElement( $setElement, $isAllMembers );
-		}
-
-		if ( $setElement instanceof OpenSetElement ) {
-			return $this->humanizeOpenSetElement( $setElement, $isAllMembers );
-		}
-
-		return '';
-	}
-
-	private function humanizeRangeSetElement( RangeSetElement $rangeSetElement, bool $isAllMembers ): string {
-		$precisionSuffix = $rangeSetElement->getStart()->precisionAsString();
-
-		return $this->message(
-			'edtf-set-range-' . ( $isAllMembers ? 'all' : 'one' ) . '-' . $precisionSuffix,
-			$this->humanizer->humanize( $rangeSetElement->getStart() ),
-			$this->humanizer->humanize( $rangeSetElement->getEnd() )
-		);
-	}
-
-	private function humanizeOpenSetElement( OpenSetElement $openSetElement, bool $isAllMembers ): string {
-		$humanizedDate = $this->humanizer->humanize( $openSetElement->getDate() );
-		$precisionSuffix = $openSetElement->getDate()->precisionAsString();
-
-		if ( $openSetElement->isOpenEnd() ) {
-			return $this->message(
-				$isAllMembers ? 'edtf-' . $precisionSuffix . '-and-all-later' : 'edtf-' . $precisionSuffix . '-or-later',
-				$humanizedDate
-			);
-		}
-
-		return $this->message(
-			$isAllMembers ? 'edtf-' . $precisionSuffix . '-and-all-earlier' : 'edtf-' . $precisionSuffix . '-or-earlier',
-			$humanizedDate
-		);
-	}
-
-	private function humanizeSetDatesToSingleMessage( HumanizedSetDates $humanizedDates, bool $isAllMembers ): string {
-		if ( count( $humanizedDates->humanizedDates ) === 2 ) {
-			return $this->message(
-				$isAllMembers ? 'edtf-both-dates' : 'edtf-one-of-two-dates',
-				$humanizedDates->humanizedDates[0],
-				$humanizedDates->humanizedDates[1]
-			);
-		}
-
-		return $this->message(
-			$isAllMembers ? 'edtf-inline-all-of-these' : 'edtf-inline-one-of-these',
-			implode( ', ', $humanizedDates->humanizedDates )
-		);
+		return null;
 	}
 
 }

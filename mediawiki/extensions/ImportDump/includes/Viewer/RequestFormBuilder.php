@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Viewer;
+namespace Miraheze\RequestImport\Viewer;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Context\IContextSource;
@@ -10,11 +10,11 @@ use MediaWiki\Html\Html;
 use MediaWiki\Linker\Linker;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Message\Message;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Notices\NoticeResult;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Notices\NoticeResult;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
 use function array_unique;
 use function ctype_space;
 use function htmlspecialchars;
@@ -94,7 +94,7 @@ class RequestFormBuilder {
 				'label-message' => 'requestimport-label-reason',
 				'default' => $this->requestManager->getReason(),
 				'raw' => true,
-				'cssclass' => 'ext-importdump-infuse',
+				'cssclass' => 'ext-requestimport-infuse',
 				'section' => 'details',
 			],
 		];
@@ -249,7 +249,7 @@ class RequestFormBuilder {
 						] ),
 						'default' => $status->value,
 						'disabled' => !$validRequest,
-						'cssclass' => 'ext-importdump-infuse',
+						'cssclass' => 'ext-requestimport-infuse',
 						'section' => 'handling',
 					],
 					'submit-handle' => [
@@ -345,7 +345,7 @@ class RequestFormBuilder {
 						],
 						'default' => $status->value,
 						'disabled' => !$validRequest,
-						'cssclass' => 'ext-importdump-infuse',
+						'cssclass' => 'ext-requestimport-infuse',
 						'section' => 'handling',
 					],
 					'handle-comment' => [
@@ -396,13 +396,13 @@ class RequestFormBuilder {
 
 	/** The tab with what the script of the import printed, which only handlers see. */
 	private function getOutputDescriptor(): array {
-		$this->context->getOutput()->addModules( [ 'ext.importdump.output' ] );
+		$this->context->getOutput()->addModules( [ 'ext.requestimport.output' ] );
 
 		return [
 			'output' => [
 				'type' => 'info',
 				'default' => Html::element( 'pre', [
-					'class' => 'ext-importdump-output',
+					'class' => 'ext-requestimport-output',
 					'data-request-id' => $this->requestManager->getID(),
 				] ),
 				'raw' => true,

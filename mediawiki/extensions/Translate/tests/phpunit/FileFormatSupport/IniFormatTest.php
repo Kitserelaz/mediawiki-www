@@ -3,9 +3,9 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\FileFormatSupport;
 
-use FileBasedMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroupBase;
 use MediaWikiIntegrationTestCase;
-use MessageGroupBase;
 use MockMessageCollectionForExport;
 
 /**
@@ -20,7 +20,7 @@ use MockMessageCollectionForExport;
 class IniFormatTest extends MediaWikiIntegrationTestCase {
 	private array $groupConfiguration = [
 		'BASIC' => [
-			'class' => FileBasedMessageGroup::class,
+			'type' => 'file',
 			'id' => 'test-id',
 			'label' => 'Test Label',
 			'namespace' => 'NS_MEDIAWIKI',

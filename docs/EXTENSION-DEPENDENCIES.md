@@ -12,7 +12,7 @@ The manifest and Composer requirements of every supplied extension/skin are reco
 | TimedMediaHandler / media conversion | FFmpeg is installed. Codec-specific workflows and transcode schedules need deployment inventory. |
 | SyntaxHighlight | Python 3 and system Pygments are installed. |
 | Timeline / GraphViz | Ploticus, Graphviz and FreeFont are installed. |
-| CirrusSearch / Elastica | Optional internal Elasticsearch 7.10.2 profile, matching the bundled CirrusSearch README. Explicit index configuration and backfill are required. |
+| CirrusSearch / Elastica | The farm patch keeps the optional internal Elasticsearch 7.10.2 profile working on REL1_47. Upstream targets OpenSearch. Configure the index and backfill it before enabling search. |
 | LDAP extensions | PHP LDAP is installed; supply an LDAP server, TLS trust and credentials. |
 | Math | Bundled modes include source, native and MathJax. Configure local rendering deliberately; the bundled README describes external Wikimedia REST rendering. Do not enable external rendering on restored development data without opting in. |
 | Phonos | The default renderer uses eSpeak and LAME. The PHP image and native installer include both programs. |

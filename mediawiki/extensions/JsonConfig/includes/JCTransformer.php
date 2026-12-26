@@ -42,7 +42,7 @@ class JCTransformer {
 			return Status::newFatal( 'jsonconfig-transform-disabled' );
 		}
 
-		$rawtitle = Title::makeTitle( $title->getNamespace(), $title->getDbKey() );
+		$rawtitle = Title::makeTitle( $title->getNamespace(), $title->getDBkey() );
 		$context = RequestContext::getMain();
 		$article = new Article( $rawtitle );
 		$article->setContext( $context );
@@ -74,10 +74,6 @@ class JCTransformer {
 		}
 
 		$function = $transform->getFunction();
-		$func = $engine->executeModule( $mod->getInitChunk(), $function, null );
-		if ( !$func || !$engine->getInterpreter()->isLuaFunction( $func ) ) {
-			return Status::newFatal( 'jsonconfig-transform-invalid-function', $module, $function );
-		}
 
 		// Args may contain a mix of positional and named parameters
 		$args = [];
@@ -89,7 +85,7 @@ class JCTransformer {
 			}
 		}
 		try {
-			$transformedData = $engine->getInterpreter()->callFunction( $func, $data, $args )[ 0 ] ?? null;
+			$transformedData = $mod->callFunction( $function, $data, $args )[ 0 ] ?? null;
 			if ( !is_array( $transformedData ) ) {
 				// Required to return a table, which should result in an array on our end
 				return Status::newFatal( 'jsonconfig-transform-failed', $module, $function );
@@ -117,6 +113,11 @@ class JCTransformer {
 			$json = json_encode( $arr );
 			$status = JCUtils::hydrate( $title, $json, true );
 		} catch ( ScribuntoException $e ) {
+			if ( in_array( $e->getMessageName(),
+				[ 'scribunto-common-nosuchfunction', 'scribunto-common-notafunction' ] )
+			) {
+				return Status::newFatal( 'jsonconfig-transform-invalid-function', $module, $function );
+			}
 			$status = Status::newFatal( 'jsonconfig-transform-error',
 				$module, $function, get_class( $e ), $e->getMessage() );
 		}
@@ -134,6 +135,3 @@ class JCTransformer {
 		return $status;
 	}
 }
-
-/** @deprecated Temporary backwards-compatible class alias */
-class_alias( JCTransformer::class, 'JsonConfig\\JCTransformer' );

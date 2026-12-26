@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Query;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusTestCase;
 use CirrusSearch\HashSearchConfig;
 use CirrusSearch\Search\SearchContext;
@@ -29,21 +30,22 @@ class PrefixSearchQueryBuilderTest extends CirrusTestCase {
 	public function testBuildsQuery() {
 		$qb = new PrefixSearchQueryBuilder( $this->secondTryRunner );
 		$config = new HashSearchConfig( [
-			'CirrusSearchPrefixSearchStartsWithAnyWord' => false,
-			'CirrusSearchPrefixWeights' => self::$WEIGHTS,
+			CirrusConfigNames::PrefixSearchStartsWithAnyWord => false,
+			CirrusConfigNames::PrefixWeights => self::$WEIGHTS,
 		] );
 		$context = $this->getSearchContext( $config );
-		// Not sure what we could reliably assert here. The code ran at least?
 		$this->assertFalse( $context->isDirty() );
 		$qb->build( $context, 'full keyword prefix' );
 		$this->assertTrue( $context->isDirty() );
+		// Prefix search inherits the redirect-exclusion filter from the assembled query.
+		$this->assertExcludesRedirectDocuments( $context->getQuery() );
 	}
 
 	public function testRejectsOversizeQueries() {
 		$qb = new PrefixSearchQueryBuilder( $this->secondTryRunner );
 		$config = $this->newHashSearchConfig( [
-			'CirrusSearchPrefixSearchStartsWithAnyWord' => false,
-			'CirrusSearchPrefixWeights' => [],
+			CirrusConfigNames::PrefixSearchStartsWithAnyWord => false,
+			CirrusConfigNames::PrefixWeights => [],
 		] );
 		$context = $this->getSearchContext( $config );
 		$qb->build( $context, str_repeat( 'a', 4096 ) );

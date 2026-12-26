@@ -57,17 +57,15 @@ class NearMatchPicker {
 			if ( isset( $this->titles[ 0 ][ 'redirectMatches' ][ 0 ] ) ) {
 				return $this->titles[ 0 ][ 'redirectMatches' ][ 0 ];
 			}
-			LoggerFactory::getInstance( 'CirrusSearch' )->info(
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->info(
 				'NearMatchPicker built with busted matches.  Assuming no near match' );
 			return null;
 		}
 
 		$transformers = [
-			static function ( $term ) {
-				return $term;
-			},
-			[ $this->language, 'lc' ],
-			[ $this->language, 'ucwords' ],
+			static fn ( $term ) => $term,
+			$this->language->lc( ... ),
+			$this->language->ucwords( ... ),
 		];
 
 		foreach ( $transformers as $transformer ) {

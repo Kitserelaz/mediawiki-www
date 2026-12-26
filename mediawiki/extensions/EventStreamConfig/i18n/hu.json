@@ -1,0 +1,14 @@
+{
+	"@metadata": {
+		"authors": [
+			"Dj"
+		]
+	},
+	"eventstreamconfig-desc": "Egy API-végponton keresztül elérhetővé teszi az eseményfolyamok beállításait. A beállítások a ResourceLoaderen keresztül is elérhetővé tehetők.",
+	"apihelp-streamconfigs-summary": "Elérhetővé teszi az eseményfolyamok beállításait. Az eredményt kizárólag JSON-formátumban adja vissza (format=json, formatversion=2).",
+	"apihelp-streamconfigs-param-streams": "Azon eseményfolyamok listája, amelyeknek a beállításait le kell kérni",
+	"apihelp-streamconfigs-param-constraints": "A találatok szűrése azokra az eseményfolyamokra, amelyeknél az összes megadott beállítás érvényes",
+	"apihelp-streamconfigs-example-1": "A listában szereplő eseményfolyamok beállításainak lekérése",
+	"apihelp-streamconfigs-example-2": "Az eseményfolyamok összes beállításának lekérése",
+	"apihelp-streamconfigs-example-3": "A megadott kikötések mindegyikének megfelelő eseményfolyamok beállításainak lekérése"
+}

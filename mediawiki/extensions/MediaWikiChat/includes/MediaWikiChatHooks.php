@@ -3,7 +3,40 @@
 /**
  * Class containing hooks for the MediaWikiChat extension
  */
-class MediaWikiChatHooks {
+use MediaWiki\Settings\SettingsBuilder;
+use MediaWiki\User\User;
+
+class MediaWikiChatHooks implements
+	\MediaWiki\Hook\SkinBuildSidebarHook,
+	\MediaWiki\Installer\Hook\LoadExtensionSchemaUpdatesHook,
+	\MediaWiki\Preferences\Hook\GetPreferencesHook,
+	\MediaWiki\Skins\Hook\SkinAfterPortletHook,
+	\MediaWiki\User\Hook\UserGroupsChangedHook
+{
+	/**
+	 * Properly set up AbuseFilter-related variables for when AbuseFilter is (probably) installed.
+	 */
+	public static function onRegistration(
+		array $extInfo,
+		SettingsBuilder $settings
+	) {
+		$config = $settings->getConfig();
+		global $wgAbuseFilterValidGroups, $wgAbuseFilterEmergencyDisableThreshold, $wgAbuseFilterEmergencyDisableCount, $wgAbuseFilterEmergencyDisableAge;
+		$filterGroup = $config->get( 'MediaWikiChatAbuseFilterGroup' );
+
+		// Note, it's too early to use ExtensionRegistry->isLoaded()
+		if ( $config->has( 'AbuseFilterActions' ) &&
+			$filterGroup !== 'default'
+		) {
+			// Add a custom filter group for AbuseFilter
+			$wgAbuseFilterValidGroups[] = $filterGroup;
+
+			// set AbuseFilter emergency disable values for MediaWikiChat
+			$wgAbuseFilterEmergencyDisableThreshold[$filterGroup] = 0.10;
+			$wgAbuseFilterEmergencyDisableCount[$filterGroup] = 50;
+			$wgAbuseFilterEmergencyDisableAge[$filterGroup] = 86400; // One day.
+		}
+	}
 
 	/**
 	 * Hook for user rights changes
@@ -14,14 +47,26 @@ class MediaWikiChatHooks {
 	 * @param User $user
 	 * @param array $add
 	 * @param array $remove
-	 * @param User $performer
+	 * @param User|bool $performer Boolean false in the case of autopromotions, normally a User
+	 * @param string|false $reason
+	 * @param UserGroupMembership[] $oldUGMs
+	 * @param UserGroupMembership[] $newUGMs
+	 * @return bool|void
 	 */
-	public static function onUserGroupsChanged( $user, array $add, array $remove, User $performer ) {
-		if ( in_array( 'blockedfromchat', $add ) ) {
+	public function onUserGroupsChanged(
+		$user,
+		$add,
+		$remove,
+		$performer,
+		$reason,
+		$oldUGMs,
+		$newUGMs
+	) {
+		if ( in_array( 'blockedfromchat', $add ) && $performer ) {
 			MediaWikiChat::sendSystemBlockingMessage( MediaWikiChat::TYPE_BLOCK, $user, $performer );
 		}
 
-		if ( in_array( 'blockedfromchat', $remove ) ) {
+		if ( in_array( 'blockedfromchat', $remove ) && $performer ) {
 			MediaWikiChat::sendSystemBlockingMessage( MediaWikiChat::TYPE_UNBLOCK, $user, $performer );
 		}
 	}
@@ -31,7 +76,7 @@ class MediaWikiChatHooks {
 	 *
 	 * @param MediaWiki\Installer\DatabaseUpdater $updater
 	 */
-	public static function onLoadExtensionSchemaUpdates( $updater ) {
+	public function onLoadExtensionSchemaUpdates( $updater ) {
 		$dir = __DIR__ . '/../sql/';
 
 		$updater->addExtensionTable( 'chat', $dir . 'chat.sql' );
@@ -49,7 +94,7 @@ class MediaWikiChatHooks {
 	 * @param Skin $skin
 	 * @param array &$bar
 	 */
-	public static function onSkinBuildSidebar( Skin $skin, &$bar ) {
+	public function onSkinBuildSidebar( $skin, &$bar ) {
 		$bar['chat-sidebar-online'] = [];
 	}
 
@@ -61,9 +106,7 @@ class MediaWikiChatHooks {
 	 *                        user-controlled string for [[MediaWiki:Sidebar]] top-level entries
 	 * @param string &$html The HTML we want to inject to the output
 	 */
-	public static function onSkinAfterPortlet( Skin $skin, string $portlet, string &$html ) {
-		global $wgChatSidebarPortlet;
-
+	public function onSkinAfterPortlet( $skin, $portlet, &$html ) {
 		// Don't show this if:
 		// 1) the user isn't allowed to use the special page,
 		// 2) we *are* on the special page (pointless, as chat itself already has a user list)
@@ -71,7 +114,7 @@ class MediaWikiChatHooks {
 		if (
 			!$skin->getUser()->isAllowed( 'chat' ) ||
 			$skin->getTitle()->isSpecial( 'Chat' ) ||
-			!$wgChatSidebarPortlet
+			!$skin->getConfig()->get( 'ChatSidebarPortlet' )
 		) {
 			return;
 		}
@@ -131,7 +174,7 @@ class MediaWikiChatHooks {
 	 * @param User $user
 	 * @param array[] &$preferences
 	 */
-	public static function onGetPreferences( $user, &$preferences ) {
+	public function onGetPreferences( $user, &$preferences ) {
 		$preferences['chat-fullscreen'] = [
 			'type' => 'toggle',
 			'label-message' => 'tog-chat-fullscreen',

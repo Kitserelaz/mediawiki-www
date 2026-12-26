@@ -11,19 +11,13 @@ use Wikimedia\ParamValidator\ParamValidator;
 
 class ApiQueryRead extends ApiQueryBase {
 
-	private LoggerInterface $logger;
-	private ConfigurationProviderFactory $configurationProviderFactory;
-
 	public function __construct(
 		ApiQuery $queryModule,
 		string $moduleName,
-		LoggerInterface $logger,
-		ConfigurationProviderFactory $configurationProviderFactory
+		private readonly LoggerInterface $logger,
+		private readonly ConfigurationProviderFactory $configurationProviderFactory
 	) {
 		parent::__construct( $queryModule, $moduleName, 'ccr' );
-
-		$this->logger = $logger;
-		$this->configurationProviderFactory = $configurationProviderFactory;
 	}
 
 	/**
@@ -49,11 +43,14 @@ class ApiQueryRead extends ApiQueryBase {
 			$this->dieStatus( $loadedConfig );
 		}
 
-		$version = $provider->getStore()->getVersion();
-		// intentionally outside the $version if, because if the client wants a specific
-		// version only, and no version data is available, then it's reasonable to treat that as
-		// a version mismatch
-		if ( $version !== $params['assertversion'] ) {
+		// loadValidConfiguration is an alias for convertToLatest in versioned providers, report the
+		// schema version rather than the stored, otherwise we'd return a miss-labeled config
+		$version = $provider->getValidator()->getSchemaVersion();
+		// The comparison is intentionally not guarded on $version: if the client asks for a
+		// specific version and no version data is available, it is reasonable to treat that as
+		// a version mismatch. It is guarded on the parameter instead, because a client that
+		// omits it is not asserting anything.
+		if ( $params['assertversion'] !== null && $version !== $params['assertversion'] ) {
 			$this->dieWithError( [
 				'apierror-communityconfiguration-version-assertion-failure',
 					$version,

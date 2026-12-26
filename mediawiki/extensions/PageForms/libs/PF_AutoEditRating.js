@@ -1,6 +1,18 @@
 ( function( $, mw ) {
 	'use strict';
 
+	/**
+	 * Read a numeric option from a data attribute, with a fallback.
+	 *
+	 * @param {string|number} value Attribute value
+	 * @param {number} fallback Default
+	 * @return {number}
+	 */
+	function numberOption( value, fallback ) {
+		const number = parseFloat( value );
+		return Number.isFinite( number ) ? number : fallback;
+	}
+
 	function sendData( $jtrigger ) {
 		const $jautoedit = $jtrigger.closest( '.autoedit' );
 		const $jresult = $jautoedit.find( '.autoedit-result' );
@@ -11,7 +23,9 @@
 		// data array to be sent to the server
 		const data = {
 			action: 'pfautoedit',
-			format: 'json'
+			format: 'json',
+			isautoedit: true,
+			token: mw.user.tokens.get( 'csrfToken' )
 		};
 
 		// add form values to the data
@@ -34,18 +48,18 @@
 				}
 			}, // function to be called if the request succeeds
 			error: function( jqXHR ) {
-					const result = jQuery.parseJSON( jqXHR.responseText );
-					let text = result.responseText;
+				const result = jQuery.parseJSON( jqXHR.responseText );
+				let text = result.responseText;
 
-					for ( let i = 0; i < result.errors.length; i++ ) {
-						text += ' ' + result.errors[ i ].message;
-					}
+				for ( let i = 0; i < result.errors.length; i++ ) {
+					text += ' ' + result.errors[ i ].message;
+				}
 
-					$jresult.empty()
-						.append( text );
-					$jresult.removeClass( 'autoedit-result-wait' )
-						.addClass( 'autoedit-result-error' );
-				} // function to be called if the request fails
+				$jresult.empty()
+					.append( text );
+				$jresult.removeClass( 'autoedit-result-wait' )
+					.addClass( 'autoedit-result-error' );
+			} // function to be called if the request fails
 		} );
 	}
 
@@ -57,56 +71,64 @@
 		const $jautoedit = $jtrigger.closest( '.autoedit' );
 		const $jeditdata = $jautoedit.find( 'form.autoedit-data' );
 		$jeditdata.find( '#ratingInput' )
-			.attr( "value", value );;
+			.attr( 'value', value );
 		const targetpage = $jeditdata.find( 'input[name=target]' )
 			.val();
 		const confirmEdit = $jeditdata.hasClass( 'confirm-edit' );
 		if ( confirmEdit ) {
 			OO.ui.confirm( mw.msg( 'pf_autoedit_confirm', targetpage ) )
-				.done( (confirmed) => {
+				.done( ( confirmed ) => {
 					if ( confirmed ) {
 						sendData( $jtrigger );
 					}
-				} )
+				} );
 		} else {
 			sendData( $jtrigger );
 		}
-	};
+	}
 
 	jQuery.fn.applyRatingInput = function( fromCalendar ) {
-		const starWidth = $( this )
-			.attr( 'data-starwidth' );
-		let curValue = $( this )
-			.attr( 'data-curvalue' );;
-		const numStars = $( this )
-			.attr( 'data-numstars' );
-		const allowsHalf = $( this )
-			.attr( 'data-allows-half' );
+		return this.each( function() {
+			const $rating = $( this );
+			const starWidth = $rating.attr( 'data-starwidth' );
+			if ( starWidth === undefined ) {
+				// This is probably because we're in a multiple-instance
+				// template "starter", but, in any case, just exit.
+				return;
+			}
 
-		if ( curValue === '' || curValue === undefined ) {
-			curValue = 0;
-		}
+			let curValue = fromCalendar;
+			if ( curValue === undefined ) {
+				curValue = $rating.attr( 'data-curvalue' );
+			}
+			curValue = numberOption( curValue, 0 );
 
-		const ratingsSettings = {
-			normalFill: '#ddd',
-			starWidth: starWidth,
-			numStars: numStars,
-			maxValue: numStars,
-			rating: curValue
-		};
+			const max = numberOption( $rating.attr( 'data-numstars' ), 5 );
+			const step = $rating.attr( 'data-allows-half' ) === undefined ? 1 : 0.5;
+			const readOnly = $rating.attr( 'disabled' ) === 'disabled';
 
-		if ( allowsHalf === undefined ) {
-			ratingsSettings.fullStar = true;
-		} else {
-			ratingsSettings.halfStar = true;
-		}
+			// Re-application (for example from a calendar) must not create a
+			// second widget on the same element.
+			const rater = $rating.data( 'pfRater' );
+			if ( rater ) {
+				rater.setRating( curValue );
+				return;
+			}
 
-		$( this )
-			.rateYo( ratingsSettings )
-			.on( "rateyo.set", function( e, data ) {
-				handleAutoEditRating( $( this )
-					.parent(), data.rating );
-			} );
+			$rating.data( 'pfRater', window.raterJs( {
+				element: this,
+				max: max,
+				rating: curValue,
+				step: step,
+				starSize: numberOption( starWidth, 24 ),
+				readOnly: readOnly,
+				rateCallback: function( rating, done ) {
+					this.setRating( rating );
+					handleAutoEditRating( $rating.parent(), rating );
+					done();
+				}
+			} ) );
+		} );
 	};
 
 	$( function() {
@@ -115,7 +137,7 @@
 			.each( function() {
 				$( this )
 					.applyRatingInput();
-			} )
+			} );
 	} );
 
 }( jQuery, mediaWiki ) );

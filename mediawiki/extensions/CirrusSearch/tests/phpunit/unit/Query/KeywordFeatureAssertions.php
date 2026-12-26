@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Query;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CrossSearchStrategy;
 use CirrusSearch\HashSearchConfig;
 use CirrusSearch\Parser\AST\KeywordFeatureNode;
@@ -15,6 +16,7 @@ use CirrusSearch\Search\Fetch\BaseHighlightedField;
 use CirrusSearch\Search\Fetch\ExperimentalHighlightedFieldBuilder;
 use CirrusSearch\Search\Fetch\FetchPhaseConfigBuilder;
 use CirrusSearch\Search\Fetch\HighlightFieldGenerator;
+use CirrusSearch\Search\RedirectMode;
 use CirrusSearch\Search\Rescore\BoostFunctionBuilder;
 use CirrusSearch\Search\SearchContext;
 use CirrusSearch\Search\SearchQuery;
@@ -54,6 +56,9 @@ class KeywordFeatureAssertions {
 			->willReturn( $fetchPhaseConfigBuilder ?? new FetchPhaseConfigBuilder( $config ) );
 		$context->method( 'escaper' )
 			->willReturn( new Escaper( 'en', true ) );
+		// An enum is final, so PHPUnit cannot invent a return value for it.
+		$context->method( 'getRedirectMode' )
+			->willReturn( RedirectMode::Standard );
 
 		return $context;
 	}
@@ -95,14 +100,14 @@ class KeywordFeatureAssertions {
 		}
 		$warnings = [];
 		$context->method( 'addWarning' )
-			->will( $this->testCase->returnCallback( static function ( ...$args ) use ( &$warnings ) {
+			->willReturnCallback( static function ( ...$args ) use ( &$warnings ) {
 				$warnings[] = array_filter( $args );
-			} ) );
+			} );
 
 		$context->method( 'getWarnings' )
-			->will( $this->testCase->returnCallback( static function () use ( &$warnings ) {
+			->willReturnCallback( static function () use ( &$warnings ) {
 				return $warnings;
-			} ) );
+			} );
 
 		return $context;
 	}
@@ -135,9 +140,9 @@ class KeywordFeatureAssertions {
 		$warnings = [];
 
 		$context->method( 'addWarning' )
-			->will( $this->testCase->returnCallback( static function ( ...$args ) use ( &$warnings ) {
+			->willReturnCallback( static function ( ...$args ) use ( &$warnings ) {
 				$warnings[] = array_filter( $args );
-			} ) );
+			} );
 
 		$context->method( 'getWarnings' )
 			->willReturn( $warnings );
@@ -154,9 +159,9 @@ class KeywordFeatureAssertions {
 		$warnings = [];
 		$context = $this->mockContext();
 		$context->method( 'addWarning' )
-			->will( $this->testCase->returnCallback( static function ( ...$args ) use ( &$warnings ) {
+			->willReturnCallback( static function ( ...$args ) use ( &$warnings ) {
 				$warnings[] = array_filter( $args );
-			} ) );
+			} );
 		$feature->apply( $context, $term );
 		$this->testCase->assertEquals( $expected, $warnings );
 	}
@@ -345,9 +350,9 @@ class KeywordFeatureAssertions {
 		$warnings = [];
 		if ( $expectedWarnings !== null ) {
 			$context->method( 'addWarning' )
-				->will( $this->testCase->returnCallback( static function ( ...$args ) use ( &$warnings ) {
+				->willReturnCallback( static function ( ...$args ) use ( &$warnings ) {
 					$warnings[] = array_filter( $args );
-				} ) );
+				} );
 		}
 		$feature->apply( $context, $term );
 		if ( $expectedWarnings !== null ) {
@@ -382,8 +387,8 @@ class KeywordFeatureAssertions {
 		// Legacy parsing
 		foreach ( [ true, false ] as $useExp ) {
 			$searchConfig = new HashSearchConfig( [
-				'CirrusSearchUseExperimentalHighlighter' => $useExp,
-				'CirrusSearchFragmentSize' => 100
+				CirrusConfigNames::UseExperimentalHighlighter => $useExp,
+				CirrusConfigNames::FragmentSize => 100
 			] );
 			$fetchPhaseConfig =
 				new FetchPhaseConfigBuilder( $searchConfig, SearchQuery::SEARCH_TEXT );
@@ -419,8 +424,8 @@ class KeywordFeatureAssertions {
 		}
 		foreach ( [ true, false ] as $useExp ) {
 			$searchConfig = new HashSearchConfig( [
-				'CirrusSearchUseExperimentalHighlighter' => $useExp,
-				'CirrusSearchFragmentSize' => 100
+				CirrusConfigNames::UseExperimentalHighlighter => $useExp,
+				CirrusConfigNames::FragmentSize => 100
 			] );
 			$fetchPhaseConfig = new FetchPhaseConfigBuilder( $searchConfig, SearchQuery::SEARCH_TEXT );
 			$context = $this->mockBuilderContext( $feature->expand( $node, $expandConfig ?: $searchConfig, $parser ),
@@ -539,6 +544,8 @@ class KeywordFeatureAssertions {
 			->willReturn( $data );
 		$mock->method( 'getSearchConfig' )
 			->willReturn( $config );
+		$mock->method( 'getRedirectMode' )
+			->willReturn( RedirectMode::Standard );
 		if ( $fetchPhaseConfigBuilder ) {
 			$mock->method( 'getHighlightFieldGenerator' )
 				->willReturn( $fetchPhaseConfigBuilder );

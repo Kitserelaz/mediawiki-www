@@ -1,8 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Ykhwong",
-			"Tensama0415"
+			"Tensama0415",
+			"Ykhwong"
 		]
 	},
 	"apihelp-wbsgetsuggestions-summary": "위키베이스 개체에 추가할 속성에 대한 제안을 받는 API 모듈입니다. 이 API 모듈은 주로 사용자가 위키베이스 개체를 편집할 때 제안 위젯에서 사용하도록 설계되었습니다.",

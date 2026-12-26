@@ -52,10 +52,10 @@ const { ref, computed } = require( 'vue' );
 const { CdxField, CdxButton, CdxIcon } = require( '../../../../../../codex.js' );
 const { cdxIconAdd, cdxIconTrash } = require( '../../../../icons.json' );
 const {
-	rendererProps,
 	DispatchRenderer,
+	rendererProps,
 	useJsonFormArrayControl,
-} = require( '../../config/index.js' );
+} = require( 'ext.communityConfiguration.Editor.controls' );
 
 // @vue/component
 module.exports = exports = {
@@ -81,7 +81,7 @@ module.exports = exports = {
 		}
 
 		const isMaxNumberOfItemsReached = computed(
-			() => control.schema.maxItems && data.value.length >= control.schema.maxItems
+			() => control.schema.maxItems && data.value.length >= control.schema.maxItems,
 		);
 
 		return {

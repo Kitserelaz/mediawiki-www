@@ -1,7 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Beta16"
+			"Beta16",
+			"Matroz"
 		]
 	},
 	"cldr-language-name-aa": "afar",
@@ -73,18 +74,21 @@
 	"cldr-language-name-bi": "bislama",
 	"cldr-language-name-bik": "bicol",
 	"cldr-language-name-bin": "bini",
+	"cldr-language-name-bjj": "Kannauji",
 	"cldr-language-name-bjn": "banjar",
 	"cldr-language-name-bkm": "kom",
 	"cldr-language-name-bla": "siksika",
 	"cldr-language-name-blo": "anii",
 	"cldr-language-name-bm": "bambara",
 	"cldr-language-name-bn": "bengalese",
+	"cldr-language-name-bn-sylo": "Bengalese (scrittura Sylheti Nagri)",
 	"cldr-language-name-bo": "tibetano",
 	"cldr-language-name-bpy": "bishnupriya",
 	"cldr-language-name-bqi": "bakhtiari",
 	"cldr-language-name-br": "bretone",
 	"cldr-language-name-bra": "braj",
 	"cldr-language-name-brh": "brahui",
+	"cldr-language-name-brh-arab": "Brahui (scrittura araba)",
 	"cldr-language-name-brx": "bodo",
 	"cldr-language-name-bs": "bosniaco",
 	"cldr-language-name-bss": "akoose",
@@ -514,7 +518,7 @@
 	"cldr-language-name-rm-vallader": "dialetto basso engadinese",
 	"cldr-language-name-rn": "rundi",
 	"cldr-language-name-ro": "rumeno",
-	"cldr-language-name-ro-md": "moldavo",
+	"cldr-language-name-ro-md": "Moldavo rumeno",
 	"cldr-language-name-rof": "rombo",
 	"cldr-language-name-rom": "romani",
 	"cldr-language-name-rtm": "rotumano",
@@ -591,10 +595,10 @@
 	"cldr-language-name-sux-xsux": "Sumero (scrittura sumera)",
 	"cldr-language-name-sv": "svedese",
 	"cldr-language-name-sw": "swahili",
-	"cldr-language-name-sw-cd": "swahili del Congo",
 	"cldr-language-name-sw-arab": "Swahili (scrittura araba)",
 	"cldr-language-name-sw-arab-cd": "Swahili (scrittura araba, Congo)",
 	"cldr-language-name-sw-arab-mz": "Swahili (scrittura araba, Mozambico)",
+	"cldr-language-name-sw-cd": "swahili del Congo",
 	"cldr-language-name-swb": "comoriano",
 	"cldr-language-name-syc": "siriaco classico",
 	"cldr-language-name-syl-beng": "Sylheti (scrittura bengalese)",

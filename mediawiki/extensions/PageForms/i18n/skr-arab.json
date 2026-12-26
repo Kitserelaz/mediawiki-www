@@ -33,6 +33,7 @@
 	"apihelp-pfautoedit-param-target": "بݨاوݨ یا سودھݨ آلے صفحے دا ناں",
 	"apihelp-pfautoedit-param-query": "پچھ سٹرنگ",
 	"apihelp-pfautoedit-param-preload": "فارم وچ پہلے لوڈ کرݨ آلے صفحے دا ناں",
+	"apihelp-pfautoedit-param-isautoedit": "کیا ایہ واقعی autoedit ہے، #autoedit یا #autoedit_rating فنکشن توں سݙیا ڳئے",
 	"createproperty": "خاصیت بݨاؤ",
 	"pf-createproperty-with-name": "خاصیت بݨاوو: $1",
 	"pf_createproperty_allowedvalsinput": "صرف کجھ قدراں دی اجازت ݙیوݨ کیتے، قدراں دی لسٹ لکھو، کامیاں نال وکھ کیتیاں ڳئیاں (جے کہیں قدر وچ کاما ہووے، اینکوں \"\\,\" نال بدلو):",
@@ -312,5 +313,8 @@
 	"pf-blankexturl": "خالی بیرونی URL قدر۔",
 	"pf-externalpageempty": "بیرونی صفحے وچ کوئی مواد کائنی۔",
 	"pf-externalpagebadjson": "بیرونی صفحے وچ JSON کائنی پڑھی ونڄ سڳی۔",
-	"pf-automatic-rename": "صفحہ ناں فارمولے دی بنیاد تے خودکار ناں بدلی"
+	"pf-automatic-rename": "صفحہ ناں فارمولے دی بنیاد تے خودکار ناں بدلی",
+	"pf-expand-all-collapsed": "فارم دے سارے سکوڑے ہوئے حصے ودھاوو",
+	"pf-formdefinition-no-template-name": "غلطی: ہر \"for template\" ٹیگ وچ سانچے دا ناں مقرر تھیوݨا چاہیدا ہے۔",
+	"pf-formdefinition-end-template-params": "فارم تعریف وچ غلطی: 'end template' ٹیگ وچ کوئی وادھو پیرامیٹر کائنی تھی سڳدے۔"
 }

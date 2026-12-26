@@ -4,7 +4,6 @@ namespace MediaWiki\MassMessage;
 
 use MediaWiki\Config\SiteConfiguration;
 use MediaWiki\Content\ContentHandler;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
 use MediaWikiIntegrationTestCase;
 
@@ -13,9 +12,12 @@ use MediaWikiIntegrationTestCase;
  */
 abstract class MassMessageTestCase extends MediaWikiIntegrationTestCase {
 
-	protected function setUp(): void {
-		global $wgLqtPages;
-		parent::setUp();
+	/**
+	 * Create a pre-configured SiteConfiguration for test cases.
+	 *
+	 * @return SiteConfiguration
+	 */
+	public static function getTestSiteConfiguration(): SiteConfiguration {
 		$conf = new SiteConfiguration();
 		$conf->wikis = [ 'enwiki', 'dewiki', 'frwiki' ];
 		$conf->suffixes = [ 'wiki' ];
@@ -34,8 +36,14 @@ abstract class MassMessageTestCase extends MediaWikiIntegrationTestCase {
 				'default' => '/wiki/$1',
 			],
 		];
-		$this->setMwGlobals( 'wgConf', $conf );
-		$proj = MediaWikiServices::getInstance()->getContentLanguage()
+		return $conf;
+	}
+
+	protected function setUp(): void {
+		global $wgLqtPages;
+		parent::setUp();
+		$this->setMwGlobals( 'wgConf', self::getTestSiteConfiguration() );
+		$proj = $this->getServiceContainer()->getContentLanguage()
 			->getFormattedNsText( NS_PROJECT );
 		$wgLqtPages[] = $proj . ':LQT test';
 		// Create a redirect
@@ -51,7 +59,7 @@ abstract class MassMessageTestCase extends MediaWikiIntegrationTestCase {
 	 * @param string $text
 	 */
 	public function updatePage( $title, $text ) {
-		$page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle( $title );
+		$page = $this->getServiceContainer()->getWikiPageFactory()->newFromTitle( $title );
 		$content = ContentHandler::makeContent( $text, $page->getTitle() );
 		$page->doUserEditContent( $content, $this->getTestUser()->getUser(), "summary" );
 	}

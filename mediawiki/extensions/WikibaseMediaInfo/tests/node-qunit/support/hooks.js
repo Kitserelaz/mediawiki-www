@@ -3,24 +3,24 @@
 const sinon = require( 'sinon' ),
 	jsdom = require( 'jsdom' ),
 	helpers = require( './helpers.js' ),
-	mockery = require( 'mockery' ),
+	moduleMocks = require( './moduleMocks.js' ),
 	wbDataTypes = require( './fixtures/data/wbDataTypes.json' ),
 	wbmiPropertyTypes = require( './fixtures/data/wbmiPropertyTypes.json' ),
 	sandboxes = {};
-let dom;
 
 module.exports.jquery = {
 	beforeEach: function () {
 		sandboxes.jquery = sinon.createSandbox();
 
-		// construct DOM is none exists yet
-		if ( !global.window ) {
-			dom = new jsdom.JSDOM( '<!doctype html><html lang="en"><body></body></html>' );
-			global.window = dom.window;
-		}
+		// Construct a new DOM for each test. OOUI registers a custom element
+		// at load time. A custom element name can be registered only one time
+		// in a window, thus each test needs its own window.
+		global.window = new jsdom.JSDOM( '<!doctype html><html lang="en"><body></body></html>' ).window;
 		global.window.scrollTo = function () { /* noop */ };
 
 		global.document = global.window.document;
+		global.Node = global.window.Node;
+		global.HTMLElement = global.window.HTMLElement;
 		global.jQuery = global.$ = global.window.jQuery = global.window.$ = require( 'jquery' );
 	},
 	afterEach: function () {
@@ -79,10 +79,7 @@ module.exports.wikibase = Object.assign( {}, module.exports.mediawiki, {
 		// MediaWiki is a requirement for Wikibase
 		module.exports.mediawiki.beforeEach();
 
-		mockery.enable( {
-			warnOnReplace: false,
-			warnOnUnregistered: false
-		} );
+		moduleMocks.enable();
 
 		sandboxes.wikibase = sinon.createSandbox();
 
@@ -96,7 +93,7 @@ module.exports.wikibase = Object.assign( {}, module.exports.mediawiki, {
 	},
 	afterEach: function () {
 		sandboxes.wikibase.restore();
-		mockery.disable();
+		moduleMocks.disable();
 		module.exports.mediawiki.afterEach();
 	}
 } );
@@ -161,6 +158,6 @@ module.exports.kartographer = Object.assign( {}, module.exports.mediainfo, {
 
 	afterEach: function () {
 		sandboxes.kartographer.restore();
-		module.exports.mediawiki.afterEach();
+		module.exports.mediainfo.afterEach();
 	}
 } );

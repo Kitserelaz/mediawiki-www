@@ -1,0 +1,14 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"eventstreamconfig-desc": "ہک API اینڈ پوائنٹ وچ ایونٹ سٹریم ترتیب ظاہر کریندے۔ ResourceLoader راہیں ترتیباں ظاہر کرݨ کیتے بھی ورتیا ونڄ سڳدے",
+	"apihelp-streamconfigs-summary": "ایونٹ سٹریم ترتیب ظاہر کریندے۔ صرف format=json، formatversion=2 دے نال واپس کریندے۔",
+	"apihelp-streamconfigs-param-streams": "انہاں سٹریمز دی فہرست جنھاں کیتے ترتیب گھݨی ہے",
+	"apihelp-streamconfigs-param-constraints": "سٹریم ترتیب اندراجات کیتے نتائج چھانٹو جنھاں وچ اے سیٹنگز ہن",
+	"apihelp-streamconfigs-example-1": "سٹریمز دی فہرست کیتے سٹریم ترتیب گھنو",
+	"apihelp-streamconfigs-example-2": "ساریاں سیٹنگز آلیاں سٹریمز کیتے سٹریم ترتیب گھنو",
+	"apihelp-streamconfigs-example-3": "انہاں سٹریمز کیتے سٹریم ترتیب گھنو جنھاں دیاں سیٹنگز انہاں شرائط نال ملدیاں ہن"
+}

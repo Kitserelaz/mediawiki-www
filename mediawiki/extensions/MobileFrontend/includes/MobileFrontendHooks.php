@@ -4,8 +4,6 @@ use MediaWiki\Actions\ActionEntryPoint;
 use MediaWiki\Api\ApiMain;
 use MediaWiki\Api\ApiQuerySiteinfo;
 use MediaWiki\Api\Hook\APIQuerySiteInfoGeneralInfoHook;
-use MediaWiki\Auth\AuthenticationRequest;
-use MediaWiki\Auth\AuthManager;
 use MediaWiki\Cache\Hook\HTMLFileCache__useFileCacheHook;
 use MediaWiki\ChangeTags\Hook\ChangeTagsListActiveHook;
 use MediaWiki\ChangeTags\Hook\ListDefinedTagsHook;
@@ -38,6 +36,7 @@ use MediaWiki\Page\Hook\ArticleParserOptionsHook;
 use MediaWiki\Page\Hook\BeforeDisplayNoArticleTextHook;
 use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Parser\ParserOutput;
+use MediaWiki\Parser\ParserOutputFlags;
 use MediaWiki\Preferences\Hook\GetPreferencesHook;
 use MediaWiki\RecentChanges\Hook\RecentChange_saveHook;
 use MediaWiki\RecentChanges\RecentChange;
@@ -49,28 +48,20 @@ use MediaWiki\ResourceLoader\Hook\ResourceLoaderSiteModulePagesHook;
 use MediaWiki\ResourceLoader\Hook\ResourceLoaderSiteStylesModulePagesHook;
 use MediaWiki\ResourceLoader\ResourceLoader;
 use MediaWiki\Skin\Hook\SkinAddFooterLinksHook;
-use MediaWiki\Skin\Hook\SkinAfterBottomScriptsHook;
 use MediaWiki\Skin\Skin;
 use MediaWiki\Skin\SkinException;
 use MediaWiki\Skin\SkinFactory;
-use MediaWiki\SpecialPage\Hook\AuthChangeFormFieldsHook;
-use MediaWiki\SpecialPage\Hook\SpecialPage_initListHook;
 use MediaWiki\SpecialPage\Hook\SpecialPageBeforeExecuteHook;
 use MediaWiki\SpecialPage\SpecialPage;
-use MediaWiki\Specials\Helpers\LoginHelper;
 use MediaWiki\Specials\Hook\LoginFormValidErrorMessagesHook;
-use MediaWiki\Specials\Hook\PostLoginRedirectHook;
 use MediaWiki\Title\Title;
-use MediaWiki\User\Hook\UserGetDefaultOptionsHook;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\User;
 use MediaWiki\Utils\UrlUtils;
-use MediaWiki\Watchlist\WatchlistManager;
 use MobileFrontend\Api\ApiParseExtender;
 use MobileFrontend\ContentProviders\DefaultContentProvider;
 use MobileFrontend\Features\FeaturesManager;
 use MobileFrontend\Hooks\HookRunner;
-use MobileFrontend\Transforms\LazyImageTransform;
 use MobileFrontend\Transforms\MakeSectionsTransform;
 
 /**
@@ -82,7 +73,6 @@ use MobileFrontend\Transforms\MakeSectionsTransform;
 class MobileFrontendHooks implements
 	APIQuerySiteInfoGeneralInfoHook,
 	ApiBeforeMainHook,
-	AuthChangeFormFieldsHook,
 	RequestContextCreateSkinHook,
 	BeforeDisplayNoArticleTextHook,
 	OutputPageBeforeHTMLHook,
@@ -90,17 +80,14 @@ class MobileFrontendHooks implements
 	ResourceLoaderBeforeResponseHook,
 	ResourceLoaderSiteStylesModulePagesHook,
 	ResourceLoaderSiteModulePagesHook,
-	SkinAfterBottomScriptsHook,
 	SkinAddFooterLinksHook,
 	BeforePageRedirectHook,
 	MediaWikiPerformActionHook,
 	GetCacheVaryCookiesHook,
-	SpecialPage_initListHook,
 	ListDefinedTagsHook,
 	ChangeTagsListActiveHook,
 	RecentChange_saveHook,
 	SpecialPageBeforeExecuteHook,
-	PostLoginRedirectHook,
 	BeforePageDisplayHook,
 	GetPreferencesHook,
 	OutputPageParserOutputHook,
@@ -110,15 +97,11 @@ class MobileFrontendHooks implements
 	AfterBuildFeedLinksHook,
 	MakeGlobalVariablesScriptHook,
 	TitleSquidURLsHook,
-	UserGetDefaultOptionsHook,
 	ManualLogEntryBeforePublishHook
 {
-	private const MOBILE_PREFERENCES_SECTION = 'rendering/mobile';
-	public const MOBILE_PREFERENCES_SPECIAL_PAGES = 'mobile-specialpages';
 	public const MOBILE_PREFERENCES_EDITOR = 'mobile-editor';
 	public const MOBILE_PREFERENCES_FONTSIZE = 'mf-font-size';
 	public const MOBILE_PREFERENCES_EXPAND_SECTIONS = 'mf-expand-sections';
-	private const ENABLE_SPECIAL_PAGE_OPTIMISATIONS = '1';
 	// This should always be kept in sync with Codex `@min-width-breakpoint-tablet`
 	// in mediawiki.skin.variables.less
 	private const DEVICE_WIDTH_TABLET = '640px';
@@ -131,7 +114,6 @@ class MobileFrontendHooks implements
 		private readonly SkinFactory $skinFactory,
 		UrlUtils $urlUtils,
 		private readonly UserOptionsLookup $userOptionsLookup,
-		private readonly WatchlistManager $watchlistManager,
 		private readonly MobileContext $mobileContext,
 		private readonly FeaturesManager $featuresManager,
 		private readonly ?GadgetRepo $gadgetRepo,
@@ -229,29 +211,6 @@ class MobileFrontendHooks implements
 				$footerLinks['mobileview'] =
 					$this->skinHooks->getMobileViewLink( $skin, $context );
 			}
-		}
-	}
-
-	/**
-	 * SkinAfterBottomScripts hook handler
-	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/SkinAfterBottomScripts
-	 *
-	 * Adds an inline script for lazy loading the images in Grade C browsers.
-	 *
-	 * @param Skin $skin
-	 * @param string &$html bottomScripts text. Append to $text to add additional
-	 *                      text/scripts after the stock bottom scripts.
-	 */
-	public function onSkinAfterBottomScripts( $skin, &$html ) {
-		// TODO: We may want to enable the following script on Desktop Minerva...
-		// ... when Minerva is widely used.
-		if (
-			$this->mobileContext->shouldDisplayMobileView() &&
-			$this->featuresManager->isFeatureAvailableForCurrentUser( 'MFLazyLoadImages' )
-		) {
-			$html .= Html::inlineScript( ResourceLoader::filter( 'minify-js',
-				LazyImageTransform::gradeCImageSupport()
-			) );
 		}
 	}
 
@@ -560,87 +519,6 @@ class MobileFrontendHooks implements
 	}
 
 	/**
-	 * @param MobileContext $context
-	 * @return array
-	 */
-	private function getWikibaseStaticConfigVars(
-		MobileContext $context
-	) {
-		$features = array_keys( $this->config->get( 'MFDisplayWikibaseDescriptions' ) );
-		$result = [ 'wgMFDisplayWikibaseDescriptions' => [] ];
-		$descriptionsEnabled = $this->featuresManager->isFeatureAvailableForCurrentUser(
-			'MFEnableWikidataDescriptions'
-		);
-
-		foreach ( $features as $feature ) {
-			$result['wgMFDisplayWikibaseDescriptions'][$feature] = $descriptionsEnabled &&
-				$context->shouldShowWikibaseDescriptions( $feature, $this->config );
-		}
-
-		return $result;
-	}
-
-	/**
-	 * Should special pages be replaced with mobile formatted equivalents?
-	 *
-	 * @internal
-	 * @param User $user for which we need to make the decision based on user prefs
-	 * @return bool whether special pages should be substituted with
-	 *   mobile friendly equivalents
-	 */
-	public function shouldMobileFormatSpecialPages( $user ) {
-		$enabled = $this->config->get( 'MFEnableMobilePreferences' );
-
-		if ( !$enabled ) {
-			return true;
-		}
-		if ( !$user->isSafeToLoad() ) {
-			// if not isSafeToLoad
-			// assume an anonymous session
-			// (see I2a6ef640d328106c88331da7c53785486e16a353)
-			return true;
-		}
-
-		$userOption = $this->userOptionsLookup->getOption(
-			$user,
-			self::MOBILE_PREFERENCES_SPECIAL_PAGES,
-			self::ENABLE_SPECIAL_PAGE_OPTIMISATIONS
-		);
-
-		return $userOption === self::ENABLE_SPECIAL_PAGE_OPTIMISATIONS;
-	}
-
-	/**
-	 * Hook for SpecialPage_initList in SpecialPageFactory.
-	 *
-	 * @param array &$list list of special page classes
-	 */
-	public function onSpecialPage_initList( &$list ) {
-		$user = $this->mobileContext->getUser();
-
-		// Perform substitutions of pages that are unsuitable for mobile
-		// FIXME: Upstream these changes to core.
-		if (
-			$this->mobileContext->shouldDisplayMobileView() &&
-			$this->shouldMobileFormatSpecialPages( $user ) &&
-			$user->isSafeToLoad()
-		) {
-			if (
-				!$this->featuresManager->isFeatureAvailableForCurrentUser( 'MFUseDesktopSpecialEditWatchlistPage' )
-			) {
-				$list['EditWatchlist'] = [
-					'class' => SpecialMobileEditWatchlist::class,
-					'services' => [
-						'HookContainer',
-						'RepoGroup',
-						'WatchedItemStore',
-					],
-				];
-			}
-		}
-	}
-
-	/**
 	 * ListDefinedTags hook handler
 	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/ListDefinedTags
 	 *
@@ -754,7 +632,6 @@ class MobileFrontendHooks implements
 	 */
 	public function onSpecialPageBeforeExecute( $special, $subpage ) {
 		$isMobileView = $this->mobileContext->shouldDisplayMobileView();
-		$taglines = $this->mobileContext->getConfig()->get( 'MFSpecialPageTaglines' );
 		$name = $special->getName();
 
 		if ( $isMobileView ) {
@@ -766,41 +643,6 @@ class MobileFrontendHooks implements
 			// FIXME: Should be moved to MediaWiki core module.
 			if ( $name === 'Userlogin' || $name === 'CreateAccount' ) {
 				$out->addModules( 'mobile.special.userlogin.scripts' );
-			}
-			if ( array_key_exists( $name, $taglines ) ) {
-				self::setTagline( $out, $out->msg( $taglines[$name] )->parse() );
-			}
-		}
-	}
-
-	/**
-	 * PostLoginRedirect hook handler
-	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/PostLoginRedirect
-	 *
-	 * Used here to handle watchlist actions made by anons to be handled after
-	 * login or account creation redirect.
-	 *
-	 * @inheritDoc
-	 */
-	public function onPostLoginRedirect( &$returnTo, &$returnToQuery, &$type ) {
-		$context = $this->mobileContext;
-
-		if ( !$context->shouldDisplayMobileView() ) {
-			return;
-		}
-
-		// If 'watch' is set from the login form, watch the requested article
-		$campaign = $context->getRequest()->getRawVal( 'campaign' );
-
-		// The user came from one of the drawers that prompted them to login.
-		// We must watch the article per their original intent.
-		if ( $campaign === 'mobile_watchPageActionCta' ||
-			wfArrayToCgi( $returnToQuery ) === 'article_action=watch'
-		) {
-			$title = Title::newFromText( $returnTo );
-			// protect against watching special pages (these cannot be watched!)
-			if ( $title !== null && !$title->isSpecialPage() ) {
-				$this->watchlistManager->addWatch( $context->getAuthority(), $title );
 			}
 		}
 	}
@@ -816,7 +658,7 @@ class MobileFrontendHooks implements
 		$context = $this->mobileContext;
 		$mfEnableXAnalyticsLogging = $this->config->get( 'MFEnableXAnalyticsLogging' );
 		$mfNoIndexPages = $this->config->get( 'MFNoindexPages' );
-		$isCanonicalLinkHandledByCore = $this->config->get( 'EnableCanonicalServerLink' );
+		$isCanonicalLinkHandledByCore = $this->config->get( MainConfigNames::EnableCanonicalServerLink );
 		$hasMobileUrl = $context->hasMobileDomain();
 		$displayMobileView = $context->shouldDisplayMobileView();
 
@@ -879,9 +721,6 @@ class MobileFrontendHooks implements
 				]
 			);
 
-			// In mobile mode, MediaWiki:Common.css/MediaWiki:Common.js is not loaded.
-			// We load MediaWiki:Mobile.css/js instead
-			// We load mobile.init so that lazy loading images works on all skins
 			$out->addModules( [ 'mobile.init' ] );
 			$out->addModuleStyles( [ 'mobile.init.styles' ] );
 
@@ -909,11 +748,23 @@ class MobileFrontendHooks implements
 		}
 
 		if ( $displayMobileView ) {
-			// Adds inline script to allow opening of sections while JS is still loading
-			if ( $this->shouldUseParsoid( $out->getTitle() ) ) {
-				$out->prependHTML( self::interimTogglingSupportForParsoid() );
+			// Adds inline script to allow opening of sections while JS is still loading.
+			if ( $out->getMetadata()->getOutputFlag( ParserOutputFlags::USE_PARSOID ) ) {
+				// Append so this runs after any copy embedded in HTML from MobileFrontendContentProvider.
+				$out->addHTML( self::interimTogglingSupportForParsoid() );
 			} else {
 				$out->prependHTML( MakeSectionsTransform::interimTogglingSupport() );
+			}
+		}
+
+		// For Account Creation CTA experiment. See T425372.
+		// Add a JS config var rather than loading the ext.testKitchen module on the client side to
+		// avoid introducing async behavior to the CtaDrawer.
+		if ( ExtensionRegistry::getInstance()->isLoaded( 'TestKitchen' ) ) {
+			$experimentManager = MediaWikiServices::getInstance()->getService( 'TestKitchen.ExperimentManager' );
+			$experiment = $experimentManager->getExperiment( 'account-creation-reading-list-cta' );
+			if ( $experiment && $experiment->isAssignedGroup( 'control' ) ) {
+				$out->addJsConfigVars( [ 'wgMFInAccountCreationCTAControl' => true ] );
 			}
 		}
 	}
@@ -937,19 +788,6 @@ class MobileFrontendHooks implements
 	}
 
 	/**
-	 * Register default preferences for MobileFrontend
-	 *
-	 * @param array &$defaultUserOptions Reference to default options array
-	 */
-	public function onUserGetDefaultOptions( &$defaultUserOptions ) {
-		if ( $this->config->get( 'MFEnableMobilePreferences' ) ) {
-			$defaultUserOptions += [
-				self::MOBILE_PREFERENCES_SPECIAL_PAGES => self::ENABLE_SPECIAL_PAGE_OPTIMISATIONS,
-			];
-		}
-	}
-
-	/**
 	 * GetPreferences hook handler
 	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/GetPreferences
 	 *
@@ -964,17 +802,6 @@ class MobileFrontendHooks implements
 		$preferences[self::MOBILE_PREFERENCES_EDITOR] = $definition;
 		$preferences[self::MOBILE_PREFERENCES_FONTSIZE] = $definition;
 		$preferences[self::MOBILE_PREFERENCES_EXPAND_SECTIONS] = $definition;
-
-		if ( $this->config->get( 'MFEnableMobilePreferences' ) ) {
-			$preferences[ self::MOBILE_PREFERENCES_SPECIAL_PAGES ] = [
-				'type' => 'check',
-				'label-message' => 'mobile-frontend-special-pages-pref',
-				'help-message' => 'mobile-frontend-special-pages-pref',
-				// The following messages are generated here:
-				// * prefs-mobile
-				'section' => self::MOBILE_PREFERENCES_SECTION
-			];
-		}
 	}
 
 	/**
@@ -988,7 +815,7 @@ class MobileFrontendHooks implements
 	public static function onCentralAuthLoginRedirectData( $centralUser, &$data ) {
 		/** @var MobileContext $context */
 		$context = MediaWikiServices::getInstance()->getService( 'MobileFrontend.Context' );
-		$server = $context->getConfig()->get( 'Server' );
+		$server = $context->getConfig()->get( MainConfigNames::Server );
 		if ( $context->shouldDisplayMobileView() ) {
 			$data['mobileServer'] = $context->getMobileUrl( $server );
 		}
@@ -1044,9 +871,9 @@ class MobileFrontendHooks implements
 	 * @see https://www.mediawiki.org/wiki/Manual:Hooks/OutputPageParserOutput
 	 *
 	 * @param OutputPage $outputPage the OutputPage object to which wikitext is added
-	 * @param ParserOutput $po
+	 * @param ParserOutput $parserOutput
 	 */
-	public function onOutputPageParserOutput( $outputPage, $po ): void {
+	public function onOutputPageParserOutput( $outputPage, $parserOutput ): void {
 		$title = $outputPage->getTitle();
 		$descriptionsEnabled = !$title->isMainPage() &&
 			$title->getNamespace() === NS_MAIN &&
@@ -1056,9 +883,7 @@ class MobileFrontendHooks implements
 
 		// Only set the tagline if the feature has been enabled and the article is in the main namespace
 		if ( $this->mobileContext->shouldDisplayMobileView() && $descriptionsEnabled ) {
-			$desc = self::findTagline( $po, static function ( $item ) {
-				return ExtMobileFrontend::getWikibaseDescription( $item );
-			} );
+			$desc = self::findTagline( $parserOutput, ExtMobileFrontend::getWikibaseDescription( ... ) );
 			if ( $desc ) {
 				self::setTagline( $outputPage, $desc );
 			}
@@ -1073,11 +898,12 @@ class MobileFrontendHooks implements
 	 * @param ParserOptions $parserOptions
 	 */
 	public function onArticleParserOptions( Article $article, ParserOptions $parserOptions ) {
-		// set the collapsible sections parser flag so that section content is wrapped in a div for easier targeting
-		// only if we're in mobile view and parsoid is enabled
-		if ( $this->mobileContext->shouldDisplayMobileView() && $this->shouldUseParsoid( $article->getTitle() ) ) {
-			$title = $article->getTitle();
-			$namespace = $title->getNamespace();
+		// Ask Parsoid to wrap section contents in a <div>.
+		// This is set whatever parser will be used, but only Parsoid's
+		// HandleParsoidSectionLinks output stage reads this option;
+		// thus it never enters the cache key of a legacy parse.
+		if ( $this->mobileContext->shouldDisplayMobileView() ) {
+			$namespace = $article->getTitle()->getNamespace();
 			$namespacesWithoutCollapsibleSections = $this->config->get( 'MFNamespacesWithoutCollapsibleSections' );
 
 			// Don't enable collapsible sections for certain namespaces
@@ -1085,18 +911,6 @@ class MobileFrontendHooks implements
 				$parserOptions->setCollapsibleSections();
 			}
 		}
-	}
-
-	private function shouldUseParsoid( Title $title ): bool {
-		// while the parser is actively being migrated, we rely on the ParserMigration extension for using Parsoid
-		if ( ExtensionRegistry::getInstance()->isLoaded( 'ParserMigration' ) ) {
-			$context = $this->mobileContext;
-			$oracle = MediaWikiServices::getInstance()->getService( 'ParserMigration.Oracle' );
-
-			return $oracle->shouldUseParsoid( $context->getUser(), $context->getRequest(), $title );
-
-		}
-		return false;
 	}
 
 	/**
@@ -1124,8 +938,6 @@ class MobileFrontendHooks implements
 				// Watchlist and watchstar sign in CTA
 				'mobile-frontend-watchlist-purpose',
 				'mobile-frontend-donate-image-login-action',
-				// default message
-				'mobile-frontend-generic-login-new',
 			]
 		);
 	}
@@ -1149,17 +961,10 @@ class MobileFrontendHooks implements
 			unset( $vars['wgCategories'] );
 			$vars['wgMFMode'] = 'stable';
 			$vars['wgMFAmc'] = $userMode->isEnabled();
-			$vars['wgMFLazyLoadImages'] =
-				$this->featuresManager->isFeatureAvailableForCurrentUser( 'MFLazyLoadImages' );
 			$vars['wgMFEditNoticesFeatureConflict'] = $this->hasEditNoticesFeatureConflict(
 				$this->config, $context->getUser()
 			);
 		}
-		// Needed by mobile.startup and mobile.special.watchlist.scripts.
-		// Needs to know if in beta mode or not and needs to load for Minerva desktop as well.
-		// Ideally this would be inside ResourceLoaderFileModuleWithMFConfig but
-		// sessions are not allowed there.
-		$vars += $this->getWikibaseStaticConfigVars( $context );
 	}
 
 	/**
@@ -1204,39 +1009,6 @@ class MobileFrontendHooks implements
 			if ( $newUrl !== false && $newUrl !== $url ) {
 				$urls[] = $newUrl;
 			}
-		}
-	}
-
-	/**
-	 * Handler for the AuthChangeFormFields hook to add a logo on top of
-	 * the login screen. This is the AuthManager equivalent of changeUserLoginCreateForm.
-	 * @param AuthenticationRequest[] $requests AuthenticationRequest objects array
-	 * @param array $fieldInfo Field description as given by AuthenticationRequest::mergeFieldInfo
-	 * @param array &$formDescriptor A form descriptor suitable for the HTMLForm constructor
-	 * @param string $action One of the AuthManager::ACTION_* constants
-	 */
-	public function onAuthChangeFormFields(
-		$requests, $fieldInfo, &$formDescriptor, $action
-	) {
-		$logos = RL\SkinModule::getAvailableLogos( $this->config );
-		$mfLogo = $logos['icon'] ?? false;
-		$loginHelper = new LoginHelper( $this->mobileContext );
-
-		// do nothing in desktop mode or popup mode
-		if (
-			$this->mobileContext->shouldDisplayMobileView() && $mfLogo
-			&& in_array( $action, [ AuthManager::ACTION_LOGIN, AuthManager::ACTION_CREATE ], true )
-			&& !$loginHelper->isDisplayModePopup()
-		) {
-			$logoHtml = Html::rawElement( 'div', [ 'class' => 'mw-mf-watermark' ],
-				Html::element( 'img', [ 'src' => $mfLogo, 'alt' => '' ] ) );
-			$formDescriptor = [
-				'mfLogo' => [
-					'type' => 'info',
-					'default' => $logoHtml,
-					'raw' => true,
-				],
-			] + $formDescriptor;
 		}
 	}
 

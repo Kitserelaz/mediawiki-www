@@ -665,16 +665,26 @@ END;
 	 * @return string
 	 */
 	function getStringForCurrentTime( $includeTime, $includeTimezone ) {
-		global $wgLocaltimezone, $wgAmericanDates, $wgPageForms24HourTime;
+		$timezone = PFUtils::getWikiTimezone();
+		$curTime = new DateTimeImmutable( 'now', $timezone );
+		return self::formatTime( $curTime, $includeTime, $includeTimezone );
+	}
 
-		if ( isset( $wgLocaltimezone ) ) {
-			$serverTimezone = date_default_timezone_get();
-			date_default_timezone_set( $wgLocaltimezone );
-		}
-		$cur_time = time();
-		$year = date( "Y", $cur_time );
-		$month = date( "n", $cur_time );
-		$day = date( "j", $cur_time );
+	/**
+	 * Format one instant entirely in that instant's timezone. Keeping this
+	 * separate from time() makes the formatting testable with a fixed instant.
+	 *
+	 * @param DateTimeImmutable $dateTime
+	 * @param bool $includeTime
+	 * @param bool $includeTimezone
+	 * @return string
+	 */
+	private static function formatTime( DateTimeImmutable $dateTime, $includeTime, $includeTimezone ) {
+		global $wgAmericanDates, $wgPageForms24HourTime;
+
+		$year = $dateTime->format( 'Y' );
+		$month = $dateTime->format( 'n' );
+		$day = $dateTime->format( 'j' );
 		if ( $wgAmericanDates == true ) {
 			$month_names = PFFormUtils::getMonthNames();
 			$month_name = $month_names[$month - 1];
@@ -682,30 +692,24 @@ END;
 		} else {
 			$curTimeString = "$year-$month-$day";
 		}
-		if ( isset( $wgLocaltimezone ) ) {
-			date_default_timezone_set( $serverTimezone );
-		}
 		if ( !$includeTime ) {
 			return $curTimeString;
 		}
 
-		if ( $wgPageForms24HourTime ) {
-			$hour = str_pad( (string)intval( substr( date( "G", $cur_time ), 0, 2 ) ), 2, '0', STR_PAD_LEFT );
-		} else {
-			$hour = str_pad( (string)intval( substr( date( "g", $cur_time ), 0, 2 ) ), 2, '0', STR_PAD_LEFT );
-		}
-		$minute = str_pad( (string)intval( substr( date( "i", $cur_time ), 0, 2 ) ), 2, '0', STR_PAD_LEFT );
-		$second = str_pad( (string)intval( substr( date( "s", $cur_time ), 0, 2 ) ), 2, '0', STR_PAD_LEFT );
+		$hour = str_pad(
+			(string)intval( $dateTime->format( $wgPageForms24HourTime ? 'G' : 'g' ) ),
+			2, '0', STR_PAD_LEFT
+		);
+		$minute = str_pad( (string)intval( $dateTime->format( 'i' ) ), 2, '0', STR_PAD_LEFT );
+		$second = str_pad( (string)intval( $dateTime->format( 's' ) ), 2, '0', STR_PAD_LEFT );
 		if ( $wgPageForms24HourTime ) {
 			$curTimeString .= " $hour:$minute:$second";
 		} else {
-			$ampm = date( "A", $cur_time );
-			$curTimeString .= " $hour:$minute:$second $ampm";
+			$curTimeString .= " $hour:$minute:$second " . $dateTime->format( 'A' );
 		}
 
 		if ( $includeTimezone ) {
-			$timezone = date( "T", $cur_time );
-			$curTimeString .= " $timezone";
+			$curTimeString .= ' ' . $dateTime->format( 'T' );
 		}
 
 		return $curTimeString;
@@ -893,6 +897,16 @@ END;
 		$is_autoedit = $form_context == self::CONTEXT_AUTOEDIT;
 		$is_autocreate = $form_context == self::CONTEXT_AUTOCREATE;
 
+		// Inputs below construct OOUI PHP widgets. A form that is shown also
+		// needs the style modules. Autocreate only turns a form definition
+		// into page text while another page is rendering, so it configures
+		// the PHP theme and does not add those modules to that page.
+		if ( $is_autocreate ) {
+			OutputPage::setupOOUI();
+		} else {
+			$out->enableOOUI();
+		}
+
 		// Disable all form elements if user doesn't have edit
 		// permission - two different checks are needed, because
 		// editing permissions can be set in different ways.
@@ -909,8 +923,16 @@ END;
 			global $wgTitle;
 			$this->mPageTitle = $wgTitle;
 		} elseif ( $page_name === '' || $page_name === null ) {
-			$this->mPageTitle = Title::newFromText(
-				$request->getVal( 'namespace' ) . ":Page Forms permissions test" );
+			$namespace = (string)$request->getVal( 'namespace' );
+			if ( $namespace === '' && $page_name_formula !== null ) {
+				// The page name formula can set the namespace itself, as in
+				// "Paper:<Paper[Title]>"; test the namespace the page will be in.
+				$formulaTitle = Title::newFromText( preg_replace( '/<[^>]*>/', 'X', $page_name_formula ) );
+				if ( $formulaTitle ) {
+					$namespace = $formulaTitle->getNsText();
+				}
+			}
+			$this->mPageTitle = Title::newFromText( $namespace . ':Page Forms permissions test' );
 		} else {
 			$this->mPageTitle = Title::newFromText( $page_name );
 		}
@@ -975,6 +997,12 @@ END;
 			if ( $out->getTitle() != null ) {
 				$out->setPageTitle( wfMessage( 'badaccess' )->text() );
 				if ( $permissionStatus ) {
+					if ( $permissionStatus->isGood() ) {
+						// A PageForms::UserCanEditPage handler can deny the edit
+						// without a MediaWiki permission error; formatPermissionStatus()
+						// would then return an empty string. Show the generic message.
+						$permissionStatus->error( 'badaccess-group0' );
+					}
 					$out->addWikiTextAsInterface( $out->formatPermissionStatus( $permissionStatus, 'edit' ) );
 				} else {
 					// MW < 1.43
@@ -988,8 +1016,7 @@ END;
 
 		if ( $wgPageFormsShowExpandAllLink ) {
 			$form_text .= Html::rawElement( 'p', [ 'id' => 'pf-expand-all' ],
-				// @TODO - add an i18n message for this.
-				Html::element( 'a', [ 'href' => '#' ], 'Expand all collapsed parts of the form' ) ) . "\n";
+				Html::element( 'a', [ 'href' => '#' ], wfMessage( 'pf-expand-all-collapsed' )->text() ) ) . "\n";
 		}
 
 		$parser = $services->getParserFactory()->getInstance();
@@ -1086,7 +1113,7 @@ END;
 						$previous_template_name = '';
 					}
 					if ( count( $tag_components ) < 2 ) {
-						throw new MWException( 'Error: a template name must be specified in each "for template" tag.' );
+						throw new MWException( wfMessage( 'pf-formdefinition-no-template-name' )->text() );
 					}
 					$template_name = str_replace( '_', ' ', self::getParsedValue( $parser, $tag_components[1] ) );
 					$is_new_template = ( $template_name != $previous_template_name );
@@ -1141,7 +1168,7 @@ END;
 				// =====================================================
 				} elseif ( $tag_title == 'end template' ) {
 					if ( count( $tag_components ) > 1 ) {
-						throw new MWException( '<div class="error">Error in form definition: \'end template\' tag cannot contain any additional parameters.</div>' );
+						throw new MWException( wfMessage( 'pf-formdefinition-end-template-params' )->text() );
 					}
 					if ( $source_is_page ) {
 						// Add any unhandled template fields
@@ -1735,9 +1762,10 @@ END;
 
 			$multipleTemplateHTML = '';
 			if ( $tif ) {
+				$introHTML = Sanitizer::escapeHtmlAllowEntities( $tif->getIntro() ?? '' );
 				if ( $tif->getLabel() != null ) {
 					$fieldsetStartHTML = "<fieldset>\n" . Html::element( 'legend', [], $tif->getLabel() ) . "\n";
-					$fieldsetStartHTML .= $tif->getIntro();
+					$fieldsetStartHTML .= $introHTML;
 					if ( !$tif->allowsMultiple() ) {
 						$form_text .= $fieldsetStartHTML;
 					} elseif ( $tif->allowsMultiple() && $tif->getInstanceNum() == 0 ) {
@@ -1745,10 +1773,10 @@ END;
 					}
 				} else {
 					if ( !$tif->allowsMultiple() ) {
-						$form_text .= $tif->getIntro();
+						$form_text .= $introHTML;
 					}
 					if ( $tif->allowsMultiple() && $tif->getInstanceNum() == 0 ) {
-						$multipleTemplateHTML .= $tif->getIntro();
+						$multipleTemplateHTML .= $introHTML;
 					}
 				}
 			}
@@ -2116,7 +2144,7 @@ END;
 				$inputName .= '_translate_number_tag';
 			}
 			$translateTag = $form_field->getFieldArg( 'translate_number_tag' );
-			$text .= "<input type='hidden' name='$inputName' value='$translateTag'/>";
+			$text .= Html::hidden( $inputName, $translateTag );
 		}
 	}
 

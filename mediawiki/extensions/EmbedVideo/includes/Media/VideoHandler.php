@@ -4,12 +4,12 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Extension\EmbedVideo\Media;
 
-use Exception;
+use File;
+use MediaTransformError;
 use MediaTransformOutput;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\Extension\EmbedVideo\Media\TransformOutput\VideoEmbedTransformOutput;
 use MediaWiki\Extension\EmbedVideo\Media\TransformOutput\VideoTransformOutput;
-use MediaWiki\FileRepo\File\File;
 use MediaWiki\MediaWikiServices;
 
 class VideoHandler extends AudioHandler {
@@ -68,29 +68,6 @@ class VideoHandler extends AudioHandler {
 			->getConfigFactory()
 			->makeConfig( 'EmbedVideo' );
 
-		if ( isset( $params['poster'] ) ) {
-			$factory = MediaWikiServices::getInstance()->getTitleFactory();
-			$title = $factory->newFromText( $params['poster'], NS_FILE );
-
-			if ( $title !== null && $title->exists() ) {
-				$coverFile = MediaWikiServices::getInstance()->getRepoGroup()->findFile( $title );
-
-				if ( $coverFile !== false ) {
-					$transform = $coverFile->transform( [ 'width' => $params['width'] ] );
-
-					try {
-						$params['posterUrl'] = MediaWikiServices::getInstance()->getUrlUtils()->expand(
-							$transform->getUrl()
-						);
-					} catch ( Exception $e ) {
-						unset( $params['posterUrl'] );
-					}
-				}
-			}
-		}
-
-		unset( $params['poster'] );
-
 		if ( isset( $params['lazy'] ) ) {
 			$params['lazy'] = true;
 		} else {
@@ -100,44 +77,57 @@ class VideoHandler extends AudioHandler {
 		$width = $image->getWidth();
 		$height = $image->getHeight();
 
-		if ( $width === 0 && $height === 0 ) {
-			// Force a reset.
+		if ( $width <= 0 || $height <= 0 ) {
 			$width = $config->get( 'EmbedVideoDefaultWidth' );
 			$height = (int)( $width / ( 16 / 9 ) );
 		}
 
-		if ( isset( $params['width'] ) &&
-			isset( $params['height'] ) &&
-			$params['width'] > 0 &&
-			(int)$params['height'] === (int)$params['width'] ) {
-			// special allowance for square video embeds needed by some wikis,
-			// otherwise forced 16:9 ratios are followed.
+		$maxHeight = (int)( $params['height'] ?? 0 );
+		if ( $maxHeight > 0 && $params['width'] === $maxHeight ) {
+			// Preserve explicit square embeds.
 			return true;
 		}
 
-		if ( isset( $params['width'] ) && $params['width'] > 0 && $params['width'] < $width ) {
-			$params['width'] = (int)$params['width'];
-
-			if ( !isset( $params['height'] ) ) {
-				// Page embeds do not specify thumbnail height so correct it here based on aspect ratio.
-				$params['height'] = round( ( $height / $width ) * $params['width'] );
-			}
-		} else {
+		if ( $maxHeight > 0 ) {
+			// Packed galleries pass a large width so that the height limits the thumbnail size.
+			$heightLimitedWidth = (int)self::fitBoxWidth( $width, $height, $maxHeight );
+			$params['width'] = max( 1, min( $params['width'], $width, $heightLimitedWidth ) );
+		} elseif ( $params['width'] >= $width ) {
 			$params['width'] = $config->get( 'EmbedVideoDefaultWidth' );
 		}
 
-		if ( isset( $params['height'] ) && $params['height'] > 0 && $params['height'] < $height ) {
-			$params['height'] = (int)$params['height'];
-		} else {
-			$params['height'] = $height;
-		}
-
-		if ( $width > 0 && $params['width'] > 0 &&
-			( $height / $width ) !== ( $params['height'] / $params['width'] ) ) {
-			$params['height'] = round( ( $height / $width ) * $params['width'] );
-		}
+		$params['height'] = File::scaleHeight( $width, $height, $params['width'] );
 
 		return true;
+	}
+
+	/**
+	 * @param string $poster File name
+	 * @param int $width
+	 * @return string|MediaTransformOutput|null Poster URL, transform error, or null without a local poster
+	 */
+	private function transformPoster( string $poster, int $width ): string|MediaTransformOutput|null {
+		$services = MediaWikiServices::getInstance();
+		$title = $services->getTitleFactory()->newFromText( $poster, NS_FILE );
+		if ( $title === null || $title->isExternal() ) {
+			return null;
+		}
+
+		$file = $services->getRepoGroup()->getLocalRepo()->findFile( $title );
+		if ( $file === false ) {
+			return null;
+		}
+
+		$transform = $file->transform( [ 'width' => $width ] );
+		if ( $transform !== false && $transform->isError() ) {
+			return $transform;
+		}
+
+		$url = $transform !== false ? $transform->getUrl() : false;
+		$expandedUrl = is_string( $url ) && $url !== '' ? $services->getUrlUtils()->expand( $url ) : null;
+		return $expandedUrl !== null && $expandedUrl !== ''
+			? $expandedUrl
+			: new MediaTransformError( 'thumbnail_error', $width, 0, $poster );
 	}
 
 	/**
@@ -155,6 +145,16 @@ class VideoHandler extends AudioHandler {
 	 */
 	public function doTransform( $file, $dstPath, $dstUrl, $params, $flags = 0 ) {
 		$this->normaliseParams( $file, $params );
+
+		if ( isset( $params['poster'] ) ) {
+			$poster = $this->transformPoster( $params['poster'], (int)$params['width'] );
+			if ( $poster instanceof MediaTransformOutput ) {
+				return $poster;
+			}
+
+			$params['posterUrl'] = $poster;
+			unset( $params['poster'] );
+		}
 
 		$styledLocalFiles = MediaWikiServices::getInstance()
 			->getConfigFactory()

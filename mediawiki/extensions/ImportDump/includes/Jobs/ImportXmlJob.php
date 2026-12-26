@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Jobs;
+namespace Miraheze\RequestImport\Jobs;
 
 use InitEditCount;
 use MediaWiki\Config\Config;
@@ -20,14 +20,14 @@ use MediaWiki\Maintenance\FakeMaintenance;
 use MediaWiki\Permissions\UltimateAuthority;
 use MediaWiki\SiteStats\SiteStatsInit;
 use MediaWiki\User\User;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Hooks\HookRunner;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
-use Miraheze\ImportDump\Progress\RefreshLinksWithProgress;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStage;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Upload\PageCounter;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Hooks\HookRunner;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Progress\RefreshLinksWithProgress;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Upload\PageCounter;
 use RebuildRecentchanges;
 use RebuildTextIndex;
 use Throwable;
@@ -117,7 +117,7 @@ class ImportXmlJob extends Job {
 			$importStreamSource = null;
 			if ( !$this->startStage->hasImported() ) {
 				$this->enterStage( RequestStage::Download );
-				$this->hookRunner->onImportDumpJobGetFile( $filePath, $this->requestManager );
+				$this->hookRunner->onRequestImportXmlGetFile( $filePath, $this->requestManager );
 
 				// @phan-suppress-next-line SecurityCheck-PathTraversal False positive
 				$importStreamSource = $this->getImportSource( $filePath );
@@ -136,7 +136,6 @@ class ImportXmlJob extends Job {
 
 			$this->updateSiteStats();
 			$this->runMaintenanceScripts();
-			$this->runAfterImport( $filePath );
 		} catch ( Throwable $t ) {
 			// We want to handle any potential errors gracefully.
 			MWExceptionHandler::rollbackPrimaryChangesAndLog( $t );
@@ -339,11 +338,6 @@ class ImportXmlJob extends Job {
 		$updateArticleCount = $maintenance->createChild( UpdateArticleCount::class );
 		$updateArticleCount->setOption( 'update', true );
 		$updateArticleCount->execute();
-	}
-
-	private function runAfterImport( string $filePath ): void {
-		$this->enterStage( RequestStage::AfterImport );
-		$this->hookRunner->onImportDumpJobAfterImport( $filePath, $this->requestManager );
 	}
 
 	private function enterStage( RequestStage $stage ): bool {

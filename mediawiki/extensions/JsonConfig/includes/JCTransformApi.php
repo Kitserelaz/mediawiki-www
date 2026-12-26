@@ -52,7 +52,7 @@ class JCTransformApi extends ApiBase {
 			'dependencies' => array_map( static function ( $titleValue ) {
 				return [
 					'namespace' => $titleValue->getNamespace(),
-					'title' => $titleValue->getDbKey(),
+					'title' => $titleValue->getDBkey(),
 				];
 			}, $deps )
 		];
@@ -104,6 +104,3 @@ class JCTransformApi extends ApiBase {
 		return true;
 	}
 }
-
-/** @deprecated Temporary backwards-compatible class alias */
-class_alias( JCTransformApi::class, 'JsonConfig\\JCTransformApi' );

@@ -5,29 +5,19 @@ declare( strict_types = 1 );
 namespace EDTF\Tests\Unit\PackagePrivate;
 
 use EDTF\PackagePrivate\SaneParser;
+use EDTF\ParsingResult;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @covers \EDTF\PackagePrivate\SaneParser
- * @covers \EDTF\ParsingResult
- */
+#[CoversClass( SaneParser::class )]
+#[CoversClass( ParsingResult::class )]
 class SaneParserTest extends TestCase {
 
-	/**
-	 * @dataProvider errorMessageProvider
-	 */
-	public function testInvalidEdtfResultsInErrorMessage( string $input, string $expectedError ): void {
-		$parser = new SaneParser();
-
+	public function testInvalidEdtfResultsInErrorMessage(): void {
 		$this->assertSame(
-			$expectedError,
-			$parser->parse( $input )->getErrorMessage()
+			'Intervals can contain / only once',
+			( new SaneParser() )->parse( '2000/2001/2002' )->getErrorMessage()
 		);
-	}
-
-	public function errorMessageProvider(): iterable {
-		yield [ '', "Can't create EDTF from empty string" ];
-		yield [ '../..', 'Interval needs to have one normal side' ];
 	}
 
 }

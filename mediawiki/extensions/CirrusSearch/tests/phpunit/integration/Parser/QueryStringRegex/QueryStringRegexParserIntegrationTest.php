@@ -2,10 +2,12 @@
 
 namespace CirrusSearch\Parser\QueryStringRegex;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusIntegrationTestCase;
 use CirrusSearch\HashSearchConfig;
 use CirrusSearch\Parser\QueryParser;
 use CirrusSearch\SearchConfig;
+use MediaWiki\MainConfigNames;
 
 /**
  * @covers \CirrusSearch\Parser\AST\BooleanClause
@@ -39,22 +41,15 @@ class QueryStringRegexParserIntegrationTest extends CirrusIntegrationTestCase {
 
 	/**
 	 * @dataProvider provideRefImplQueries
-	 * @throws \CirrusSearch\Parser\ParsedQueryClassifierException
 	 */
 	public function testRefImplFixtures( array $expected, $queryString, array $config = [] ) {
 		$this->assertQuery( $expected, $queryString, $config );
 	}
 
-	/**
-	 * @param array $expected
-	 * @param string $queryString
-	 * @param array $config
-	 * @throws \CirrusSearch\Parser\ParsedQueryClassifierException
-	 */
-	public function assertQuery( array $expected, $queryString, array $config = [] ) {
-		$this->overrideConfigValues( [ 'CapitalLinks' => true ] );
+	public function assertQuery( array $expected, string $queryString, array $config = [] ) {
+		$this->overrideConfigValues( [ MainConfigNames::CapitalLinks => true ] );
 		$config = new HashSearchConfig(
-			$config + [ 'CirrusSearchStripQuestionMarks' => 'all' ],
+			$config + [ CirrusConfigNames::StripQuestionMarks => 'all' ],
 			[ HashSearchConfig::FLAG_INHERIT ]
 		);
 		$parser = $this->buildParser( $config );
@@ -119,7 +114,7 @@ class QueryStringRegexParserIntegrationTest extends CirrusIntegrationTestCase {
 
 	private function parse( $query, $config ) {
 		$config = new HashSearchConfig(
-			$config + [ 'CirrusSearchStripQuestionMarks' => 'all' ],
+			$config + [ CirrusConfigNames::StripQuestionMarks => 'all' ],
 			[ HashSearchConfig::FLAG_INHERIT ]
 		);
 

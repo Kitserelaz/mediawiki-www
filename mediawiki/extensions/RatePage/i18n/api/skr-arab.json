@@ -1,0 +1,22 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"apihelp-ratepage-summary": "ورتݨ آلے کوں صفحے تے ووٹ ݙیوݨ تے صفحے دی درجہ بندی حاصل کرݨ دی اجازت ݙیندے۔ ݙو پیرامیٹراں وچوں ہک متعین کرݨا ضروری ہے: <var>pageid</var> یا <var>pagetitle</var>۔",
+	"apihelp-ratepage-param-pageid": "صفحہ ID",
+	"apihelp-ratepage-param-pagetitle": "صفحہ عنوان",
+	"apihelp-ratepage-param-answer": "ورتݨ آلے دی صفحہ درجہ بندی (طے شدہ طور تے 1 توں 5 تائیں، ترتیب ترتیباں نال بدلی ونڄ سڳدی ہے)",
+	"apihelp-ratepage-param-contest": "مقابلہ شناختی",
+	"apihelp-ratepage-example-1": "صفحہ Example دی موجودہ درجہ بندی حاصل کرو۔",
+	"apihelp-ratepage-example-2": "صفحہ Example کوں 2 نال درجہ ݙیوو۔",
+	"apihelp-query+pagerating-summary": "ایں صفحے تے ووٹ تے ایں ورتݨ آلے دیاں ووٹ ݙیوݨ دیاں اجازتاں واپس کریندے۔",
+	"apihelp-query+pagerating-param-contest": "مقابلہ شناختی",
+	"apierror-ratepage-contest-id-too-long": "مقابلہ ID دی لمبائی حد (255 حرفاں) توں ودھ ہے۔",
+	"apierror-ratepage-contest-id-allowed-chars": "مقابلہ ID وچ صرف اعداد تے لاطینی حروف ہووݨے چاہیدے ہن۔ ٻے حرفاں دی اجازت کائنی۔",
+	"apierror-ratepage-contest-not-exists": "مقابلہ $1 موجود کائنی۔",
+	"apierror-ratepage-page-not-exists": "متعین صفحہ موجود کائنی۔",
+	"apierror-ratepage-cannot-vote-in-contest": "تہاکوں ایں مقابلے وچ ووٹ ݙیوݨ دی اجازت کائنی۔",
+	"apierror-ratepage-invalid-answer": "غلط جواب ݙتا ڳیا ہے۔ جواب $1 توں ودھ یا برابر تے $2 توں گھٹ یا برابر ہووݨا چاہیدا ہے۔"
+}

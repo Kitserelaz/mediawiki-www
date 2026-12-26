@@ -126,6 +126,15 @@ class CompletionSuggester extends ElasticsearchIntermediary {
 
 	private SecondTryRunner $secondTryRunner;
 
+	private const POOL_COUNTER_TYPE = PoolCounterKey::COMPLETION;
+
+	/** @inheritDoc */
+	protected function getMetricLabels(): array {
+		return [
+			'pool' => Util::poolCounterLabel( self::POOL_COUNTER_TYPE ),
+		] + parent::getMetricLabels();
+	}
+
 	/**
 	 * @param Connection $conn
 	 * @param int $limit Limit the results to this many
@@ -155,9 +164,9 @@ class CompletionSuggester extends ElasticsearchIntermediary {
 			// at least ensure they are the same.
 			$config = MediaWikiServices::getInstance()
 				->getConfigFactory()
-				->makeConfig( 'CirrusSearch' );
+				->makeConfig( CirrusSearch::NAME );
 		}
-		parent::__construct( $conn, $user, $config->get( 'CirrusSearchSlowSearch' ) );
+		parent::__construct( $conn, $user, $config->get( CirrusConfigNames::SlowSearch ) );
 		if ( $secondTryRunnerFactory === null ) {
 			$secondTryRunnerFactory = new SecondTryRunnerFactory(
 				new SecondTrySearchFactory(
@@ -172,7 +181,7 @@ class CompletionSuggester extends ElasticsearchIntermediary {
 		$this->limit = $limit;
 		$this->offset = $offset;
 		$this->indexBaseName = $index ?: $config->get( SearchConfig::INDEX_BASE_NAME );
-		$altIndexId = $config->get( 'CirrusSearchCompletionSuggesterUseAltIndexId' );
+		$altIndexId = $config->get( CirrusConfigNames::CompletionSuggesterUseAltIndexId );
 		// Check if the alternate index id is actually setup
 		$altIndex = null;
 		if ( $altIndexId !== null && AlternativeIndices::isValidAltIndexId( $altIndexId ) ) {
@@ -240,7 +249,7 @@ class CompletionSuggester extends ElasticsearchIntermediary {
 
 		$this->connection->setTimeout( $this->getClientTimeout( self::SEARCH_TYPE ) );
 
-		$status = Util::doPoolCounterWork( 'CirrusSearch-Completion', $this->user,
+		$status = Util::doPoolCounterWork( self::POOL_COUNTER_TYPE, $this->user,
 				function () use ( $multiSearch, $text, $description ) {
 					$log = $this->newLog( $description, self::SEARCH_TYPE, [
 						'query' => $text,
@@ -270,7 +279,7 @@ class CompletionSuggester extends ElasticsearchIntermediary {
 	 */
 	private function processMSearchResponse( array $results, CompletionRequestLog $log ) {
 		$collector = new CompletionResultsCollector(
-			$this->limit, $this->offset, $this->config->get( 'CirrusSearchCompletionBannedPageIds' ) );
+			$this->limit, $this->offset, $this->config->get( CirrusConfigNames::CompletionBannedPageIds ) );
 		$totalHits = $this->collectCompSuggestResults( $collector, $results, $log );
 		$totalHits += $this->collectPrefixSearchResults( $collector, $results, $log );
 		$log->setTotalHits( $totalHits );

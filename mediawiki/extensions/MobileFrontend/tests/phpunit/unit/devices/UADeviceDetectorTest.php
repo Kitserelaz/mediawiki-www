@@ -3,10 +3,12 @@
 namespace Tests\MobileFrontend\Devices;
 
 use MediaWiki\Request\FauxRequest;
+use MobileFrontend\Devices\DeviceProperties;
 use MobileFrontend\Devices\UADeviceDetector;
 
 /**
  * @group MobileFrontend
+ * @covers \MobileFrontend\Devices\UADeviceDetector
  */
 class UADeviceDetectorTest extends \MediaWikiUnitTestCase {
 
@@ -25,15 +27,10 @@ class UADeviceDetectorTest extends \MediaWikiUnitTestCase {
 	 * provider from a list of UAs.
 	 *
 	 * @param string[] $userAgents
-	 * @return array
+	 * @return string[][]
 	 */
 	private static function provideUserAgents( $userAgents ) {
-		return array_map(
-			static function ( $userAgent ) {
-				return [ $userAgent ];
-			},
-			$userAgents
-		);
+		return array_map( static fn ( $string ) => [ $string ], $userAgents );
 	}
 
 	public static function provideMobileUserAgents() {
@@ -110,7 +107,7 @@ class UADeviceDetectorTest extends \MediaWikiUnitTestCase {
 			'Mozilla/5.0 (compatible; YandexBot/3.0)',
 			// T127021: Samsung Internet on SMART-TV, identifies as desktop Linux
 			'Mozilla/5.0 (SMART-TV; Linux; Tizen 2.3) AppleWebkit/538.1 (KHTML, like Gecko) SamsungBrowser/1.0 TV Safari/538.1',
-			// T405279: Samsung Internet on Android after clicking "Desktop site", identifes as desktop Linux
+			// T405279: Samsung Internet on Android after clicking "Desktop site", identifies as desktop Linux
 			'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Safari/537.36',
 		] );
 		// phpcs:enable
@@ -139,56 +136,39 @@ class UADeviceDetectorTest extends \MediaWikiUnitTestCase {
 		// phpcs:enable
 	}
 
-	private function detectDeviceProperties( $userAgent ) {
+	private function detectDeviceProperties( string $userAgent ): DeviceProperties {
 		$this->request->setHeader( 'User-Agent', $userAgent );
 
 		return $this->detector->detectDeviceProperties( $this->request, [] );
 	}
 
 	/**
-	 * @covers \MobileFrontend\Devices\UADeviceDetector::detectDeviceProperties
-	 * @covers \MobileFrontend\Devices\UADeviceDetector::detectMobileDevice
 	 * @dataProvider provideMobileUserAgents
 	 */
-	public function testItClassifiesMobileUAsAsMobileDevices( $userAgent ) {
-		$this->assertTrue(
-			$this->detectDeviceProperties( $userAgent )
-				->isMobileDevice()
-		);
+	public function testItClassifiesMobileUAsAsMobileDevices( string $userAgent ) {
+		$properties = $this->detectDeviceProperties( $userAgent );
+
+		$this->assertTrue( $properties->isMobileDevice );
+		$this->assertFalse( $properties->isTabletDevice );
 	}
 
 	/**
-	 * @covers \MobileFrontend\Devices\UADeviceDetector::detectDeviceProperties
 	 * @dataProvider provideDesktopUserAgents
 	 */
-	public function testItDoesntClassifyDesktopUAsAsMobileDevices( $userAgent ) {
-		$this->assertFalse(
-			$this->detectDeviceProperties( $userAgent )
-				->isMobileDevice()
-		);
+	public function testItDoesntClassifyDesktopUAsAsMobileDevices( string $userAgent ) {
+		$properties = $this->detectDeviceProperties( $userAgent );
+
+		$this->assertFalse( $properties->isMobileDevice );
+		$this->assertFalse( $properties->isTabletDevice );
 	}
 
 	/**
-	 * @covers \MobileFrontend\Devices\UADeviceDetector::detectDeviceProperties
-	 * @covers \MobileFrontend\Devices\UADeviceDetector::detectTabletDevice
-	 * @dataProvider provideMobileUserAgents
-	 */
-	public function testItDoesntClassifyMobileUAsAsTablets( $userAgent ) {
-		$this->assertFalse(
-			$this->detectDeviceProperties( $userAgent )
-				->isTabletDevice()
-		);
-	}
-
-	/**
-	 * @covers \MobileFrontend\Devices\UADeviceDetector::detectDeviceProperties
-	 * @covers \MobileFrontend\Devices\UADeviceDetector::detectTabletDevice
 	 * @dataProvider provideTabletUserAgents
 	 */
-	public function testItClassifiesTabletUAsAsTablets( $userAgent ) {
-		$this->assertTrue(
-			$this->detectDeviceProperties( $userAgent )
-				->isTabletDevice()
-		);
+	public function testItClassifiesTabletUAsAsTablets( string $userAgent ) {
+		$properties = $this->detectDeviceProperties( $userAgent );
+
+		$this->assertTrue( $properties->isMobileDevice );
+		$this->assertTrue( $properties->isTabletDevice );
 	}
 }

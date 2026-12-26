@@ -2,11 +2,13 @@
 
 namespace CirrusSearch;
 
+use CirrusSearch\Elastica\MSearch;
 use CirrusSearch\Fallbacks\FallbackRunner;
 use CirrusSearch\Fallbacks\SearcherFactory;
 use CirrusSearch\Parser\BasicQueryClassifier;
 use CirrusSearch\Parser\FullTextKeywordRegistry;
 use CirrusSearch\Parser\NamespacePrefixParser;
+use CirrusSearch\Parser\QueryStringRegex\KeywordParser;
 use CirrusSearch\Profile\SearchProfileService;
 use CirrusSearch\Query\CountContentWordsBuilder;
 use CirrusSearch\Query\FullTextQueryBuilder;
@@ -27,7 +29,6 @@ use CirrusSearch\Search\TitleHelper;
 use CirrusSearch\Search\TitleResultsType;
 use CirrusSearch\SecondTry\SecondTryRunner;
 use Elastica\Exception\RuntimeException;
-use Elastica\Multi\Search as MultiSearch;
 use Elastica\Query;
 use Elastica\Query\BoolQuery;
 use Elastica\Query\MultiMatch;
@@ -67,6 +68,20 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 	private const MAX_OFFSET_LIMIT = 10000;
 
 	/**
+	 * Keyword features that filter on the weighted_tags field, reported as a metric
+	 * dimension so the latency of "articles with suggestions" style queries can be
+	 * tracked separately (T434975). Keep in sync with the keywords registered by
+	 * WeightedTagsHooks, plus custommatch from WikibaseMediaInfo.
+	 */
+	private const WEIGHTED_TAGS_KEYWORDS = [
+		'hasrecommendation',
+		'articletopic',
+		'drafttopic',
+		'articlecountry',
+		'custommatch',
+	];
+
+	/**
 	 * Queries with offset + limit greater than this value are considered
 	 * potentially automated and may, after considering other related signals,
 	 * be placed into the automated pool counter bucket.
@@ -83,6 +98,12 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 	 * Identifies the main search in MSearchRequests/MSearchResponses
 	 */
 	public const MAINSEARCH_MSEARCH_KEY = '__main__';
+
+	/**
+	 * Key the routing decision takes in the cirrusDumpQuery output, beside the msearch
+	 * request keys.
+	 */
+	public const ROUTING_DUMP_KEY = '__routing__';
 
 	/**
 	 * Identifies the "tested" search request in MSearchRequests/MSearchResponses
@@ -119,6 +140,11 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 	 * @var SearchContext
 	 */
 	protected $searchContext;
+
+	/**
+	 * @var SearchQuery|null the query being served, when it came through self::search()
+	 */
+	private $searchQuery = null;
 
 	/**
 	 * Indexing type we'll be using.
@@ -177,8 +203,8 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		parent::__construct(
 			$conn,
 			$user,
-			$config->get( 'CirrusSearchSlowSearch' ),
-			$config->get( 'CirrusSearchExtraBackendLatency' )
+			$config->get( CirrusConfigNames::SlowSearch ),
+			$config->get( CirrusConfigNames::ExtraBackendLatency )
 		);
 		$this->config = $config;
 		$this->setOffsetLimit( $offset, $limit );
@@ -204,6 +230,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		if ( $query->getDebugOptions()->isCirrusDumpQueryAST() ) {
 			return Status::newGood( [ 'ast' => $query->getParsedQuery()->toArray() ] );
 		}
+		$this->searchQuery = $query;
 		// TODO: properly pass the profile context name and its params once we have a dispatch service.
 		$this->searchContext = SearchContext::fromSearchQuery( $query, FallbackRunner::create( $query, $this->interwikiResolver ),
 			$this->cirrusSearchHookRunner );
@@ -232,9 +259,12 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 							$query->getParsedQuery()->isQueryOfClass( BasicQueryClassifier::COMPLEX_QUERY ),
 							$this->titleHelper,
 							$query->getExtraFieldsToExtract(),
-							$this->searchContext->getConfig()->getElement( 'CirrusSearchDeduplicateInMemory' ) === true
+							$this->searchContext->getConfig()->getElement( CirrusConfigNames::DeduplicateInMemory ) === true
 						)
 					);
+			}
+			if ( $this->searchContext->getProfileContext() === SearchProfileService::CONTEXT_NONE ) {
+				return $this->declinedSearch();
 			}
 			return $this->searchTextInternal( $query->getParsedQuery()->getQueryWithoutNsHeader() );
 		} else {
@@ -336,16 +366,55 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 				// test AND
 				'cirrussearch-parse-error-unexpected-end'
 			];
-			// Quick hack to avoid sending bad queries to the backend
+			// Most parse warnings describe the parse itself and have no message for the user,
+			// these ones tell the user about a problem in the query they wrote.
+			$userFacingParseWarnings = [
+				// test local:
+				KeywordParser::WARN_MESSAGE_NOT_AT_QUERY_START,
+			];
+			$degrade = false;
 			foreach ( $this->searchContext->getSearchQuery()->getParsedQuery()->getParseWarnings() as $warning ) {
-				if ( in_array( $warning->getMessage(), $degradeOnParseWarnings ) ) {
-					$qb->buildDegraded( $this->searchContext );
-					return $qb;
+				if ( in_array( $warning->getMessage(), $userFacingParseWarnings ) ) {
+					$this->searchContext->addWarning( $warning->getMessage(), ...$warning->getMessageParams() );
 				}
+				if ( in_array( $warning->getMessage(), $degradeOnParseWarnings ) ) {
+					$degrade = true;
+				}
+			}
+			if ( $degrade ) {
+				// Quick hack to avoid sending bad queries to the backend
+				$qb->buildDegraded( $this->searchContext );
+				return $qb;
 			}
 		}
 
 		return $qb;
+	}
+
+	/**
+	 * The dispatch profile declined to execute this query.
+	 *
+	 * Additionally adds a warning to SearchContext to distinguish this empty result
+	 * set from a true empty result set.
+	 *
+	 * @return Status A succesful result with an empty result set
+	 */
+	private function declinedSearch(): Status {
+		$this->searchContext->setResultsPossible( false );
+		$this->searchContext->addWarning( 'cirrussearch-query-declined',
+			$this->searchContext->getDispatchDecision()?->getProfileName() ?? '' );
+		$description = "{$this->searchContext->getSearchType()} search for '{$this->searchContext->getOriginalSearchTerm()}'";
+		if ( $this->searchContext->getDebugOptions()->isCirrusDumpQuery() ) {
+			// No requests, but the routing tells the reader why.
+			return $this->dumpQueryWithRouting( new MSearchRequests(), $description );
+		}
+		$status = $this->emptyResultSet();
+		if ( $this->searchContext->getDebugOptions()->isCirrusDumpResult() ) {
+			return Status::newGood(
+				( new MSearchResponses( [ $status->getValue() ], [] ) )->dumpResults( $description )
+			);
+		}
+		return $status;
 	}
 
 	/**
@@ -358,6 +427,12 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 
 		$qb = $this->buildFullTextSearch( $term );
 		$mainSearch = $this->buildSearch();
+
+		$explainPage = $this->searchContext->getDebugOptions()->getCirrusExplainPage();
+		if ( $explainPage !== null ) {
+			return $this->explainPage( $explainPage, $mainSearch );
+		}
+
 		$searches = MSearchRequests::build( self::MAINSEARCH_MSEARCH_KEY, $mainSearch );
 		$description = "{$this->searchContext->getSearchType()} search for '{$this->searchContext->getOriginalSearchTerm()}'";
 
@@ -389,7 +464,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		$fallbackRunner->attachSearchRequests( $searches, $this->connection->getClient() );
 
 		if ( $this->searchContext->getDebugOptions()->isCirrusDumpQuery() ) {
-			return $searches->dumpQuery( $description );
+			return $this->dumpQueryWithRouting( $searches, $description );
 		}
 
 		$responses = $this->searchMulti( $searches );
@@ -434,6 +509,33 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 			$status->warning( ...$warning );
 		}
 		return $status;
+	}
+
+	/**
+	 * Run an OpenSearch single-document explain
+	 *
+	 * Distinguished from query-level explain by the ability to explain
+	 * why a page did not match the query.
+	 *
+	 * @param string $pageId raw, unvalidated local mediawiki page id from the request
+	 * @param Search $search the built search request to explain
+	 * @return Status<array> the explain blob: { found, matched, explanation, query, index, docId }
+	 */
+	private function explainPage( string $pageId, Search $search ): Status {
+		$explainer = new PageExplainer(
+			$this->getOverriddenConnection(),
+			$this->config,
+			MediaWikiServices::getInstance()->getTitleFactory(),
+			$this->indexBaseName
+		);
+		// The query clause only; _explain accepts nothing else (no rescore,
+		// highlight or aggs), and this mirrors what cirrusDumpQuery returns.
+		$queryClause = $search->getQuery()->toArray()['query'] ?? [];
+
+		$work = static function () use ( $explainer, $pageId, $queryClause ) {
+			return Status::newGood( $explainer->explain( (int)$pageId, $queryClause ) );
+		};
+		return Util::doPoolCounterWork( $this->getPoolCounterType(), $this->user, $work );
 	}
 
 	/**
@@ -550,6 +652,29 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 	}
 
 	/**
+	 * Dump the queries, plus which route this query took and why.
+	 *
+	 * The decision sits beside the requests under its own key, rather than inside one of
+	 * them, because it explains which requests exist at all. It is there whatever the wiki
+	 * configured, so the absence of the key means the query was never dispatched rather than
+	 * that it was dispatched and nothing interesting happened.
+	 *
+	 * @param MSearchRequests $searches
+	 * @param string $description
+	 * @return Status
+	 */
+	private function dumpQueryWithRouting( MSearchRequests $searches, $description ): Status {
+		$status = $searches->dumpQuery( $description );
+		$decision = $this->searchContext->getDispatchDecision();
+		if ( $decision !== null ) {
+			$dump = $status->getValue();
+			$dump[self::ROUTING_DUMP_KEY] = $decision->toArray();
+			$status->setResult( true, $dump );
+		}
+		return $status;
+	}
+
+	/**
 	 * Perform a single-query search.
 	 * @return Status
 	 */
@@ -611,12 +736,12 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		// Similar to indexing support only the bulk code path, rather than
 		// single and bulk. The extra overhead should be minimal, and the
 		// reduced complexity is welcomed.
-		$search = new MultiSearch( $connection->getClient() );
+		$search = new MSearch( $connection->getClient() );
 		$search->addSearches( $searches );
 
 		$connection->setTimeout( $this->getClientTimeout( $this->searchContext->getSearchType() ) );
 
-		if ( $this->config->get( 'CirrusSearchMoreAccurateScoringMode' ) ) {
+		if ( $this->config->get( CirrusConfigNames::MoreAccurateScoringMode ) ) {
 			$search->setSearchType( \Elastica\Search::OPTION_SEARCH_TYPE_DFS_QUERY_THEN_FETCH );
 		}
 
@@ -643,7 +768,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 			$work = function () use ( $work, $searches, $log, $contextResultsType ) {
 				$services = MediaWikiServices::getInstance();
 				$requestStats = Util::getStatsFactory();
-				$cache = $services->getMainWANObjectCache();
+				$cache = $services->getWANObjectCache();
 				$keyParts = [];
 				foreach ( $searches as $key => $search ) {
 					$keyParts[] = $search->getPath() .
@@ -665,7 +790,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 						/** @var \Elastica\Multi\ResultSet $cachedMResultSet */
 						$cachedMResultSet = $multiResultSet->getValue();
 						if ( count( $cachedMResultSet->getResultSets() ) !== count( $searches ) ) {
-							LoggerFactory::getInstance( 'CirrusSearch' )
+							LoggerFactory::getInstance( LogChannel::DEFAULT )
 								->warning( 'Ignoring a cached Multi/ResultSet wanted {nb_queries} response(s) but received {nb_responses}',
 									[
 										'nb_queries' => count( $searches ),
@@ -676,7 +801,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 							return $multiResultSet;
 						}
 					} else {
-						LoggerFactory::getInstance( 'CirrusSearch' )
+						LoggerFactory::getInstance( LogChannel::DEFAULT )
 							->warning( 'Cached a Status value that is not OK' );
 						$this->recordQueryCacheMetrics( $requestStats, "nok" );
 					}
@@ -700,7 +825,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 						$cache->set(
 							$key,
 							[ $log->getLogVariables(), $multiResultSet ],
-							$this->searchContext->getCacheTtl()
+							Util::cacheTtl( $this->searchContext->getCacheTtl() )
 						);
 					}
 				}
@@ -721,14 +846,20 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		if ( count( $response->getResultSets() ) !== count( $msearches->getRequests() ) ) {
 			// Temp hack to investigate T231023 (use php serialize just in case it has some invalid
 			// UTF8 sequences that would prevent this message from being sent to logstash
-			LoggerFactory::getInstance( 'CirrusSearch' )
+			LoggerFactory::getInstance( LogChannel::DEFAULT )
 				->warning( "Incoherent response received (#searches != #responses) for {query}: {response}",
 					[ 'query' => $this->searchContext->getOriginalSearchTerm(), 'response' => serialize( $response->getResponse() ) ] );
 			return $msearches->failure( Status::newFatal( 'cirrussearch-backend-error' ) );
 		}
 		$mreponses = $msearches->toMSearchResponses( $response->getResultSets() );
 		if ( $mreponses->hasTimeout() ) {
-			LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+			Util::getStatsFactory()
+				->getCounter( "partial_results_total" )
+				->setLabel( "search_cluster", $connection->getClusterName() )
+				->setLabel( "type", $log->getQueryType() )
+				->setLabels( $this->getMetricLabels() )
+				->increment();
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 				$log->getDescription() . " timed out and only returned partial results!",
 				$log->getLogVariables()
 			);
@@ -772,18 +903,18 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		// Default pool counter for all search requests. Note that not all
 		// possible requests go through Searcher, so this isn't globally
 		// definitive.
-		$pool = 'CirrusSearch-Search';
+		$pool = PoolCounterKey::SEARCH;
 		// Pool counter overrides based on query syntax. Goal is to
 		// separate expensive or high-volume traffic into dedicated
 		// pools with specific limits. Prefix is only high volume
 		// when completion is disabled.
 		// TODO: Should this be configuration?
 		$poolCounterTypes = [
-			'deepcat' => 'CirrusSearch-ExpensiveFullText',
-			'regex' => 'CirrusSearch-ExpensiveFullText',
-			'prefix' => 'CirrusSearch-Prefix',
-			'more_like' => 'CirrusSearch-MoreLike',
-			'semantic' => 'CirrusSearch-Semantic',
+			'deepcategory' => PoolCounterKey::EXPENSIVE_FULL_TEXT,
+			'regex' => PoolCounterKey::EXPENSIVE_FULL_TEXT,
+			'prefix' => PoolCounterKey::PREFIX,
+			'more_like' => PoolCounterKey::MORE_LIKE,
+			'semantic' => PoolCounterKey::SEMANTIC,
 		];
 		foreach ( $poolCounterTypes as $type => $counter ) {
 			if ( $this->searchContext->isSyntaxUsed( $type ) ) {
@@ -799,14 +930,14 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		// those can be very expensive and usually use a small pool. If both
 		// the automation and regex pools filled with regexes it would be
 		// significantly more load than expected.
-		if ( $pool !== 'CirrusSearch-ExpensiveFullText' && $this->isAutomatedRequest() ) {
-			$pool = 'CirrusSearch-Automated';
+		if ( $pool !== PoolCounterKey::EXPENSIVE_FULL_TEXT && $this->isAutomatedRequest() ) {
+			$pool = PoolCounterKey::AUTOMATED;
 		} elseif ( $this->offset + $this->limit >= self::AUTOMATED_RESULT_DEPTH_THRESHOLD_LARGE ) {
 			// Deep pagination is always expensive, but if the request was
 			// already flagged as automated leave it in the automated bucket.
 			// We don't want to accidently split a bot's requests into both
 			// buckets, allowing them to use all the capacity of both.
-			$pool = 'CirrusSearch-ExpensiveFullText';
+			$pool = PoolCounterKey::EXPENSIVE_FULL_TEXT;
 		}
 		return $pool;
 	}
@@ -828,7 +959,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 				return false;
 			}
 			// When can we get here? Is this ever run?
-			LoggerFactory::getInstance( 'CirrusSearch' )->info(
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->info(
 				'No IP available during automated request check' );
 			return false;
 		}
@@ -858,13 +989,34 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 	 * @return Connection
 	 */
 	private function getOverriddenConnection() {
-		$overrides = $this->config->get( 'CirrusSearchClusterOverrides' );
+		$overrides = $this->config->get( CirrusConfigNames::ClusterOverrides );
 		foreach ( $overrides as $feature => $cluster ) {
 			if ( $this->searchContext->isSyntaxUsed( $feature ) ) {
 				return Connection::getPool( $this->config, $cluster );
 			}
 		}
 		return $this->connection;
+	}
+
+	/** @inheritDoc */
+	protected function getMetricLabels(): array {
+		$features = $this->searchQuery !== null
+			? $this->searchQuery->getParsedQuery()->getFeaturesUsed()
+			: [];
+		return [
+			'pool' => Util::poolCounterLabel( $this->getPoolCounterType() ),
+			'weighted_tags' => self::weightedTagsLabel( $features ),
+		] + parent::getMetricLabels();
+	}
+
+	/**
+	 * @internal public for testing only
+	 * @param string[] $featuresUsed keyword features used by the query,
+	 *  see ParsedQuery::getFeaturesUsed()
+	 * @return string 'yes' when one of them filters on the weighted_tags field
+	 */
+	public static function weightedTagsLabel( array $featuresUsed ): string {
+		return array_intersect( $featuresUsed, self::WEIGHTED_TAGS_KEYWORDS ) !== [] ? 'yes' : 'no';
 	}
 
 	protected function recordQueryCacheMetrics( StatsFactory $requestStats, string $cacheStatus, ?string $type = null ): void {
@@ -917,6 +1069,9 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		// This does not support cross-cluster search, but there is also no use case
 		// for cross-wiki archive search.
 		$this->index = $this->getOverriddenConnection()->getArchiveIndex( $this->indexBaseName );
+		// The archive index has no page_type field; deleted redirects exist only as untyped
+		// title stubs, so the redirect-exclusion filter must not be applied.
+		$this->searchContext->setSupportsFirstClassRedirects( false );
 
 		// Setup the search query
 		$query = new BoolQuery();
@@ -1002,7 +1157,7 @@ class Searcher extends ElasticsearchIntermediary implements SearcherFactory {
 		}
 
 		// Is interleaving configured?
-		$overrides = $this->config->get( 'CirrusSearchInterleaveConfig' );
+		$overrides = $this->config->get( CirrusConfigNames::InterleaveConfig );
 		if ( $overrides === null ) {
 			return null;
 		}

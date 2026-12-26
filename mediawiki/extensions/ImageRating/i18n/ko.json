@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Tensama0415",
 			"YeBoy371",
-			"Ykhwong",
-			"Tensama0415"
+			"Ykhwong"
 		]
 	},
 	"apihelp-imagerating-summary": "ImageRating API 모듈 -- 문서 ID가 주어졌을 때, 문서에 분류를 추가할 수 있게 합니다",

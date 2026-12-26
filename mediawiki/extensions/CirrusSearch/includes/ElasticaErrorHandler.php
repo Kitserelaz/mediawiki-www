@@ -17,7 +17,7 @@ class ElasticaErrorHandler {
 
 	public static function logRequestResponse( Connection $conn, string $message, array $context = [] ) {
 		$client = $conn->getClient();
-		LoggerFactory::getInstance( 'CirrusSearch' )->info( $message, $context + [
+		LoggerFactory::getInstance( LogChannel::DEFAULT )->info( $message, $context + [
 			'cluster' => $conn->getClusterName(),
 			'elasticsearch_request' => (string)$client->getLastRequest(),
 			'elasticsearch_response' => $client->getLastResponse() !== null ? json_encode( $client->getLastResponse()->getData() ) : "NULL",
@@ -142,6 +142,7 @@ class ElasticaErrorHandler {
 					'^query_shard_exception$',
 					'^illegal_argument_exception$',
 					'^too_many_clauses$',
+					'^too_many_nested_clauses$',
 					'^parsing_exception$',
 					'^parse_exception$',
 					'^script_exception$',
@@ -281,6 +282,13 @@ class ElasticaErrorHandler {
 			];
 		}
 
+		if ( in_array( $cause['type'], [ 'too_many_nested_clauses', 'too_many_clauses' ] ) ) {
+			return [ Status::newFatal(
+				'cirrussearch-query-too-complex-error' ),
+					 $cause['reason']
+			];
+		}
+
 		if ( $cause['type'] === 'script_exception' ) {
 			// do not use $cause which won't contain the caused_by chain
 			$formattedMessage = self::formatMessage( $error['caused_by'] );
@@ -295,10 +303,9 @@ class ElasticaErrorHandler {
 			$syntaxError = $cause['reason'];
 			$errorMessage = 'unknown';
 			$position = 'unknown';
-			// Note: we support only error coming from the extra plugin
-			// In the case Cirrus is installed without the plugin and
-			// is using the Groovy script to do regex then a generic backend error
-			// will be displayed.
+			// Note: we support only errors coming from the extra plugin.
+			// Without the plugin regex is unavailable, so there is no other
+			// source of regex errors to handle here.
 
 			$matches = [];
 			// In some cases elastic will serialize the exception by adding

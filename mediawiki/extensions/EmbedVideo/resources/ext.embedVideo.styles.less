@@ -6,6 +6,11 @@
 	&-wrapper {
 		position: relative;
 		display: block;
+
+		&.embedvideo--local-embed-style {
+			width: fit-content;
+			max-width: 100%;
+		}
 	}
 
 	&-overlay {
@@ -64,6 +69,13 @@
 		.embedvideo-wrapper {
 			height: 100%;
 		}
+	}
+
+	&--autoresize-fit:not( .gallerybox * ) {
+		display: flow-root;
+		width: auto;
+		// Let the browser resolve mixed units instead of evaluating min() in Less.
+		min-width: ~'min(100%, 240px, var(--embedvideo-autoresize-width, 100%))';
 	}
 
 	&--local-embed-style {

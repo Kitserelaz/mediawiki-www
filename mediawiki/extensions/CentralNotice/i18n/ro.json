@@ -12,8 +12,9 @@
 			"Paloi Sciurala",
 			"Stelistcristi",
 			"Strainu",
+			"Vellion Eagle",
 			"XXN",
-			"Vellion Eagle"
+			"SlartibartfastT"
 		]
 	},
 	"centralnotice": "Administrarea anunțului central",
@@ -220,7 +221,6 @@
 	"centralnotice-end-time": "Ora terminării (UTC)",
 	"centralnotice-banner-not-found-title": "Bannerul nu a fost găsit",
 	"centralnotice-banner-not-found-contents": "Nu există niciun banner cu acest nume.",
-	"hidebanners": "Ascunde bannerele",
 	"centralnotice-multiple-countries": "Țări multiple",
 	"centralnotice-multiple-languages": "Limbi multiple",
 	"prefs-centralnotice-banners": "Bannere",

@@ -5,6 +5,7 @@ namespace MediaWiki\Extension\DisplayTitle;
 use HtmlArmor;
 use MediaWiki\Hook\BeforePageDisplayHook;
 use MediaWiki\Hook\OutputPageParserOutputHook;
+use MediaWiki\Hook\ParserAfterTidyHook;
 use MediaWiki\Hook\ParserFirstCallInitHook;
 use MediaWiki\Hook\SelfLinkBeginHook;
 use MediaWiki\Hook\SkinTemplateNavigation__UniversalHook;
@@ -12,6 +13,9 @@ use MediaWiki\Linker\Hook\HtmlPageLinkRendererBeginHook;
 use MediaWiki\Linker\LinkRenderer;
 use MediaWiki\Linker\LinkTarget;
 use MediaWiki\Output\OutputPage;
+use MediaWiki\SpecialPage\Hook\SpecialPageAfterExecuteHook;
+use MediaWiki\SpecialPage\Hook\SpecialPageBeforeExecuteHook;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\Title\NamespaceInfo;
 use MediaWiki\Title\Title;
 use Parser;
@@ -25,8 +29,11 @@ class DisplayTitleHooks implements
 	BeforePageDisplayHook,
 	HtmlPageLinkRendererBeginHook,
 	OutputPageParserOutputHook,
+	ParserAfterTidyHook,
 	SelfLinkBeginHook,
-	SkinTemplateNavigation__UniversalHook
+	SkinTemplateNavigation__UniversalHook,
+	SpecialPageAfterExecuteHook,
+	SpecialPageBeforeExecuteHook
 {
 	public function __construct(
 		private readonly DisplayTitleService $displayTitleService,
@@ -129,6 +136,43 @@ class DisplayTitleHooks implements
 	}
 
 	/**
+	 * Implements ParserOutputPostCacheTransform hook.
+	 * See https://www.mediawiki.org/wiki/Manual:Hooks/ParserOutputPostCacheTransform
+	 * Handle links in Parsoid output, which does not run the link hooks above.
+	 *
+	 * @since 4.2
+	 * @param ParserOutput $parserOutput
+	 * @param string &$text
+	 * @param array &$options
+	 */
+	public function onParserOutputPostCacheTransform( $parserOutput, &$text, &$options ): void {
+		if ( !str_contains( $text, 'mw:WikiLink' ) ) {
+			return;
+		}
+		$pageTitle = RequestContext::getMain()->hasTitle() ?
+			RequestContext::getMain()->getTitle()->getPrefixedText() :
+			null;
+		$text = $this->displayTitleService->handleParsoidLinks( $text, $pageTitle, $parserOutput->getTOCData() );
+	}
+
+	/**
+	 * Implements ParserAfterTidy hook.
+	 * See https://www.mediawiki.org/wiki/Manual:Hooks/ParserAfterTidy
+	 * Show display titles of links in headings in the table of contents.
+	 *
+	 * @since 4.5
+	 * @param Parser $parser
+	 * @param string &$text
+	 */
+	public function onParserAfterTidy( $parser, &$text ) {
+		$tocData = $parser->getOutput()->getTOCData();
+		if ( $tocData === null || !$tocData->getSections() || !str_contains( $text, 'data-mw-anchor' ) ) {
+			return;
+		}
+		$this->displayTitleService->updateTocLines( $text, $tocData );
+	}
+
+	/**
 	 * Implements SelfLinkBegin hook.
 	 * See https://www.mediawiki.org/wiki/Manual:Hooks/SelfLinkBegin
 	 * Handle self links.
@@ -142,6 +186,34 @@ class DisplayTitleHooks implements
 	 */
 	public function onSelfLinkBegin( $nt, &$html, &$trail, &$prefix, &$ret ) {
 		$this->displayTitleService->handleLink( $nt->getPrefixedText(), $nt, $html, false );
+	}
+
+	/**
+	 * Implements SpecialPageBeforeExecute hook.
+	 * See https://www.mediawiki.org/wiki/Manual:Hooks/SpecialPageBeforeExecute
+	 *
+	 * @since 4.5.1
+	 * @param SpecialPage $special
+	 * @param string|null $subPage
+	 */
+	public function onSpecialPageBeforeExecute( $special, $subPage ) {
+		if ( $special->getName() === 'Prefixindex' ) {
+			$this->displayTitleService->startPrefixIndex();
+		}
+	}
+
+	/**
+	 * Implements SpecialPageAfterExecute hook.
+	 * See https://www.mediawiki.org/wiki/Manual:Hooks/SpecialPageAfterExecute
+	 *
+	 * @since 4.5.1
+	 * @param SpecialPage $special
+	 * @param string|null $subPage
+	 */
+	public function onSpecialPageAfterExecute( $special, $subPage ) {
+		if ( $special->getName() === 'Prefixindex' ) {
+			$this->displayTitleService->endPrefixIndex();
+		}
 	}
 
 	/**

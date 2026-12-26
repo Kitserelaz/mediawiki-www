@@ -9,12 +9,9 @@ use MediaWiki\User\User;
 use MediaWikiUnitTestCase;
 use Psr\Log\LogLevel;
 use TestLogger;
-use Wikimedia\Stats\StatsFactory;
 use Wikimedia\TestingAccessWrapper;
 
 /**
- * Test internals of SettingsManager
- *
  * @author DannyS712
  * @covers \MediaWiki\Extension\GlobalWatchlist\SettingsManager
  */
@@ -22,19 +19,14 @@ class SettingsManagerTest extends MediaWikiUnitTestCase {
 
 	private function getManager(
 		$logger,
-		$userOptionsManager = null,
-		$statsFactory = null
+		$userOptionsManager = null
 	) {
 		if ( $userOptionsManager === null ) {
 			$userOptionsManager = $this->createMock( UserOptionsManager::class );
 		}
-		if ( $statsFactory === null ) {
-			$statsFactory = $this->createMock( StatsFactory::class );
-		}
 		$manager = new SettingsManager(
 			$logger,
-			$userOptionsManager,
-			$statsFactory
+			$userOptionsManager
 		);
 
 		return TestingAccessWrapper::newFromObject( $manager );
@@ -59,14 +51,6 @@ class SettingsManagerTest extends MediaWikiUnitTestCase {
 
 		$userOptionsManager = $this->createMock( UserOptionsManager::class );
 		$userOptionsManager->expects( $this->once() )
-			->method( 'getOption' )
-			->with(
-				$user,
-				SettingsManager::PREFERENCE_NAME,
-				false
-			)
-			->willReturn( false );
-		$userOptionsManager->expects( $this->once() )
 			->method( 'setOption' )
 			->with(
 				$user,
@@ -77,12 +61,7 @@ class SettingsManagerTest extends MediaWikiUnitTestCase {
 			->method( 'saveOptions' )
 			->with( $user );
 
-		$statsFactory = $this->createMock( StatsFactory::class );
-		$statsFactory->expects( $this->once() )
-			->method( 'getCounter' )
-			->with( 'globalwatchlist_settings_new_total' );
-
-		$manager = $this->getManager( $logger, $userOptionsManager, $statsFactory );
+		$manager = $this->getManager( $logger, $userOptionsManager );
 
 		$manager->saveUserOptions( $user, $validSettings );
 
@@ -91,45 +70,6 @@ class SettingsManagerTest extends MediaWikiUnitTestCase {
 		];
 		$this->assertArrayEquals( $debugEntries, $logger->getBuffer() );
 		$logger->clearBuffer();
-	}
-
-	/**
-	 * @dataProvider provideTestLogSettingsChange
-	 */
-	public function testLogSettingsChange( bool $hasExistingSettings ) {
-		$logger = new TestLogger();
-
-		$user = $this->createMock( User::class );
-
-		$userOptionsManager = $this->createMock( UserOptionsManager::class );
-		$userOptionsManager->expects( $this->once() )
-			->method( 'getOption' )
-			->with(
-				$user,
-				SettingsManager::PREFERENCE_NAME,
-				false
-			)
-			->willReturn( $hasExistingSettings );
-
-		$metric = $hasExistingSettings ?
-			'globalwatchlist_settings_change_total' :
-			'globalwatchlist_settings_new_total';
-
-		$statsFactory = $this->createMock( StatsFactory::class );
-		$statsFactory->expects( $this->once() )
-			->method( 'getCounter' )
-			->with( $metric );
-
-		$manager = $this->getManager( $logger, $userOptionsManager, $statsFactory );
-
-		$manager->logSettingsChange( $user );
-	}
-
-	public static function provideTestLogSettingsChange() {
-		return [
-			'no existing settings' => [ false ],
-			'with existing settings' => [ true ]
-		];
 	}
 
 	public function testSaveOptionsInternal() {

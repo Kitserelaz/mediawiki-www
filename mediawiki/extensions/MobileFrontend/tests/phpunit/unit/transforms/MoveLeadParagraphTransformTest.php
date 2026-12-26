@@ -7,10 +7,10 @@ use Wikimedia\TestingAccessWrapper;
 
 /**
  * @group MobileFrontend
+ * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform
  */
 class MoveLeadParagraphTransformTest extends \MediaWikiUnitTestCase {
 	/**
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::identifyInfoboxElement
 	 * @dataProvider provideIdentifyInfoboxElement
 	 */
 	public function testIdentifyInfoboxElement( string $html, ?string $expected, string $msg ) {
@@ -67,20 +67,10 @@ class MoveLeadParagraphTransformTest extends \MediaWikiUnitTestCase {
 		];
 	}
 
-	/**
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::apply
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::moveFirstParagraphBeforeInfobox
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::hasNoNonEmptyPrecedingParagraphs
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::identifyInfoboxElement
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::identifyLeadParagraph
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::isNotEmptyNode
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::isNonLeadParagraph
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::isPreviousSibling
-	 */
 	public function testApplySectionSecondSectionShouldBeIgnored() {
 		$infobox = '<table class="infobox"><tbody><tr><td>1</td></tr></tbody></table>';
 		$paragraph = '<p><b>First paragraph</b> <span> with info that links to a '
-			. PHP_EOL . ' <a href="">Page</a></span> and some more content</p>';
+			. "\n" . ' <a href="">Page</a></span> and some more content</p>';
 
 		$transform = new MoveLeadParagraphTransform( 'A', 1 );
 		$body = Utils::createBody( Utils::wrapSection( 'First' ) . Utils::wrapSection( $infobox . $paragraph ) );
@@ -96,14 +86,6 @@ class MoveLeadParagraphTransformTest extends \MediaWikiUnitTestCase {
 	 * @param string $html
 	 * @param string $expected
 	 * @param string $reason
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::apply
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::moveFirstParagraphBeforeInfobox
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::hasNoNonEmptyPrecedingParagraphs
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::identifyInfoboxElement
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::identifyLeadParagraph
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::isNotEmptyNode
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::isNonLeadParagraph
-	 * @covers \MobileFrontend\Transforms\MoveLeadParagraphTransform::isPreviousSibling
 	 * @dataProvider provideTransform
 	 */
 	public function testTransform(
@@ -138,12 +120,12 @@ class MoveLeadParagraphTransformTest extends \MediaWikiUnitTestCase {
 		$emptypelt = '<p class="mw-empty-elt"></p>';
 		$multiStackInfobox = "<div class=\"mw-stack\">$infobox$anotherInfobox</div>";
 		$paragraph = '<p><b>First paragraph</b> <span> with info that links to a '
-			. PHP_EOL . ' <a href="">Page</a></span> and some more content</p>';
+			. "\n" . ' <a href="">Page</a></span> and some more content</p>';
 		$emptyP = '<p></p>';
 		// The $paragraphWithWhitespacesOnly has not only whitespaces (space,new line,tab)
 		// , but also contains a span with whitespaces
 		$paragraphWithWhitespacesOnly = '<p class="someParagraphClass">  	'
-			. PHP_EOL . "<span> 	\n</span></p>";
+			. "\n" . "<span> 	\n</span></p>";
 		$collapsibleInfobox = '<table class="collapsible"><tbody><tr><td>'
 			. '<table class="infobox"></table></td></tr></tbody></table>';
 		$collapsibleNotInfobox = '<table class="collapsible"><tbody><tr><td>'

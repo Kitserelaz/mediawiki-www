@@ -16,6 +16,7 @@ use MediaWiki\Logger\LoggerFactory;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Specials\SpecialVersion;
 use MediaWiki\Title\Title;
+use Psr\Log\LoggerInterface;
 use UtfNormal\Validator;
 
 /**
@@ -30,6 +31,12 @@ use UtfNormal\Validator;
 class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 	private bool $allowPotMode = false;
 	private bool $offlineMode = false;
+	private ?LoggerInterface $logger = null;
+
+	private function getLogger(): LoggerInterface {
+		$this->logger ??= LoggerFactory::getInstance( LogNames::MAIN );
+		return $this->logger;
+	}
 
 	public function supportsFuzzy(): string {
 		return 'yes';
@@ -91,8 +98,6 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 			$keyAlgorithm = $this->extra['keyAlgorithm'];
 		}
 
-		$potmode = false;
-
 		// Normalise newlines, to make processing easier
 		$data = str_replace( "\r\n", "\n", $data );
 
@@ -110,12 +115,6 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 		if ( $match !== null ) {
 			$headerBlock = $this->formatForWiki( $match, 'trim' );
 			$headers = $this->parseHeaderTags( $headerBlock );
-
-			// Check for pot-mode by checking if the header is fuzzy
-			$flags = $this->parseFlags( $headerSection );
-			if ( in_array( 'fuzzy', $flags, true ) ) {
-				$potmode = $this->allowPotMode;
-			}
 		} else {
 			$message = "Gettext file header was not found:\n\n$headerSection";
 			throw new GettextParseException( $message );
@@ -137,10 +136,21 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 		/* At this stage we are only interested how many plurals forms we should
 		 * be expecting when parsing the rest of this file. */
 		$pluralCount = null;
-		if ( $potmode ) {
+		if ( $this->allowPotMode ) {
 			$pluralCount = 2;
 		} elseif ( isset( $headers['Plural-Forms'] ) ) {
-			$pluralCount = $metadata['plural'] = GettextPlural::getPluralCount( $headers['Plural-Forms'] );
+			try {
+				$pluralCount = GettextPlural::getPluralCount( $headers['Plural-Forms'] );
+			} catch ( GettextPluralException $e ) {
+				$this->getLogger()->warning(
+					'GettextFormat: malformed Plural-Forms header {rule} in group {group}',
+					[
+						'rule' => $headers['Plural-Forms'],
+						'group' => $headers['X-Message-Group'] ?? 'unknown',
+						'exception' => $e,
+					]
+				);
+			}
 		}
 
 		$metadata['plural'] = $pluralCount;
@@ -154,7 +164,10 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 
 			if ( $useCtxtAsKey ) {
 				if ( $item['ctxt'] === false ) {
-					error_log( "ctxt missing for: $section" );
+					$this->getLogger()->warning(
+						'GettextFormat: skipping message without msgctxt in CtxtAsKey mode: {section}',
+						[ 'section' => $section ]
+					);
 					continue;
 				}
 				$key = $item['ctxt'];
@@ -163,7 +176,7 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 			}
 
 			$key = $mangler->mangle( $key );
-			$messages[$key] = $potmode ? $item['id'] : $item['str'];
+			$messages[$key] = $this->allowPotMode ? $item['id'] : $item['str'];
 			$template[$key] = $item;
 		}
 
@@ -261,14 +274,28 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 	private function processGettextPluralMessage( ?int $pluralCount, string $section ): string {
 		$actualForms = [];
 
-		for ( $i = 0; $i < $pluralCount; $i++ ) {
+		if ( $pluralCount === null ) {
+			// Plural count unknown: collect however many msgstr[N] forms are present
+			$i = 0;
 			$match = $this->expectKeyword( "msgstr\\[$i\\]", $section );
-
-			if ( $match !== null ) {
+			while ( $match !== null ) {
 				$actualForms[] = $this->formatForWiki( $match );
-			} else {
-				$actualForms[] = '';
-				error_log( "Plural $i not found, expecting total of $pluralCount for $section" );
+				$i++;
+				$match = $this->expectKeyword( "msgstr\\[$i\\]", $section );
+			}
+		} else {
+			for ( $i = 0; $i < $pluralCount; $i++ ) {
+				$match = $this->expectKeyword( "msgstr\\[$i\\]", $section );
+
+				if ( $match !== null ) {
+					$actualForms[] = $this->formatForWiki( $match );
+				} else {
+					$actualForms[] = '';
+					$this->getLogger()->warning(
+						'GettextFormat: plural form {index} not found, expecting {count} forms in section: {section}',
+						[ 'index' => $i, 'count' => $pluralCount, 'section' => $section ]
+					);
+				}
 			}
 		}
 
@@ -380,7 +407,10 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 		$tags = [];
 		foreach ( explode( "\n", $headers ) as $line ) {
 			if ( !str_contains( $line, ':' ) ) {
-				error_log( __METHOD__ . ": $line" );
+				$this->getLogger()->warning(
+					'GettextFormat: malformed header line: {line}',
+					[ 'line' => $line ]
+				);
 			}
 			[ $key, $value ] = explode( ':', $line, 2 );
 			$tags[trim( $key )] = trim( $value );
@@ -390,8 +420,7 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 	}
 
 	protected function writeReal( MessageCollection $collection ): string {
-		// FIXME: this should be the source language
-		$pot = $this->read( 'en' ) ?? [];
+		$pot = $this->read( $this->getGroup()->getSourceLanguage() ) ?? [];
 		$code = $collection->code;
 		$template = $this->read( $code ) ?? [];
 		$output = $this->doGettextHeader( $collection, $template['EXTRA'] ?? [] );
@@ -399,12 +428,25 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 		$pluralRule = GettextPlural::getPluralRule( $code );
 		if ( !$pluralRule ) {
 			$pluralRule = GettextPlural::getPluralRule( 'en' );
-			LoggerFactory::getInstance( LogNames::MAIN )->warning(
+			$this->getLogger()->warning(
 				"T235180: Missing Gettext plural rule for '{languagecode}'",
 				[ 'languagecode' => $code ]
 			);
 		}
-		$pluralCount = GettextPlural::getPluralCount( $pluralRule );
+		try {
+			$pluralCount = GettextPlural::getPluralCount( $pluralRule );
+		} catch ( GettextPluralException $e ) {
+			$this->getLogger()->warning(
+				'GettextFormat: malformed plural rule {rule} for language {languagecode} in group {group}',
+				[
+					'rule' => $pluralRule,
+					'languagecode' => $code,
+					'group' => $this->group->getId(),
+					'exception' => $e,
+				]
+			);
+			$pluralCount = 2;
+		}
 
 		$documentationLanguageCode = MediaWikiServices::getInstance()
 			->getMainConfig()
@@ -697,4 +739,5 @@ class GettextFormat extends SimpleFormat implements MetaYamlSchemaExtender {
 	}
 }
 
+/** @deprecated class alias since 2026.09 */
 class_alias( GettextFormat::class, 'GettextFFS' );

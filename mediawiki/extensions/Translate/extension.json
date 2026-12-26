@@ -15,7 +15,7 @@
 	"namemsg": "translate-extensionname",
 	"license-name": "GPL-2.0-or-later",
 	"requires": {
-		"MediaWiki": ">= 1.46.0",
+		"MediaWiki": ">= 1.47.0",
 		"extensions": {
 			"UniversalLanguageSelector": "*"
 		}
@@ -62,59 +62,75 @@
 		"translate-messagebundle": "\\MediaWiki\\Extension\\Translate\\MessageBundleTranslation\\MessageBundleContentHandler"
 	},
 	"AutoloadClasses": {
-		"AggregateMessageGroup": "messagegroups/AggregateMessageGroup.php",
+		"AggregateMessageGroup": "src/MessageGroups/AggregateMessageGroup.php",
 		"AmdFFS": "src/FileFormatSupport/AmdFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\AmdFormat": "src/FileFormatSupport/AmdFormat.php",
 		"AndroidXmlFFS": "src/FileFormatSupport/AndroidXmlFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\AndroidXmlFormat": "src/FileFormatSupport/AndroidXmlFormat.php",
 		"AppleFFS": "src/FileFormatSupport/AppleFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\AppleFormat": "src/FileFormatSupport/AppleFormat.php",
-		"CachedMessageGroupLoader": "messagegroups/loaders/CachedMessageGroupLoader.php",
+		"CachedMessageGroupLoader": "src/MessageGroupProcessing/CachedMessageGroupLoader.php",
 		"DtdFFS": "src/FileFormatSupport/DtdFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\DtdFormat": "src/FileFormatSupport/DtdFormat.php",
 		"ElasticSearchTTMServer": "src/TtmServer/ElasticSearchTtmServer.php",
-		"MediaWiki\\Extension\\Translate\\TtmServer\\ElasticSearchTtmServer": "src/TtmServer/ElasticSearchTtmServer.php",
-		"FileBasedMessageGroup": "messagegroups/FileBasedMessageGroup.php",
+		"FileBasedMessageGroup": "src/MessageGroups/FileBasedMessageGroup.php",
 		"FlatPhpFFS": "src/FileFormatSupport/FlatPhpFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\FlatPhpFormat": "src/FileFormatSupport/FlatPhpFormat.php",
 		"GettextFFS": "src/FileFormatSupport/GettextFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\GettextFormat": "src/FileFormatSupport/GettextFormat.php",
 		"IniFFS": "src/FileFormatSupport/IniFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\IniFormat": "src/FileFormatSupport/IniFormat.php",
 		"JavaFFS": "src/FileFormatSupport/JavaFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\JavaFormat": "src/FileFormatSupport/JavaFormat.php",
 		"JsonFFS": "src/FileFormatSupport/JsonFormat.php",
+		"MediaWikiExtensionMessageGroup": "src/MessageGroups/MediaWikiExtensionMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\AmdFormat": "src/FileFormatSupport/AmdFormat.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\AndroidXmlFormat": "src/FileFormatSupport/AndroidXmlFormat.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\AppleFormat": "src/FileFormatSupport/AppleFormat.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\DtdFormat": "src/FileFormatSupport/DtdFormat.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\FlatPhpFormat": "src/FileFormatSupport/FlatPhpFormat.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\GettextFormat": "src/FileFormatSupport/GettextFormat.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\IniFormat": "src/FileFormatSupport/IniFormat.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\JavaFormat": "src/FileFormatSupport/JavaFormat.php",
 		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\JsonFormat": "src/FileFormatSupport/JsonFormat.php",
-		"MediaWikiExtensionMessageGroup": "messagegroups/MediaWikiExtensionMessageGroup.php",
-		"MessageGroup": "messagegroups/MessageGroup.php",
-		"MessageGroupBase": "messagegroups/MessageGroupBase.php",
-		"MessageGroupLoader": "messagegroups/loaders/MessageGroupLoader.php",
-		"MessageGroupOld": "messagegroups/MessageGroupOld.php",
-		"MessageGroups": "src/MessageGroupProcessing/MessageGroups.php",
-		"MediaWiki\\Extension\\Translate\\MessageGroupProcessing\\MessageGroups": "src/MessageGroupProcessing/MessageGroups.php",
-		"MessageGroupStates": "src/MessageGroupProcessing/MessageGroupStates.php",
-		"MediaWiki\\Extension\\Translate\\MessageGroupProcessing\\MessageGroupStates": "src/MessageGroupProcessing/MessageGroupStates.php",
-		"MessagePrefixMessageGroup": "messagegroups/MessagePrefixMessageGroup.php",
-		"PremadeIntuitionTextdomains": "src/MessageGroupConfiguration/PremadeIntuitionTextdomains.php",
-		"MediaWiki\\Extension\\Translate\\MessageGroupConfiguration\\PremadeIntuitionTextdomains": "src/MessageGroupConfiguration/PremadeIntuitionTextdomains.php",
-		"PremadeMediaWikiExtensionGroups": "src/MessageGroupConfiguration/PremadeMediaWikiExtensionGroups.php",
-		"MediaWiki\\Extension\\Translate\\MessageGroupConfiguration\\PremadeMediaWikiExtensionGroups": "src/MessageGroupConfiguration/PremadeMediaWikiExtensionGroups.php",
-		"MediaWiki\\Extension\\Translate\\MessageLoading\\RebuildMessageIndexJob": "src/MessageLoading/RebuildMessageIndexJob.php",
-		"RecentAdditionsMessageGroup": "messagegroups/RecentAdditionsMessageGroup.php",
-		"RecentMessageGroup": "messagegroups/RecentMessageGroup.php",
-		"SandboxMessageGroup": "messagegroups/SandboxMessageGroup.php",
-		"SimpleFFS": "src/FileFormatSupport/SimpleFormat.php",
-		"SubsetMessageGroup": "messagegroups/SubsetMessageGroup.php",
 		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\SimpleFormat": "src/FileFormatSupport/SimpleFormat.php",
-		"TranslatablePage": "src/PageTranslation/TranslatablePage.php",
+		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\YamlFormat": "src/FileFormatSupport/YamlFormat.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroupConfiguration\\PremadeIntuitionTextdomains": "src/MessageGroupConfiguration/PremadeIntuitionTextdomains.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroupConfiguration\\PremadeMediaWikiExtensionGroups": "src/MessageGroupConfiguration/PremadeMediaWikiExtensionGroups.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroupProcessing\\CachedMessageGroupLoader": "src/MessageGroupProcessing/CachedMessageGroupLoader.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroupProcessing\\MessageGroupLoader": "src/MessageGroupProcessing/MessageGroupLoader.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroupProcessing\\MessageGroupStates": "src/MessageGroupProcessing/MessageGroupStates.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroupProcessing\\MessageGroups": "src/MessageGroupProcessing/MessageGroups.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\AggregateMessageGroup": "src/MessageGroups/AggregateMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\FileBasedMessageGroup": "src/MessageGroups/FileBasedMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\MediaWikiExtensionMessageGroup": "src/MessageGroups/MediaWikiExtensionMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\MessageGroup": "src/MessageGroups/MessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\MessageGroupBase": "src/MessageGroups/MessageGroupBase.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\MessageGroupOld": "src/MessageGroups/MessageGroupOld.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\MessagePrefixMessageGroup": "src/MessageGroups/MessagePrefixMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\RecentAdditionsMessageGroup": "src/MessageGroups/RecentAdditionsMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\RecentMessageGroup": "src/MessageGroups/RecentMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\SandboxMessageGroup": "src/MessageGroups/SandboxMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\SubsetMessageGroup": "src/MessageGroups/SubsetMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\WikiMessageGroup": "src/MessageGroups/WikiMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\WikiPageMessageGroup": "src/MessageGroups/WikiPageMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageGroups\\WorkflowStatesMessageGroup": "src/MessageGroups/WorkflowStatesMessageGroup.php",
+		"MediaWiki\\Extension\\Translate\\MessageLoading\\RebuildMessageIndexJob": "src/MessageLoading/RebuildMessageIndexJob.php",
 		"MediaWiki\\Extension\\Translate\\PageTranslation\\TranslatablePage": "src/PageTranslation/TranslatablePage.php",
-		"TranslateUtils": "src/Utilities/Utilities.php",
+		"MediaWiki\\Extension\\Translate\\TtmServer\\ElasticSearchTtmServer": "src/TtmServer/ElasticSearchTtmServer.php",
 		"MediaWiki\\Extension\\Translate\\Utilities\\Utilities": "src/Utilities/Utilities.php",
-		"WikiMessageGroup": "messagegroups/WikiMessageGroup.php",
-		"WikiPageMessageGroup": "messagegroups/WikiPageMessageGroup.php",
-		"WorkflowStatesMessageGroup": "messagegroups/WorkflowStatesMessageGroup.php",
-		"YamlFFS": "src/FileFormatSupport/YamlFormat.php",
-		"MediaWiki\\Extension\\Translate\\FileFormatSupport\\YamlFormat": "src/FileFormatSupport/YamlFormat.php"
+		"MessageGroup": "src/MessageGroups/MessageGroup.php",
+		"MessageGroupBase": "src/MessageGroups/MessageGroupBase.php",
+		"MessageGroupLoader": "src/MessageGroupProcessing/MessageGroupLoader.php",
+		"MessageGroupOld": "src/MessageGroups/MessageGroupOld.php",
+		"MessageGroupStates": "src/MessageGroupProcessing/MessageGroupStates.php",
+		"MessageGroups": "src/MessageGroupProcessing/MessageGroups.php",
+		"MessagePrefixMessageGroup": "src/MessageGroups/MessagePrefixMessageGroup.php",
+		"PremadeIntuitionTextdomains": "src/MessageGroupConfiguration/PremadeIntuitionTextdomains.php",
+		"PremadeMediaWikiExtensionGroups": "src/MessageGroupConfiguration/PremadeMediaWikiExtensionGroups.php",
+		"RecentAdditionsMessageGroup": "src/MessageGroups/RecentAdditionsMessageGroup.php",
+		"RecentMessageGroup": "src/MessageGroups/RecentMessageGroup.php",
+		"SandboxMessageGroup": "src/MessageGroups/SandboxMessageGroup.php",
+		"SimpleFFS": "src/FileFormatSupport/SimpleFormat.php",
+		"SubsetMessageGroup": "src/MessageGroups/SubsetMessageGroup.php",
+		"TranslatablePage": "src/PageTranslation/TranslatablePage.php",
+		"TranslateUtils": "src/Utilities/Utilities.php",
+		"WikiMessageGroup": "src/MessageGroups/WikiMessageGroup.php",
+		"WikiPageMessageGroup": "src/MessageGroups/WikiPageMessageGroup.php",
+		"WorkflowStatesMessageGroup": "src/MessageGroups/WorkflowStatesMessageGroup.php",
+		"YamlFFS": "src/FileFormatSupport/YamlFormat.php"
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\Translate\\": "src/"
@@ -177,7 +193,7 @@
 		"SpecialSearchProfiles": "MediaWiki\\Extension\\Translate\\HookHandler::searchProfile",
 		"SpecialSearchProfileForm": "MediaWiki\\Extension\\Translate\\HookHandler::searchProfileForm",
 		"SpecialSearchSetupEngine": "MediaWiki\\Extension\\Translate\\HookHandler::searchProfileSetupEngine",
-		"TitleIsAlwaysKnown": "MediaWiki\\Extension\\Translate\\HookHandler::onTitleIsAlwaysKnown",
+		"LinkTargetIsAlwaysKnownBatch": "main",
 		"MakeGlobalVariablesScript": "MediaWiki\\Extension\\Translate\\HookHandler::addConfig",
 		"SidebarBeforeOutput": "legacyInterface",
 		"TranslateEventTranslationReview": [
@@ -223,7 +239,9 @@
 				"RevisionLookup",
 				"ConnectionProvider",
 				"MainConfig",
-				"LanguageNameUtils"
+				"LanguageNameUtils",
+				"LinkBatchFactory",
+				"SpecialPageFactory"
 			]
 		},
 		"legacyInterface": {
@@ -234,12 +252,6 @@
 		},
 		"messageBundle": {
 			"factory": "MediaWiki\\Extension\\Translate\\MessageBundleTranslation\\Hooks::getInstance"
-		},
-		"messageGroupSubscription": {
-			"class": "MediaWiki\\Extension\\Translate\\MessageGroupProcessing\\MessageGroupSubscriptionHookHandler",
-			"services": [
-				"Translate:MessageGroupSubscription"
-			]
 		},
 		"pageTranslation": {
 			"class": "MediaWiki\\Extension\\Translate\\PageTranslation\\PageTranslationHookHandler",
@@ -325,7 +337,8 @@
 		"ImportTranslations": {
 			"class": "\\MediaWiki\\Extension\\Translate\\Synchronization\\ImportTranslationsSpecialPage",
 			"services": [
-				"MainObjectStash"
+				"MainObjectStash",
+				"Translate:MessageGroupFactory"
 			]
 		},
 		"ExportTranslations": {
@@ -593,6 +606,7 @@
 			"scripts": "resources/js/ext.translate.messagetable.js",
 			"styles": "resources/css/ext.translate.messagetable.less",
 			"dependencies": [
+				"mediawiki.codex.messagebox.styles",
 				"ext.translate.base",
 				"ext.translate.loader",
 				"ext.translate.parsers",
@@ -875,7 +889,7 @@
 				"resources/css/ext.translate.proofread.less"
 			],
 			"dependencies": [
-				"mediawiki.legacy.messageBox",
+				"mediawiki.codex.messagebox.styles",
 				"ext.translate.base",
 				"ext.translate.dropdownmenu",
 				"ext.translate.eventlogginghelpers",
@@ -1013,7 +1027,7 @@
 		"ext.translate.special.pagepreparation": {
 			"scripts": "resources/js/ext.translate.special.pagepreparation.js",
 			"dependencies": [
-				"mediawiki.legacy.messageBox",
+				"mediawiki.codex.messagebox.styles",
 				"mediawiki.util",
 				"mediawiki.Title",
 				"mediawiki.diff.styles",
@@ -1060,7 +1074,7 @@
 				"vector": "resources/css/ext.translate.navitoggle.less"
 			},
 			"dependencies": [
-				"mediawiki.legacy.messageBox",
+				"mediawiki.codex.messagebox.styles",
 				"ext.translate.base",
 				"ext.translate.dropdownmenu",
 				"ext.translate.editor",
@@ -1071,7 +1085,8 @@
 				"mediawiki.language",
 				"mediawiki.jqueryMsg",
 				"mediawiki.storage",
-				"ext.translate.languages"
+				"ext.translate.languages",
+				"mediawiki.util"
 			],
 			"messages": [
 				"pagetitle",
@@ -1584,7 +1599,10 @@
 						"Translate:TranslatablePageParser"
 					]
 				}
-			}
+			},
+			"domProcessors": [
+				{ "class": "MediaWiki\\Extension\\Translate\\ParsoidDOMProcessor" }
+			]
 		}
 	],
 	"DatabaseVirtualDomains": [

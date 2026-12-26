@@ -10,13 +10,13 @@ use Elastica\Query;
 use Elastica\Response;
 use LinkCacheTestTrait;
 use MediaWiki\MainConfigNames;
-use MediaWiki\MediaWikiServices;
 use MediaWiki\Request\FauxRequest;
 use MediaWiki\Title\Title;
 use Wikimedia\HtmlArmor\HtmlArmor;
 
 /**
  * @covers \CirrusSearch\Searcher
+ * @covers \CirrusSearch\Elastica\MSearch
  * @group CirrusSearch
  * @group Database
  * @group Standalone
@@ -27,10 +27,8 @@ class SearcherTest extends CirrusIntegrationTestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		MediaWikiServices::getInstance()->getConfigFactory()->register( 'CirrusSearch',
-			static function () {
-				return new SearchConfigUsageDecorator();
-			}
+		$this->getServiceContainer()->getConfigFactory()->register( 'CirrusSearch',
+			static fn () => new SearchConfigUsageDecorator()
 		);
 	}
 
@@ -71,18 +69,19 @@ class SearcherTest extends CirrusIntegrationTestCase {
 		// local config changes break the tests.
 		$this->overrideConfigValues( $config + [
 			// We want to override the wikiid for consistent output, but this might break everything else...
-			'CirrusSearchExtraIndexes' => [],
-			'CirrusSearchExtraIndexBoostTemplates' => [],
-			'CirrusSearchIndexBaseName' => 'wiki',
-			'CirrusSearchUseExperimentalHighlighter' => true,
-			'CirrusSearchWikimediaExtraPlugin' => [
+			CirrusConfigNames::ExtraIndexes => [],
+			CirrusConfigNames::ExtraIndexBoostTemplates => [],
+			CirrusConfigNames::IndexBaseName => 'wiki',
+			CirrusConfigNames::UseExperimentalHighlighter => true,
+			CirrusConfigNames::WikimediaExtraPlugin => [
 				'regex' => [ 'build', 'use' ],
 			],
-			'CirrusSearchQueryStringMaxDeterminizedStates' => 500,
-			'CirrusSearchLanguageWeight' => [],
-			'CirrusSearchAllowLeadingWildcard' => true,
+			CirrusConfigNames::QueryStringMaxDeterminizedStates => 500,
+			CirrusConfigNames::LanguageWeight => [],
+			CirrusConfigNames::AllowLeadingWildcard => true,
 			MainConfigNames::CapitalLinks => true,
 			MainConfigNames::ContentNamespaces => [ NS_MAIN ],
+			CirrusConfigNames::InterwikiFallbackWithFakeConfig => true,
 		] );
 
 		// Override the list of namespaces to give more deterministic results
@@ -113,8 +112,8 @@ class SearcherTest extends CirrusIntegrationTestCase {
 		);
 
 		// Set a couple pre-defined pages for anything (morelike) that needs valid pages
-		$this->addGoodLinkObject( 12345, Title::newFromText( 'Some page' ) );
-		$this->addGoodLinkObject( 23456, Title::newFromText( 'Other page' ) );
+		$this->addGoodLinkObject( 12345, Title::makeTitle( NS_MAIN, 'Some page' ) );
+		$this->addGoodLinkObject( 23456, Title::makeTitle( NS_MAIN, 'Other page' ) );
 
 		$engine = new CirrusSearch( null, CirrusDebugOptions::forDumpingQueriesInUnitTests() );
 		// Set some default namespaces, otherwise installed extensions will change
@@ -137,6 +136,9 @@ class SearcherTest extends CirrusIntegrationTestCase {
 		// regenerating the fixture wont cause changes. Do it always, instead of only when
 		// writing, so that the diff's from phpunit are also as minimal as possible.
 		$elasticQuery = $this->normalizeOrdering( $elasticQuery );
+		// Which route the query took is not part of the query. RoutingDumpTest covers that,
+		// and keeping it here would repeat one uninteresting block in every fixture.
+		unset( $elasticQuery[Searcher::ROUTING_DUMP_KEY] );
 
 		$this->assertFileContains(
 			CirrusIntegrationTestCase::fixturePath( $expectedFile ),
@@ -152,13 +154,13 @@ class SearcherTest extends CirrusIntegrationTestCase {
 	 * that it won't be needed to build query on a target wiki.
 	 */
 	private static $CONFIG_VARS_FALSE_POSITIVES = [
-		'CirrusSearchFetchConfigFromApi', // Should not be needed to build a crosswiki search
+		CirrusConfigNames::FetchConfigFromApi, // Should not be needed to build a crosswiki search
 		MainConfigNames::DBname,
 		'SiteMatrixSites',
-		'CirrusSearchInterwikiPrefixOverrides',
-		'CirrusSearchCrossClusterSearch', // We explicitly want this to fall through to local wiki conf
-		'CirrusSearchInterwikiHTTPConnectTimeout', // Needed to fetch crosswiki config
-		'CirrusSearchInterwikiHTTPTimeout' // Needed to fetch crosswiki config
+		CirrusConfigNames::InterwikiPrefixOverrides,
+		CirrusConfigNames::CrossClusterSearch, // We explicitly want this to fall through to local wiki conf
+		CirrusConfigNames::InterwikiHTTPConnectTimeout, // Needed to fetch crosswiki config
+		CirrusConfigNames::InterwikiHTTPTimeout // Needed to fetch crosswiki config
 	];
 
 	/**
@@ -254,11 +256,11 @@ class SearcherTest extends CirrusIntegrationTestCase {
 	 */
 	public function testArchiveQuery( $expectedFile, $query ) {
 		$this->overrideConfigValues( [
-			'CirrusSearchIndexBaseName' => 'wiki',
-			'CirrusSearchQueryStringMaxDeterminizedStates' => 500,
+			CirrusConfigNames::IndexBaseName => 'wiki',
+			CirrusConfigNames::QueryStringMaxDeterminizedStates => 500,
 			MainConfigNames::ContentNamespaces => [ NS_MAIN ],
 			MainConfigNames::CapitalLinks => true,
-			'CirrusSearchEnableArchive' => true,
+			CirrusConfigNames::EnableArchive => true,
 		] );
 
 		$title = Title::newFromText( $query );
@@ -366,7 +368,7 @@ class SearcherTest extends CirrusIntegrationTestCase {
 	 */
 	public function testPhraseSuggest( $expectedFile, $query, $namespaces, $offset, $withDym, $config ) {
 		$engine = new CirrusSearch( new HashSearchConfig( $config + [
-					'CirrusSearchPhraseSuggestReverseField' => [ 'use' => false ],
+					CirrusConfigNames::PhraseSuggestReverseField => [ 'use' => false ],
 				], [ HashSearchConfig::FLAG_INHERIT ] ),
 				CirrusDebugOptions::forDumpingQueriesInUnitTests() );
 		$engine->setShowSuggestion( $withDym );
@@ -403,7 +405,7 @@ class SearcherTest extends CirrusIntegrationTestCase {
 	 * @dataProvider providePhraseSuggestResponse
 	 */
 	public function testPhraseSuggestResponse( $query, $response, $approxScore, $suggestion, $suggestionSnippet ) {
-		$this->overrideConfigValue( 'CirrusSearchLogElasticRequests', false );
+		$this->overrideConfigValue( CirrusConfigNames::LogElasticRequests, false );
 		$rewrittenResponse = new \Elastica\Response( json_encode(
 			[
 				'status' => 200,
@@ -422,15 +424,15 @@ class SearcherTest extends CirrusIntegrationTestCase {
 			$rewrittenResponse
 		);
 		$config = new HashSearchConfig( [
-			'CirrusSearchLogElasticRequests' => false,
-			'CirrusSearchDefaultCluster' => 'default',
-			'CirrusSearchClusters' => [
+			CirrusConfigNames::LogElasticRequests => false,
+			CirrusConfigNames::DefaultCluster => 'default',
+			CirrusConfigNames::Clusters => [
 				'default' => [
 					[ 'transport' => $transport ]
 				]
 			],
-			'CirrusSearchEnablePhraseSuggest' => true,
-			'CirrusSearchPhraseSuggestReverseField' => [ 'use' => false ],
+			CirrusConfigNames::EnablePhraseSuggest => true,
+			CirrusConfigNames::PhraseSuggestReverseField => [ 'use' => false ],
 		], [ HashSearchConfig::FLAG_INHERIT ] );
 		$engine = new CirrusSearch( $config );
 		$engine->setFeatureData( 'rewrite', true );
@@ -469,7 +471,6 @@ class SearcherTest extends CirrusIntegrationTestCase {
 
 	/**
 	 * @covers \CirrusSearch\Searcher::buildFullTextBuilder()
-	 * @throws \ReflectionException
 	 */
 	public function testBuildFullTextBuilder() {
 		$config = new HashSearchConfig( [] );

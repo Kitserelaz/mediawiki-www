@@ -2,7 +2,9 @@
 
 namespace CirrusSearch\Query;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\Extra\Query\TokenCountRouter;
+use CirrusSearch\LogChannel;
 use CirrusSearch\Query\Builder\NearMatchFieldQueryBuilder;
 use CirrusSearch\Search\SearchContext;
 use CirrusSearch\SearchConfig;
@@ -38,6 +40,9 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 
 	private NearMatchFieldQueryBuilder $nearMatchFieldQueryBuilder;
 
+	/** Near match over the title fields alone, for modes that must not read the redirect array. */
+	private NearMatchFieldQueryBuilder $redirectFreeNearMatchFieldQueryBuilder;
+
 	/**
 	 * @param SearchConfig $config
 	 * @param KeywordFeature[] $features
@@ -47,8 +52,22 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		$this->config = $config;
 		$this->features = $features;
 		$this->useTokenCountRouter = $this->config->getElement(
-			'CirrusSearchWikimediaExtraPlugin', 'token_count_router' ) === true;
+			CirrusConfigNames::WikimediaExtraPlugin, 'token_count_router' ) === true;
 		$this->nearMatchFieldQueryBuilder = NearMatchFieldQueryBuilder::defaultFromSearchConfig( $config );
+		$this->redirectFreeNearMatchFieldQueryBuilder =
+			NearMatchFieldQueryBuilder::redirectFreeFromSearchConfig( $config );
+	}
+
+	/**
+	 * @param SearchContext $context
+	 * @return NearMatchFieldQueryBuilder The near match builder for the query's redirect mode.
+	 *  all_near_match carries the redirect array, so a mode that must not read it gets the
+	 *  title-only variant.
+	 */
+	private function nearMatchFieldQueryBuilder( SearchContext $context ): NearMatchFieldQueryBuilder {
+		return $context->getRedirectMode()->queriesRedirectArray()
+			? $this->nearMatchFieldQueryBuilder
+			: $this->redirectFreeNearMatchFieldQueryBuilder;
 	}
 
 	/**
@@ -79,7 +98,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		// matches stemmed words in phrases). The following all match:
 		// "a", "a boat", "a\"boat", "a boat"~, "a boat"~9,
 		// "a boat"~9~, -"a boat", -"a boat"~9~
-		$slop = $this->config->get( 'CirrusSearchPhraseSlop' );
+		$slop = $this->config->get( CirrusConfigNames::PhraseSlop );
 		$matchQuotesRegex = '(?<![\]])(?<negate>-|!)?(?<main>"((?:[^"]|(?<=\\\)")+)"(?<slop>~\d+)?)(?<fuzzy>~)?';
 		$query = self::replacePartsOfQuery(
 			$term,
@@ -91,14 +110,24 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 				if ( !$negate && !isset( $matches[ 'fuzzy' ] ) && !isset( $matches[ 'slop' ] ) &&
 					preg_match( '/^"([^"*]+)[*]"/', $main, $matches )
 				) {
-					$phraseMatch = new \Elastica\Query\MatchPhrasePrefix();
-					$phraseMatch->setFieldQuery( "all.plain", $matches[1] );
+					$phrasePrefixFields = self::phrasePrefixFields( $searchContext );
+					if ( $searchContext->getRedirectMode()->queriesRedirectArray() ) {
+						$phraseMatch = new \Elastica\Query\MatchPhrasePrefix();
+						$phraseMatch->setFieldQuery( 'all.plain', $matches[1] );
+					} else {
+						// match_phrase_prefix takes a single field, so spread over the
+						// fields all.plain is built from with the multi_match equivalent.
+						$phraseMatch = new \Elastica\Query\MultiMatch();
+						$phraseMatch->setType( \Elastica\Query\MultiMatch::TYPE_PHRASE_PREFIX );
+						$phraseMatch->setFields( $phrasePrefixFields );
+						$phraseMatch->setQuery( $matches[1] );
+					}
 					$searchContext->addNonTextQuery( $phraseMatch );
 					$searchContext->addSyntaxUsed( 'phrase_match_prefix' );
 
 					$phraseHighlightMatch = new \Elastica\Query\QueryString();
 					$phraseHighlightMatch->setQuery( $matches[1] . '*' );
-					$phraseHighlightMatch->setFields( [ 'all.plain' ] );
+					$phraseHighlightMatch->setFields( $phrasePrefixFields );
 					$searchContext->addNonTextHighlightQuery( $phraseHighlightMatch );
 
 					return [];
@@ -121,7 +150,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		// Find prefix matches and force them to only match against the plain analyzed fields.  This
 		// prevents prefix matches from getting confused by stemming.  Users really don't expect stemming
 		// in prefix queries.
-		$maxWildcards = $this->config->get( 'CirrusSearchQueryStringMaxWildcards' );
+		$maxWildcards = $this->config->get( CirrusConfigNames::QueryStringMaxWildcards );
 		$query = self::replaceAllPartsOfQuery( $query, '/\w+\*(?:\w*\*?)*/u',
 			function ( $matches ) use ( $searchContext, $maxWildcards ) {
 				// hack to detect pathological wildcard
@@ -157,7 +186,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 				$nearMatchQuery[] = $queryPart[ 'raw' ];
 				continue;
 			}
-			LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 				'Unknown query part: {queryPart}',
 				[ 'queryPart' => serialize( $queryPart ) ]
 			);
@@ -209,13 +238,13 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		$fields = array_merge(
 			self::buildFullTextSearchFields( $searchContext, 1, '.plain', true ),
 			self::buildFullTextSearchFields( $searchContext,
-				$this->config->get( 'CirrusSearchStemmedWeight' ), '', true ) );
+				$this->config->get( CirrusConfigNames::StemmedWeight ), '', true ) );
 
 		$searchContext->setMainQuery(
 			$this->buildSearchTextQuery(
 				$searchContext,
 				$fields,
-				$this->nearMatchFieldQueryBuilder->buildFromQueryString( $nearMatchQuery ),
+				$this->nearMatchFieldQueryBuilder( $searchContext )->buildFromQueryString( $nearMatchQuery ),
 				$this->queryStringQueryString
 			)
 		);
@@ -225,7 +254,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		$nonAllFields = array_merge(
 			self::buildFullTextSearchFields( $searchContext, 1, '.plain', false ),
 			self::buildFullTextSearchFields( $searchContext,
-				$this->config->get( 'CirrusSearchStemmedWeight' ), '', false ) );
+				$this->config->get( CirrusConfigNames::StemmedWeight ), '', false ) );
 		$nonAllQueryString = $searchContext->escaper()
 			->fixupWholeQueryString( implode( ' ', $nonAllQuery ) );
 		$searchContext->setHighlightQuery(
@@ -239,7 +268,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 						$searchContext,
 						$rescoreFields,
 						$this->queryStringQueryString,
-						$this->config->getElement( 'CirrusSearchPhraseSlop', 'boost' )
+						$this->config->getElement( CirrusConfigNames::PhraseSlop, 'boost' )
 					) );
 		}
 	}
@@ -268,7 +297,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		$fields = array_merge(
 			self::buildFullTextSearchFields( $searchContext, 1, '.plain', true ),
 			self::buildFullTextSearchFields( $searchContext,
-				$this->config->get( 'CirrusSearchStemmedWeight' ), '', true )
+				$this->config->get( CirrusConfigNames::StemmedWeight ), '', true )
 		);
 
 		$searchContext->addSyntaxUsed( 'degraded_full_text' );
@@ -302,7 +331,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		AbstractQuery $nearMatchQuery,
 		$queryString
 	) {
-		$slop = $this->config->getElement( 'CirrusSearchPhraseSlop', 'default' );
+		$slop = $this->config->getElement( CirrusConfigNames::PhraseSlop, 'default' );
 		$queryForMostFields = $this->buildQueryString( $fields, $queryString, $slop );
 		$searchContext->addSyntaxUsed( 'full_text_querystring', 5 );
 		if ( $nearMatchQuery instanceof MatchNone ) {
@@ -335,10 +364,10 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 		$query->setFields( $fields );
 		$query->setPhraseSlop( $phraseSlop );
 		$query->setDefaultOperator( 'AND' );
-		$query->setAllowLeadingWildcard( (bool)$this->config->get( 'CirrusSearchAllowLeadingWildcard' ) );
+		$query->setAllowLeadingWildcard( (bool)$this->config->get( CirrusConfigNames::AllowLeadingWildcard ) );
 		$query->setFuzzyPrefixLength( 2 );
 		$query->setRewrite( $this->getMultiTermRewriteMethod() );
-		$states = $this->config->get( 'CirrusSearchQueryStringMaxDeterminizedStates' );
+		$states = $this->config->get( CirrusConfigNames::QueryStringMaxDeterminizedStates );
 		if ( $states !== null ) {
 			$query->setParam( 'max_determinized_states', $states );
 		}
@@ -362,11 +391,29 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 	 * @return string
 	 */
 	private static function switchSearchToExactForWildcards( SearchContext $context, $term ) {
+		if ( !$context->getRedirectMode()->queriesRedirectArray() ) {
+			// all.plain carries the redirect array, so expand over the fields it is built
+			// from instead. Wildcards cost more per field, which these low volume modes
+			// can afford. switchSearchToExact already boosts title.plain.
+			return self::switchSearchToExact( $context, $term, false );
+		}
 		// Try to limit the expansion of wildcards to all the subfields
 		// We still need to add title.plain with a high boost otherwise
 		// match in titles be poorly scored (actually it breaks some tests).
-		$titleWeight = $context->getConfig()->getElement( 'CirrusSearchWeights', 'title' );
+		$titleWeight = $context->getConfig()->getElement( CirrusConfigNames::Weights, 'title' );
 		return "(title.plain:$term^$titleWeight OR all.plain:$term)";
+	}
+
+	/**
+	 * @param SearchContext $context
+	 * @return string[] The fields a phrase-prefix query runs against: all.plain, or the
+	 *  fields it is built from when the redirect array must take no part.
+	 */
+	private static function phrasePrefixFields( SearchContext $context ): array {
+		if ( $context->getRedirectMode()->queriesRedirectArray() ) {
+			return [ 'all.plain' ];
+		}
+		return self::buildFullTextSearchFields( $context, 1, '.plain', false );
 	}
 
 	/**
@@ -389,6 +436,12 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 	/**
 	 * Build fields searched by full text search.
 	 *
+	 * The all field is a copy_to of every field listed here, redirect.title included, so it
+	 * cannot be used in a mode where the redirect array takes no part: a redirect-only match
+	 * would still come back through it. Those modes get the fields all is built from instead,
+	 * minus redirect.title. This costs more clauses per query, which is affordable because the
+	 * keywords that select those modes are opt-in and low volume.
+	 *
 	 * @param SearchContext $context
 	 * @param float $weight weight to multiply by all fields
 	 * @param string $fieldSuffix suffix to add to field names
@@ -396,23 +449,26 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 	 *  collecting phrases for the highlighter.
 	 * @return string[] array of fields to query
 	 */
-	private static function buildFullTextSearchFields(
+	protected static function buildFullTextSearchFields(
 		SearchContext $context,
 		$weight,
 		$fieldSuffix,
 		$allFieldAllowed
 	) {
-		$searchWeights = $context->getConfig()->get( 'CirrusSearchWeights' );
+		$searchWeights = $context->getConfig()->get( CirrusConfigNames::Weights );
+		$redirectMode = $context->getRedirectMode();
 
-		if ( $allFieldAllowed ) {
+		if ( $allFieldAllowed && $redirectMode->queriesRedirectArray() ) {
 			return [ "all{$fieldSuffix}^{$weight}" ];
 		}
 
 		$fields = [];
 		$titleWeight = $weight * $searchWeights[ 'title' ];
-		$redirectWeight = $weight * $searchWeights[ 'redirect' ];
 		$fields[] = "title{$fieldSuffix}^{$titleWeight}";
-		$fields[] = "redirect.title{$fieldSuffix}^{$redirectWeight}";
+		if ( $redirectMode->queriesRedirectArray() ) {
+			$redirectWeight = $weight * $searchWeights[ 'redirect' ];
+			$fields[] = "redirect.title{$fieldSuffix}^{$redirectWeight}";
+		}
 		$categoryWeight = $weight * $searchWeights[ 'category' ];
 		$headingWeight = $weight * $searchWeights[ 'heading' ];
 		$openingTextWeight = $weight * $searchWeights[ 'opening_text' ];
@@ -572,7 +628,7 @@ class FullTextQueryStringQueryBuilder implements FullTextQueryBuilder {
 				// field
 				'text'
 			);
-			$maxTokens = $this->config->get( 'CirrusSearchMaxPhraseTokens' );
+			$maxTokens = $this->config->get( CirrusConfigNames::MaxPhraseTokens );
 			if ( $maxTokens ) {
 				$tokCount->addCondition(
 					TokenCountRouter::GT,

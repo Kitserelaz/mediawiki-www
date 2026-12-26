@@ -19,12 +19,12 @@
  * is decided about while the batch runs joins it.
  */
 
-const { reactive, computed, ref } = require( 'vue' );
+const { reactive, computed, ref, shallowRef } = require( 'vue' );
 const { groupNameClashes, pageName } = require( './nameClash.js' );
 const { parseRenameRule, looksLikeDirective, createRenamer } = require( './renamePattern.js' );
 const { estimateRemainingMs, describeRemaining } = require( './remainingTime.js' );
 const { createUploadRunner } = require( './uploadRunner.js' );
-const { describeWarnings, filePageUrl } = require( './uploadResult.js' );
+const { describeWarnings, filePageUrl, fileNameOnWiki } = require( './uploadResult.js' );
 
 // Rows that are still only an intention. A name is a clash between these and
 // nothing else: a file in flight or already uploaded is the wiki's business
@@ -176,12 +176,16 @@ function createBatch( options ) {
 	// recomputes: the gate starts pacing after a refusal, and the gate is not
 	// something the estimate can watch.
 	const refusals = ref( 0 );
-	// The wikitext every file page gets. A ref rather than a plain variable
-	// because the field renders it: read through a bare getter, Vue has
-	// nothing to track and an edit would never reach the page.
+	// The File page text, which every new file page starts with. A ref rather
+	// than a plain variable because the field renders it: read through a bare
+	// getter, Vue has nothing to track and an edit would never reach the page.
 	const description = ref( options.description || '' );
 	// Likewise the upload summary.
 	const comment = ref( options.comment || '' );
+	// Likewise the license chosen, null for none. Shallow, so it stays the very
+	// one the menu offered and the menu can tell it from another that adds the
+	// same template.
+	const license = shallowRef( null );
 
 	// Work in hand rather than files ever added: a limit of a thousand with 999
 	// still running leaves room for one, and for a thousand once they land.
@@ -214,8 +218,8 @@ function createBatch( options ) {
 	 * Ignored while files are going up, so each one in the batch gets the
 	 * same.
 	 *
-	 * @param {string} written The wikitext every file page gets. A +rename
-	 *  typed into it stays there as text: rules are set in the fields.
+	 * @param {string} written The File page text. A +rename typed into it
+	 *  stays there as text: rules are set in the fields.
 	 */
 	function setDescription( written ) {
 		if ( state.phase === 'idle' ) {
@@ -231,6 +235,18 @@ function createBatch( options ) {
 	function setComment( written ) {
 		if ( state.phase === 'idle' ) {
 			comment.value = written;
+		}
+	}
+
+	/**
+	 * Ignored while files are going up, like the text.
+	 *
+	 * @param {?Object} chosen One of the licenses from licenses.json, or null
+	 *  for none
+	 */
+	function setLicense( chosen ) {
+		if ( state.phase === 'idle' ) {
+			license.value = chosen;
 		}
 	}
 
@@ -332,6 +348,8 @@ function createBatch( options ) {
 				detail: '',
 				thumbnail: '',
 				href: '',
+				uploadedName: '',
+				previewable: false,
 				filekey: '',
 				ignoreWarnings: false,
 				position: 0,
@@ -515,7 +533,7 @@ function createBatch( options ) {
 			filekey: row.filekey,
 			filename: row.targetName,
 			token: csrfToken,
-			text: description.value,
+			text: pageText(),
 			comment: comment.value,
 			ignoreWarnings: row.ignoreWarnings
 		}, ( fraction ) => {
@@ -523,10 +541,28 @@ function createBatch( options ) {
 		} ) );
 	}
 
+	/**
+	 * The File page text, with what the license adds below it, where
+	 * Special:Upload puts it.
+	 *
+	 * @return {string}
+	 */
+	function pageText() {
+		return [ description.value, license.value && license.value.wikitext ].filter( Boolean ).join( '\n' );
+	}
+
 	function applyOutcome( row, outcome ) {
 		if ( outcome.status === 'success' ) {
+			const filename = outcome.filename || row.targetName;
+
 			row.status = 'done';
-			row.href = filePageUrl( outcome.filename || row.targetName ) || '';
+			row.href = filePageUrl( filename ) || '';
+			row.uploadedName = fileNameOnWiki( filename );
+			row.previewable = outcome.previewable === null ?
+				// The wiki answers a file it already held unchanged without
+				// saying anything about the file, so this is the browser's guess.
+				row.file.type.startsWith( 'image/' ) :
+				outcome.previewable;
 			row.detail = describeWarnings( outcome.warnings ).join( ' ' );
 			return;
 		}
@@ -546,15 +582,7 @@ function createBatch( options ) {
 		}
 
 		row.status = 'failed';
-		row.detail = failureReason( outcome );
-	}
-
-	function failureReason( outcome ) {
-		if ( outcome.status === 'network-error' ) {
-			return mw.msg( 'simplebatchupload-result-network-error' );
-		}
-
-		return outcome.info || mw.msg( 'simplebatchupload-result-unknown-error' );
+		row.detail = outcome.info || mw.msg( 'simplebatchupload-result-unknown-error' );
 	}
 
 	async function runRow( row ) {
@@ -686,6 +714,14 @@ function createBatch( options ) {
 		gate.halt();
 	}
 
+	// The files on the wiki that a gallery can show, in the order they are
+	// listed rather than the order they finished in. A file uploaded again over
+	// itself has a second row, and a gallery would show it twice.
+	const galleryNames = computed( () => [ ...new Set( rows
+		.filter( ( row ) => row.status === 'done' && row.previewable )
+		.map( ( row ) => row.uploadedName )
+	) ] );
+
 	const counts = computed( () => {
 		const tally = {
 			total: rows.length,
@@ -747,6 +783,7 @@ function createBatch( options ) {
 		state: state,
 		setDescription: setDescription,
 		setComment: setComment,
+		setLicense: setLicense,
 		setRule: setRule,
 		addFiles: addFiles,
 		keepFile: keepFile,
@@ -779,6 +816,10 @@ function createBatch( options ) {
 			return comment.value;
 		},
 
+		get license() {
+			return license.value;
+		},
+
 		get rule() {
 			return rule;
 		},
@@ -801,6 +842,10 @@ function createBatch( options ) {
 
 		get unsent() {
 			return unsent.value;
+		},
+
+		get galleryNames() {
+			return galleryNames.value;
 		}
 	};
 }

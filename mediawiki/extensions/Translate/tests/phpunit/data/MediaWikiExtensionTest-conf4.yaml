@@ -1,12 +1,12 @@
 BASIC:
-  class: MediaWikiExtensionMessageGroup
+  type: mediawiki-extension
   id: ext-exampleextension2
   namespace: 8
   label: Example Extension 2
   descriptionmsg: exampleextension2-desc
 
 FILES:
-  format: Json
+  class: 'MediaWiki\Extension\Translate\FileFormatSupport\JsonFormat'
   sourcePattern: "%GROUPROOT%/mediawiki-extensions/extensions/foo"
 
 VALIDATORS:
@@ -15,9 +15,11 @@ VALIDATORS:
   - id: MediaWikiPageName
   - id: MediaWikiParameter
   - id: MediaWikiPlural
+  - id: MediaWikiGender
 
 INSERTABLES:
-  - class: "MediaWiki\\Extension\\Translate\\TranslatorInterface\\Insertable\\MediaWikiInsertablesSuggester"
+  - class: 'MediaWiki\Extension\Translate\TranslatorInterface\Insertable\MediaWikiInsertablesSuggester'
+  - class: 'MediaWiki\Extension\Translate\TranslatorInterface\Insertable\UrlInsertablesSuggester'
 
 TAGS:
   optional:

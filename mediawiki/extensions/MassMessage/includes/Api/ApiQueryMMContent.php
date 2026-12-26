@@ -3,10 +3,10 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\MassMessage\Api;
 
+use MediaWiki\Api\ApiQuery;
 use MediaWiki\Api\ApiQueryBase;
 use MediaWiki\MassMessage\Content\MassMessageListContent;
-use MediaWiki\MediaWikiServices;
-use MediaWiki\Title\Title;
+use MediaWiki\Page\WikiPageFactory;
 
 /**
  * API module to retrieve the content of a mass message distribution list
@@ -15,30 +15,28 @@ use MediaWiki\Title\Title;
  */
 class ApiQueryMMContent extends ApiQueryBase {
 
+	public function __construct(
+		ApiQuery $query,
+		string $moduleName,
+		private readonly WikiPageFactory $wikiPageFactory,
+	) {
+		parent::__construct( $query, $moduleName, '' );
+	}
+
 	public function execute() {
 		$pageSet = $this->getPageSet();
-		$pageids = array_keys( $pageSet->getGoodPages() );
-		if ( !$pageids ) {
+		$pages = $pageSet->getGoodPages();
+		if ( !$pages ) {
 			return;
 		}
 
-		$spamlists = [];
-		foreach ( $pageids as $pageid ) {
-			$spamlist = Title::newFromId( $pageid );
-			if ( $spamlist === null
-				|| !$spamlist->exists()
-				|| !$spamlist->hasContentModel( 'MassMessageListContent' )
-			) {
+		$result = $this->getResult();
+		foreach ( $pages as $pageid => $pageIdentity ) {
+			if ( !$pageIdentity->exists() ) {
 				$this->dieWithError( 'apierror-massmessage-invalidspamlist', 'invalidspamlist' );
 			}
-			$spamlists[ $pageid ] = $spamlist;
-		}
 
-		$result = $this->getResult();
-		$wikiPageFactory = MediaWikiServices::getInstance()->getWikiPageFactory();
-
-		foreach ( $spamlists as $pageid => $spamlist ) {
-			$content = $wikiPageFactory->newFromTitle( $spamlist )->getContent();
+			$content = $this->wikiPageFactory->newFromTitle( $pageIdentity )->getContent();
 			if ( !$content instanceof MassMessageListContent ) {
 				$this->dieWithError( 'apierror-massmessage-invalidspamlist', 'invalidspamlist' );
 			}

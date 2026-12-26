@@ -23,6 +23,7 @@ use Wikimedia\ObjectFactory\ObjectFactory;
 
 /**
  * @group MobileFrontend
+ * @covers MobileFrontendHooks
  */
 class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 	protected function setUp(): void {
@@ -39,7 +40,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 			$services->getSkinFactory(),
 			$services->getUrlUtils(),
 			$services->getUserOptionsLookup(),
-			$services->getWatchlistManager(),
 			$services->getService( 'MobileFrontend.Context' ),
 			$services->getService( 'MobileFrontend.FeaturesManager' ),
 			null
@@ -48,8 +48,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * Test findTagline when output has no wikibase elements
-	 *
-	 * @covers MobileFrontendHooks::findTagline
 	 */
 	public function testFindTaglineWhenNoElementsPresent() {
 		$po = new ParserOutput();
@@ -61,8 +59,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * Test findTagline when output has no wikibase elements
-	 *
-	 * @covers MobileFrontendHooks::findTagline
 	 */
 	public function testFindTaglineWhenItemIsNotPresent() {
 		$poWithDesc = new ParserOutput();
@@ -76,8 +72,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * Test findTagline when output has no wikibase elements
-	 *
-	 * @covers MobileFrontendHooks::findTagline
 	 */
 	public function testFindTaglineWhenOnlyItemIsPresent() {
 		$fallback = function ( $item ) {
@@ -95,8 +89,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * Test findTagline when output has no wikibase elements
-	 *
-	 * @covers MobileFrontendHooks::findTagline
 	 */
 	public function testFindTaglineWhenWikibaseAttrsArePresent() {
 		$fallback = function () {
@@ -115,7 +107,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * Test headers and alternate/canonical links to be set or not
 	 *
-	 * @covers MobileFrontendHooks::onBeforePageDisplay
 	 * @dataProvider onBeforePageDisplayDataProvider
 	 */
 	public function testOnBeforePageDisplay( $useMobileUrl, $mfNoindexPages,
@@ -258,12 +249,9 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
-	/**
-	 * @covers MobileFrontendHooks
-	 */
 	public function testIndexPhpVaryHeader() {
 		$this->overrideConfigValues( [
-			'Server' => '//en.example.org',
+			MainConfigNames::Server => '//en.example.org',
 			'MFAutodetectMobileView' => false,
 			'MFEnableXAnalyticsLogging' => false,
 			'MFMobileHeader' => null,
@@ -316,9 +304,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 		);
 	}
 
-	/**
-	 * @covers MobileFrontendHooks::onTitleSquidURLs
-	 */
 	public function testOnTitleSquidURLs() {
 		$this->overrideConfigValues( [
 			'MobileUrlCallback' => static fn ( $domain ) => $domain === 'en.example.org' ? 'en.m.example.org' : $domain,
@@ -327,7 +312,7 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 			MainConfigNames::ScriptPath => '/w',
 			MainConfigNames::Script => '/w/index.php',
 		] );
-		$title = Title::newFromText( 'PurgeTest' );
+		$title = Title::makeTitle( NS_MAIN, 'PurgeTest' );
 
 		$htmlCacheUpdater = $this->getServiceContainer()->getHTMLCacheUpdater();
 		$urls = $htmlCacheUpdater->getUrls( $title );
@@ -342,88 +327,7 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 		$this->assertArrayEquals( $expected, $urls );
 	}
 
-	public static function provideShouldMobileFormatSpecialPages() {
-		return [
-			[
-				// should format
-				true,
-				// anon
-				true,
-				// feature disabled
-				false
-			],
-			[
-				// should format
-				true,
-				// anon
-				true,
-				// feature enabled
-				true
-			],
-			[
-				// should format
-				true,
-				// logged in user
-				false,
-				// feature enabled
-				true
-			],
-			[
-				// should not format
-				false,
-				// logged in user
-				false,
-				// feature enabled
-				true,
-				// preference enabled
-				true
-			]
-		];
-	}
-
 	/**
-	 * @covers MobileFrontendHooks::shouldMobileFormatSpecialPages
-	 * @dataProvider provideShouldMobileFormatSpecialPages
-	 */
-	public function testShouldMobileFormatSpecialPages(
-		$expected,
-		$isAnon,
-		$enabled,
-		$userpref = false
-	) {
-		$services = $this->getServiceContainer();
-		$this->overrideConfigValue( 'MFEnableMobilePreferences', $enabled );
-
-		$user = $this->createMock( User::class );
-		$user->method( 'isRegistered' )->willReturn( !$isAnon );
-		$user->method( 'isSafeToLoad' )->willReturn( true );
-		if ( !$isAnon ) {
-			$userOptLookup = $this->createMock( UserOptionsLookup::class );
-			$userOptLookup->method( 'getOption' )
-				->with( $user, MobileFrontendHooks::MOBILE_PREFERENCES_SPECIAL_PAGES )
-				->willReturn( $userpref ?: $this->returnArgument( 2 ) );
-		} else {
-			$userOptLookup = $services->getUserOptionsLookup();
-		}
-		$mobileFrontendHooks = new MobileFrontendHooks(
-			$services->getHookContainer(),
-			$services->getService( 'MobileFrontend.Config' ),
-			$services->getSkinFactory(),
-			$services->getUrlUtils(),
-			$userOptLookup,
-			$services->getWatchlistManager(),
-			$services->getService( 'MobileFrontend.Context' ),
-			$services->getService( 'MobileFrontend.FeaturesManager' ),
-			null
-		);
-		$this->assertSame(
-			$expected,
-			$mobileFrontendHooks->shouldMobileFormatSpecialPages( $user )
-		);
-	}
-
-	/**
-	 * @covers MobileFrontendHooks::onRequestContextCreateSkin
 	 * @dataProvider provideDefaultMobileSkin
 	 */
 	public function testGetDefaultMobileSkin(
@@ -465,7 +369,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 		$config = new HashConfig( [
 			'DefaultMobileSkin' => $fakeMobileSkin,
 			MainConfigNames::DefaultSkin => $fakeDefaultSkin,
-			'MFEnableMobilePreferences' => false,
 		] );
 
 		$this->setService( 'SkinFactory', $skinFactory );
@@ -480,7 +383,6 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 			$skinFactory,
 			$services->getUrlUtils(),
 			$userOptionLookup,
-			$services->getWatchlistManager(),
 			$services->getService( 'MobileFrontend.Context' ),
 			$services->getService( 'MobileFrontend.FeaturesManager' ),
 			null
@@ -499,26 +401,23 @@ class MobileFrontendHooksTest extends MediaWikiIntegrationTestCase {
 
 	public static function provideArticleParserOptions() {
 		return [
-			'desktop, no parsoid' => [ false, false, NS_MAIN, false ],
-			'desktop, parsoid enabled' => [ false, true, NS_MAIN, false ],
-			'mobile, no parsoid' => [ true, false, NS_MAIN, false ],
-			'mobile, parsoid, main namespace' => [ true, true, NS_MAIN, true ],
-			'mobile, parsoid, file namespace' => [ true, true, NS_FILE, false ],
-			'mobile, parsoid, category namespace' => [ true, true, NS_CATEGORY, false ],
-			'mobile, parsoid, media namespace' => [ true, true, NS_MEDIA, false ],
+			'desktop, main namespace' => [ false, NS_MAIN, false ],
+			'mobile, main namespace' => [ true, NS_MAIN, true ],
+			'mobile, file namespace' => [ true, NS_FILE, false ],
+			'mobile, category namespace' => [ true, NS_CATEGORY, false ],
+			'mobile, media namespace' => [ true, NS_MEDIA, false ],
 		];
 	}
 
 	/**
-	 * @covers MobileFrontendHooks::onArticleParserOptions
+	 * Collapsible sections are requested in mobile view whatever parser will be
+	 * used, so that wikis enabling Parsoid with $wgUseParsoidParser rather than
+	 * ParserMigration get them too (T447091).
+	 *
 	 * @dataProvider provideArticleParserOptions
 	 */
-	public function testArticleParserOptions( bool $isMobile, bool $isParsoid, int $namespace, bool $expected ) {
-		// this section of the code depends on the ParserMigration extension being loaded
-		$this->markTestSkippedIfExtensionNotLoaded( 'ParserMigration' );
-
+	public function testArticleParserOptions( bool $isMobile, int $namespace, bool $expected ) {
 		MobileContext::singleton()->setForceMobileView( $isMobile );
-		$this->overrideConfigValue( 'ParserMigrationEnableParsoidArticlePages', $isParsoid );
 
 		// Create a title in the specified namespace
 		$title = $namespace === NS_MAIN

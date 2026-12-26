@@ -1,6 +1,6 @@
 {
 	"name": "MultiPurge",
-	"version": "2.0.0",
+	"version": "3.0.1",
 	"author": [
 		"[https://www.mediawiki.org/wiki/User:Octfx Octfx]"
 	],
@@ -9,10 +9,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "parserhook",
 	"requires": {
-		"MediaWiki": ">= 1.43.0",
-		"platform": {
-			"php": ">=8.0"
-		}
+		"MediaWiki": ">= 1.43.0"
 	},
 	"config": {
 		"MultiPurgeCloudFlareZoneId": {
@@ -23,13 +20,25 @@
 			"description": "",
 			"value": null
 		},
+		"MultiPurgeCloudFlareBaseUrl": {
+			"description": "The base URL of Cloudflare's API domain, or an internal service URL such as an egress gateway.",
+			"value": "https://api.cloudflare.com"
+		},
 		"MultiPurgeCloudFlareCacheByDeviceType": {
 			"description": "Whether or not CloudFlare's cache by device type is enabled.",
 			"value": false
 		},
+		"MultiPurgeCloudFlareUrlsPerRequest": {
+			"description": "Maximum number of URLs in one Cloudflare purge request. Cloudflare allows 100 on the Free, Pro and Business plans and 500 on Enterprise.",
+			"value": 100
+		},
 		"MultiPurgeVarnishServers": {
 			"description": "",
 			"value": null
+		},
+		"MultiPurgeAllowedHosts": {
+			"description": "Additional first-party hostnames that purge targets may point at, such as upload or static asset hosts. Only bare hostnames; the exact $wgServer hostname is always allowed.",
+			"value": []
 		},
 		"MultiPurgeEnabledServices": {
 			"description": "List of enabled services, e.g. [Varnish, Cloudflare]",
@@ -41,13 +50,15 @@
 		},
 		"MultiPurgeStaticPurges": {
 			"description": "Array of urls that can be purged using the special page. Key is displayed as the selection label.",
-			"value": {
-				"Site Styles": "load.php?lang=de&modules=site.styles&only=styles&skin=citizen"
-			},
+			"value": {},
 			"_merge_strategy": "array_plus"
 		},
 		"MultiPurgeRunInQueue": {
 			"description": "Push purge jobs to the job queue instead of running it in sync.",
+			"value": false
+		},
+		"MultiPurgeWarmParserCacheOnRefreshLinks": {
+			"description": "Save the output of non-recursive links updates, such as a template cascade's RefreshLinksJob, over the page's existing parser cache entry, then update page_touched and purge the page.",
 			"value": false
 		}
 	},
@@ -66,19 +77,27 @@
 		"MediaWiki\\Extension\\MultiPurge\\": "includes/"
 	},
 	"Hooks": {
-		"LocalFilePurgeThumbnails": "purge",
 		"ArticlePurge": "purge",
-		"EditPage::attemptSave:after": "purge"
+		"EditPage::attemptSave:after": "purge",
+		"LinksUpdateComplete": "linksupdate"
 	},
 	"HookHandlers": {
 		"purge": {
-			"class": "MediaWiki\\Extension\\MultiPurge\\Hooks\\PurgeHooks",
+			"factory": "MediaWiki\\Extension\\MultiPurge\\Hooks\\PurgeHooks::factory",
 			"services": [
 				"MainConfig",
-				"HtmlCacheUpdater",
 				"JobQueueGroup",
 				"ResourceLoader",
 				"UrlUtils"
+			]
+		},
+		"linksupdate": {
+			"factory": "MediaWiki\\Extension\\MultiPurge\\Hooks\\LinksUpdateHooks::factory",
+			"services": [
+				"MainConfig",
+				"ParserCache",
+				"WikiPageFactory",
+				"ConnectionProvider"
 			]
 		}
 	},

@@ -4,6 +4,7 @@ namespace CirrusSearch\Parser;
 
 use CirrusSearch\CachedSparqlClient;
 use CirrusSearch\CirrusSearchHookRunner;
+use CirrusSearch\LogChannel;
 use CirrusSearch\Query\BoostTemplatesFeature;
 use CirrusSearch\Query\ContentModelFeature;
 use CirrusSearch\Query\DateRangeFeature;
@@ -23,6 +24,7 @@ use CirrusSearch\Query\MoreLikeThisFeature;
 use CirrusSearch\Query\PageIdFeature;
 use CirrusSearch\Query\PreferRecentFeature;
 use CirrusSearch\Query\PrefixFeature;
+use CirrusSearch\Query\RedirectModeFeature;
 use CirrusSearch\Query\SimpleKeywordFeature;
 use CirrusSearch\Query\SubPageOfFeature;
 use CirrusSearch\Query\TextFieldFilterFeature;
@@ -52,6 +54,10 @@ class FullTextKeywordRegistry implements KeywordRegistry {
 		?CachedSparqlClient $sparql = null
 	) {
 		$this->features = [
+			// Handle the withredirects, onlyredirects and noredirects keywords. MUST stay
+			// first: they select the redirect mode, which later keywords (e.g. intitle) read
+			// while the apply-loop is still running.
+			new RedirectModeFeature( $config ),
 			// Handle morelike keyword (greedy). Kept for BC reasons with existing clients.
 			// The morelikethis keyword should be preferred.
 			new MoreLikeFeature( $config ),
@@ -105,7 +111,7 @@ class FullTextKeywordRegistry implements KeywordRegistry {
 			if ( $extra instanceof SimpleKeywordFeature ) {
 				$this->features[] = $extra;
 			} else {
-				LoggerFactory::getInstance( 'CirrusSearch' )
+				LoggerFactory::getInstance( LogChannel::DEFAULT )
 					->warning( 'Skipped invalid feature of class ' . get_class( $extra ) .
 							   ' - should be instanceof SimpleKeywordFeature' );
 			}

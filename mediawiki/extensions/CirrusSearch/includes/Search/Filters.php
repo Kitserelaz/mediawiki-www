@@ -129,9 +129,7 @@ class Filters {
 	 * @return AbstractQuery
 	 */
 	public static function insource( Escaper $escaper, $value ) {
-		return self::insourceOrIntitle( $escaper, $value, static function () {
-			return [ 'source_text.plain' ];
-		} );
+		return self::insourceOrIntitle( $escaper, $value, static fn () => [ 'source_text.plain' ] );
 	}
 
 	/**
@@ -140,16 +138,24 @@ class Filters {
 	 * @param Escaper $escaper
 	 * @param string $value
 	 * @param bool $plain Only search plain fields
+	 * @param RedirectMode $mode Drops the redirect title fields (redirect.title,
+	 *  redirect.title.plain) in any mode where the redirect array takes no part, so
+	 *  intitle: queries only the primary/redirect document's own title, not the capped
+	 *  redirect[] array folded onto target documents.
 	 * @return AbstractQuery
 	 */
-	public static function intitle( Escaper $escaper, $value, $plain = false ) {
-		return self::insourceOrIntitle( $escaper, $value, static function ( $queryString ) use ( $plain ) {
-			if ( $plain || preg_match( '/[?*]/u', $queryString ) ) {
-				return [ 'title.plain', 'redirect.title.plain' ];
-			} else {
-				return [ 'title', 'title.plain', 'redirect.title', 'redirect.title.plain' ];
-			}
-		} );
+	public static function intitle(
+		Escaper $escaper, $value, $plain = false, RedirectMode $mode = RedirectMode::Standard
+	) {
+		return self::insourceOrIntitle( $escaper, $value,
+			static function ( $queryString ) use ( $plain, $mode ) {
+				if ( $plain || preg_match( '/[?*]/u', $queryString ) ) {
+					$fields = [ 'title.plain', 'redirect.title.plain' ];
+				} else {
+					$fields = [ 'title', 'title.plain', 'redirect.title', 'redirect.title.plain' ];
+				}
+				return array_values( array_filter( $fields, [ $mode, 'allowsField' ] ) );
+			} );
 	}
 
 	/**

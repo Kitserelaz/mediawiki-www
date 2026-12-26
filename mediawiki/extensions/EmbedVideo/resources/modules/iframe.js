@@ -112,6 +112,20 @@ const fetchThumb = async ( url, parent, container ) => {
 };
 
 /**
+ * Notify gadgets after an iframe is inserted or its source is set.
+ *
+ * @param {HTMLIFrameElement} iframe
+ * @param {HTMLElement} container
+ */
+const fireIframeChanged = ( iframe, container ) => {
+	mw.hook( 'embedVideo.iframeChanged' ).fire( {
+		iframe,
+		container,
+		service: container.dataset.service
+	} );
+};
+
+/**
  * @param {HTMLElement} ev
  */
 const makeIframe = function ( ev ) {
@@ -127,7 +141,10 @@ const makeIframe = function ( ev ) {
 	const loader = consentDiv.querySelector( '.embedvideo-loader' );
 	const privacyNotice = consentDiv.querySelector( '.embedvideo-privacyNotice' );
 
-	const getSessionStorageKey = function () {
+	// Consent mode "remember" persists in localStorage, otherwise sessionStorage
+	const storage = consentDiv.dataset.rememberConsent === '1' ? mw.storage : session;
+
+	const getStorageKey = function () {
 		return `ev-${ ev.dataset.service }-consent-given`;
 	};
 
@@ -158,29 +175,33 @@ const makeIframe = function ( ev ) {
 
 		consentDiv.parentElement.removeChild( consentDiv );
 		wrapper.appendChild( iframe );
-	};
-
-	const togglePrivacyClickListener = function ( event ) {
-		event.stopPropagation();
-
-		if ( session.get( getSessionStorageKey() ) === '1' ) {
-			createIframeHandler( event );
-			return;
-		}
-
-		loader.classList.toggle( 'hidden' );
-		privacyNotice.classList.toggle( 'hidden' );
+		fireIframeChanged( iframe, ev );
 	};
 
 	iframeConfig = getIframeConfig();
 
 	if ( consentDiv.dataset.showPrivacyNotice === '1' ) {
-		const continueBtn = consentDiv.querySelector( '.embedvideo-privacyNotice__continue' );
-		const dismissBtn = consentDiv.querySelector( '.embedvideo-privacyNotice__dismiss' );
+		const loadBtn = loader.querySelector( '.embedvideo-loader__fakeButton' );
+		const continueBtn = privacyNotice.querySelector( '.embedvideo-privacyNotice__continue' );
+		const dismissBtn = privacyNotice.querySelector( '.embedvideo-privacyNotice__dismiss' );
+
+		const togglePrivacyClickListener = function ( event ) {
+			event.stopPropagation();
+
+			if ( storage.get( getStorageKey() ) === '1' ) {
+				createIframeHandler( event );
+				return;
+			}
+
+			loader.classList.toggle( 'hidden' );
+			const noticeHidden = privacyNotice.classList.toggle( 'hidden' );
+			( noticeHidden ? loadBtn : continueBtn ).focus();
+		};
 
 		consentDiv.addEventListener( 'click', togglePrivacyClickListener );
 		continueBtn.addEventListener( 'click', ( event ) => {
-			session.set( getSessionStorageKey(), '1' );
+			event.stopPropagation();
+			storage.set( getStorageKey(), '1' );
 			createIframeHandler( event );
 		} );
 		dismissBtn.addEventListener( 'click', togglePrivacyClickListener );
@@ -193,4 +214,4 @@ const makeIframe = function ( ev ) {
 	}
 };
 
-module.exports = { makeIframe, fetchThumb };
+module.exports = { makeIframe, fetchThumb, fireIframeChanged };

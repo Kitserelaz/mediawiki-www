@@ -17,7 +17,7 @@
 	"license-name": "GPL-3.0-or-later",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46.0"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"MessagesDirs": {
 		"MirahezeMagic": [
@@ -35,9 +35,6 @@
 	},
 	"ExtensionFunctions": [
 		"Miraheze\\MirahezeMagic\\HookHandlers\\NoFollow::registerHooks"
-	],
-	"DatabaseVirtualDomains": [
-		"virtual-echo-shared"
 	],
 	"LogActionsHandlers": {
 		"vanishuser/*": "MediaWiki\\Logging\\LogFormatter"
@@ -124,21 +121,6 @@
 		"GlobalUserPageWikis": {
 			"handler": "GlobalUserPage"
 		},
-		"ImportDumpGetTargetState": {
-			"handler": "ImportDump"
-		},
-		"ImportDumpJobAfterImport": {
-			"handler": "ImportDump"
-		},
-		"ImportDumpJobGetFile": {
-			"handler": "ImportDump"
-		},
-		"ImportDumpRequestStatusUpdate": {
-			"handler": "ImportDump"
-		},
-		"ImportImagesJobGetFiles": {
-			"handler": "ImportDump"
-		},
 		"ManageWikiCoreAddFormFields": {
 			"handler": "ManageWiki"
 		},
@@ -156,6 +138,21 @@
 		},
 		"RecentChange_save": {
 			"handler": "Main"
+		},
+		"RequestImportCreateNamespaces": {
+			"handler": "RequestImport"
+		},
+		"RequestImportGetTargetState": {
+			"handler": "RequestImport"
+		},
+		"RequestImportImagesGetFiles": {
+			"handler": "RequestImport"
+		},
+		"RequestImportStatusUpdate": {
+			"handler": "RequestImport"
+		},
+		"RequestImportXmlGetFile": {
+			"handler": "RequestImport"
 		},
 		"RequestWikiFormDescriptorModify": {
 			"handler": "RequestWiki"
@@ -207,7 +204,8 @@
 				"ConnectionProvider",
 				"FormatterFactory",
 				"ManageWikiModuleFactory",
-				"RepoGroup"
+				"RepoGroup",
+				"MainWANObjectCache"
 			]
 		},
 		"EchoNotifications": {
@@ -218,16 +216,6 @@
 			"services": [
 				"CreateWikiDataStore",
 				"ManageWikiDataStoreFactory"
-			]
-		},
-		"ImportDump": {
-			"class": "Miraheze\\MirahezeMagic\\HookHandlers\\ImportDump",
-			"factory": "Miraheze\\MirahezeMagic\\HookHandlers\\ImportDump::factory",
-			"services": [
-				"MainConfig",
-				"ManageWikiDataStoreFactory",
-				"ConnectionProvider",
-				"ManageWikiModuleFactory"
 			]
 		},
 		"Main": {
@@ -242,6 +230,16 @@
 			"class": "Miraheze\\MirahezeMagic\\HookHandlers\\ManageWiki",
 			"services": [
 				"MainConfig"
+			]
+		},
+		"RequestImport": {
+			"class": "Miraheze\\MirahezeMagic\\HookHandlers\\RequestImport",
+			"factory": "Miraheze\\MirahezeMagic\\HookHandlers\\RequestImport::factory",
+			"services": [
+				"MainConfig",
+				"ManageWikiDataStoreFactory",
+				"ConnectionProvider",
+				"ManageWikiModuleFactory"
 			]
 		},
 		"RequestWiki": {

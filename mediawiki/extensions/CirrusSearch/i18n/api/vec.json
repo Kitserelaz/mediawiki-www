@@ -24,6 +24,7 @@
 	"apihelp-query+cirrusdoc-example": "Otien na copia de na singoła voze de CirrusSearch cusì cofà ła xe indezada al momento inte ła riserca.",
 	"apihelp-query+cirrusdoc-example-2": "Otien na copia de łe inpostasion de CirrusSearch par sta wiki co soło łe categorie che łe xe stae sełesionae co'l paràmetro 'includes'",
 	"apihelp-query+cirrusdoc-param-includes": "Definisi cuałi canpi che ga da èsar retornà da ła riserca.",
+	"apihelp-query+cirrusdoc-param-redirectscope": "Retorna el documento indezà proprio de na pàjina de rindirisamento invese de seguir ła so destinasion.",
 	"apihelp-query+cirrusbuilddoc-summary": "Copia del documento de na voze de CirrusSearch dai server del database",
 	"apihelp-query+cirrusbuilddoc-example": "Otien na copia de na singoła voze de CirrusSearch jenerada dal database.",
 	"apihelp-query+cirrusbuilddoc-param-builders": "Tipo de dati da estrar",

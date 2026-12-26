@@ -2,10 +2,12 @@
 
 namespace CirrusSearch\Job;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\ClusterSettings;
 use CirrusSearch\Connection;
 use CirrusSearch\ExternalIndex;
 use CirrusSearch\HashSearchConfig;
+use CirrusSearch\LogChannel;
 use CirrusSearch\SearchConfig;
 use MediaWiki\JobQueue\JobQueueGroup;
 use MediaWiki\Logger\LoggerFactory;
@@ -46,7 +48,7 @@ trait JobTraits {
 	 *  maximum delay of 17 minutes.
 	 */
 	public function backoffDelay( $retryCount ) {
-		$exponent = $this->getSearchConfig()->get( 'CirrusSearchWriteBackoffExponent' );
+		$exponent = $this->getSearchConfig()->get( CirrusConfigNames::WriteBackoffExponent );
 		$minIncrease = 0;
 		if ( $retryCount > 1 ) {
 			// Delay at least 2 minutes for everything that fails more than once
@@ -77,7 +79,7 @@ trait JobTraits {
 		} else {
 			// Just in case a job is present in the queue but its cluster
 			// has been removed from the config file.
-			LoggerFactory::getInstance( 'CirrusSearch' )->warning(
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->warning(
 				"Received {command} job for unwritable cluster {cluster}",
 				[
 					'command' => $jobType,
@@ -96,7 +98,7 @@ trait JobTraits {
 				// e.g. this group config is available in CirrusSearchClusters
 				// So that changing the CirrusSearchReplicaGroup to the CrossClusterName of the external
 				// index we build the correct config to write to desired replica group.
-				$config = new HashSearchConfig( [ 'CirrusSearchReplicaGroup' => $otherIndex->getCrossClusterName() ],
+				$config = new HashSearchConfig( [ CirrusConfigNames::ReplicaGroup => $otherIndex->getCrossClusterName() ],
 					[ HashSearchConfig::FLAG_INHERIT ], $config );
 			}
 		}
@@ -116,7 +118,7 @@ trait JobTraits {
 
 		$conns = Connection::getClusterConnections( $clusterNames, $config );
 
-		$timeout = $config->get( 'CirrusSearchClientSideUpdateTimeout' );
+		$timeout = $config->get( CirrusConfigNames::ClientSideUpdateTimeout );
 		foreach ( $conns as $connection ) {
 			$connection->setTimeout( $timeout );
 		}
@@ -131,9 +133,9 @@ trait JobTraits {
 	 */
 	public function run() {
 		if ( $this->getSearchConfig()->get( MainConfigNames::DisableSearchUpdate ) ||
-			$this->getSearchConfig()->get( 'CirrusSearchDisableUpdate' )
+			$this->getSearchConfig()->get( CirrusConfigNames::DisableUpdate )
 		) {
-			LoggerFactory::getInstance( 'CirrusSearch' )->debug( "Skipping job: search updates disabled by config" );
+			LoggerFactory::getInstance( LogChannel::DEFAULT )->debug( "Skipping job: search updates disabled by config" );
 			return true;
 		}
 

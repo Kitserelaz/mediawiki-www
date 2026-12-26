@@ -2,16 +2,16 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests;
+namespace Miraheze\RequestImport\Tests;
 
 use Generator;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 
 /**
  * @coversNothing
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
  */
@@ -30,7 +30,7 @@ class ServiceWiringTest extends MediaWikiIntegrationTestCase {
 		$factory = $this->getServiceContainer()->get( 'RequestImport.TempFSFileFactory' );
 		'@phan-var TempFSFileFactory $factory';
 
-		$file = $factory->newTempFSFile( 'importdump-test', 'tmp' );
+		$file = $factory->newTempFSFile( 'requestimport-test', 'tmp' );
 		$this->assertNotNull( $file );
 		$this->assertDirectoryExists( $directory );
 		$this->assertStringStartsWith( $directory, $file->getPath() );

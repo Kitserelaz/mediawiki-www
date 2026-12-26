@@ -2,10 +2,10 @@
 	"@metadata": {
 		"authors": [
 			"D41D8CD98F",
+			"GuoPC",
 			"Hudafu",
 			"Liuxinyu970226",
-			"Xzonn",
-			"GuoPC"
+			"Xzonn"
 		]
 	},
 	"apihelp-edit-param-editorinterface": "所用编辑器界面的名称（例如MobileFrontend-SourceEditor）",

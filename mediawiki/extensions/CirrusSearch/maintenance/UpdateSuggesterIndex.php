@@ -4,6 +4,7 @@ namespace CirrusSearch\Maintenance;
 
 use CirrusSearch\AlternativeIndices;
 use CirrusSearch\BuildDocument\Completion\SuggestBuilder;
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\Connection;
 use CirrusSearch\Elastica\SearchAfter;
 use CirrusSearch\ElasticaErrorHandler;
@@ -12,6 +13,7 @@ use CirrusSearch\SearchConfig;
 use Elastica;
 use Elastica\Query;
 use Elastica\Request;
+use MediaWiki\MainConfigNames;
 use RuntimeException;
 
 /**
@@ -139,7 +141,7 @@ class UpdateSuggesterIndex extends Maintenance {
 		$this->workAroundBrokenMessageCache();
 		$this->masterTimeout = $this->getOption( 'masterTimeout', $wgCirrusSearchMasterTimeout );
 
-		$useCompletion = $this->getSearchConfig()->get( 'CirrusSearchUseCompletionSuggester' );
+		$useCompletion = $this->getSearchConfig()->get( CirrusConfigNames::UseCompletionSuggester );
 
 		if ( $useCompletion !== 'build' && $useCompletion !== 'yes' && $useCompletion !== true ) {
 			$this->fatalError( "Completion suggester disabled, quitting..." );
@@ -259,10 +261,10 @@ class UpdateSuggesterIndex extends Maintenance {
 		$this->unwrap( $this->utils->checkElasticsearchVersion() );
 
 		$indexAliasName = $connection->getIndexName( $indexBaseName, self::SUFFIX, false, $altIndex, $altIndexId );
-		$bannedPlugins = $config->get( 'CirrusSearchBannedPlugins' );
+		$bannedPlugins = $config->get( CirrusConfigNames::BannedPlugins );
 
 		$availablePlugins = $this->unwrap( $utils->scanAvailablePlugins( $bannedPlugins ) );
-		$analysisConfigBuilder = new SuggesterAnalysisConfigBuilder( $connection->getConfig()->get( 'LanguageCode' ),
+		$analysisConfigBuilder = new SuggesterAnalysisConfigBuilder( $connection->getConfig()->get( MainConfigNames::LanguageCode ),
 			$availablePlugins, $config );
 		$analysisConfig = $analysisConfigBuilder->buildConfig();
 		$recycle = $this->canRecycle( $connection, $analysisConfig, $altIndex, $altIndexId );
@@ -317,15 +319,12 @@ class UpdateSuggesterIndex extends Maintenance {
 			$builder,
 			$this,
 			$utils,
-			$this->getMetaStore( $connection )->versionStore(),
 			$analysisConfigBuilder,
 			$indexerConfig
 		);
 	}
 
 	protected function requireCirrusReady() {
-		parent::requireCirrusReady();
-
 		foreach ( $this->getSourceIndexes() as $suffix => $index ) {
 			if ( !$index->exists() ) {
 				throw new RuntimeException( "Missing source index: {$index->getName()}" );
@@ -373,7 +372,6 @@ class UpdateSuggesterIndex extends Maintenance {
 		);
 		$altIndices = AlternativeIndices::build( $this->getSearchConfig() )->getAlternativeIndices( AlternativeIndices::COMPLETION );
 		$mainAliasName = $this->getConnection()->getIndexName( $this->indexBaseName, self::SUFFIX );
-		$versionStore = $this->getMetaStore( $this->getConnection() )->versionStore();
 		foreach ( $indices as $indexName ) {
 			// $indexName is the full index name mywiki_titlesuggest_alt_ID_TIMESTAMP
 			if ( !str_starts_with( $indexName, "{$this->indexBaseName}_titlesuggest_alt_" ) ) {
@@ -386,13 +384,6 @@ class UpdateSuggesterIndex extends Maintenance {
 			);
 			if ( $legitimate === [] ) {
 				$this->log( "Deleting stale alternative index $indexName\n" );
-				$matches = [];
-				$regex = "/^" . preg_quote( $mainAliasName, '/' ) . "_" . preg_quote( Connection::ALT_SUFFIX, '/' ) . "_(\d+)_(\d+)$/";
-				$ret = preg_match( $regex, $indexName, $matches );
-				if ( $ret ) {
-					$altId = (int)( $matches[0][2] );
-					$versionStore->delete( $this->indexBaseName, self::SUFFIX, true, $altId );
-				}
 				$this->deleteIndex( $this->getConnection()->getIndex( $indexName ) );
 			}
 		}
@@ -440,28 +431,6 @@ class UpdateSuggesterIndex extends Maintenance {
 			return false;
 		}
 
-		$mMaj = explode( '.', SuggesterMappingConfigBuilder::VERSION, 2 )[0];
-		$aMaj = explode( '.', SuggesterAnalysisConfigBuilder::VERSION, 2 )[0];
-
-		try {
-			$versionDoc = $this->getMetaStore( $connection )
-				->versionStore()
-				->find( $this->indexBaseName, self::SUFFIX, $altIndex, $altIndexId );
-		} catch ( \Elastica\Exception\NotFoundException ) {
-			$this->error( "Index $indexAliasName missing in mw_cirrus_metastore::version, cannot recycle." );
-			return false;
-		}
-
-		if ( $versionDoc->analysis_maj != $aMaj ) {
-			$this->error( 'Analysis config version mismatch, cannot recycle.' );
-			return false;
-		}
-
-		if ( $versionDoc->mapping_maj != $mMaj ) {
-			$this->error( 'Mapping config version mismatch, cannot recycle.' );
-			return false;
-		}
-
 		$validator = new AnalyzersValidator( $oldIndex, $analysisConfig, $this );
 		$status = $validator->validate();
 		if ( !$status->isOK() ) {
@@ -501,6 +470,7 @@ class UpdateSuggesterIndex extends Maintenance {
 		$pageAndNs->addShould( new Elastica\Query\Term( [ "redirect.namespace" => NS_MAIN ] ) );
 		$bool = new Elastica\Query\BoolQuery();
 		$bool->addFilter( $pageAndNs );
+		$bool->addMustNot( new Elastica\Query\Term( [ "page_type" => "redirect" ] ) );
 
 		$query->setQuery( $bool );
 		$query->setSort( [

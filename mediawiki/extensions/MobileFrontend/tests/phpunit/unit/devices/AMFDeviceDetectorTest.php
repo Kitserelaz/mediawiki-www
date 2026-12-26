@@ -7,6 +7,8 @@ use MobileFrontend\Devices\AMFDeviceDetector;
 
 /**
  * @group MobileFrontend
+ * @covers \MobileFrontend\Devices\AMFDeviceDetector
+ * @covers \MobileFrontend\Devices\DeviceProperties
  */
 class AMFDeviceDetectorTest extends \MediaWikiUnitTestCase {
 
@@ -21,16 +23,12 @@ class AMFDeviceDetectorTest extends \MediaWikiUnitTestCase {
 	}
 
 	/**
-	 * @covers \MobileFrontend\Devices\AMFDeviceDetector::detectDeviceProperties
-	 * @covers \MobileFrontend\Devices\DeviceProperties::isMobileDevice
 	 * @dataProvider provideIsMobileDevice
 	 */
-	public function testIsMobileDevice( $server, $expectedIsMobileDevice ) {
-		$isMobileDevice =
-			$this->detector->detectDeviceProperties( $this->request, $server )
-				->isMobileDevice();
+	public function testIsMobileDevice( array $server, bool $expected ) {
+		$properties = $this->detector->detectDeviceProperties( $this->request, $server );
 
-		$this->assertEquals( $expectedIsMobileDevice, $isMobileDevice );
+		$this->assertSame( $expected, $properties->isMobileDevice );
 	}
 
 	public static function provideIsMobileDevice() {
@@ -47,16 +45,12 @@ class AMFDeviceDetectorTest extends \MediaWikiUnitTestCase {
 	}
 
 	/**
-	 * @covers \MobileFrontend\Devices\AMFDeviceDetector::detectDeviceProperties
-	 * @covers \MobileFrontend\Devices\DeviceProperties::isTabletDevice
 	 * @dataProvider provideIsTabletDevice
 	 */
-	public function testIsTabletDevice( $server, $expectedIsTabletDevice ) {
-		$isTabletDevice =
-			$this->detector->detectDeviceProperties( $this->request, $server )
-				->isTabletDevice();
+	public function testIsTabletDevice( array $server, bool $expected ) {
+		$properties = $this->detector->detectDeviceProperties( $this->request, $server );
 
-		$this->assertEquals( $expectedIsTabletDevice, $isTabletDevice );
+		$this->assertSame( $expected, $properties->isTabletDevice );
 	}
 
 	public static function provideIsTabletDevice() {
@@ -72,9 +66,6 @@ class AMFDeviceDetectorTest extends \MediaWikiUnitTestCase {
 		];
 	}
 
-	/**
-	 * @covers \MobileFrontend\Devices\AMFDeviceDetector::detectDeviceProperties
-	 */
 	public function testItShouldHandleNoAMFEnvironmentVariables() {
 		$this->assertNull(
 			$this->detector->detectDeviceProperties( $this->request, [] )

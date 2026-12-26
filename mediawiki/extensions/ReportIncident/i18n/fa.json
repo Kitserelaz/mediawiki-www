@@ -23,5 +23,6 @@
 	"communityconfiguration-reportincident-reportincidentdisputeresolutionpage-help-text": "یک صفحهٔ ویکی که در آن کاربران می‌توانند اطلاعاتی پیرامون نحوهٔ رفع اختلافات درون‌ویکی بیابند.",
 	"communityconfiguration-reportincident-reportincidentenablednamespaces-label": "فضاهای نام فعال",
 	"communityconfiguration-reportincident-reportincidentenablednamespaces-help-text": "فضاهای نامی که سامانهٔ گزارش رویداد در آن‌ها فعال است.",
-	"communityconfiguration-reportincident-invalid-title": "صفحهٔ مورد نظر باید یک صفحهٔ موجود در ویکی محلی باشد."
+	"communityconfiguration-reportincident-invalid-title": "صفحهٔ مورد نظر باید یک صفحهٔ موجود در ویکی محلی باشد.",
+	"reportincident-nonemergency-spam-nextstep-common": "اگر هرزنامه یافتید٬ لطفاً محتوا را حذف یا بازنویسی کنید."
 }

@@ -3,11 +3,11 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\Synchronization;
 
-use FileBasedMessageGroup;
 use MediaWiki\Extension\Translate\FileFormatSupport\JsonFormat;
 use MediaWiki\Extension\Translate\FileFormatSupport\SimpleFormat;
 use MediaWiki\Extension\Translate\LogNames;
 use MediaWiki\Extension\Translate\MessageGroupProcessing\MessageGroups;
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
 use MediaWiki\Extension\Translate\Utilities\BaseMaintenanceScript;
 use MediaWiki\Extension\Translate\Utilities\Utilities;
 use MediaWiki\Logger\LoggerFactory;
@@ -304,6 +304,9 @@ class BackportTranslationsMaintenanceScript extends BaseMaintenanceScript {
 		$targetTemplate['MESSAGES'] = $combinedMessages;
 
 		$backportedContent = $fileFormat->generateFile( $targetTemplate );
+		if ( $backportedContent === '' ) {
+			return 'no translations';
+		}
 
 		$targetFilename = $targetPath . '/' . $group->getTargetFilename( $language );
 		if ( file_exists( $targetFilename ) ) {

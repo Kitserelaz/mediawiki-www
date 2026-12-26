@@ -1,11 +1,17 @@
 List of changes between releases of Extension:AWS.
 
-== master branch (will become AWS 0.14.1 or 0.15.0, depending on magnitude of changes) ==
+== master branch (will become AWS 0.15.1 or 0.16.0, depending on magnitude of changes) ==
+
+No changes since AWS 0.15.0.
+
+== AWS 0.15.0 ==
 
 * Added support for MediaWiki 1.46.
 
 Minor features:
+* If $wgHTTPProxy is set, it is now used when downloading files from S3 to the webserver.
 * getLocalCopyCached() now directly uses S3 API GetObject instead of PHP function copy().
+* Added $wgFileBackends['s3']['useACL'] setting, which allows to use buckets with ACLs disabled.
 
 == AWS 0.14.0 ==
 

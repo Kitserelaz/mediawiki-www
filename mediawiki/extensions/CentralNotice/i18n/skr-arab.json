@@ -1,7 +1,8 @@
 {
 	"@metadata": {
 		"authors": [
-			"Saraiki"
+			"Saraiki",
+			"Tauqeerkhansurani"
 		]
 	},
 	"centralnotice-notice-name": "مہم ناں",
@@ -85,11 +86,21 @@
 	"centralnotice-archive-campaign-cancel": "منسوخ",
 	"centralnotice-delete-banner": "مٹاؤ",
 	"centralnotice-delete-banner-cancel": "منسوخ",
+	"centralnotice-legacy-support-help": "/beacon/impression نمونہ شرح (0 تے 1 دے درمیان، شامل)",
+	"centralnotice-set-record-impression-sample-rate": "/beacon/impression واسطے نمونہ شرح مقرر کرو",
+	"centralnotice-custom-record-impression-sample-rate": "/beacon/impression نمونہ شرح (0 تے 1 دے وچکار، شامل)",
+	"centralnotice-impression-diet-daily-limit": "روزانہ تاثر حد",
+	"centralnotice-impression-diet-daily-limit-help": "طے شدہ 0 ہے، جیندا مطلب کوئی روزانہ حد کائنی۔ روزانہ حد ہک چکر تے ایندی زیادہ توں زیادہ حد دے اندر کم کریندی ہے، تاثرات روک تے اڳلا ݙینھ شروع تھیوݨ دے بعد (مقامی طور تے 04:00 AM) دوبارہ شروع کر تے۔ جے روزانہ حد زیادہ توں زیادہ حد توں اُتے ہووے تاں ایندا کوئی اثر کائنی۔",
 	"centralnotice-banner-sequence-banner": "بینر",
 	"centralnotice-banner-template-info": "(سانچہ)",
 	"prefs-centralnotice-banners": "بینرز",
 	"centralnotice-campaign-type-article-writing": "مضمون نویسی",
 	"centralnotice-campaign-type-event": "ایونٹ",
 	"centralnotice-campaign-type-photography": "فوٹو گرافی",
-	"centralnotice-campaign-type-special": "خاص"
+	"centralnotice-campaign-type-special": "خاص",
+	"centralnotice-blackout": "مہم بلیک آؤٹ گھنٹے (مقامی ویلے وچ)",
+	"centralnotice-blackout-help": "اوہ گھنٹے جنہاں دوران ایں مہم دا کوئی بینر نئیں ݙکھایا ویسی۔ شروع ویلا اختتام ویلے بعد تھی سڳدے، ݙسیندے جو بلیک آؤٹ مدت مقامی اڌ رات پار کریندی ہے۔",
+	"centralnotice-blackout-start-time": "بلیک آؤٹ ویلے دی شروعات",
+	"centralnotice-blackout-time-help": "مہربانی کر تے 24 گھنٹے HH:MM شکل ورتو، جیویں 18:30۔",
+	"centralnotice-blackout-end-time": "بلیک آؤٹ ویلے دا خاتمہ"
 }

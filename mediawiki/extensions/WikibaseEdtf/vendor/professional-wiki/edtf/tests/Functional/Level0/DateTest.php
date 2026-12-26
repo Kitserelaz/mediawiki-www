@@ -5,20 +5,22 @@ declare( strict_types = 1 );
 namespace EDTF\Tests\Functional\Level0;
 
 use EDTF\Model\ExtDate;
+use EDTF\PackagePrivate\Parser\Parser;
 use EDTF\Tests\Unit\FactoryTrait;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @covers \EDTF\PackagePrivate\Parser\Parser
- * @covers \EDTF\Model\ExtDate
  * @package EDTF\Tests\Unit
  */
+#[CoversClass( Parser::class )]
+#[CoversClass( ExtDate::class )]
 class DateTest extends TestCase {
 
 	use FactoryTrait;
 
-	public function testCompleteRepresentation() {
+	public function testCompleteRepresentation(): void {
 		$date = $this->createExtDate( '1985-04-12' );
 
 		$this->assertInstanceOf( ExtDate::class, $date );
@@ -27,7 +29,13 @@ class DateTest extends TestCase {
 		$this->assertSame( 12, $date->getDay() );
 	}
 
-	public function testReducedPrecisionForYearAndMonth() {
+	public function testYearZeroIsKeptWhenMonthIsGiven(): void {
+		$date = $this->createExtDate( '0000-12' );
+
+		$this->assertSame( 0, $date->getYear() );
+	}
+
+	public function testReducedPrecisionForYearAndMonth(): void {
 		$date = $this->createExtDate( '1985-04' );
 
 		$this->assertInstanceOf( ExtDate::class, $date );
@@ -36,7 +44,7 @@ class DateTest extends TestCase {
 		$this->assertNull( $date->getDay() );
 	}
 
-	public function testReducedPrecisionForYear() {
+	public function testReducedPrecisionForYear(): void {
 		$date = $this->createExtDate( '1985' );
 
 		$this->assertInstanceOf( ExtDate::class, $date );
@@ -45,12 +53,12 @@ class DateTest extends TestCase {
 		$this->assertNull( $date->getDay() );
 	}
 
-	public function testErrorForNonLeapYear() {
+	public function testErrorForNonLeapYear(): void {
 		$this->expectException( InvalidArgumentException::class );
 		$this->createExtDate( '1900-02-29' );
 	}
 
-	public function testCorrectDateForLeapYear() {
+	public function testCorrectDateForLeapYear(): void {
 		$date = $this->createExtDate( '1904-02-29' );
 
 		$this->assertInstanceOf( ExtDate::class, $date );

@@ -234,6 +234,8 @@ class CentralNoticeHooks implements
 						'centralnotice-impression-diet-identifier-help',
 						'centralnotice-impression-diet-maximum-seen',
 						'centralnotice-impression-diet-maximum-seen-help',
+						'centralnotice-impression-diet-daily-limit',
+						'centralnotice-impression-diet-daily-limit-help',
 						'centralnotice-impression-diet-restart-cycle-delay',
 						'centralnotice-impression-diet-restart-cycle-delay-help',
 						'centralnotice-impression-diet-skip-initial',
@@ -246,7 +248,10 @@ class CentralNoticeHooks implements
 						'centralnotice-large-banner-limit-identifier-help',
 						'centralnotice-impression-events-sample-rate',
 						'centralnotice-impression-events-sample-rate-help',
-						'centralnotice-impression-events-sample-rate-field'
+						'centralnotice-impression-events-sample-rate-field',
+						'centralnotice-blackout-start-time',
+						'centralnotice-blackout-end-time',
+						'centralnotice-blackout-time-help',
 					]
 				],
 				'ext.centralNotice.adminUi.bannerSequence' => $moduleTemplate + [

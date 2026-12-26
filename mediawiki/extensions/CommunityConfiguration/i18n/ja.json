@@ -5,8 +5,8 @@
 			"Kokage si",
 			"Omotecho",
 			"Shirayuki",
-			"かしわのはみん",
-			"Waki285"
+			"Waki285",
+			"かしわのはみん"
 		]
 	},
 	"communityconfiguration": "コミュニティ設定",
@@ -31,9 +31,9 @@
 	"communityconfiguration-invalid-stored-config-error-details-headline": "エラーの詳細",
 	"communityconfiguration-schema-validation-error": "$2。キー: $1",
 	"communityconfiguration-invalid-schema-version": "無効なバージョン $1。現在のスキーマは $2 です。",
+	"communityconfiguration-malformed-schema-version": "無効なスキーマバージョン: $1。バージョンは 1.0.0 のような形式の文字列である必要があります。",
 	"communityconfiguration-providers-list-title": "機能",
 	"communityconfiguration-provider-not-found": "プロバイダー$1が見つかりません",
-	"communityconfigurationdashboard": "コミュニティ設定",
 	"communityconfigurationeditor": "「$1」を編集中",
 	"communityconfiguration-edit-summary-reminder": "<b>リマインダー</b>: この変更はコミュニティの参加者多数に影響を与える可能性があります。変更しようとする理由を{{GENDER:$1|あなた}}自身が示した上で、適切な場合は関連するコミュニティの議論にリンクするよう検討してください。",
 	"communityconfiguration-edit-summary-dialog-title": "$1 への変更を保存する",

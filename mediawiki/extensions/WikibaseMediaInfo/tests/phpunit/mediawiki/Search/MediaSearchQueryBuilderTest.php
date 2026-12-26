@@ -25,6 +25,8 @@ class MediaSearchQueryBuilderTest extends MediaWikiIntegrationTestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		$this->overrideConfigValue( MainConfigNames::LanguageCode, 'qqx' );
+		// Force to true to ensure that hastemplate:foo gets written as "Template:Foo" in the query
+		$this->overrideConfigValue( MainConfigNames::CapitalLinks, true );
 	}
 
 	private function createSUT( array $params = [] ): MediaSearchQueryBuilder {

@@ -2,12 +2,12 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Maintenance;
+namespace Miraheze\RequestImport\Maintenance;
 
 use MediaWiki\Maintenance\LoggedUpdateMaintenance;
 use MediaWiki\RecentChanges\RecentChange;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestManager;
 
 class MigrateLogTypes extends LoggedUpdateMaintenance {
 
@@ -21,12 +21,12 @@ class MigrateLogTypes extends LoggedUpdateMaintenance {
 		parent::__construct();
 
 		$this->addDescription( 'Moves the old import request log entries to the log types that replaced them.' );
-		$this->requireExtension( 'ImportDump' );
+		$this->requireExtension( 'RequestImport' );
 	}
 
 	/** @inheritDoc */
 	protected function getUpdateKey(): string {
-		return 'ImportDump-MigrateLogTypes';
+		return 'RequestImport-MigrateLogTypes';
 	}
 
 	/** @inheritDoc */

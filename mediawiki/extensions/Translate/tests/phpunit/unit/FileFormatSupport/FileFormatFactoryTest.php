@@ -3,9 +3,9 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\FileFormatSupport;
 
-use FileBasedMessageGroup;
 use Generator;
 use InvalidArgumentException;
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
 use MediaWikiUnitTestCase;
 use Wikimedia\ObjectFactory\ObjectFactory;
 
@@ -54,6 +54,7 @@ class FileFormatFactoryTest extends MediaWikiUnitTestCase {
 		yield [ 'Fluent', FluentFormat::class ];
 		yield [ 'Json', JsonFormat::class ];
 		yield [ 'AndroidXml', AndroidXmlFormat::class ];
+		yield [ 'PlainText', PlainTextFormat::class ];
 	}
 
 	public static function provideTestGetFileFormatException(): Generator {

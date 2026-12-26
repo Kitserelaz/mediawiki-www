@@ -54,7 +54,7 @@
 			waitimps: 3,
 			waiterr: 4, // Deprecated
 			belowMinEdits: 5,
-			viewLimit: 6,
+			viewLimit: 6, // Legacy. Impression diet uses "waitdate" instead. This is a used on-wiki in MediaWiki:CentralNotice/Resources/MinEditsMaxViews.js, MediaWiki:CentralNotice/Resources/MaxViews.js, MediaWiki:CentralNotice/Resources/MinEditsMaxViewsFDC.js
 			'seen-fullscreen': 7,
 			'cookies-disabled': 8,
 			donate: 9,
@@ -69,7 +69,9 @@
 			jsonParamError: 18,
 			bannerSequenceEmptyStep: 19,
 			bannerSequenceAllStepsSkipped: 20,
-			userOptOut: 21
+			userOptOut: 21,
+			waitdaily: 22,
+			experiment: 23 // Pageview is in a TestKitchen experiment that can't tolerate banners
 		};
 
 	const campaignAttemptsManager = ( function () {
@@ -209,6 +211,12 @@
 
 		// Contains list of campaigns statuses
 		state.data.campaignStatuses = [];
+
+		state.enrolledExperimentsPromise = mw.centralNotice.internal.getUserExperimentAssignments(
+			mw.centralNotice.internal.displayConfig.prohibitedExperiments.map(
+				( configEntry ) => configEntry.name || configEntry
+			)
+		);
 	}
 
 	function getOptedOutCampaignsForUser() {
@@ -281,6 +289,8 @@
 		urlParams: {},
 
 		/**
+		 * TODO: make data.result options explicit via constants
+		 *
 		 * @private
 		 */
 		data: {},
@@ -299,6 +309,11 @@
 		 * @private
 		 */
 		attemptedCampaignsByName: {},
+
+		/**
+		 * @private
+		 */
+		enrolledExperimentsPromise: null,
 
 		/**
 		 * Call this with geo data before calling setUp() or
@@ -380,6 +395,15 @@
 			}
 
 			return dataCopy;
+		},
+
+		/**
+		 * Returns a Promise that resolves to an array of experiments in which the user is enrolled
+		 *
+		 * @return {null|Promise}
+		 */
+		getEnrolledExperimentsPromise: function () {
+			return state.enrolledExperimentsPromise;
 		},
 
 		/**
@@ -494,13 +518,13 @@
 		/**
 		 * Marks a campaign as failed.
 		 *
-		 * @param {string} reason
+		 * @param {string} reason See `REASONS` constant for a list of known values.
 		 */
 		failCampaign: function ( reason ) {
 			state.data.bannerCanceledReason = reason;
 			setStatus( STATUSES.BANNER_CANCELED, reason );
 
-			// Legacy fields for Special:RecordImpression
+			// Legacy fields for /beacon/impression
 			state.data.result = 'hide';
 			state.data.reason = reason;
 		},
@@ -525,7 +549,7 @@
 		setNoBannerAvailable: function () {
 			setStatus( STATUSES.NO_BANNER_AVAILABLE );
 
-			// Legacy fields for Special:RecordImpression
+			// Legacy fields for /beacon/impression
 			state.data.result = 'hide';
 			state.data.reason = 'empty';
 		},
@@ -539,7 +563,7 @@
 			state.data.bannerLoadedButHiddenReason = reason;
 			setStatus( STATUSES.BANNER_LOADED_BUT_HIDDEN, reason );
 
-			// Legacy fields for Special:RecordImpression
+			// Legacy fields for /beacon/impression
 			state.data.result = 'hide';
 			state.data.reason = reason;
 		},
@@ -551,12 +575,12 @@
 		setBannerShown: function () {
 			setStatus( STATUSES.BANNER_SHOWN );
 
-			// Legacy field for Special:RecordImpression
+			// Legacy field for /beacon/impression
 			state.data.result = 'show';
 		},
 
 		/**
-		 * Sets banner_count, a legacy field for Special:RecordImpression
+		 * Sets banner_count, a legacy field for /beacon/impression
 		 *
 		 * @param {number} bannerCount
 		 */

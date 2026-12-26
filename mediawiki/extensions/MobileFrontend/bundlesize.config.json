@@ -1,19 +1,20 @@
 [
 	{
 		"resourceModule": "mobile.startup",
-		"maxSize": "17.3KB"
+		"maxSize": "13.7KB"
 	},
 	{
 		"resourceModule": "mobile.init",
-		"maxSize": "6KB"
+		"maxSize": "6.1KB"
 	},
 	{
-		"resourceModule": "mobile.languages.structured",
-		"maxSize": "2.7KB"
+		"resourceModule": "mobile.codex.styles",
+		"@note": "Output controlled by Codex releases.",
+		"maxSize": null
 	},
 	{
-		"resourceModule": "mobile.mediaViewer",
-		"maxSize": "3.2KB"
+		"resourceModule": "mobile.init.styles",
+		"maxSize": "2.6KB"
 	},
 	{
 		"resourceModule": "mobile.special.mobileoptions.scripts",
@@ -22,10 +23,6 @@
 	{
 		"resourceModule": "mobile.special.userlogin.scripts",
 		"maxSize": "0.3KB"
-	},
-	{
-		"resourceModule": "mobile.special.watchlist.scripts",
-		"maxSize": "3.1KB"
 	},
 	{
 		"resourceModule": "mobile.userpage.styles",

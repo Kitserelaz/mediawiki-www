@@ -7,6 +7,7 @@ use MediaWiki\Config\ConfigException;
 use MediaWiki\Content\Content;
 use MediaWiki\Content\TextContent;
 use MediaWiki\Context\RequestContext;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroup;
 use MediaWiki\Extension\Translate\MessageLoading\MessageHandle;
 use MediaWiki\Extension\Translate\PageTranslation\Hooks as PageTranslationHooks;
 use MediaWiki\Extension\Translate\PageTranslation\TranslatablePage;
@@ -18,7 +19,6 @@ use MediaWiki\MediaWikiServices;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 use MediaWiki\Title\Title;
-use MessageGroup;
 use UnexpectedValueException;
 use Wikimedia\Rdbms\IReadableDatabase;
 
@@ -213,27 +213,6 @@ class Utilities {
 	}
 
 	/**
-	 * Escapes the message, and does some mangling to whitespace, so that it is
-	 * preserved when outputted as-is to html page. Line feeds are converted to
-	 * \<br /> and occurrences of leading and trailing and multiple consecutive
-	 * spaces to non-breaking spaces.
-	 *
-	 * This is also implemented in JavaScript in ext.translate.quickedit.
-	 *
-	 * @param string $message Plain text string.
-	 * @return string Text string that is ready for outputting.
-	 */
-	public static function convertWhiteSpaceToHTML( string $message ): string {
-		$msg = htmlspecialchars( $message );
-		$msg = preg_replace( '/^ /m', '&#160;', $msg );
-		$msg = preg_replace( '/ $/m', '&#160;', $msg );
-		$msg = preg_replace( '/  /', '&#160; ', $msg );
-		$msg = str_replace( "\n", '<br />', $msg );
-
-		return $msg;
-	}
-
-	/**
 	 * Gets the path for cache files. The cache directory must be configured to use this method.
 	 * @param string $filename
 	 * @return string Full path.
@@ -363,8 +342,8 @@ class Utilities {
 	 * Deserialize the given string
 	 * @return mixed
 	 */
-	public static function deserialize( string $str, array $opts = [ 'allowed_classes' => false ] ) {
-		return unserialize( $str, $opts );
+	public static function deserialize( string $str ) {
+		return unserialize( $str, [ 'allowed_classes' => false ] );
 	}
 
 	public static function getVersion(): string {
@@ -534,4 +513,5 @@ class Utilities {
 	}
 }
 
+/** @deprecated class alias since 2026.09 */
 class_alias( Utilities::class, 'TranslateUtils' );

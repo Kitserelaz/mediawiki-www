@@ -3,9 +3,9 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\FileFormatSupport;
 
-use FileBasedMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\FileBasedMessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroupBase;
 use MediaWikiIntegrationTestCase;
-use MessageGroupBase;
 
 /**
  * The AppleFormat class is responsible for loading messages from .strings
@@ -20,7 +20,7 @@ class AppleFormatTest extends MediaWikiIntegrationTestCase {
 
 	private array $groupConfiguration = [
 		'BASIC' => [
-			'class' => FileBasedMessageGroup::class,
+			'type' => 'file',
 			'id' => 'test-id',
 			'label' => 'Test Label',
 			'namespace' => 'NS_MEDIAWIKI',

@@ -9,7 +9,9 @@
 			"Omshivaprakash",
 			"VASANTH S.N.",
 			"Vikashegde",
-			"ಮಲ್ನಾಡಾಚ್ ಕೊಂಕ್ಣೊ"
+			"ಮಲ್ನಾಡಾಚ್ ಕೊಂಕ್ಣೊ",
+			"Srt123",
+			"Srf123"
 		]
 	},
 	"mobile-frontend-copyright": "ವಿಶೇಷವಾಗಿ ಟಿಪ್ಪಣಿ ಮಾಡದಿದ್ದ ಹೊರತು ಪಠ್ಯ \"$1\" ರಡಿ ಲಭ್ಯವಿದೆ.",
@@ -40,8 +42,6 @@
 	"mobile-frontend-languages-structured-overlay-all-languages-header": "ಇತರೆ ಭಾಷೆಗಳು",
 	"mobile-frontend-last-modified-date": "ಕಡೆಗೆ ಬದಲಾವಣೆ ಮಾಡಿದ್ದು $1 ರಂದು, $2 ಕ್ಕೆ",
 	"mobile-frontend-main-menu-settings-heading": "ವ್ಯವಸ್ಥೆಗಳು",
-	"mobile-frontend-media-details": "ವಿವರಗಳು",
-	"mobile-frontend-media-license-link": "ಪರವಾನಗಿ ಮಾಹಿತಿ",
 	"mobile-frontend-missing-image": "ಚಿತ್ರ",
 	"mobile-frontend-overlay-close": "ಮುಚ್ಚಿ",
 	"mobile-frontend-privacy-link-text": "ಗೋಪ್ಯತೆ",
@@ -52,11 +52,6 @@
 	"mobile-frontend-view": "ಮೊಬೈಲ್ ವೀಕ್ಷಣೆ",
 	"mobile-frontend-view-desktop": "ಡೆಸ್ಕ್‌ಟಾಪ್",
 	"mobile-frontend-watchlist-cta-button-login": "ಲಾಗ್ ಇನ್",
-	"mobile-frontend-watchlist-filter-all": "ಎಲ್ಲಾ",
-	"mobile-frontend-watchlist-filter-articles": "ಪುಟಗಳು",
-	"mobile-frontend-watchlist-filter-other": "ಇತರ",
-	"mobile-frontend-watchlist-filter-talk": "ಚರ್ಚೆ",
-	"mobile-frontend-watchlist-more": "ಹೆಚ್ಚು",
 	"mobile-frontend-user-page-describe-yourself-editors": "ಸಂಪಾದಕರು",
 	"mobile-frontend-user-page-create-user-page-link-label": "$1 ಎಂಬ ಪುಟವನ್ನು ರಚಿಸಿ",
 	"tag-mobile_edit": "ಮೊಬೈಲ್ ಸಂಪಾದನೆ",

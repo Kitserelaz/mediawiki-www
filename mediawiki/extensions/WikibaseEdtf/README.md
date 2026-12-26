@@ -52,7 +52,7 @@ note that if you are using OPTIONAL on the property, then you need to move the F
 Platform requirements for the latest version:
 
 * [PHP] 7.4 or later, including PHP 8.x, tested up to PHP 8.4
-* [MediaWiki] 1.40 up to 1.44
+* [MediaWiki] 1.40 up to 1.47
 * [Wikibase Repository] compatible with your MediaWiki version
 
 See the [release notes](#release-notes) for more information on the different versions of this extension.
@@ -83,9 +83,24 @@ You can verify the extension was enabled successfully by opening your wiki's "Sp
 
 ## Running the tests
 
-* PHP tests: `php tests/phpunit/phpunit.php -c extensions/WikibaseEdtf/`
+* PHP tests on MediaWiki 1.45 or earlier: `php tests/phpunit/phpunit.php -c extensions/WikibaseEdtf/`
+* PHP tests on MediaWiki 1.46 or later: `composer phpunit -- extensions/WikibaseEdtf/tests/`
 
 ## Release notes
+
+### Version 3.1.1 - 2026-12-19
+
+* Added support for MediaWiki and Wikibase 1.45, 1.46, and 1.47
+
+### Version 3.1.0 - 2026-12-17
+
+* Added support for [EDTF 4.x][EDTF 4 release notes], which Composer installs on PHP 8.2 or later. To stay on EDTF 3.x, also require `professional-wiki/edtf:^3.2.0` in `composer.local.json`. With EDTF 4.x:
+	* Some values are no longer valid, such as `[2020, 2021]` (space), `12` (fewer than four digits) and `20xx` (lowercase). Correct them before upgrading, here to `[2020,2021]`, `0012` and `20XX`: statements that still have them show no humanization, export no `xsd:dateTime`, and reject any edit that keeps the value
+	* In most languages other than English, some humanizations that were translated appear in English until translations arrive in EDTF 4.x updates
+	* Southern Hemisphere seasons export other months to RDF: `2001-29` is now September to November instead of March to May
+* Raised the minimum EDTF version from 2.0 to 3.2
+* Fixed unknown years (`XXXX`) being exported to RDF as year 0
+* Translation updates
 
 ### Version 3.0.0 - 2025-07-10
 
@@ -137,6 +152,7 @@ You can verify the extension was enabled successfully by opening your wiki's "Sp
 
 [Professional Wiki]: https://professional.wiki
 [EDTF]: https://www.loc.gov/standards/datetime/
+[EDTF 4 release notes]: https://github.com/ProfessionalWiki/EDTF#version-400---2026-12-17
 [Wikibase]: https://wikibase.consulting/what-is-wikibase/
 [Wikibase hosting]: https://professional.wiki/en/hosting/wikibase
 [Wikibase development]: https://professional.wiki/en/wikibase-software-development

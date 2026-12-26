@@ -3,7 +3,7 @@ const mobile = require( 'mobile.startup' ),
 	EditorOverlayBase = require( './EditorOverlayBase.js' ),
 	EditorGateway = require( './EditorGateway.js' ),
 	identifyLeadParagraph = require( './identifyLeadParagraph.js' ),
-	setPreferredEditor = require( './setPreferredEditor.js' ),
+	returnToApp = require( 'mobile.returnToApp' ),
 	util = mobile.util,
 	overlayManager = mobile.getOverlayManager(),
 	currentPageFn = mobile.currentPage;
@@ -69,7 +69,9 @@ class VisualEditorOverlay extends EditorOverlayBase {
 		if ( currentPage.isVEVisualAvailable() ) {
 			modes.push( 'visual' );
 		}
-		if ( currentPage.isVESourceAvailable() ) {
+		// editor.js decides this, because a veaction=editsource URL can force the
+		// source mode on.
+		if ( options.isVESourceAvailable ) {
 			modes.push( 'source' );
 		}
 
@@ -81,6 +83,41 @@ class VisualEditorOverlay extends EditorOverlayBase {
 			// If source is passed in without being in modes, it'll just fall back to visual
 			defaultMode: this.options.mode === 'source' ? 'source' : 'visual'
 		} );
+		if ( this.options.returnToApp ) {
+			this.target.saveFields.returntoquery = () => returnToApp.savedQuery();
+		}
+		if ( this.options.appInstallId ) {
+			const checkPlatform = () => {
+				// Very limited: android, ios, or other
+				// Client Hints API (currently: Chromium-based Android browsers)
+				if ( navigator.userAgentData && navigator.userAgentData.platform ) {
+					const platform = navigator.userAgentData.platform.toLowerCase();
+					if ( platform.includes( 'android' ) ) {
+						return 'android';
+					}
+					if ( platform.includes( 'ios' ) ) {
+						return 'ios';
+					}
+				}
+				// UserAgent fallback for iOS (Safari, Chrome on iOS) and other browsers
+				const userAgent = navigator.userAgent || navigator.vendor || window.opera;
+				if ( /android/i.test( userAgent ) ) {
+					return 'android';
+				}
+				// Covers iPad, iPhone, and iPod
+				if ( /iPad|iPhone|iPod/.test( userAgent ) && !window.MSStream ) {
+					return 'ios';
+				}
+				// 3. Special iPadOS fix (Modern iPads mock macOS user agent strings)
+				if ( navigator.maxTouchPoints && navigator.maxTouchPoints > 2 && /Macintosh/.test( userAgent ) ) {
+					return 'ios';
+				}
+
+				return 'other';
+			};
+			// See MobileApp extension where these tags are defined:
+			this.target.addSaveTag( `app web edit ${ checkPlatform() }` );
+		}
 		this.target.once( 'surfaceReady', () => {
 			surfaceReady.resolve();
 
@@ -90,7 +127,9 @@ class VisualEditorOverlay extends EditorOverlayBase {
 		} );
 		let firstLoad = true;
 		this.target.on( 'surfaceReady', () => {
-			setPreferredEditor( this.target.getDefaultMode() === 'source' ? 'SourceEditor' : 'VisualEditor' );
+			this.rememberPreferredEditor(
+				this.target.getDefaultMode() === 'source' ? 'SourceEditor' : 'VisualEditor'
+			);
 			// On first surfaceReady we wait for any dialogs to be closed before running targetInit.
 			// On subsequent surfaceReady's (i.e. edit mode switch) we can initialize immediately.
 			if ( !firstLoad ) {
@@ -151,6 +190,22 @@ class VisualEditorOverlay extends EditorOverlayBase {
 
 	/**
 	 * @inheritdoc
+	 * @param {number|null} newRevId ID of the newly created revision, or null if it was a
+	 * null edit.
+	 * @param {string} [redirectUrl] URL to redirect to, if different than the current URL.
+	 * @param {boolean} [tempUserCreated] Whether a temporary user was created
+	 */
+	onSaveComplete( newRevId, redirectUrl, tempUserCreated ) {
+		// The purpose of this is solely to fire a hook like SourceEditorOverlay
+		// does. The hook name is different here so that consumers can
+		// distinguish which editor is active, since each editor behaves
+		// differently post-save, but hook params are exactly the same.
+		super.onSaveComplete( newRevId, redirectUrl, tempUserCreated );
+		mw.hook( 'mobileFrontend.visualEditor.saveComplete' ).fire( newRevId, redirectUrl, tempUserCreated );
+	}
+
+	/**
+	 * @inheritdoc
 	 */
 	show() {
 		const
@@ -162,33 +217,18 @@ class VisualEditorOverlay extends EditorOverlayBase {
 		// log edit attempt
 		this.log( { action: 'ready' } );
 		this.log( { action: 'loaded' } );
-		// FIXME extracted function to support success/error callbacks, remove
-		//  after T408484 experiment concludes
-		const renderWarnings = () => {
+
+		if ( !showAnonWarning ) {
+			this.targetInit();
+		} else {
+			this.$anonWarning = this.createAnonWarning( this.options );
 			this.$anonTalkWarning = this.createAnonTalkWarning();
 			this.$el.append( [ this.$anonTalkWarning, this.$anonWarning ] );
 			this.$el.find( '.overlay-content' ).hide();
 			// De-select the surface so most tools are disabled (T336437)
 			this.target.getSurface().getModel().setNullSelection();
-		};
-
-		if ( !showAnonWarning ) {
-			this.targetInit();
-			this.emit( 'editor-loaded' );
-		} else {
-			mw.loader.using( 'ext.testKitchen' ).then( () => {
-				const experiment = mw.testKitchen.compat.getExperiment( 'growthexperiments-editattempt-anonwarning' );
-				if ( experiment.isAssignedGroup( 'treatment' ) ) {
-					this.$anonWarning = this.createAnonWarningSoft( this.options );
-				} else {
-					this.$anonWarning = this.createAnonWarning( this.options );
-				}
-				renderWarnings();
-			}, () => {
-				this.$anonWarning = this.createAnonWarning( this.options );
-				renderWarnings();
-			} ).then( () => this.emit( 'editor-loaded' ) );
 		}
+		this.emit( 'editor-loaded' );
 	}
 
 	/**
@@ -303,8 +343,7 @@ class VisualEditorOverlay extends EditorOverlayBase {
 			action: 'source-mobile'
 		} );
 
-		// Save a user setting indicating that this user prefers using the SourceEditor
-		setPreferredEditor( 'SourceEditor' );
+		this.rememberPreferredEditor( 'SourceEditor' );
 
 		this.$el.addClass( 'switching' );
 		this.$el.find( '.overlay-header-container' ).hide();

@@ -193,6 +193,11 @@
                                         "term": {
                                             "local_sites_with_dupe": "wiki"
                                         }
+                                    },
+                                    {
+                                        "term": {
+                                            "page_type": "redirect"
+                                        }
                                     }
                                 ]
                             }
@@ -342,7 +347,7 @@
                                 "field": "suggest",
                                 "max_term_freq": 0.5,
                                 "min_doc_freq": 0,
-                                "prefix_length": 2,
+                                "prefix_length": 1,
                                 "size": 5,
                                 "suggest_mode": "always"
                             }

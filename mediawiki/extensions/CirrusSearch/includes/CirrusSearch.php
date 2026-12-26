@@ -42,6 +42,17 @@ use Wikimedia\UUID\GlobalIdGenerator;
 class CirrusSearch extends SearchEngine {
 
 	/**
+	 * Canonical name of the extension.
+	 */
+	public const NAME = 'CirrusSearch';
+
+	/**
+	 * Service container key for the search engine. The engine is registered
+	 * under the extension name.
+	 */
+	public const SERVICE = self::NAME;
+
+	/**
 	 * Special profile to instruct this class to use profile
 	 * selection mechanism.
 	 * This allows to defer profile selection to when we actually perform
@@ -162,7 +173,7 @@ class CirrusSearch extends SearchEngine {
 		$this->setFeatureData( SearchEngine::SEARCH_ID, Util::getRequestSetToken( $globalIdGenerator ) );
 		$this->config = $config ?? MediaWikiServices::getInstance()
 			->getConfigFactory()
-			->makeConfig( 'CirrusSearch' );
+			->makeConfig( self::NAME );
 		$this->connection = new Connection( $this->config );
 		$this->requestContext = RequestContext::getMain();
 		$this->request = $this->requestContext->getRequest();
@@ -185,12 +196,13 @@ class CirrusSearch extends SearchEngine {
 
 		// enable interwiki by default
 		$this->features['interwiki'] = true;
-		$this->features['show-multimedia-search-results'] = $this->config->get( 'CirrusSearchCrossProjectShowMultimedia' ) == true;
+		$this->features['show-multimedia-search-results'] =
+			$this->config->get( CirrusConfigNames::CrossProjectShowMultimedia ) == true;
 		$this->debugOptions = $debugOptions ?? CirrusDebugOptions::fromRequest( $this->request );
 		$this->titleHelper = $titleHelper ?? new TitleHelper( WikiMap::getCurrentWikiId(), $interwikiResolver,
 			Sanitizer::escapeIdForLink( ... )
 		);
-		$extraFieldsInSearchResults = $this->config->get( 'CirrusSearchExtraFieldsInSearchResults' );
+		$extraFieldsInSearchResults = $this->config->get( CirrusConfigNames::ExtraFieldsInSearchResults );
 		if ( $extraFieldsInSearchResults ) {
 			$this->features[ self::EXTRA_FIELDS_TO_EXTRACT ] = $extraFieldsInSearchResults;
 		}
@@ -321,6 +333,7 @@ class CirrusSearch extends SearchEngine {
 		// there are no reasons we can't do this in a single msearch request.
 		if ( $query->getCrossSearchStrategy()->isCrossProjectSearchSupported() &&
 			$searcher->getSearchContext()->areResultsPossible() &&
+			$this->debugOptions->getCirrusExplainPage() === null &&
 			( $this->debugOptions->isReturnRaw() || method_exists( $result, 'addInterwikiResults' ) )
 		) {
 			$iwSearch = new InterwikiSearcher( $this->connection, $query->getSearchConfig(), $this->namespaces, null,
@@ -358,7 +371,7 @@ class CirrusSearch extends SearchEngine {
 		// Inspect features to check if the user selected a specific profile
 		$profile = $this->extractProfileFromFeatureData( SearchEngine::COMPLETION_PROFILE_TYPE );
 
-		$clusterOverride = $config->getElement( 'CirrusSearchClusterOverrides', 'completion' );
+		$clusterOverride = $config->getElement( CirrusConfigNames::ClusterOverrides, 'completion' );
 		if ( $clusterOverride !== null ) {
 			$connection = Connection::getPool( $config, $clusterOverride );
 		} else {
@@ -397,7 +410,7 @@ class CirrusSearch extends SearchEngine {
 			'random', 'user_random',
 		];
 
-		if ( $this->config->getElement( 'CirrusSearchNaturalTitleSort', 'use' ) ) {
+		if ( $this->config->getElement( CirrusConfigNames::NaturalTitleSort, 'use' ) ) {
 			$sorts[] = 'title_natural_asc';
 			$sorts[] = 'title_natural_desc';
 		}
@@ -426,8 +439,7 @@ class CirrusSearch extends SearchEngine {
 	 */
 	protected function completionSearchBackend( $search ) {
 		if ( in_array( NS_SPECIAL, $this->namespaces ) ) {
-			// delegate special search to parent
-			return parent::completionSearchBackend( $search );
+			return $this->suggestSpecialPages( $search );
 		}
 
 		// fallback to classic prefix search if the completion suggester is not enabled or if NS_MAIN
@@ -452,6 +464,33 @@ class CirrusSearch extends SearchEngine {
 		return $this->getSuggestions( $search, $this->config );
 	}
 
+	private function suggestSpecialPages( string $search ): SearchSuggestionSet {
+		$secondTryRunner = $this->secondTryRunnerFactory->create( SearchProfileService::CONTEXT_COMPLETION );
+		$specialPageSuggester = $this->getSpecialPageSuggester();
+		// Not particularly efficient but "simple", ideally the fallback logic should be moved into SpecialPageSuggester
+		$resultPool = $this->limit + $this->offset;
+		$results = $specialPageSuggester->suggest( $search, $resultPool, 0 );
+		$missingFromPool = $resultPool - count( $results );
+		$searches = [ $search ];
+
+		if ( $missingFromPool > 0 ) {
+			foreach ( $secondTryRunner->candidatesGenerator( $search ) as $candidate ) {
+				if ( in_array( $candidate, $searches ) ) {
+					continue;
+				}
+				$searches[] = $candidate;
+				$fallbackResults =
+					$specialPageSuggester->suggest( $candidate, $missingFromPool, 0 );
+				$results = array_unique( array_merge( $results, $fallbackResults ) );
+				$missingFromPool = $resultPool - count( $results );
+				if ( $missingFromPool <= 0 ) {
+					break;
+				}
+			}
+		}
+		return SearchSuggestionSet::fromTitles( array_slice( $results, $this->offset, $this->limit ) );
+	}
+
 	/**
 	 * Override variants function because we always do variants
 	 * in the backend.
@@ -470,8 +509,8 @@ class CirrusSearch extends SearchEngine {
 	 */
 	protected function prefixSearch( $search ) {
 		$searcher = $this->makeSearcher();
-		$secondTryRunner = $this->secondTryRunnerFactory->create( SearchProfileService::CONTEXT_COMPLETION );
 
+		$secondTryRunner = $this->secondTryRunnerFactory->create( SearchProfileService::CONTEXT_COMPLETION );
 		if ( $search ) {
 			$searcher->setResultsType( new FancyTitleResultsType( 'prefix' ) );
 		} else {
@@ -494,7 +533,7 @@ class CirrusSearch extends SearchEngine {
 				return SearchSuggestionSet::fromTitles( $status->getValue() );
 			}
 			$results = array_filter( array_map(
-				[ FancyTitleResultsType::class, 'chooseBestTitleOrRedirect' ],
+				FancyTitleResultsType::chooseBestTitleOrRedirect( ... ),
 				$status->getValue() ) );
 			return SearchSuggestionSet::fromTitles( $results );
 		}
@@ -587,7 +626,7 @@ class CirrusSearch extends SearchEngine {
 	 * @return Status<Title[]>
 	 */
 	public function searchArchiveTitle( $term ) {
-		if ( !$this->config->get( 'CirrusSearchEnableArchive' ) ) {
+		if ( !$this->config->get( CirrusConfigNames::EnableArchive ) ) {
 			return Status::newGood( [] );
 		}
 

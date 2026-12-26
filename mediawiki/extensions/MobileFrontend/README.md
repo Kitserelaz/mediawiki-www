@@ -128,29 +128,6 @@ use this editor. Set to `source` or `visual`.
 * Type: `string`
 * Default: `visual`
 
-#### $wgMFEnableMobilePreferences
-
-Enable mobile preferences in Special:Preferences (currently only accessible in desktop). Currently this allows users to disable many of mobile's special page optimisations.
-
-* Type: `Boolean`
-* Default: `false`
-
-#### $wgMFUseDesktopSpecialEditWatchlistPage
-
-Enables the desktop version of the Special:EditWatchlist page if set to `true`. If set to
-`false`, the mobile version will be enabled but can still be overridden by the user's
-mobile preferences option.
-
-* Type: `Array`
-* Default:
-```php
-  [
-    'base' => false,
-    // Enable desktop version of watchlist page when AMC is enabled
-    'amc' => true,
-  ]
-```
-
 #### $wgMFEnableJSConsoleRecruitment
 
 Controls whether a message should be logged to the console to attempt to
@@ -166,8 +143,6 @@ This provides options for the MobileFormatter.
 a page.  This is an interim solution to fix Bug T110436 and shouldn't be used,
 if you don't know, what you do. Moreover, this configuration variable will be
 removed in the near future (hopefully).
-* maxImages - if a page has more than this number of image tags then the formatter will not run
-* maxHeadings - if a page has more than this number of heading tags then the formatter will not run
 * excludeNamespaces - disable the MobileFormatter for these namespaces. Article HTML for mobile will be the same as desktop.
 
 * Type: `Object`
@@ -178,8 +153,6 @@ removed in the near future (hopefully).
 		10,
 		-1
 	],
-	"maxImages": 1000,
-	"maxHeadings": 4000,
 	"headings": [
 		"h1",
 		"h2",
@@ -244,46 +217,6 @@ item will be stripped from the page.
 		".nomobile"
 	]
 ]
-```
-
-#### $wgMFLazyLoadImages
-
-Do load images in pages lazily. Currently it doesn't affect HTML-only clients
-(only JS capable ones) and it lazy loads images when they come close to the
-viewport.
-
-* Type: `Array`
-* Default:
-```php
-  [
-    // These will enable lazy loading images in all modes
-    'base' => true,
-  ]
-```
-
-#### $wgMFSearchAPIParams
-
-[DEPRECATED]
-Define a set of params that should be passed in every gateway query. Only applies to Special:EditWatchlist.
-
-* Type: `Array`
-* Default:
-```php
-  [
-    // See https://phabricator.wikimedia.org/T115646
-    'ppprop' => 'displaytitle',
-  ]
-```
-
-#### $wgMFQueryPropModules
-
-[DEPRECATED]
-Define a set of page props that should be associated with requests for pages
-via the API. Only applies to Special:EditWatchlist
-
-* Type: `Array`
-* Default: `['pageprops']`
-
 
 #### $wgMFAutodetectMobileView
 
@@ -422,36 +355,15 @@ in the UI in the environment they have been told to target.
 
 #### $wgMFDisplayWikibaseDescriptions
 
-Set which features will use Wikibase descriptions, e.g.
-
-```php
-$wgMFDisplayWikibaseDescriptions = [
-  'search' => true,
-  'watchlist' => false,
-  'tagline' => true,
-];
-```
+Set which features will use Wikibase descriptions.
 
 * Type: `Array`
 * Default:
 ```php
   [
-    'search' => false,
-    'watchlist' => false,
     'tagline' => false,
   ]
 ```
-#### $wgMFSpecialPageTaglines
-Set taglines for special pages
-
-```php
-$wgMFSpecialPageTaglines = [
-  "SpecialPageName" => "valid-message-key",
-];
-```
-
-* Type: `Array`
-* Default: `[]`
 
 #### $wgMFNamespacesWithLeadParagraphs
 
@@ -500,14 +412,7 @@ Enable the font-size options for users.
 
 #### $wgMFEnableVEWikitextEditor
 
-Eanble VisualEditor's wikitext editor as a replacement for MobileFrontend's source editor.
-
-* Type: `Boolean`
-* Default: `false`
-
-#### $wgMFLazyLoadSkipSmallImages
-
-Skip lazy-loading transform on small-dimension images.
+Enable VisualEditor's wikitext editor as a replacement for MobileFrontend's source editor.
 
 * Type: `Boolean`
 * Default: `false`
@@ -544,3 +449,54 @@ Move first paragraph in articles to before infobox.
 	"base" => true
 ]
 ```
+
+#### $wgMFQuickFacts
+
+Whether to collapse the lead infobox of an article page into a "Quick facts" section.
+
+* Type: `Array`
+* Default:
+```php
+[
+	"base" => false
+]
+```
+
+#### $wgMFReturnToAppScheme
+
+If set, exiting the visual editor will send the user to a URL with this URL
+scheme, indicating to an external application that the edit is complete. This
+value should have no colons or slashes at the end. See `src/mobile.returnToApp/`
+for how URLs are constructed.
+
+* Type: `string`
+* Default: unset
+
+#### $wgMFReturnToAppBannerIcons
+
+This sets the icon shown to the user in the banner beside the link to return to
+the app. The value for each platform should be an absolute URL. Setting a value
+to `false` causes the icon to be hidden entirely. Icons will be displayed at
+24x24 pixel dimensions in the banner and must have a square aspect ratio.
+
+* Type: `Array`
+* Default:
+```php
+[
+	'android' => false,
+  'ios' => false
+]
+```
+
+#### $wgMFReturnToAppBehavior
+
+When `$wgMFReturnToAppScheme` is set, this controls how the return-to-app
+connection is presented to the user. Possible values:
+
+- `"banner"`: show a banner at the top of the page
+- `"immediate"`: redirect the browser immediately, with no user interaction
+
+If unset, `immediate` is used.
+
+* Type: `string`
+* Default: `"immediate"`

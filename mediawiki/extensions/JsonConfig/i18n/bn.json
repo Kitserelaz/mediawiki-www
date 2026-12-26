@@ -87,9 +87,7 @@
 	"jsonconfig-license-url-CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/deed.bn",
 	"jsonconfig-license-url-CC-BY-SA-4.0+": "https://creativecommons.org/licenses/by-sa/4.0/deed.bn",
 	"jsonconfig-license-copyrightwarning": "পরিবর্তনসমূহ প্রকাশ করার মাধ্যমে, আপনি আপনার অবদানটি [{{int:jsonconfig-license-url-$1}} {{int:jsonconfig-license-name-$1}}] লাইসেন্সের শর্তাবলী অনুসারে প্রকাশ করতে সম্মতি জানাচ্ছেন।",
-	"jsonconfig-license-copyrightwarning-license-unset": "পরিবর্তনসমুহ প্রকাশ করার মাধ্যমে, আপনি আপনার অবদানটি <code>licence</code> ক্ষেত্রতে উল্লেখিত লাইসেন্স অনুযায়ী প্রকাশ করতে সম্মতি জানাচ্ছেন।",
 	"jsonconfig-license-notice": "'''দ্রষ্টব্য:''' আপনি যখন এই পাতাটি সম্পাদনা করছেন, তখন আপনি [{{int:jsonconfig-license-url-$1}} {{int:jsonconfig-license-name-$1}}] লাইসেন্সের শর্তাবলী অনুসারে আপনার অবদান প্রকাশ করতে সম্মতি জানাচ্ছেন।",
-	"jsonconfig-license-notice-license-unset": "দ্রষ্টব্য: আপনি যখন এই পৃষ্ঠাটি সম্পাদনা করছেন, তখন আপনি <code>licence</code> ক্ষেত্রতে উল্লেখিত লাইসেন্স অনুযায়ী আপনার অবদান প্রকাশ করতে সম্মতি জানাচ্ছেন।",
 	"right-jsonconfig-flush": "API এর মাধ্যমে JsonConfig পরিবর্তন করুন",
 	"action-jsonconfig-flush": "API এর মাধ্যমে JsonConfig পরিবর্তন করুন",
 	"jsonconfig-blocked-page-creation": "আপনি যে পাতার শিরোনামটি নির্দিষ্ট করেছেন তা এই উইকির JSONConfig এক্সটেনশনের জন্য কনফিগার করা কোনো প্যাটার্নের সাথে মেলে না।",
@@ -118,5 +116,7 @@
 	"jsonconfig-transform-failed": "মডিউল $1-এর ফাংশন $2-এ লুয়া ট্রান্সফর্ম চালাতে ব্যর্থ হয়েছে।",
 	"jsonconfig-transform-error": "মডিউল $1-এর ফাংশন $2-এ লুয়া ট্রান্সফর্ম চালানোর সময় $3: $4",
 	"jsonconfig-internal-api-error": "অভ্যন্তরীণ API অনুরোধ $1 কোডসহ ব্যর্থ হয়েছে: $2",
-	"jsonconfig-internal-state": "অবৈধ অভ্যন্তরীণ অবস্থা।"
+	"jsonconfig-internal-state": "অবৈধ অভ্যন্তরীণ অবস্থা।",
+	"jsonconfig-license-copyrightwarning-license-unset": "পরিবর্তনসমুহ প্রকাশ করার মাধ্যমে, আপনি আপনার অবদানটি <code>licence</code> ক্ষেত্রতে উল্লেখিত লাইসেন্স অনুযায়ী প্রকাশ করতে সম্মতি জানাচ্ছেন।",
+	"jsonconfig-license-notice-license-unset": "দ্রষ্টব্য: আপনি যখন এই পৃষ্ঠাটি সম্পাদনা করছেন, তখন আপনি <code>licence</code> ক্ষেত্রতে উল্লেখিত লাইসেন্স অনুযায়ী আপনার অবদান প্রকাশ করতে সম্মতি জানাচ্ছেন।"
 }

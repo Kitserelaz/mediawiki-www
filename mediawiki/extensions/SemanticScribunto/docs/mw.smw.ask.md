@@ -3,8 +3,6 @@
 With `mw.smw.ask` you can execute an smw query. It returns the result as a lua table for direct use in modules.
 For available parameters, please consult the [Semantic Media Wiki documentation hub][smwdoc].
 
-A notable difference is that the parameter `link` is not supported at the moment.
-
 Please see the [return format below](#result) for the difference between this and [`mw.smw.getQueryResult`](mw.smw.getQueryResult.md).
 
 This is a sample call:
@@ -117,9 +115,34 @@ local result = mw.smw.ask{
     },
 }
 -- please note the unlinking of properties 'page authors', and mainlabel '?' by using the #- operator
--- note also: unlinking via parameter link is not supported at this point
+-- to return all values without links, use the parameter link = 'none'
 ```
 
 This function is meant to be used inside lua modules and should not be directly exposed to #invoke.
+
+### Property chains
+
+A printout can follow a chain of properties: `?Has editor.Has name` returns the names of a page's editors. Without a
+label, the value is indexed by the last property, `Has name`, not by the whole chain. Printouts with the same index
+overwrite each other, so label the chain when you also query `Has name` directly:
+
+```lua
+local result = mw.smw.ask{
+    '[[Category:Articles]]', '?Has name', '?Has editor.Has name=Editor name', mainlabel = '-'
+}
+-- your result would look something like
+{
+    {
+        ['Has name'] = 'On chains',
+        ['Editor name'] = 'Edna'
+    },
+    {
+        ['Has name'] = 'On labels',
+        ['Editor name'] = {
+            'Edna', 'Edgar'
+        }
+    },
+}
+```
 
 [smwdoc]: https://www.semantic-mediawiki.org/wiki/Semantic_MediaWiki

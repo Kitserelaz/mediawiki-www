@@ -8,7 +8,6 @@ use MediaWiki\Content\TextContent;
 use MediaWiki\Extension\NumberHeadings\ApplyHeadingNumbering;
 use MediaWiki\HookContainer\HookContainer;
 use MediaWiki\Parser\ParserOutput;
-use MediaWiki\Parser\Parsoid\PageBundleParserOutputConverter;
 use MediaWiki\Title\NamespaceInfo;
 use MediaWiki\Title\Title;
 
@@ -43,7 +42,7 @@ class AddHeadingNumbering {
 		}
 		// We skip execution of our code if content is parsoid content. This is the case in visual edit mode.
 		// See ERM45110
-		if ( $output->getExtensionData( PageBundleParserOutputConverter::PARSOID_PAGE_BUNDLE_KEY ) !== null ) {
+		if ( $output->getExtensionData( ParserOutput::PARSOID_PAGE_BUNDLE_KEY ) !== null ) {
 			return true;
 		}
 		if ( $output->getExtensionData( self::ALREADY_PROCESSED ) !== null ) {
@@ -52,17 +51,14 @@ class AddHeadingNumbering {
 		if ( !$output->hasText() ) {
 			return true;
 		}
-		// Intentionally using deprecated `getText`/`setText` here, as new `DefaultOutputPipelineFactory`
-		// is marked as "unstable".
-		// https://github.com/wikimedia/mediawiki/blob/1.43.5/includes/OutputTransform/DefaultOutputPipelineFactory.php#L27
-		// We can not use `getRawText` as it does not provide the required markup.
-		$text = $output->getText();
+
+		$text = $output->getContentHolderText();
 
 		$applyHeadingNumbering = new ApplyHeadingNumbering(
 			$this->config, $this->hookContainer, $this->namespaceInfo
 		);
 
-		$output->setText( $applyHeadingNumbering->apply( $title, $text ) );
+		$output->setContentHolderText( $applyHeadingNumbering->apply( $title, $text ) );
 		$output->setExtensionData( self::ALREADY_PROCESSED, true );
 
 		return true;

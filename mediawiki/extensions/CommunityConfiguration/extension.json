@@ -11,17 +11,21 @@
 	"license-name": "GPL-3.0-or-later",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"AutoloadNamespaces": {
 		"MediaWiki\\Extension\\CommunityConfiguration\\": "src/",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Maintenance\\": "maintenance/"
 	},
 	"TestAutoloadClasses": {
+		"MediaWiki\\Extension\\CommunityConfiguration\\Maintenance\\MigrateConfig": "maintenance/migrateConfig.php",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\CommunityConfigurationTestHelpers": "tests/phpunit/CommunityConfigurationTestHelpers.php",
+		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\EmptyUISchemaForTesting": "tests/phpunit/EmptyUISchemaForTesting.php",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\JsonSchemaForTesting": "tests/phpunit/JsonSchemaForTesting.php",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\JsonConfigSchemaForTesting": "tests/phpunit/JsonConfigSchemaForTesting.php",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\JsonSchemaForTestingNewerVersion": "tests/phpunit/JsonSchemaForTestingNewerVersion.php",
+		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\JsonSchemaWithUISchemaForTesting": "tests/phpunit/JsonSchemaWithUISchemaForTesting.php",
+		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\UISchemaForTesting": "tests/phpunit/UISchemaForTesting.php",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\NoopValidatorWithSchemaForTesting": "tests/phpunit/NoopValidatorWithSchemaForTesting.php",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\ProviderWithExtraServiceForTesting": "tests/phpunit/ProviderWithExtraServiceForTesting.php",
 		"MediaWiki\\Extension\\CommunityConfiguration\\Tests\\SchemaProviderTestCase": "tests/phpunit/integration/SchemaProviderTestCase.php"
@@ -30,6 +34,10 @@
 		"CommunityConfigurationCommonsApiURL": {
 			"description": "The Commons API base URL to configure the CommonsFileControl for searching files.",
 			"value": null
+		},
+		"CommunityConfigurationControls": {
+			"description": "The list of form controls the editor can use, beyond the ones CommunityConfiguration supplies itself. Specified as a mapping of control name to a mapping with a \"module\" key (a ResourceLoader module) and a \"component\" key (the name that module exports the Vue component under). A control name has an extension part and a control part, for example \"WikiLambda.FunctionLookup\". A UI schema selects a control by that name. Extensions can register their own controls through extension.json attribute \"CommunityConfiguration/Controls\"",
+			"value": {}
 		},
 		"CommunityConfigurationFeedbackURL": {
 			"description": "The URL to use for links targetting the feedback page for the extension.",
@@ -102,7 +110,8 @@
 						"FormatterFactory",
 						"CommunityConfiguration.HookRunner",
 						"CommunityConfiguration.MessagesProcessor",
-						"MainConfig"
+						"MainConfig",
+						"CommunityConfiguration.ControlRegistry"
 					]
 				}
 			}
@@ -201,6 +210,26 @@
 				"communityconfiguration-edit-summary-dialog-label"
 			]
 		},
+		"ext.communityConfiguration.Editor.controls": {
+			"packageFiles": [
+				"ext.communityConfiguration.Editor/lib/json-form/index.js",
+				"ext.communityConfiguration.Editor/lib/json-form/core/index.js",
+				"ext.communityConfiguration.Editor/lib/json-form/core/uischema.js",
+				"ext.communityConfiguration.Editor/lib/json-form/core/i18n.js",
+				"ext.communityConfiguration.Editor/lib/json-form/core/testers.js",
+				"ext.communityConfiguration.Editor/lib/json-form/form/index.js",
+				"ext.communityConfiguration.Editor/lib/json-form/form/composables/useValidationErrors.js",
+				"ext.communityConfiguration.Editor/lib/json-form/form/composables/useJsonForm.js",
+				"ext.communityConfiguration.Editor/lib/json-form/form/composables/props.js",
+				"ext.communityConfiguration.Editor/lib/json-form/form/components/JsonForm.vue",
+				"ext.communityConfiguration.Editor/lib/json-form/form/components/FormLayout.vue",
+				"ext.communityConfiguration.Editor/lib/json-form/form/components/DispatchRenderer.vue",
+				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/utils.js"
+			],
+			"dependencies": [
+				"vue"
+			]
+		},
 		"ext.communityConfiguration.Editor": {
 			"class": "MediaWiki\\ResourceLoader\\CodexModule",
 			"codexComponents": [
@@ -222,21 +251,11 @@
 			"packageFiles": [
 				"ext.communityConfiguration.Editor/app/init.js",
 				"ext.communityConfiguration.Editor/app/App.vue",
+				"ext.communityConfiguration.Editor/app/customRenderers.js",
 				"ext.communityConfiguration.Editor/app/MwApiCommunityConfigurationWritingRepository.js",
-				"ext.communityConfiguration.Editor/lib/json-form/core/index.js",
-				"ext.communityConfiguration.Editor/lib/json-form/core/uischema.js",
-				"ext.communityConfiguration.Editor/lib/json-form/core/i18n.js",
-				"ext.communityConfiguration.Editor/lib/json-form/core/testers.js",
-				"ext.communityConfiguration.Editor/lib/json-form/form/index.js",
-				"ext.communityConfiguration.Editor/lib/json-form/form/composables/useValidationErrors.js",
-				"ext.communityConfiguration.Editor/lib/json-form/form/composables/useJsonForm.js",
-				"ext.communityConfiguration.Editor/lib/json-form/form/composables/props.js",
-				"ext.communityConfiguration.Editor/lib/json-form/form/components/JsonForm.vue",
-				"ext.communityConfiguration.Editor/lib/json-form/form/components/FormLayout.vue",
-				"ext.communityConfiguration.Editor/lib/json-form/form/components/DispatchRenderer.vue",
-				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/config/index.js",
 				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/index.js",
-				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/utils.js",
+				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/layouts/index.js",
+				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/layouts/GroupLayout.vue",
 				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/complex/index.js",
 				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/complex/ArrayControl.vue",
 				"ext.communityConfiguration.Editor/lib/json-form/controls-codex/src/complex/EnumControl.vue",
@@ -293,7 +312,8 @@
 				"mediawiki.ForeignApi",
 				"vue",
 				"mediawiki.jqueryMsg",
-				"ext.communityConfiguration.Editor.common"
+				"ext.communityConfiguration.Editor.common",
+				"ext.communityConfiguration.Editor.controls"
 			]
 		}
 	},

@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Viewer;
+namespace Miraheze\RequestImport\Viewer;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Context\IContextSource;
@@ -10,24 +10,24 @@ use MediaWiki\Html\Html;
 use MediaWiki\HTMLForm\HTMLForm;
 use MediaWiki\Permissions\Authority;
 use MediaWiki\User\User;
-use Miraheze\ImportDump\Notices\ActionOutcomeNotices;
-use Miraheze\ImportDump\Notices\FileNotices;
-use Miraheze\ImportDump\Notices\HistoryNotices;
-use Miraheze\ImportDump\Notices\LinkedNotices;
-use Miraheze\ImportDump\Notices\LockedNotices;
-use Miraheze\ImportDump\Notices\NoticeCollector;
-use Miraheze\ImportDump\Notices\NoticeResult;
-use Miraheze\ImportDump\Notices\NoticeRole;
-use Miraheze\ImportDump\Notices\PartialHistoryNotices;
-use Miraheze\ImportDump\Notices\RequesterNotices;
-use Miraheze\ImportDump\Notices\RequestNotice;
-use Miraheze\ImportDump\Notices\RequiredRightsNotices;
-use Miraheze\ImportDump\Notices\RequirementNotices;
-use Miraheze\ImportDump\Notices\SkippedImageNotices;
-use Miraheze\ImportDump\Notices\TargetNotices;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Requirements\ExtensionNames;
+use Miraheze\RequestImport\Notices\ActionOutcomeNotices;
+use Miraheze\RequestImport\Notices\FileNotices;
+use Miraheze\RequestImport\Notices\HistoryNotices;
+use Miraheze\RequestImport\Notices\LinkedNotices;
+use Miraheze\RequestImport\Notices\LockedNotices;
+use Miraheze\RequestImport\Notices\NoticeCollector;
+use Miraheze\RequestImport\Notices\NoticeResult;
+use Miraheze\RequestImport\Notices\NoticeRole;
+use Miraheze\RequestImport\Notices\PartialHistoryNotices;
+use Miraheze\RequestImport\Notices\RequesterNotices;
+use Miraheze\RequestImport\Notices\RequestNotice;
+use Miraheze\RequestImport\Notices\RequiredRightsNotices;
+use Miraheze\RequestImport\Notices\RequirementNotices;
+use Miraheze\RequestImport\Notices\SkippedImageNotices;
+use Miraheze\RequestImport\Notices\TargetNotices;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Requirements\ExtensionNames;
 use OOUI\HtmlSnippet;
 use OOUI\MessageWidget;
 use OOUI\ProgressBarWidget;
@@ -87,7 +87,7 @@ class RequestViewer {
 	private function addVerificationProgress(): void {
 		$out = $this->context->getOutput();
 		$out->enableOOUI();
-		$out->addModules( [ 'ext.importdump.progress' ] );
+		$out->addModules( [ 'ext.requestimport.progress' ] );
 
 		$progress = $this->requestManager->getVerificationProgress();
 		$percent = $progress['percent'] ?? null;
@@ -111,17 +111,17 @@ class RequestViewer {
 
 		$bar = new ProgressBarWidget( [
 			'progress' => $percent ?? false,
-			'id' => 'ext-importdump-verification-bar',
+			'id' => 'ext-requestimport-verification-bar',
 		] );
 		$bar->setInfusable( true );
 
 		$out->addHTML( Html::rawElement(
 			'div',
 			[
-				'class' => 'ext-importdump-verification',
+				'class' => 'ext-requestimport-verification',
 				'data-request-id' => $this->requestManager->getID(),
 			],
-			Html::element( 'p', [ 'class' => 'ext-importdump-verification-label' ], $label ) .
+			Html::element( 'p', [ 'class' => 'ext-requestimport-verification-label' ], $label ) .
 			$bar->toString()
 		) );
 	}
@@ -130,7 +130,7 @@ class RequestViewer {
 	private function addImportProgress(): void {
 		$out = $this->context->getOutput();
 		$out->enableOOUI();
-		$out->addModules( [ 'ext.importdump.importprogress' ] );
+		$out->addModules( [ 'ext.requestimport.importprogress' ] );
 
 		$stage = $this->requestManager->getStage();
 		$percent = $this->requestManager->getImportPercent();
@@ -162,17 +162,17 @@ class RequestViewer {
 
 		$bar = new ProgressBarWidget( [
 			'progress' => $stage === null ? false : ( $percent ?? false ),
-			'id' => 'ext-importdump-import-bar',
+			'id' => 'ext-requestimport-import-bar',
 		] );
 		$bar->setInfusable( true );
 
 		$out->addHTML( Html::rawElement(
 			'div',
 			[
-				'class' => 'ext-importdump-import',
+				'class' => 'ext-requestimport-import',
 				'data-request-id' => $this->requestManager->getID(),
 			],
-			Html::element( 'p', [ 'class' => 'ext-importdump-import-label' ], $label ) .
+			Html::element( 'p', [ 'class' => 'ext-requestimport-import-label' ], $label ) .
 			$bar->toString()
 		) );
 	}
@@ -198,7 +198,7 @@ class RequestViewer {
 
 		return Html::rawElement(
 			'div',
-			[ 'class' => 'ext-importdump-notices' ],
+			[ 'class' => 'ext-requestimport-notices' ],
 			$this->renderNotices( $notices )
 		);
 	}
@@ -236,7 +236,7 @@ class RequestViewer {
 			$html .= new MessageWidget( [
 				'label' => new HtmlSnippet( $notice->html ),
 				'type' => $notice->severity->value,
-				'classes' => [ 'ext-importdump-notice' ],
+				'classes' => [ 'ext-requestimport-notice' ],
 			] );
 		}
 
@@ -254,15 +254,15 @@ class RequestViewer {
 			return null;
 		}
 
-		$out->addModules( [ 'ext.importdump.oouiform' ] );
-		$out->addModuleStyles( [ 'ext.importdump.oouiform.styles' ] );
+		$out->addModules( [ 'ext.requestimport.oouiform' ] );
+		$out->addModuleStyles( [ 'ext.requestimport.oouiform.styles' ] );
 		$out->addModuleStyles( [ 'oojs-ui-widgets.styles' ] );
 
 		$formDescriptor = $this->getFormDescriptor();
-		$htmlForm = new OOUIHTMLFormTabs( $formDescriptor, $this->context, 'importdump-section' );
+		$htmlForm = new OOUIHTMLFormTabs( $formDescriptor, $this->context, 'requestimport-section' );
 
 		$htmlForm->setNoticesRenderer( fn (): string => $this->renderTopNotices() );
-		$htmlForm->setId( 'importdump-request-viewer' );
+		$htmlForm->setId( 'requestimport-request-viewer' );
 		$htmlForm->suppressDefaultSubmit();
 		$htmlForm->setSubmitCallback(
 			function ( array $formData, HTMLForm $form ) {

@@ -2,25 +2,25 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Api;
+namespace Miraheze\RequestImport\Tests\Api;
 
 use MediaWiki\MainConfigNames;
 use MediaWiki\Permissions\SimpleAuthority;
 use MediaWiki\Tests\Api\ApiTestCase;
 use MediaWiki\User\UserIdentityValue;
 use MediaWiki\WikiMap\WikiMap;
-use Miraheze\ImportDump\Progress\VerificationProgress;
-use Miraheze\ImportDump\Request\RequestStage;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 
 /**
  * @group API
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Api\ApiRequestImportProgress
+ * @covers \Miraheze\RequestImport\Api\ApiRequestImportProgress
  */
 class ApiRequestImportProgressTest extends ApiTestCase {
 
@@ -94,7 +94,7 @@ class ApiRequestImportProgressTest extends ApiTestCase {
 				'status' => RequestStatus::Starting->value,
 				'stage' => '',
 				'step' => 0,
-				'steps' => 8,
+				'steps' => 7,
 				'percent' => null,
 				'done' => null,
 				'total' => null,
@@ -107,7 +107,7 @@ class ApiRequestImportProgressTest extends ApiTestCase {
 		$id = $this->newRequest( RequestStatus::InProgress, 0 );
 
 		$manager = $this->getServiceContainer()->getService( 'RequestImport.RequestManager' );
-		'@phan-var \Miraheze\ImportDump\Request\RequestManager $manager';
+		'@phan-var \Miraheze\RequestImport\Request\RequestManager $manager';
 		$manager->loadFromID( $id );
 		$manager->setStage( RequestStage::TextIndex );
 
@@ -117,7 +117,7 @@ class ApiRequestImportProgressTest extends ApiTestCase {
 				'status' => RequestStatus::InProgress->value,
 				'stage' => 'textindex',
 				'step' => 4,
-				'steps' => 8,
+				'steps' => 7,
 				'percent' => null,
 				'done' => null,
 				'total' => null,

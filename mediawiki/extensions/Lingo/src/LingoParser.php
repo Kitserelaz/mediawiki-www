@@ -30,9 +30,13 @@ namespace Lingo;
 
 use DOMDocument;
 use DOMXPath;
-use MediaWiki\ObjectCache\ObjectCache;
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Exception\MWException;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Parser\Parser;
-use Wikimedia\AtEase\AtEase;
+use MediaWiki\Parser\ParserOptions;
+use MediaWiki\Parser\ParserOutput;
+use MediaWiki\Title\Title;
 use Wikimedia\ObjectCache\BagOStuff;
 
 /**
@@ -68,9 +72,15 @@ class LingoParser {
 		$this->regex = '/' . preg_quote( Parser::MARKER_PREFIX, '/' ) . '.*?' . preg_quote( Parser::MARKER_SUFFIX, '/' ) . '|[\p{L}\p{N}]+|[^\p{L}\p{N}]/u';
 	}
 
-	public function parse( Parser $mwParser ) {
-		if ( $this->shouldParse( $mwParser ) ) {
-			$this->realParse( $mwParser );
+	/**
+	 * Mark glossary terms in a rendered page.
+	 *
+	 * @param ParserOutput $output The page output from ContentAlterParserOutput
+	 * @param Title $title Page the output belongs to
+	 */
+	public function parse( ParserOutput $output, Title $title ): void {
+		if ( $this->shouldParse( $output, $title ) ) {
+			$this->realParse( $output, $title );
 		}
 	}
 
@@ -91,16 +101,17 @@ class LingoParser {
 	 */
 	private function getCacheKey() {
 		// FIXME: If Lingo ever stores the glossary tree per user, then the cache key also needs to include the user id (see T163608)
-		return ObjectCache::getLocalClusterInstance()->makeKey( 'ext', 'lingo', 'lingotree', Tree::TREE_VERSION, get_class( $this->getBackend() ) );
+		$ci = MediaWikiServices::getInstance()->getObjectCacheFactory()->getLocalClusterInstance();
+		return $ci->makeKey( 'ext', 'lingo', 'lingotree', Tree::TREE_VERSION, get_class( $this->getBackend() ) );
 	}
 
 	/**
 	 * @return Backend the backend used by the parser
-	 * @throws \MWException
+	 * @throws MWException
 	 */
 	private function getBackend() {
 		if ( $this->mLingoBackend === null ) {
-			throw new \MWException( 'No Lingo backend available!' );
+			throw new MWException( 'No Lingo backend available!' );
 		}
 
 		return $this->mLingoBackend;
@@ -170,20 +181,33 @@ class LingoParser {
 	 *
 	 * This method currently only recognizes terms consisting of max one word
 	 */
-	private function realParse( Parser $parser ): void {
-		// The output renderer applies API display options after glossary annotation.
-		$text = $parser->getOutput()->getContentHolderText();
+	private function realParse( ParserOutput $output, Title $title ): void {
+		$text = $output->getContentHolderText();
 
 		if ( $text === null || $text === '' ) {
 			return;
 		}
 		// Parse HTML from page
 
+		// the <mw:editsection> tags are invalid, and will be stripped to
+		// become <editsection> which means we cannot round-trip this safely
+		// <mw---editsection> is also invalid, but won't be stripped
+		// make sure we don't conflict with anything already there
+		$tagPrefix = 'mw-';
+		while ( str_contains( $text, "<$tagPrefix" )
+			|| str_contains( $text, "</$tagPrefix" )
+		) {
+			$tagPrefix .= '-';
+		}
+		$text = str_replace( '<mw:', "<$tagPrefix", $text );
+		$text = str_replace( '</mw:', "</$tagPrefix", $text );
+
 		// Suppress warnings during DOMDocument loading
-		AtEase::suppressWarnings();
 		$doc = new DOMDocument( '1.0', 'utf-8' );
-		$doc->loadHTML( '<html><head><meta http-equiv="content-type" content="charset=utf-8"/></head><body>' . $text . '</body></html>' );
-		AtEase::restoreWarnings();
+		// phpcs:ignore Generic.PHP.NoSilencedErrors.Discouraged
+		@$doc->loadHTML(
+			'<html><head><meta http-equiv="content-type" content="charset=utf-8"/></head><body>' . $text . '</body></html>',
+			LIBXML_NOERROR );
 
 		// Find all text in HTML.
 		$xpath = new DOMXPath( $doc );
@@ -301,23 +325,68 @@ class LingoParser {
 		}
 
 		if ( count( $definitions ) > 0 ) {
-			$this->loadModules( $parser );
+			$this->loadModules( $output );
 
 			// U - Ungreedy, D - dollar matches only end of string, s - dot matches newlines
 			$text = preg_replace( '%(^.*<body>)|(</body>.*$)%UDs', '', $doc->saveHTML() );
-			$text .= $parser->recursiveTagParseFully( implode( $definitions ) );
 
-			$parser->getOutput()->setContentHolderText( $text );
+			// Restore the original <mw:editsection> tags
+			$text = str_replace( "<$tagPrefix", '<mw:', $text );
+			$text = str_replace( "</$tagPrefix", '</mw:', $text );
+
+			$text .= $this->expandDefinitions( implode( $definitions ), $title, $output );
+
+			$output->setContentHolderText( $text );
 		}
 	}
 
 	/**
-	 * @param Parser $parser
+	 * Parse definition wikitext and copy its metadata onto the page output.
+	 *
+	 * Uses the shared parser only when that parser produced this output. Otherwise
+	 * a fresh legacy parser is used. Its useParsoid flag stays off: this fragment
+	 * is not a Parsoid parse, and the flag skips language conversion.
 	 */
-	private function loadModules( $parser ) {
-		global $wgOut, $wgexLingoWCAGStyle;
+	private function expandDefinitions( string $wikitext, Title $title, ParserOutput $output ): string {
+		$parser = $this->getDefinitionParser( $title, $output );
+		$html = $parser->recursiveTagParseFully( $wikitext );
+		if ( $parser->getOutput() !== $output ) {
+			// The fragment HTML is appended to the page. Copy the metadata a
+			// combined slot output copies. Tracking alone leaves modules,
+			// styles, cache expiry, and used options on the fragment parser.
+			$fragment = $parser->getOutput();
+			$output->mergeInternalMetaDataFrom( $fragment );
+			$output->mergeTrackingMetaDataFrom( $fragment );
+			$output->mergeHtmlMetaDataFrom( $fragment );
+		}
+		return $html;
+	}
 
-		$parserOutput = $parser->getOutput();
+	private function getDefinitionParser( Title $title, ParserOutput $output ): Parser {
+		$services = MediaWikiServices::getInstance();
+		try {
+			$shared = $services->getParser();
+			if ( $shared->getOutput() === $output ) {
+				return $shared;
+			}
+		} catch ( \Error ) {
+			// The shared parser has not started.
+		}
+
+		$parser = $services->getParserFactory()->create();
+		$options = ParserOptions::newFromContext( RequestContext::getMain() );
+		// newFromContext copies $wgUseParsoidParser. This call is still the
+		// legacy parser, and that flag skips language conversion.
+		$options->setUseParsoid( false );
+		$parser->setPage( $title );
+		$parser->setOptions( $options );
+		$parser->setOutputType( Parser::OT_HTML );
+		$parser->clearState();
+		return $parser;
+	}
+
+	private function loadModules( ParserOutput $parserOutput ) {
+		global $wgOut, $wgexLingoWCAGStyle;
 
 		$modules = [ 'ext.Lingo' ];
 		$moduleStyles = [ 'ext.Lingo.styles' ];
@@ -351,11 +420,7 @@ class LingoParser {
 	 * @since 2.0.2
 	 */
 	public function purgeGlossaryFromCache() {
-		global $wgexLingoCacheType;
-		$cache = ( $wgexLingoCacheType !== null )
-			? ObjectCache::getInstance( $wgexLingoCacheType )
-			: ObjectCache::getLocalClusterInstance();
-		$cache->delete( $this->getCacheKey() );
+		$this->getCacheInstance()->delete( $this->getCacheKey() );
 	}
 
 	/**
@@ -367,25 +432,28 @@ class LingoParser {
 		$backend->setLingoParser( $this );
 	}
 
-	private function shouldParse( Parser $parser ): bool {
+	private function shouldParse( ParserOutput $output, Title $title ): bool {
 		global $wgexLingoUseNamespaces;
 
-		if ( !$parser->getOutput() || !$parser->getOutput()->hasText() ) {
+		if ( !$output->hasText() ) {
 			return false;
 		}
 
-		if ( isset( $parser->getOutput()->getPageProperties()['noglossary'] ) ) { // __NOGLOSSARY__ found in wikitext
+		// __NOGLOSSARY__ found in wikitext
+		if ( isset( $output->getPageProperties()['noglossary'] ) ) {
 			return false;
 		}
 
-		$namespace = $parser->getTitle()->getNamespace();
+		$namespace = $title->getNamespace();
 		return $wgexLingoUseNamespaces[$namespace] ?? true;
 	}
 
 	private function getCacheInstance(): BagOStuff {
 		global $wgexLingoCacheType;
-		return ( $wgexLingoCacheType !== null )
-			? ObjectCache::getInstance( $wgexLingoCacheType )
-			: ObjectCache::getLocalClusterInstance();
+		$mwsocf = MediaWikiServices::getInstance()->getObjectCacheFactory();
+
+		return $wgexLingoCacheType !== null
+			? $mwsocf->getInstance( $wgexLingoCacheType )
+			: $mwsocf->getLocalClusterInstance();
 	}
 }

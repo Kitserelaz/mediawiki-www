@@ -1,0 +1,41 @@
+<?php return array(
+    'root' => array(
+        'name' => 'mediawiki/cirrussearch',
+        'pretty_version' => 'dev-REL1_47',
+        'version' => 'dev-REL1_47',
+        'reference' => null,
+        'type' => 'mediawiki-extension',
+        'install_path' => __DIR__ . '/../../',
+        'aliases' => array(),
+        'dev' => false,
+    ),
+    'versions' => array(
+        'mediawiki/cirrussearch' => array(
+            'pretty_version' => 'dev-REL1_47',
+            'version' => 'dev-REL1_47',
+            'reference' => null,
+            'type' => 'mediawiki-extension',
+            'install_path' => __DIR__ . '/../../',
+            'aliases' => array(),
+            'dev_requirement' => false,
+        ),
+        'wikimedia/lucene-explain-parser' => array(
+            'pretty_version' => '2.0.0',
+            'version' => '2.0.0.0',
+            'reference' => '82a90019468290a6009a9f61010bd0ffd7e8fc10',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../wikimedia/lucene-explain-parser',
+            'aliases' => array(),
+            'dev_requirement' => false,
+        ),
+        'wikimedia/textcat' => array(
+            'pretty_version' => '2.0.0',
+            'version' => '2.0.0.0',
+            'reference' => 'dfdfb1c41bb016814a9d4da3aa68b62437b54a82',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../wikimedia/textcat',
+            'aliases' => array(),
+            'dev_requirement' => false,
+        ),
+    ),
+);

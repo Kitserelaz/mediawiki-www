@@ -2,8 +2,10 @@
 
 namespace CirrusSearch\Maintenance;
 
+use CirrusSearch\CirrusConfigNames;
+use CirrusSearch\CirrusSearch;
 use CirrusSearch\Connection;
-use CirrusSearch\MetaStore\MetaStoreIndex;
+use CirrusSearch\PoolCounterKey;
 use CirrusSearch\SearchConfig;
 use CirrusSearch\UserTestingEngine;
 use Elastica\Index;
@@ -47,7 +49,7 @@ abstract class Maintenance extends MWMaintenance implements Printer {
 			false, true );
 		$this->addOption( 'userTestTrigger', 'Use config var and profiles set in the user testing ' .
 			'framework, e.g. --userTestTrigger=trigger', false, true );
-		$this->requireExtension( 'CirrusSearch' );
+		$this->requireExtension( CirrusSearch::NAME );
 	}
 
 	public function finalSetup( SettingsBuilder $settingsBuilder ) {
@@ -104,7 +106,7 @@ abstract class Maintenance extends MWMaintenance implements Printer {
 			$connection = $this->connection;
 		}
 
-		$connection->setTimeout( $this->getSearchConfig()->get( 'CirrusSearchMaintenanceTimeout' ) );
+		$connection->setTimeout( $this->getSearchConfig()->get( CirrusConfigNames::MaintenanceTimeout ) );
 
 		return $connection;
 	}
@@ -114,19 +116,15 @@ abstract class Maintenance extends MWMaintenance implements Printer {
 			// @phan-suppress-next-line PhanTypeMismatchProperty
 			$this->searchConfig = MediaWikiServices::getInstance()
 				->getConfigFactory()
-				->makeConfig( 'CirrusSearch' );
+				->makeConfig( CirrusSearch::NAME );
 			if ( !$this->searchConfig instanceof SearchConfig ) {
 				// We shouldn't ever get here ... but the makeConfig type signature returns the parent
 				// class of SearchConfig so just being extra careful...
-				throw new \RuntimeException( 'Expected instanceof CirrusSearch\SearchConfig, but received ' .
+				throw new RuntimeException( 'Expected instanceof CirrusSearch\SearchConfig, but received ' .
 					get_class( $this->searchConfig ) );
 			}
 		}
 		return $this->searchConfig;
-	}
-
-	public function getMetaStore( ?Connection $conn = null ): MetaStoreIndex {
-		return new MetaStoreIndex( $conn ?? $this->getConnection(), $this, $this->getSearchConfig() );
 	}
 
 	/**
@@ -137,7 +135,7 @@ abstract class Maintenance extends MWMaintenance implements Printer {
 		$assignment = $config->getClusterAssignment();
 
 		$cluster = $this->getOption( 'cluster', null );
-		if ( $cluster !== null && $config->has( 'CirrusSearchServers' ) ) {
+		if ( $cluster !== null && $config->has( CirrusConfigNames::Servers ) ) {
 			$this->fatalError( 'Not configured for cluster operations.' );
 		}
 		if ( $cluster === null ) {
@@ -189,10 +187,9 @@ abstract class Maintenance extends MWMaintenance implements Printer {
 
 	/**
 	 * @param string $err
-	 * @param int $die deprecated, do not use
 	 */
-	public function error( $err, $die = 0 ) {
-		parent::error( $err, $die );
+	public function error( $err ) {
+		parent::error( $err );
 	}
 
 	/**
@@ -207,34 +204,11 @@ abstract class Maintenance extends MWMaintenance implements Printer {
 		global $wgPoolCounterConf, $wgCirrusSearchLogElasticRequests;
 
 		// Make sure we don't flood the pool counter
-		unset( $wgPoolCounterConf['CirrusSearch-Search'] );
+		unset( $wgPoolCounterConf[PoolCounterKey::SEARCH] );
 
 		// Don't skew the dashboards by logging these requests to
 		// the global request log.
 		$wgCirrusSearchLogElasticRequests = false;
-	}
-
-	/**
-	 * Create metastore only if the alias does not already exist
-	 * @return MetaStoreIndex
-	 */
-	protected function maybeCreateMetastore() {
-		$metastore = new MetaStoreIndex(
-			$this->getConnection(),
-			$this,
-			$this->getSearchConfig() );
-		$status = $metastore->createIfNecessary();
-		$this->unwrap( $status );
-		return $metastore;
-	}
-
-	protected function requireCirrusReady() {
-		// If the version does not exist it's certainly because nothing has been indexed.
-		if ( !$this->getMetaStore()->cirrusReady() ) {
-			throw new RuntimeException(
-				"Cirrus meta store does not exist, you must index your data first"
-			);
-		}
 	}
 
 	/**

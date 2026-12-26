@@ -1,0 +1,14 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"countDownClock-desc": "الٹی ڳݨتری ویلا ݙکھاوݨ کیتے پارسر فنکشن رلیندی ہے",
+	"countDownClock-invalidtime": "مہربانی کرکے درست endTime پیرامیٹر ݙیو",
+	"countDownClock-days": "$1 {{PLURAL:$1|ݙینہ}}",
+	"countDownClock-hours": "$1 {{PLURAL:$1|گھنٹہ|گھنٹے}}",
+	"countDownClock-minutes": "$1 {{PLURAL:$1|منٹ}}",
+	"countDownClock-seconds": "$1 {{PLURAL:$1|سیکنڈ}}",
+	"countDownClock-expired": "میعاد ختم"
+}

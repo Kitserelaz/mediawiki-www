@@ -83,6 +83,14 @@
 					<span class="ext-sbu-visually-hidden">{{ action.forFile }}</span>
 				</template>
 			</cdx-button>
+
+			<copy-menu
+				v-if="row.status === 'done'"
+				class="ext-sbu-row__action ext-sbu-row__copy"
+				:uploaded-name="row.uploadedName"
+				:previewable="row.previewable"
+				:label="copyLabel"
+			></copy-menu>
 		</template>
 	</list-item>
 </template>
@@ -91,8 +99,10 @@
 const { defineComponent, computed } = require( 'vue' );
 const { CdxButton, CdxIcon, CdxThumbnail } = require( './codex.js' );
 const ListItem = require( './ListItem.vue' );
+const CopyMenu = require( './CopyMenu.vue' );
 const icons = require( './icons.json' );
 const { describeSize } = require( './fileSize.js' );
+const { countMessage } = require( './countMessage.js' );
 
 // The circle cdxIconSuccess fills in when the file lands, so one resolves into
 // the other. That icon is a disc of r=10 in a 20 box, so a stroke of
@@ -113,7 +123,7 @@ const STATUS_ICONS = {
 module.exports = exports = defineComponent( {
 	name: 'FileRow',
 
-	components: { CdxButton, CdxIcon, CdxThumbnail, ListItem },
+	components: { CdxButton, CdxIcon, CdxThumbnail, CopyMenu, ListItem },
 
 	props: {
 		// One of the batch's rows, as it is: read here rather than handed over
@@ -179,7 +189,7 @@ module.exports = exports = defineComponent( {
 			}
 
 			if ( props.row.outOf > 1 ) {
-				parts.push( mw.msg(
+				parts.push( countMessage(
 					'simplebatchupload-row-nth-of', props.row.position, props.row.outOf
 				) );
 			}
@@ -269,6 +279,7 @@ module.exports = exports = defineComponent( {
 			statusLabel,
 			meta,
 			actions,
+			copyLabel: computed( () => mw.msg( 'simplebatchupload-action-copy', props.row.name ) ),
 			circumference: CIRCUMFERENCE,
 			radius: RING_RADIUS
 		};

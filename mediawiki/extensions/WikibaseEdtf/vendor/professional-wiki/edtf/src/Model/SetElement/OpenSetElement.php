@@ -7,31 +7,20 @@ namespace EDTF\Model\SetElement;
 use EDTF\Model\ExtDate;
 use EDTF\Model\Season;
 use EDTF\Model\SetElement;
+use Override;
 
 /**
  * 2021.. and ..2021
  */
 class OpenSetElement implements SetElement {
 
-	/**
-	 * @var ExtDate|Season
-	 */
-	private $edtf;
-	private bool $isOpenEnd;
-
-	/**
-	 * @param ExtDate|Season $edtf
-	 * @param bool $isOpenEnd
-	 */
-	public function __construct( $edtf, bool $isOpenEnd ) {
-		$this->edtf = $edtf;
-		$this->isOpenEnd = $isOpenEnd;
+	public function __construct(
+		private readonly ExtDate|Season $edtf,
+		private readonly bool $isOpenEnd
+	) {
 	}
 
-	/**
-	 * @return ExtDate|Season
-	 */
-	public function getDate() {
+	public function getDate(): ExtDate|Season {
 		return $this->edtf;
 	}
 
@@ -42,10 +31,12 @@ class OpenSetElement implements SetElement {
 	/**
 	 * @return array<int, ExtDate|Season>
 	 */
+	#[Override]
 	public function getAllDates(): array {
 		return [ $this->edtf ];
 	}
 
+	#[Override]
 	public function getMinAsUnixTimestamp(): int {
 		if ( $this->isOpenEnd ) {
 			// 2020..
@@ -55,14 +46,15 @@ class OpenSetElement implements SetElement {
 
 		// ..2020
 		// ..-1000
-		return 0; // FIXME: maybe return null
+		return PHP_INT_MIN;
 	}
 
+	#[Override]
 	public function getMaxAsUnixTimestamp(): int {
 		if ( $this->isOpenEnd ) {
 			// 2020..
 			// -1000..
-			return 0; // FIXME: maybe return null
+			return PHP_INT_MAX;
 		}
 
 		// ..2020

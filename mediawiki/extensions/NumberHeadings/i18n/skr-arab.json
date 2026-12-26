@@ -1,0 +1,11 @@
+{
+	"@metadata": {
+		"authors": [
+			"Tauqeerkhansurani"
+		]
+	},
+	"numberheadings-desc": "مواد ناں اسپیساں وچ عنواناں کوں عدد ݙیوو",
+	"numberheadings-conf-exlude-namespaces": "عنوان عدد بندی توں ناں اسپیساں خارج کرو",
+	"numberheadings-conf-enable-numbering": "عنوان عدد بندی ݙکھاوو",
+	"numberheadings-conf-enable-numbering-help": "مواد دے جدول دے عدد صفحے دے عنواناں وچ شامل کریندے"
+}

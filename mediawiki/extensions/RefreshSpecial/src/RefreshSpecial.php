@@ -1,6 +1,7 @@
 <?php
 
 use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\SpecialPage\SpecialPage;
 use MediaWiki\SpecialPage\SpecialPageFactory;
 use Wikimedia\Rdbms\ILoadBalancer;
 
@@ -29,7 +30,12 @@ class RefreshSpecial extends SpecialPage {
 		private readonly LinkRenderer $linkRenderer,
 		private readonly SpecialPageFactory $specialPageFactory,
 	) {
-		parent::__construct( 'RefreshSpecial' );
+		if ( version_compare( MW_VERSION, '1.46', '>=' ) ) {
+			parent::__construct( 'RefreshSpecial' );
+		} else {
+			// @phan-suppress-next-line PhanParamTooMany
+			parent::__construct( 'RefreshSpecial', 'refreshspecial' );
+		}
 	}
 
 	/** @inheritDoc */
@@ -55,8 +61,9 @@ class RefreshSpecial extends SpecialPage {
 		$this->checkReadOnly();
 
 		// Is the user blocked? If so they can't make new wikis
-		if ( $user->getBlock() ) {
-			throw new UserBlockedError( $user->getBlock() );
+		$block = $user->getBlock();
+		if ( $block ) {
+			throw new UserBlockedError( $block );
 		}
 
 		// Bump up PHP's memory and time limits a bit, the defaults aren't good

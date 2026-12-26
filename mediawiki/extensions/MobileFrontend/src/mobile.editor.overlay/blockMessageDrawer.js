@@ -36,6 +36,44 @@ module.exports = function blockMessageDrawer( props ) {
 		$drawer.css( 'top', newTop > 0 ? `${ newTop }px` : 0 );
 	};
 
+	/**
+	 * @returns {boolean}
+	 */
+	const hasAdditionalModules = () => {
+		const requiredModules = mw.config.get(
+			'wgMobileFrontendSourceEditorInitializeModules',
+			[]
+		);
+
+		return Array.isArray( requiredModules ) &&
+			requiredModules.length > 0;
+	};
+
+	/**
+	 * @returns {Promise<void>}
+	 */
+	const loadAdditionalModules = () => {
+		const requiredModules = mw.config.get(
+			'wgMobileFrontendSourceEditorInitializeModules',
+			[]
+		);
+
+		const dependencies = [];
+		if ( Array.isArray( requiredModules ) ) {
+			for ( const moduleName of requiredModules ) {
+				const state = mw.loader.getState( moduleName );
+				if ( state === null || state === 'missing' ) {
+					// Skip modules that are not known by the resource loader
+					continue;
+				}
+
+				dependencies.push( mw.loader.using( moduleName ) );
+			}
+		}
+
+		return Promise.all( dependencies );
+	};
+
 	const blockDrawer = new Drawer( {
 		className: 'drawer block-message',
 		onBeforeHide: ( drawer ) => {
@@ -48,7 +86,6 @@ module.exports = function blockMessageDrawer( props ) {
 		},
 		onShow: () => {
 			const $drawer = blockDrawer.$el.find( '.drawer.block-message' );
-			const $seeMore = $drawer.find( '.block-message-see-more' );
 			const wiki = mw.config.get( 'wgDBname' );
 
 			// Delay the UI update a little bit until the component heights are
@@ -59,23 +96,6 @@ module.exports = function blockMessageDrawer( props ) {
 			eventListener = () => repositionDrawer( $drawer );
 			window.addEventListener( 'resize', eventListener );
 
-			$seeMore.on( 'click', () => {
-				const $reason = $drawer.find( '.block-message-reason' );
-				$reason.show();
-				$seeMore.hide();
-
-				repositionDrawer( $drawer );
-
-				if ( mw.config.get( 'wgMFTrackBlockNotices' ) ) {
-					mw.track( 'counter.MediaWiki.BlockNotices.' + wiki + '.MobileFrontend.reasonShown', 1 );
-					mw.track( 'stats.mediawiki_block_notices_total', 1, {
-						source: 'MobileFrontend',
-						action: 'reasonShown',
-						wiki
-					} );
-				}
-			} );
-
 			if ( mw.config.get( 'wgMFTrackBlockNotices' ) ) {
 				mw.track( 'counter.MediaWiki.BlockNotices.' + wiki + '.MobileFrontend.shown', 1 );
 				mw.track( 'stats.mediawiki_block_notices_total', 1, {
@@ -83,6 +103,20 @@ module.exports = function blockMessageDrawer( props ) {
 					action: 'shown',
 					wiki
 				} );
+				// This was previously behind a "show more" link, and has been
+				// kept for stats-consistency:
+				mw.track( 'counter.MediaWiki.BlockNotices.' + wiki + '.MobileFrontend.reasonShown', 1 );
+				mw.track( 'stats.mediawiki_block_notices_total', 1, {
+					source: 'MobileFrontend',
+					action: 'reasonShown',
+					wiki
+				} );
+			}
+
+			if ( hasAdditionalModules() ) {
+				loadAdditionalModules().then(
+					() => mw.hook( 'mobileFrontend.blockMessageDrawer.onShow' ).fire()
+				);
 			}
 		},
 		children: [

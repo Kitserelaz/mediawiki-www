@@ -4,26 +4,25 @@ declare( strict_types = 1 );
 
 namespace EDTF\Tests\Functional\Level1;
 
-use Carbon\Carbon;
+use EDTF\Model\ExtDate;
+use EDTF\Model\UnspecifiedDigit;
 use EDTF\Tests\Unit\FactoryTrait;
+use EDTF\Tests\UtcTimestamp;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 /**
- * @covers \EDTF\Model\ExtDate
- * @covers \EDTF\Model\UnspecifiedDigit
- *
  * @package EDTF\Tests\Functional
  */
+#[CoversClass( ExtDate::class )]
+#[CoversClass( UnspecifiedDigit::class )]
 class UnspecifiedDigitTest extends TestCase {
 
 	use FactoryTrait;
 
-	/**
-	 * @dataProvider unspecifiedYear
-	 * @throws RuntimeException
-	 */
-	public function testWithUnspecifiedYear( string $input, int $expectedYear, int $expectedMin, int $expectedMax ) {
+	#[DataProvider( 'unspecifiedYear' )]
+	public function testWithUnspecifiedYear( string $input, int $expectedYear, int $expectedMin, int $expectedMax ): void {
 		$d = $this->createExtDate( $input );
 		$this->assertTrue( $d->unspecified() );
 		$this->assertTrue( $d->unspecified( 'year' ) );
@@ -35,7 +34,7 @@ class UnspecifiedDigitTest extends TestCase {
 		$this->assertSame( $expectedMax, $d->getMax() );
 	}
 
-	public function testWithUnspecifiedMonth() {
+	public function testWithUnspecifiedMonth(): void {
 		$d = $this->createExtDate( '2004-XX' );
 		$this->assertTrue( $d->unspecified() );
 		$this->assertFalse( $d->unspecified( 'year' ) );
@@ -44,18 +43,15 @@ class UnspecifiedDigitTest extends TestCase {
 		$this->assertSame( 2004, $d->getYear() );
 		$this->assertNull( $d->getMonth() );
 
-		$expectedMin = Carbon::create( 2004 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '2004-01-01' );
 		$this->assertSame( $expectedMin, $d->getMin() );
 
-		$expectedMax = Carbon::create( 2004, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '2004-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $d->getMax() );
 	}
 
-	/**
-	 * @dataProvider unspecifiedDay
-	 * @throws RuntimeException
-	 */
-	public function testWithUnspecifiedDay( string $input, int $expectedYear, int $expectedMonth, $expectedDay, int $expectedMin, int $expectedMax ) {
+	#[DataProvider( 'unspecifiedDay' )]
+	public function testWithUnspecifiedDay( string $input, int $expectedYear, int $expectedMonth, ?int $expectedDay, int $expectedMin, int $expectedMax ): void {
 		$d = $this->createExtDate( $input );
 		$this->assertTrue( $d->unspecified() );
 		$this->assertFalse( $d->unspecified( 'year' ) );
@@ -70,7 +66,7 @@ class UnspecifiedDigitTest extends TestCase {
 		$this->assertSame( $expectedMax, $d->getMax() );
 	}
 
-	public function testWithUnspecifiedMonthAndDay() {
+	public function testWithUnspecifiedMonthAndDay(): void {
 		$d = $this->createExtDate( '1985-XX-XX' );
 
 		$this->assertTrue( $d->unspecified() );
@@ -82,98 +78,93 @@ class UnspecifiedDigitTest extends TestCase {
 		$this->assertNull( $d->getMonth() );
 		$this->assertNull( $d->getDay() );
 
-		$expectedMin = Carbon::create( 1985 )->getTimestamp();
+		$expectedMin = UtcTimestamp::of( '1985-01-01' );
 		$this->assertSame( $expectedMin, $d->getMin() );
 
-		$expectedMax = Carbon::create( 1985, 12, 31, 23, 59, 59 )->getTimestamp();
+		$expectedMax = UtcTimestamp::of( '1985-12-31T23:59:59' );
 		$this->assertSame( $expectedMax, $d->getMax() );
 	}
 
 	// TODO: check more cases
 
-	public function unspecifiedYear() {
+	/**
+	 * @return array<array{string, int, int, int}>
+	 */
+	public static function unspecifiedYear(): array {
 		return [
 			[
 				'201X',
 				2010,
-				Carbon::create( 2010 )->getTimestamp(),
-				Carbon::create( 2019, 12, 31, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '2010-01-01' ),
+				UtcTimestamp::of( '2019-12-31T23:59:59' )
 			],
 			[
 				'21XX',
 				2100,
-				Carbon::create( 2100 )->getTimestamp(),
-				Carbon::create( 2199, 12, 31, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '2100-01-01' ),
+				UtcTimestamp::of( '2199-12-31T23:59:59' )
 			],
 			[
 				'1XXX',
 				1000,
-				Carbon::create( 1000 )->getTimestamp(),
-				Carbon::create( 1999, 12, 31, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '1000-01-01' ),
+				UtcTimestamp::of( '1999-12-31T23:59:59' )
 			]
 		];
 	}
 
-	public function unspecifiedDay() {
+	/**
+	 * @return array<array{string, int, int, int|null, int, int}>
+	 */
+	public static function unspecifiedDay(): array {
 		return [
 			[
 				'1985-04-XX',
 				1985,
 				4,
 				null,
-				Carbon::create( 1985, 4 )->getTimestamp(),
-				Carbon::create( 1985, 4, 30, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '1985-04-01' ),
+				UtcTimestamp::of( '1985-04-30T23:59:59' )
 			],
 			[
 				'1985-02-1X',
 				1985,
 				2,
 				10,
-				Carbon::create( 1985, 2, 10 )->getTimestamp(),
-				Carbon::create( 1985, 2, 19, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '1985-02-10' ),
+				UtcTimestamp::of( '1985-02-19T23:59:59' )
 			],
 			[
 				'1985-02-2X',
 				1985,
 				2,
 				20,
-				Carbon::create( 1985, 2, 20 )->getTimestamp(),
-				Carbon::create( 1985, 2, 28, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '1985-02-20' ),
+				UtcTimestamp::of( '1985-02-28T23:59:59' )
 			],
-			/* TODO: wrong behaviour! check this case
-			ExtDate object lives as 2000-02-30 but it shouldn't (only 29 days in February)
-			[
-				'2000-02-3X',
-				2000,
-				2,
-				30,
-				Carbon::create(2000, 2, 29, 0, 0, 0)->getTimestamp(),
-				Carbon::create(2000, 2, 29, 23, 59, 59)->getTimestamp()
-			],
-			*/
 			[
 				'2010-01-3X',
 				2010,
 				1,
 				30,
-				Carbon::create( 2010, 1, 30 )->getTimestamp(),
-				Carbon::create( 2010, 1, 31, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '2010-01-30' ),
+				UtcTimestamp::of( '2010-01-31T23:59:59' )
 			],
 			[
 				'1700-05-0X',
 				1700,
 				5,
 				null,
-				Carbon::create( 1700, 5 )->getTimestamp(),
-				Carbon::create( 1700, 5, 9, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '1700-05-01' ),
+				UtcTimestamp::of( '1700-05-09T23:59:59' )
 			],
 			[
 				'1700-02-0X',
 				1700,
 				2,
 				null,
-				Carbon::create( 1700, 2 )->getTimestamp(),
-				Carbon::create( 1700, 2, 9, 23, 59, 59 )->getTimestamp()
+				UtcTimestamp::of( '1700-02-01' ),
+				UtcTimestamp::of( '1700-02-09T23:59:59' )
 			]
 		];
 	}

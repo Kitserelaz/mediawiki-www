@@ -2,26 +2,27 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump;
+namespace Miraheze\RequestImport;
 
 use MediaWiki\Config\Config;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Context\RequestContext;
 use MediaWiki\MediaWikiServices;
-use Miraheze\ImportDump\Hooks\HookRunner;
-use Miraheze\ImportDump\Notifications\AttentionNotifier;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
-use Miraheze\ImportDump\Progress\ImportOutput;
-use Miraheze\ImportDump\Progress\ImportProgress;
-use Miraheze\ImportDump\Progress\VerificationProgress;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Requirements\ExtensionNames;
-use Miraheze\ImportDump\Requirements\RequirementChecker;
-use Miraheze\ImportDump\Requirements\TargetStateProvider;
-use Miraheze\ImportDump\Upload\ArchiveReader;
-use Miraheze\ImportDump\Upload\DumpProcessor;
-use Miraheze\ImportDump\Upload\ExternalBinaries;
-use Miraheze\ImportDump\Upload\ImageProcessor;
+use Miraheze\RequestImport\Hooks\HookRunner;
+use Miraheze\RequestImport\Notifications\AttentionNotifier;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Progress\ImportOutput;
+use Miraheze\RequestImport\Progress\ImportProgress;
+use Miraheze\RequestImport\Progress\VerificationProgress;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Requirements\ExtensionNames;
+use Miraheze\RequestImport\Requirements\RequirementChecker;
+use Miraheze\RequestImport\Requirements\TargetStateProvider;
+use Miraheze\RequestImport\Storage\RequestStorage;
+use Miraheze\RequestImport\Upload\ArchiveReader;
+use Miraheze\RequestImport\Upload\DumpProcessor;
+use Miraheze\RequestImport\Upload\ExternalBinaries;
+use Miraheze\RequestImport\Upload\ImageProcessor;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use function is_dir;
 use function wfMkdirParents;
@@ -82,7 +83,7 @@ return [
 			$services->getInterwikiLookup(),
 			$services->getJobQueueGroupFactory(),
 			$services->getNotificationService(),
-			$services->getRepoGroup(),
+			$services->get( 'RequestImport.Storage' ),
 			RequestContext::getMain(),
 			new ServiceOptions(
 				RequestManager::CONSTRUCTOR_OPTIONS,
@@ -126,6 +127,15 @@ return [
 			RequirementChecker::CONSTRUCTOR_OPTIONS,
 			$services->get( 'RequestImport.Config' )
 		) );
+	},
+	'RequestImport.Storage' => static function ( MediaWikiServices $services ): RequestStorage {
+		return new RequestStorage(
+			$services->getFileBackendGroup(),
+			new ServiceOptions(
+				RequestStorage::CONSTRUCTOR_OPTIONS,
+				$services->get( 'RequestImport.Config' )
+			)
+		);
 	},
 	'RequestImport.TargetStateProvider' => static function ( MediaWikiServices $services ): TargetStateProvider {
 		return new TargetStateProvider(

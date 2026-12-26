@@ -70,13 +70,19 @@ abstract class Utils {
 	private static function wikitextToHTML( string $wikitext, Title $title ) {
 		$parserOptions = ParserOptions::newFromAnon();
 		$parserOptions->setRenderReason( __METHOD__ );
+		$parserOptions->setUseParsoid();
 
 		$parserFactory = MediaWikiServices::getInstance()->getParsoidParserFactory()->create();
 		$parserOutput = $parserFactory->parse( $wikitext, $title, $parserOptions );
 
-		// $parserOutput->getText() will strip off the body tag, but we want to retain here.
-		// So we'll call ->getContentHolderText() here and modify the HTML by ourselves.
-		preg_match( "#<body[^>]*>(.*?)</body>#s", $parserOutput->getContentHolderText(), $html );
+		// $parserOutput is body-only, but we want to retain a <body> wrapper
+		// So we'll convert to full-document form and modify the HTML ourselves
+		$pbpoc = MediaWikiServices::getInstance()->getPageBundleParserOutputConverter();
+		$pb = $pbpoc->htmlPageBundleFromParserOutput(
+			$parserOutput,
+			bodyOnly: false,
+		);
+		preg_match( "#<body[^>]*>(.*?)</body>#s", $pb->html, $html );
 
 		return $html[0];
 	}

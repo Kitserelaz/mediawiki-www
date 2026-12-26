@@ -2,13 +2,13 @@
 	"@metadata": {
 		"authors": [
 			"AryanSogd",
+			"Farorud",
 			"Ibrahim",
 			"TayfunEt.",
 			"ToJack",
 			"Vashgird",
 			"Zolgoyo",
-			"ZulfiqorF",
-			"Farorud"
+			"ZulfiqorF"
 		]
 	},
 	"mobile-frontend-copyright": "Муҳтаво таҳти иҷозатномаи $1 дар дастрас аст, магар ин ки хилофаш зикр шуда бошад.",
@@ -29,8 +29,6 @@
 	"mobile-frontend-languages-structured-overlay-search-input-placeholder": "Ҷустани забон",
 	"mobile-frontend-last-modified-date": "Охирин вироиш рӯзи $1, ба вақти $2",
 	"mobile-frontend-main-menu-settings-heading": "Танзимот",
-	"mobile-frontend-media-details": "Деталҳо",
-	"mobile-frontend-media-load-fail-retry": "Азнавкунӣ",
 	"mobile-frontend-missing-image": "Акс",
 	"mobile-frontend-overlay-close": "Пӯшидан",
 	"mobile-frontend-privacy-link-text": "Ҳарими хусусӣ",
@@ -40,12 +38,6 @@
 	"mobile-frontend-view": "Намои мобилӣ",
 	"mobile-frontend-view-desktop": "Намои роёна",
 	"mobile-frontend-watchlist-cta-button-login": "Вуруд",
-	"mobile-frontend-watchlist-cta-button-signup": "Номнависӣ",
-	"mobile-frontend-watchlist-filter-all": "Ҳама",
-	"mobile-frontend-watchlist-filter-articles": "Саҳифаҳо",
-	"mobile-frontend-watchlist-filter-other": "Дигар",
-	"mobile-frontend-watchlist-filter-talk": "Баҳс",
-	"mobile-frontend-watchlist-more": "бештар",
 	"tag-mobile_edit": "Вироши мобилӣ",
 	"tag-mobile_web_edit": "Вироиши мобилии вебасос",
 	"mobile-frontend-loading-message": "Дар ҳоли кушодашавӣ…"

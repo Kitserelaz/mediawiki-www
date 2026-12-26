@@ -14,6 +14,7 @@ use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\RevisionStoreRecord;
 use MediaWiki\Storage\EditResult;
 use MediaWiki\Title\Title;
+use MediaWiki\User\User;
 use MediaWiki\User\UserIdentity;
 
 /**
@@ -858,14 +859,17 @@ class ApprovedRevsHooks {
 		}
 		if ( ApprovedRevs::userCanApprove( $user, $title ) ) {
 			if ( $row->rev_id == $approvedRevID ) {
-				$url = $title->getLocalUrl(
-					[ 'action' => 'unapprove' ]
-				);
+				$url = $title->getLocalUrl( [
+					'action' => 'unapprove',
+					'token' => $user->getEditToken( 'unapprove' )
+				] );
 				$msg = wfMessage( 'approvedrevs-unapprove' )->text();
 			} else {
-				$url = $title->getLocalUrl(
-					[ 'action' => 'approve', 'oldid' => $row->rev_id ]
-				);
+				$url = $title->getLocalUrl( [
+					'action' => 'approve',
+					'oldid' => $row->rev_id,
+					'token' => $user->getEditToken( 'approve' )
+				] );
 				$msg = wfMessage( 'approvedrevs-approve' )->text();
 			}
 			$s .= ' (' . Html::element(
@@ -898,7 +902,8 @@ class ApprovedRevsHooks {
 				[
 					'href' => $title->getLocalUrl( [
 						'action' => 'approve',
-						'oldid' => $newRevision->getId()
+						'oldid' => $newRevision->getId(),
+						'token' => User::newFromIdentity( $userIdentity )->getEditToken( 'approve' )
 					] ),
 					'class' => 'ext-approved-revs-approval-link',
 					'title' => wfMessage( 'approvedrevs-approvethisrev' )->text()
@@ -954,31 +959,24 @@ class ApprovedRevsHooks {
 	 * Register magic-word variable IDs
 	 *
 	 * @param string[] &$magicWordVariableIDs
-	 * @return void
 	 */
 	public static function addMagicWordVariableIDs( &$magicWordVariableIDs ) {
-		$magicWordVariableIDs[] = 'MAG_APPROVEDREVS';
 		$magicWordVariableIDs = array_merge( $magicWordVariableIDs, self::$mApprovalMagicWords );
 	}
 
 	/**
-	 * Hook: InternalParseBeforeLinks
+	 * Hook: GetDoubleUnderscoreIDs
 	 *
-	 * Set values in the page_props table based on the presence of the
-	 * 'APPROVEDREVS' magic word in a page
+	 * Register any "behavior switches", in this case __APPROVEDREVS__.
+	 * Adding this value to $doubleUnderscoreIDs automatically leads to an
+	 * 'approvedrevs' page property (with null value) being added to any
+	 * page that calls __APPROVEDREVS__.
 	 *
-	 * @param Parser $parser
-	 * @param string &$text
-	 * @param StripState $stripState
+	 * @param string[] &$doubleUnderscoreIDs
 	 * @return void
 	 */
-	public static function handleMagicWords( $parser, &$text, $stripState ) {
-		$factory = MediaWikiServices::getInstance()->getMagicWordFactory();
-		$mw_hide = $factory->get( 'MAG_APPROVEDREVS' );
-		if ( $mw_hide->matchAndRemove( $text ) ) {
-			$parserOutput = $parser->getOutput();
-			$parserOutput->setPageProperty( 'approvedrevs', 'y' );
-		}
+	public static function addBehaviorSwitches( &$doubleUnderscoreIDs ) {
+		$doubleUnderscoreIDs[] = 'approvedrevs';
 	}
 
 	/**
@@ -1187,7 +1185,8 @@ class ApprovedRevsHooks {
 					[ 'href' => $title->getLocalUrl(
 						[
 							'action' => 'approve',
-							'oldid' => $request->getInt( 'oldid' )
+							'oldid' => $request->getInt( 'oldid' ),
+							'token' => $user->getEditToken( 'approve' )
 						]
 					) ],
 					wfMessage( 'approvedrevs-approvethisrev' )->text()
@@ -1330,16 +1329,18 @@ class ApprovedRevsHooks {
 		$user = $hist->getContext()->getUser();
 		if ( ApprovedRevs::userCanApprove( $user, $fileTitle ) ) {
 			if ( $rowSha1 == $approvedRevSha1 && $rowTimestamp == $approvedRevTimestamp ) {
-				$url = $fileTitle->getLocalUrl(
-					[ 'action' => 'unapprovefile' ]
-				);
+				$url = $fileTitle->getLocalUrl( [
+					'action' => 'unapprovefile',
+					'token' => $user->getEditToken( 'unapprovefile' )
+				] );
 				$msg = wfMessage( 'approvedrevs-unapprove' )->text();
 			} else {
 				$url = $fileTitle->getLocalUrl(
 					[
 						'action' => 'approvefile',
 						'ts' => $rowTimestamp,
-						'sha1' => $rowSha1
+						'sha1' => $rowSha1,
+						'token' => $user->getEditToken( 'approvefile' )
 					]
 				);
 				$msg = wfMessage( 'approvedrevs-approve' )->text();
@@ -1367,55 +1368,34 @@ class ApprovedRevsHooks {
 	 * @return true|void
 	 */
 	public static function modifyFileLinks( $parser, Title $fileTitle, &$options, &$query ) {
-		if ( $fileTitle->inNamespace( NS_MEDIA ) ) {
-			$fileTitle = Title::makeTitle( NS_FILE, $fileTitle->getDBkey() );
-			// avoid extra queries
-			$fileTitle->resetArticleId( $fileTitle->getId() );
-
-			// Media link redirects don't get caught by the normal
-			// redirect check, so this extra check is required
-			$fileWikiPage = MediaWikiServices::getInstance()->getWikiPageFactory()
-				->newFromID( $fileTitle->getId() );
-			if ( $fileWikiPage && $fileWikiPage->getRedirectTarget() ) {
-				$fileTitle = $fileWikiPage->getTitle();
-			}
-		}
-
-		if ( $fileTitle->isRedirect() ) {
-			$page = MediaWikiServices::getInstance()->getWikiPageFactory()
-				->newFromID( $fileTitle->getId() );
-			$redirectTarget = $page ? $page->getRedirectTarget() : null;
-			if ( $redirectTarget ) {
-				$fileTitle = $redirectTarget;
-				// avoid extra queries
-				$fileTitle->resetArticleId( $fileTitle->getId() );
-			}
-		}
-
-		# Tell Parser what file version to use
-		[ $approvedRevTimestamp, $approvedRevSha1 ] =
-			ApprovedRevs::getApprovedFileInfo( $fileTitle );
-
-		// No approved version of this file - just exit here, and
-		// possibly make it look like the file doesn't exist.
-		if ( ( !$approvedRevTimestamp ) || ( !$approvedRevSha1 ) ) {
-			global $egApprovedRevsBlankFileIfUnapproved;
-			if ( $egApprovedRevsBlankFileIfUnapproved ) {
-				$options['broken'] = true;
-			}
+		[ $fileTitle, $fetchOptions ] = ApprovedRevs::getFileFetchOptions( $fileTitle );
+		$options = $fetchOptions + $options;
+		if ( !isset( $fetchOptions['time'] ) ) {
 			return true;
 		}
-
-		$options['time'] = wfTimestampOrNull( TS_MW, $approvedRevTimestamp );
-		$options['sha1'] = $approvedRevSha1;
 
 		# Stabilize the file link
 		if ( $query != '' ) {
 			$query .= '&';
 		}
-		$query .= "filetimestamp=" . urlencode(
-			wfTimestamp( TS_MW, $approvedRevTimestamp )
-		);
+		$query .= "filetimestamp=" . urlencode( $fetchOptions['time'] );
+	}
+
+	/**
+	 * Hook: ParserOutputPostCacheTransform
+	 *
+	 * Show the approved version of files embedded in pages parsed with
+	 * Parsoid, which doesn't run the BeforeParserFetchFileAndTitle hook.
+	 *
+	 * @param ParserOutput $parserOutput
+	 * @param string &$text
+	 * @param array &$options
+	 */
+	public static function modifyFileLinksParsoid( $parserOutput, &$text, &$options ) {
+		// Only Parsoid output has resource attributes on files
+		if ( str_contains( $text, 'resource="./' ) ) {
+			$text = ARParsoidFileDisplayer::showApprovedFiles( $text );
+		}
 	}
 
 	/**

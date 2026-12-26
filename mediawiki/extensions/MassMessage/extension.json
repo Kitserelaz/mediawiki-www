@@ -34,7 +34,7 @@
 		}
 	},
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"ServiceWiringFiles": [
 		"includes/ServiceWiring.php"
@@ -62,7 +62,12 @@
 		"massmessage"
 	],
 	"APIPropModules": {
-		"mmcontent": "MediaWiki\\MassMessage\\Api\\ApiQueryMMContent"
+		"mmcontent": {
+			"class": "MediaWiki\\MassMessage\\Api\\ApiQueryMMContent",
+			"services": [
+				"WikiPageFactory"
+			]
+		}
 	},
 	"MessagesDirs": {
 		"MassMessage": [
@@ -125,6 +130,7 @@
 			"styles": "ext.MassMessage.validation.less",
 			"messages": [
 				"massmessage-badhtml",
+				"massmessage-refs-warning",
 				"massmessage-parse-badpage",
 				"massmessage-parse-badspamlist"
 			],
@@ -193,7 +199,10 @@
 	},
 	"JobClasses": {
 		"MassMessageJob": "MediaWiki\\MassMessage\\Job\\MassMessageJob",
-		"MassMessageSubmitJob": "MediaWiki\\MassMessage\\Job\\MassMessageSubmitJob",
+		"MassMessageSubmitJob": {
+			"class": "MediaWiki\\MassMessage\\Job\\MassMessageSubmitJob",
+			"needsPage": false
+		},
 		"MassMessageServerSideJob": "MediaWiki\\MassMessage\\Job\\MassMessageServerSideJob"
 	},
 	"GroupPermissions": {
@@ -263,9 +272,7 @@
 	},
 	"TestAutoloadClasses": {
 		"MediaWiki\\MassMessage\\MassMessageTestCase": "tests/phpunit/MassMessageTestCase.php",
-		"MediaWiki\\MassMessage\\MassMessageApiTestCase": "tests/phpunit/MassMessageApiTestCase.php",
-		"MediaWiki\\MassMessage\\Stub\\RevisionStoreStubFactory": "tests/phpunit/stub/RevisionStoreStubFactory.php",
-		"MediaWiki\\MassMessage\\Stub\\TitleStubFactory": "tests/phpunit/stub/TitleStubFactory.php"
+		"MediaWiki\\MassMessage\\MassMessageApiTestCase": "tests/phpunit/MassMessageApiTestCase.php"
 	},
 	"manifest_version": 2
 }

@@ -2,19 +2,19 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Upload;
+namespace Miraheze\RequestImport\Tests\Upload;
 
 use Generator;
 use MediaWiki\Config\ServiceOptions;
 use MediaWiki\Status\Status;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Upload\ArchiveReader;
-use Miraheze\ImportDump\Upload\DumpProcessor;
-use Miraheze\ImportDump\Upload\DumpResult;
-use Miraheze\ImportDump\Upload\ExternalBinaries;
-use Miraheze\ImportDump\Upload\PageCounter;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Upload\ArchiveReader;
+use Miraheze\RequestImport\Upload\DumpProcessor;
+use Miraheze\RequestImport\Upload\DumpResult;
+use Miraheze\RequestImport\Upload\ExternalBinaries;
+use Miraheze\RequestImport\Upload\PageCounter;
 use Wikimedia\FileBackend\FSFile\TempFSFileFactory;
 use function array_column;
 use function array_map;
@@ -35,10 +35,10 @@ use function substr;
 use function substr_count;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group medium
- * @covers \Miraheze\ImportDump\Upload\DumpProcessor
- * @covers \Miraheze\ImportDump\Upload\DumpResult
+ * @covers \Miraheze\RequestImport\Upload\DumpProcessor
+ * @covers \Miraheze\RequestImport\Upload\DumpResult
  */
 class DumpProcessorTest extends MediaWikiIntegrationTestCase {
 
@@ -605,6 +605,33 @@ class DumpProcessorTest extends MediaWikiIntegrationTestCase {
 	public function testHistoryDetectionOffStillRejectsInvalidXml(): void {
 		$status = $this->newProcessor( self::MAX_SIZE, false, [] )->process( $this->newFile( 'content' ), null );
 		$this->assertStatusError( 'requestimport-xml-invalid', $status );
+	}
+
+	public function testDumpWithoutXmlDeclarationIsNotTakenForHtml(): void {
+		$withTitle = "<mediawiki xmlns=\"http://www.mediawiki.org/xml/export-0.11/\" version=\"0.11\">\n" .
+			"<page><title>Main Page</title><ns>0</ns><id>1</id></page></mediawiki>";
+
+		$this->assertSame(
+			'application/xml',
+			DumpProcessor::correctMimeType( 'text/html', $this->newFile( $withTitle ) )
+		);
+
+		$this->assertSame(
+			'application/xml',
+			DumpProcessor::correctMimeType( 'text/plain', $this->newFile( "\xEF\xBB\xBF\n<mediawiki>" ) )
+		);
+	}
+
+	public function testOtherFilesKeepTheirType(): void {
+		$page = $this->newFile( '<html><title>A page</title></html>' );
+		$this->assertSame( 'text/html', DumpProcessor::correctMimeType( 'text/html', $page ) );
+
+		$other = $this->newFile( '<mediawikis></mediawikis>' );
+		$this->assertSame( 'text/html', DumpProcessor::correctMimeType( 'text/html', $other ) );
+
+		$xml = $this->newFile( '<mediawiki>' );
+		$this->assertSame( 'application/zip', DumpProcessor::correctMimeType( 'application/zip', $xml ) );
+		$this->assertSame( 'text/html', DumpProcessor::correctMimeType( 'text/html', '/not/a/file' ) );
 	}
 
 	public function testMimeTypesFollowTheConfiguredPrograms(): void {

@@ -21,6 +21,7 @@
 			"Orlodrim",
 			"Peter17",
 			"PieRRoMaN",
+			"Pols12",
 			"Seb35",
 			"Sherbrooke",
 			"Thibaut120094",
@@ -29,8 +30,7 @@
 			"Windes",
 			"Wladek92",
 			"Wyz",
-			"Zebulon84",
-			"Pols12"
+			"Zebulon84"
 		]
 	},
 	"centralnotice": "Administration des avis centralisés",
@@ -281,8 +281,6 @@
 	"centralnotice-banner-not-found-title": "Bandeau non trouvé",
 	"centralnotice-banner-not-found-contents": "Il n’y a aucun bandeau avec ce nom exact.",
 	"centralnotice-csp-violation-alert": "Violation de la politique de sécurité du contenu détectée. Le chargement de contenu provenant de sources externes au wiki entraîne une fuite de données. Veuillez prévisualiser les bannières sans gadgets ni modules complémentaires tiers. URL non valide : $1 .",
-	"hidebanners": "Masquer les bandeaux",
-	"centralnotice-specialhidebanners-p3p": "Certains navigateurs nécessitent une politique P3P compacte pour définir les témoins (''cookies'') dans certaines situations. Toutefois, aucune politique compacte n’est actuellement disponible. Veuillez consulter la politique de confidentialité du site.",
 	"centralnotice-banner-history-logger": "Trace de l’historique des bandeaux",
 	"centralnotice-banner-history-logger-help": "Tracer la séquence des bandeaux vus par les lecteurs et, à l’occasion, la renvoyer au serveur.",
 	"centralnotice-banner-history-logger-rate": "Taux d’échantillonnage",
@@ -292,9 +290,9 @@
 	"centralnotice-banner-history-logger-max-entries": "Nombre maximal d’entrées à garder dans le journal",
 	"centralnotice-banner-history-logger-max-entries-help": "Si davantage d’historique est enregistré avant que le journal soit envoyé au serveur, les éléments les plus anciens disparaîtront.",
 	"centralnotice-legacy-support": "Prise en charge du masquage et du compteur d’impression",
-	"centralnotice-legacy-support-help": "Paramètres pour la compatibilité avec les anciens bandeaux qui dépendent de Special:RecordImpression ou incluent du JavaScript pour masquer le bandeau.",
-	"centralnotice-set-record-impression-sample-rate": "Fixer le taux d’échantillonnage pour Special:RecordImpression",
-	"centralnotice-custom-record-impression-sample-rate": "Taux d’échantillonnage de Special:RecordImpression (doit être entre 0 et 1 inclus)",
+	"centralnotice-legacy-support-help": "Paramètres pour la compatibilité avec les anciens bandeaux qui dépendent de /beacon/impression ou incluent du JavaScript pour masquer le bandeau.",
+	"centralnotice-set-record-impression-sample-rate": "Fixer le taux d’échantillonnage pour /beacon/impression",
+	"centralnotice-custom-record-impression-sample-rate": "Taux d’échantillonnage de /beacon/impression (doit être entre 0 et 1 inclus)",
 	"centralnotice-banners-not-guaranteed-to-display": "Les bandeaux peuvent ne pas s’afficher, selon ce qui est décidé par le JavaScript présent dans le bandeau",
 	"centralnotice-impression-diet": "Limitation des impressions",
 	"centralnotice-impression-diet-help": "Limiter le nombre de bandeaux vus par chaque individu.",
@@ -302,6 +300,8 @@
 	"centralnotice-impression-diet-identifier-help": "Un identifiant pour les données persistantes côté client stockées par cette fonctionnalité (comme un compteur d’impressions). Ce champ est facultatif pour la plupart des campagnes. Si vous le laissez vide, les campagnes dans la même catégorie partageront les compteurs d’impression, ou, si cette campagne n’utilise pas la fonctionnalité de catégorie, les compteurs seront spécifiques à cette campagne. Pour partager les données entre plusieurs catégories de campagne, spécifiez le même identifiant pour chaque campagne. Note : certaines catégories de campagne sont habituellement configurées pour utiliser les témoins (''cookies'') pour cette fonctionnalité. Pour les campagnes dans ces catégories, cet identifiant était le nom du témoin ; de tels témoins historiques seront migrés. Remarquez aussi que si l’identifiant est modifié au cours d’une campagne, tous les compteurs seront remis à zéro.",
 	"centralnotice-impression-diet-maximum-seen": "Le nombre maximal d’impressions que chaque individu verra",
 	"centralnotice-impression-diet-maximum-seen-help": "Si le cycle est configuré pour redémarrer, cela limite le nombre d’impressions vues par cycle plutôt que leur nombre total.",
+	"centralnotice-impression-diet-daily-limit": "Nombre maximum de vues par jour",
+	"centralnotice-impression-diet-daily-limit-help": "Vaut 0 par défaut, ce qui signifie « aucun maximum par jour ». La limite quotidienne s’applique au sein du cycle et respecte son maximum, en arrêtant les affichages et en les reprenant après le début du jour suivant (4 h du matin heure locale). Si la limite par jour dépasse le maximum du cycle, cela n’a aucun effet.",
 	"centralnotice-impression-diet-restart-cycle-delay": "Combien de temps attendre avant de redémarrer le cycle, en secondes (facultatif)",
 	"centralnotice-impression-diet-restart-cycle-delay-help": "0 par défaut, ce qui veut dire que les lecteurs connaitront un unique cycle, puis nous arrêterons d’afficher les bannières.",
 	"centralnotice-impression-diet-skip-initial": "Nombre d’impressions initial à sauter (facultatif)",
@@ -365,5 +365,10 @@
 	"centralnotice-campaign-type-special": "Spécial",
 	"centralnotice-user-prefs-intro": "Les bandeaux affichent des annonces intéressantes pour les communautés et les utilisateurs de Wikimédia.\n\nCi-dessous se trouvent des options qui vous permettent de gérer quels types d’annonce vous voulez voir. Certains avis de plateforme, comme celles relatives à la maintenance du site et les informations spéciales considérées comme nécessaires à tous les utilisateurs, seront toujours affichées. Pour plus d’information, veuillez lire la [[metawikimedia:Special:MyLanguage/CentralNotice|documentation sur Meta-Wiki]].",
 	"namespaceinfo-description-ns866": "Messages utilisés dans les bannières [[mw:Special:MyLanguage/Extension:CentralNotice|CentralNotice]] et leurs traductions",
-	"namespaceinfo-description-ns867": "Pages de discussion des messages de bannières CentralNotice"
+	"namespaceinfo-description-ns867": "Pages de discussion des messages de bannières CentralNotice",
+	"centralnotice-blackout": "Horaires de coupure des campagnes (heure locale)",
+	"centralnotice-blackout-help": "Heures pendant lesquelles aucune bannière de cette campagne ne sera affichée. L’heure de début peut être après l’heure de fin, cela signifie que la période de coupure inclut minuit.",
+	"centralnotice-blackout-start-time": "Heure de début de la coupure",
+	"centralnotice-blackout-time-help": "Utilisez le format 24 heures HH:MM, par exemple 18:30.",
+	"centralnotice-blackout-end-time": "Heure de fin de la coupure"
 }

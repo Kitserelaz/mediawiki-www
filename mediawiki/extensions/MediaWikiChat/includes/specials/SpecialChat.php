@@ -1,30 +1,24 @@
 <?php
 
+use MediaWiki\Config\Config;
+use MediaWiki\MainConfigNames;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\UserGroupManager;
-use MediaWiki\User\UserOptionsLookup;
 
 class SpecialChat extends SpecialPage {
 
-	/** @var UserOptionsLookup */
-	private $userOptionsLookup;
-
-	/** @var UserGroupManager */
-	private $userGroupManager;
-
-	/**
-	 * Constructor -- set up the new special page
-	 *
-	 * @param UserOptionsLookup $userOptionsLookup
-	 * @param UserGroupManager $userGroupManager
-	 */
 	public function __construct(
-		UserOptionsLookup $userOptionsLookup,
-		UserGroupManager $userGroupManager
+		private readonly Config $config,
+		private readonly UserOptionsLookup $userOptionsLookup,
+		private readonly UserGroupManager $userGroupManager,
 	) {
-		parent::__construct( 'Chat' );
-		$this->userOptionsLookup = $userOptionsLookup;
-		$this->userGroupManager = $userGroupManager;
+		if ( version_compare( MW_VERSION, '1.46', '>=' ) ) {
+			parent::__construct( 'Chat' );
+		} else {
+			// @phan-suppress-next-line PhanParamTooMany
+			parent::__construct( 'Chat', 'chat' );
+		}
 	}
 
 	/** @inheritDoc */
@@ -38,8 +32,6 @@ class SpecialChat extends SpecialPage {
 	 * @param string|null $par parameter passed to the special page or null
 	 */
 	public function execute( $par ) {
-		global $wgChatKicks, $wgChatLinkUsernames, $wgChatMeCommand, $wgChatMaxMessageLength, $wgCanonicalServer;
-
 		$out = $this->getOutput();
 		$user = $this->getUser();
 
@@ -70,12 +62,12 @@ class SpecialChat extends SpecialPage {
 
 			$out->addJsConfigVars(
 				[
-					'wgChatKicks' => $wgChatKicks,
+					'wgChatKicks' => $this->config->get( 'ChatKicks' ),
 					'wgChatSocialAvatars' => class_exists( 'SocialProfileHooks' ), // has SocialProfile been installed?
-					'wgChatLinkUsernames' => $wgChatLinkUsernames,
-					'wgChatMeCommand' => $wgChatMeCommand,
-					'wgChatMaxMessageLength' => $wgChatMaxMessageLength,
-					'wgCanonicalServer' => $wgCanonicalServer
+					'wgChatLinkUsernames' => $this->config->get( 'ChatLinkUsernames' ),
+					'wgChatMeCommand' => $this->config->get( 'ChatMeCommand' ),
+					'wgChatMaxMessageLength' => $this->config->get( 'ChatMaxMessageLength' ),
+					'wgCanonicalServer' => $this->config->get( MainConfigNames::CanonicalServer ),
 				]
 			);
 

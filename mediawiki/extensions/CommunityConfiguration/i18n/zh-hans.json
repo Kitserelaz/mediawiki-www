@@ -4,9 +4,9 @@
 			"Diskdance",
 			"GuoPC",
 			"Lakejason0",
+			"Peterxy",
 			"Peterxy12",
-			"沈澄心",
-			"Peterxy"
+			"沈澄心"
 		]
 	},
 	"communityconfiguration": "社群配置",
@@ -31,9 +31,9 @@
 	"communityconfiguration-invalid-stored-config-error-details-headline": "错误详情",
 	"communityconfiguration-schema-validation-error": "$2。键：$1",
 	"communityconfiguration-invalid-schema-version": "无效版本$1。当前架构为$2。",
+	"communityconfiguration-malformed-schema-version": "无效的架构版本：$1。版本必须是形如1.0.0的字符串。",
 	"communityconfiguration-providers-list-title": "功能",
 	"communityconfiguration-provider-not-found": "无法找到提供者$1",
-	"communityconfigurationdashboard": "社群配置",
 	"communityconfigurationeditor": "编辑“︁$1”︁",
 	"communityconfiguration-edit-summary-reminder": "<b>提醒</b>：此更改可能会影响大量社群成员，请考虑说明{{GENDER:$1|您}}作出更改的原因，并在适当的情况下提供相关的社群讨论链接。",
 	"communityconfiguration-edit-summary-dialog-title": "保存$1的更改",

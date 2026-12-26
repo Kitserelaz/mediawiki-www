@@ -187,12 +187,12 @@ class StepHelpers {
 		}
 	}
 
-	async waitForDocument( title, check ) {
+	async waitForDocument( title, check, redirectScope = false ) {
 		const timeoutMs = 20000;
 		const start = new Date();
 		let lastError;
 		while ( true ) {
-			const doc = await this.getCirrusIndexedContent( title );
+			const doc = await this.getCirrusIndexedContent( title, redirectScope );
 			if ( doc.cirrusdoc && doc.cirrusdoc.length > 0 ) {
 				try {
 					check( doc.cirrusdoc[ 0 ] );
@@ -277,7 +277,7 @@ class StepHelpers {
 
 			if ( Date.now() - start >= timeoutMs ) {
 				const failed_ops = failedOps( operations, done );
-				throw new Error( `Timed out waiting for ${ failed_ops }` );
+				throw new Error( `Timed out waiting for ${ failed_ops }, timeout: ${ timeoutMs }` );
 			}
 			await this.waitForMs( 50 );
 		}
@@ -291,17 +291,23 @@ class StepHelpers {
 	 * over multiple indices (content/general).
 	 *
 	 * @param {string} title page title
+	 * @param redirectScope
 	 * @return {Promise} resolves to an array of indexed docs or null if title not indexed
 	 */
-	async getCirrusIndexedContent( title ) {
+	async getCirrusIndexedContent( title, redirectScope = false ) {
 		const client = await this.apiPromise;
-		const response = await client.request( {
+		const params = {
 			action: 'query',
 			prop: 'cirrusdoc',
 			titles: title,
 			format: 'json',
 			formatversion: 2
-		} );
+		};
+		if ( redirectScope ) {
+			// Return the redirect page's own document rather than tracing to its target.
+			params.cdredirectscope = 1;
+		}
+		const response = await client.request( params );
 		if ( response.query.normalized ) {
 			for ( const norm of response.query.normalized ) {
 				if ( norm.from === title ) {
@@ -345,6 +351,32 @@ class StepHelpers {
 		const client = await this.apiPromise;
 		const response = await client.request( { action: 'query', titles: title, formatversion: 2 } );
 		return response.query.pages[ 0 ].pageid;
+	}
+
+	/**
+	 * Invoke the cirrusExplainPage debug option: run the production query for
+	 * `query` but, instead of executing the search, return the single-document
+	 * _explain blob for `pageId`. The dump-and-die response is the blob itself.
+	 *
+	 * @param {number|string} pageId local page id to explain
+	 * @param {string} query srsearch string
+	 * @param {Object} options extra request params (e.g. srnamespace)
+	 * @return {Promise}
+	 */
+	async explainPage( pageId, query, options = {} ) {
+		const client = await this.apiPromise;
+		try {
+			const response = await client.request( Object.assign( {
+				action: 'query',
+				list: 'search',
+				srsearch: query,
+				cirrusExplainPage: pageId,
+				formatversion: 2
+			}, options ) );
+			this.world.setApiResponse( response );
+		} catch ( err ) {
+			this.world.setApiError( err );
+		}
 	}
 }
 

@@ -3,7 +3,7 @@
 declare( strict_types = 1 );
 
 // phpcs:disable Generic.NamingConventions.UpperCaseConstantName.ClassConstantNotUpperCase
-namespace Miraheze\ImportDump;
+namespace Miraheze\RequestImport;
 
 /**
  * A class containing constants representing the names of configuration variables,
@@ -13,7 +13,7 @@ class ConfigNames {
 
 	public const string ChunkedUploadThreshold = 'RequestImportChunkedUploadThreshold';
 
-	public const string DumpCommand = 'RequestImportDumpCommand';
+	public const string Directory = 'RequestImportDirectory';
 
 	public const string EnableAutomatedJob = 'RequestImportEnableAutomatedJob';
 
@@ -26,6 +26,8 @@ class ConfigNames {
 	public const string ExtensionRequirements = 'RequestImportExtensionRequirements';
 
 	public const string ExternalBinaries = 'RequestImportExternalBinaries';
+
+	public const string FileBackend = 'RequestImportFileBackend';
 
 	public const string FileExpiryDays = 'RequestImportFileExpiryDays';
 
@@ -56,4 +58,6 @@ class ConfigNames {
 	public const string UsersNotifiedOnAllRequests = 'RequestImportUsersNotifiedOnAllRequests';
 
 	public const string UsersNotifiedOnFailedImports = 'RequestImportUsersNotifiedOnFailedImports';
+
+	public const string XmlCommand = 'RequestImportXmlCommand';
 }

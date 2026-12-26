@@ -1,8 +1,11 @@
 <?php
 
 use MediaWiki\Content\ContentHandler;
+use MediaWiki\Parser\Parser;
+use MediaWiki\Parser\ParserOptions;
 use MediaWiki\Title\Title;
 use OOUI\BlankTheme;
+use Wikimedia\TestingAccessWrapper;
 
 /**
  * @group PageForms
@@ -460,7 +463,8 @@ class PFMappingUtilsTest extends MediaWikiIntegrationTestCase {
 		$this->createPage( 'Template:PFMappingTemplateTwo', 'Mapped-{{{1|}}}' );
 		$mapped = \PFMappingUtils::getValuesWithMappingTemplate( [ 'Value A' ], 'PFMappingTemplateTwo' );
 		$this->assertArrayHasKey( 'Value A', $mapped );
-		// $this->assertStringContainsString( 'Mapped-Value A', $mapped['Value A'] );
+		$this->assertSame( 'Mapped-Value A', $mapped['Value A'] );
+		$this->assertStringContainsString( 'Mapped-Value A', $mapped['Value A'] );
 	}
 
 	public function testGetValuesWithMappingTemplateInitializesParserOptionsAndUsesEmptyTemplateFallback(): void {
@@ -488,9 +492,46 @@ class PFMappingUtilsTest extends MediaWikiIntegrationTestCase {
 			'PFMappingTemplateEmpty'
 		);
 
-		// $this->assertSame( '{{#ifeq:|MappedCase|Mapped Label|}}', $mapped[''],
-		// 	'When the template with empty parameter is parsed in the test environment, it returns the literal template string' );
-		// $this->assertSame( '{{#ifeq:MappedCase|MappedCase|Mapped Label|}}', $mapped['MappedCase'] );
+		// #ifeq is provided by the ParserFunctions extension, which is not part of
+		// core. Parameter substitution still runs, so the label is the parser-function
+		// wikitext. An empty expansion would instead fall back to the original value.
+		$this->assertSame( '{{#ifeq:|MappedCase|Mapped Label|}}', $mapped[''] );
+		$this->assertSame( '{{#ifeq:MappedCase|MappedCase|Mapped Label|}}', $mapped['MappedCase'] );
+	}
+
+	/**
+	 * The shared parser is often left in OT_WIKI by pre-save transform. Mapping
+	 * must use a separate HTML parser so templates still expand.
+	 */
+	public function testCreateMappingParserUsesFreshHtmlParser(): void {
+		$this->createPage( 'Template:PFMappingParserMode', 'Label-{{{1|}}}' );
+
+		$shared = $this->getServiceContainer()->getParser();
+		$shared->startExternalParse(
+			Title::newMainPage(),
+			ParserOptions::newFromAnon(),
+			Parser::OT_WIKI,
+			true
+		);
+		$this->assertSame( Parser::OT_WIKI, $shared->getOutputType() );
+
+		$mappingParser = TestingAccessWrapper::newFromClass( \PFMappingUtils::class )
+			->createMappingParser();
+
+		$this->assertInstanceOf( Parser::class, $mappingParser );
+		$this->assertNotSame( $shared, $mappingParser );
+		$this->assertSame( Parser::OT_HTML, $mappingParser->getOutputType() );
+		$this->assertNotNull( $mappingParser->getOptions() );
+		$this->assertSame(
+			'Label-Mode Check',
+			trim( $mappingParser->recursiveTagParse( '{{PFMappingParserMode|Mode Check}}' ) )
+		);
+
+		$this->assertSame( Parser::OT_WIKI, $shared->getOutputType() );
+		$this->assertSame(
+			'{{PFMappingParserMode|Mode Check}}',
+			trim( $shared->recursiveTagParse( '{{PFMappingParserMode|Mode Check}}' ) )
+		);
 	}
 
 	public function testGetValuesWithMappingCargoFieldCoversValueFieldFallbackAndDisplayTitleMode(): void {
@@ -576,7 +617,7 @@ class PFMappingUtilsTest extends MediaWikiIntegrationTestCase {
 		$this->assertArrayNotHasKey( 'Bad[title', $regularLabels );
 
 		$reverseLabels = \PFMappingUtils::getLabelsForTitles( [
-			'Custom text (' . $reversePage->getPrefixedText() . ')',
+			'PF Reverse Display (' . $reversePage->getPrefixedText() . ')',
 			$plainPage->getPrefixedText(),
 		], true );
 		$this->assertSame(
@@ -592,6 +633,69 @@ class PFMappingUtilsTest extends MediaWikiIntegrationTestCase {
 			'PF Label Display (' . $displayTitlePage->getPrefixedText() . ')',
 			$keyedLabels[$displayTitlePage->getPrefixedText()]
 		);
+	}
+
+	/**
+	 * A value that is not an existing page (a red link) and has no
+	 * parentheses must be kept by the reverse lookup, not dropped. (T444564)
+	 */
+	public function testGetLabelsForTitlesReverseLookupKeepsNonexistentPages(): void {
+		$existingPage = $this->createPage( 'PF Reverse Existing Page' );
+		$this->setDisplayTitle( $existingPage, 'PF Reverse Existing Display' );
+
+		$labels = \PFMappingUtils::getLabelsForTitles( [
+			'PF Reverse Existing Display (' . $existingPage->getPrefixedText() . ')',
+			'PF Reverse Red Link Page',
+		], true );
+
+		$this->assertSame(
+			[ $existingPage->getPrefixedText(), 'PF Reverse Red Link Page' ],
+			array_keys( $labels )
+		);
+		$this->assertSame( 'PF Reverse Red Link Page', $labels['PF Reverse Red Link Page'] );
+	}
+
+	/**
+	 * A red link whose name has parentheses, such as "Foo (bar)", must not
+	 * be reduced to the part in the parentheses when that is not an
+	 * existing page either. (T444564)
+	 */
+	public function testGetLabelsForTitlesReverseLookupKeepsNonexistentPagesWithParentheses(): void {
+		$labels = \PFMappingUtils::getLabelsForTitles( [
+			'PF Reverse Red Link (PF Reverse Missing Page)',
+		], true );
+
+		$this->assertSame(
+			[ 'PF Reverse Red Link (PF Reverse Missing Page)' => 'PF Reverse Red Link (PF Reverse Missing Page)' ],
+			$labels
+		);
+	}
+
+	/**
+	 * A red link whose parentheses name an existing page, such as
+	 * "Springfield (Illinois)", must be kept as it is, unless the text
+	 * before the parentheses is that page's display title. (T444564)
+	 */
+	public function testGetLabelsForTitlesReverseLookupKeepsRedLinksNamingExistingPages(): void {
+		$noDisplayTitle = $this->createPage( 'PF Reverse Illinois' );
+		$withDisplayTitle = $this->createPage( 'PF Reverse Texas' );
+		$this->setDisplayTitle( $withDisplayTitle, 'PF Reverse Lone Star State' );
+
+		$labels = \PFMappingUtils::getLabelsForTitles( [
+			'PF Reverse Springfield (PF Reverse Illinois)',
+			'PF Reverse Paris (PF Reverse Texas)',
+			'pf reverse lone star state (PF Reverse Texas)',
+		], true );
+
+		$this->assertSame(
+			[
+				'PF Reverse Springfield (PF Reverse Illinois)',
+				'PF Reverse Paris (PF Reverse Texas)',
+				$withDisplayTitle->getPrefixedText(),
+			],
+			array_keys( $labels )
+		);
+		$this->assertArrayNotHasKey( $noDisplayTitle->getPrefixedText(), $labels );
 	}
 
 	public function testGetLabelsForTitlesFallsBackToValueWhenNoDisplayTitleOrSameCaseInsensitive(): void {
@@ -675,6 +779,25 @@ class PFMappingUtilsTest extends MediaWikiIntegrationTestCase {
 				'Same' => 'Same',
 				'Different' => 'Display Title',
 			] )
+		);
+	}
+
+	public function testGetMappedValuesForInputLooksUpValuesFromNamespaceInThatNamespace(): void {
+		// "values from namespace" saves page names without the namespace
+		// prefix. With reverse lookup on, which a namespace with more pages
+		// than the form loads turns on, a saved value must still be found
+		// in that namespace rather than dropped.
+		$this->setMwGlobals( [ 'wgPageFormsUseDisplayTitle' => true ] );
+		$title = $this->createPage( 'Help:PF Namespace Value' );
+		$this->setDisplayTitle( $title, 'Namespace Value Label' );
+
+		$mapped = \PFMappingUtils::getMappedValuesForInput(
+			[ 'PF Namespace Value' ],
+			[ 'values from namespace' => 'Help', 'reverselookup' => 'true' ]
+		);
+		$this->assertSame(
+			[ 'PF Namespace Value' => 'Namespace Value Label (PF Namespace Value)' ],
+			$mapped
 		);
 	}
 

@@ -1,4 +1,4 @@
-@clean @api @prefix @redirect @accent_squashing @accented_namespace @suggest
+@api @prefix @redirect @accent_squashing @accented_namespace @suggest
 Feature: Prefix search via api
 # @suggest needs to be at the end because it will update the completion suggester index
   Scenario: An over length title correctly returns zero results
@@ -155,7 +155,7 @@ Feature: Prefix search via api
   #   Then suggestions should appear
 
   Scenario: Search suggestions with an alternative index
-    # The alt index 128 is built with defaultsort completion (see wgCirrusSearchAlternateIndices in FullyFeaturedConfig)
+    # The alt index 128 is built with defaultsort completion (see wgCirrusSearchAlternativeIndices in FullyFeaturedConfig)
 	When I ask suggestion API for Wilson Sam
 	  Then the API should produce list of length 0
 	When I ask suggestion API using the alternative index 128 for Wilson Sam
@@ -263,9 +263,7 @@ Feature: Prefix search via api
     | Magnet      | normal      |     0      | Help:Magneto is not in the api suggestions |
     | Magnet      | classic     |     0      | Help:Magneto is not in the api suggestions |
 
-  # While this might make sense in it's own dump_schema.feature file, this depends on titlesuggest
-  # being pre-initialized, and we currently have a tangled mess where some prefix tests depend on
-  # page initialized in random hooks and not just @suggest.
+  # TODO: move to its own feature
   Scenario: You can dump the mapping CirrusSearch set on Elasticsearch's indexes
     When I dump the cirrus schema
     Then A valid mapping dump is produced

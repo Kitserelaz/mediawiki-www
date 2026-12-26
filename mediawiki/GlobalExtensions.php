@@ -31,7 +31,7 @@ $farmExtensions = [
     'GlobalContributions',
     //'GlobalNewFiles',
     // 'GlobalUserPage',
-    'ImportDump',
+    'ImportDump', // RequestImport retains its existing installation path.
     'InterwikiDispatcher',
     //'IPInfo',
     //'LoginNotify',

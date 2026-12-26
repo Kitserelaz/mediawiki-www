@@ -276,7 +276,7 @@ class DraftHooks implements
 		}
 
 		// We could check if the user preference is enabled for the user but that's
-		// not strictly needed IMHO isnce this is basically an internal endpoint
+		// not strictly needed IMHO since this is basically an internal endpoint
 		// that's normally accessible only if the user has JS disabled and they
 		// hit the "Save Draft" button, and said button is shown only if they have the
 		// preference option enabled, sooooo...

@@ -7,7 +7,6 @@ namespace MediaWiki\Extension\CommunityConfiguration\Tests\Integration;
 use MediaWiki\Extension\CommunityConfiguration\CommunityConfigurationServices;
 use MediaWiki\Extension\CommunityConfiguration\Maintenance\ChangeWikiConfig;
 use MediaWiki\Json\FormatJson;
-use MediaWiki\Maintenance\MaintenanceFatalError;
 use MediaWiki\Tests\Maintenance\MaintenanceBaseTestCase;
 use MediaWiki\Title\Title;
 use stdClass;
@@ -39,6 +38,11 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 				'{}',
 				'{"CCExample_Numbers":{"IntegerNumber":42}}',
 			],
+			'changing old config' => [
+				'CCExample_OnOff',
+				'"on"',
+				'{"$version": "1.0.0"}',
+			],
 		];
 	}
 
@@ -64,12 +68,12 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 
 		$result = $this->maintenance->execute();
 
-		$this->assertTrue( $result, "Maintenance script failed, output:\n" . $this->getActualOutput() );
+		$this->assertTrue( $result );
 		$actualConfig = $this->getValidConfig();
 		$this->assertEquals( $expectedConfigValue, json_encode( $actualConfig ) );
 		$latestRevision = $this->getServiceContainer()->getRevisionLookup()
 			->getRevisionById(
-				Title::newFromText( 'MediaWiki:CommunityConfigurationExample.json' )
+				Title::makeTitle( NS_MEDIAWIKI, 'CommunityConfigurationExample.json' )
 					->getLatestRevID( IDBAccessObject::READ_LATEST )
 			);
 		$actualSummary = $latestRevision->getComment()->text;
@@ -125,13 +129,13 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 
 		$result = $this->maintenance->execute();
 
-		$this->assertTrue( $result, "Maintenance script failed, output:\n" . $this->getActualOutput() );
+		$this->assertTrue( $result );
 		$actualConfig = $this->getValidConfig();
 		$expectedConfigWithoutWhitespace = preg_replace( '/\s+/', '', $expectedConfigValue );
 		$this->assertEquals( $expectedConfigWithoutWhitespace, json_encode( $actualConfig ) );
 		$latestRevision = $this->getServiceContainer()->getRevisionLookup()
 			->getRevisionById(
-				Title::newFromText( 'MediaWiki:CommunityConfigurationExample.json' )
+				Title::makeTitle( NS_MEDIAWIKI, 'CommunityConfigurationExample.json' )
 					->getLatestRevID( IDBAccessObject::READ_LATEST )
 			);
 		$actualSummary = $latestRevision->getComment()->text;
@@ -183,13 +187,13 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 
 		$result = $this->maintenance->execute();
 
-		$this->assertTrue( $result, "Maintenance script failed, output:\n" . $this->getActualOutput() );
+		$this->assertTrue( $result );
 		$actualConfig = $this->getValidConfig();
 		$initialConfigValueWithoutWhitespace = preg_replace( '/\s+/', '', $initialConfigValue );
 		$this->assertEquals( $initialConfigValueWithoutWhitespace, json_encode( $actualConfig ) );
 		$latestRevision = $this->getServiceContainer()->getRevisionLookup()
 			->getRevisionById(
-				Title::newFromText( 'MediaWiki:CommunityConfigurationExample.json' )
+				Title::makeTitle( NS_MEDIAWIKI, 'CommunityConfigurationExample.json' )
 					->getLatestRevID( IDBAccessObject::READ_LATEST )
 			);
 		$actualSummary = $latestRevision->getComment()->text;
@@ -214,17 +218,21 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 			// phpcs:ignore Generic.Files.LineLength.TooLong
 			'Error: The property NonExistingProperty is not defined and the definition does not allow additional properties. Key: ',
 		];
-		$this->assertOutputPrePostShutdown( implode( "\n", $expectedOutputLines ) . "\n", false );
+		$this->expectOutputString( implode( "\n", $expectedOutputLines ) . "\n" );
 	}
 
 	private function getValidConfig(): stdClass {
 		$provider = CommunityConfigurationServices::wrap( $this->getServiceContainer() )
 			->getConfigurationProviderFactory()
 			->newProvider( 'CommunityConfigurationExample' );
-		$actualConfigStatus = $provider->getStore()->loadConfigurationUncached();
+		$actualConfigStatus = $provider->getStore()->loadVersionedConfigurationUncached();
 		$this->assertStatusGood( $actualConfigStatus );
-		$actualConfig = $actualConfigStatus->value;
-		$validationStatus = $provider->getValidator()->validateStrictly( $actualConfig );
+		$versionedConfiguration = $actualConfigStatus->getValue();
+		$actualConfig = $versionedConfiguration->getData();
+		$validationStatus = $provider->getValidator()->validateStrictly(
+			$actualConfig,
+			$versionedConfiguration->getVersion()
+		);
 		$this->assertStatusGood( $validationStatus );
 		return $actualConfig;
 	}
@@ -236,20 +244,12 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 			[ 'CommunityConfigurationExample', 'NotValidJson', '{"bar"' ]
 		);
 
-		try {
-			$this->maintenance->execute();
-		} catch ( MaintenanceFatalError $e ) {
-			$this->assertSame( 1, $e->getCode() );
-		}
-
-		$this->assertOutputPrePostShutdown(
-			"`{\"bar\"` is not valid JSON: Syntax error\n",
-			false
-		);
+		$this->expectCallToFatalError( 1 );
+		$this->expectOutputString( "`{\"bar\"` is not valid JSON: Syntax error\n" );
+		$this->maintenance->execute();
 	}
 
 	public function testNullEdit(): void {
-		$this->markTestSkipped( 'Skip for updating CommunityConfigurationExample' );
 		$initialEditStatus = $this->editPage( 'MediaWiki:CommunityConfigurationExample.json',
 			'{ "CCExample_String": "pre-existing config" }'
 		);
@@ -264,7 +264,29 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 		);
 
 		$result = $this->maintenance->execute();
-		$this->assertTrue( $result, "Maintenance script failed, output:\n" . $this->getActualOutput() );
+		$this->assertTrue( $result );
+		$actualConfig = $this->getValidConfig();
+		// Avoid asserting the rest of the config shape as it depends on the latest schema
+		// version defined in CCExample and makes this test brittle across schema changes.
+		$this->assertSame( 'pre-existing config', $actualConfig->CCExample_String );
+	}
+
+	public function testNullEditDoesNotAffectSchemaVersion(): void {
+		$initialEditStatus = $this->editPage( 'MediaWiki:CommunityConfigurationExample.json',
+			'{ "$version": "1.0.0", "CCExample_String": "pre-existing config" }'
+		);
+		$this->assertStatusGood( $initialEditStatus );
+		$this->maintenance->loadParamsAndArgs(
+			null,
+			[
+				'summary' => '(null-edit summary here)',
+				'null-edit' => '',
+			],
+			[ 'CommunityConfigurationExample' ]
+		);
+
+		$result = $this->maintenance->execute();
+		$this->assertTrue( $result );
 		$actualConfig = $this->getValidConfig();
 		$this->assertEquals( (object)[
 			'CCExample_FavoriteColors' => [],
@@ -274,6 +296,7 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 				'DecimalNumber' => 0.6,
 			],
 			'CCExample_RelevantPages' => [],
+			'CCExample_OnOff' => 'off',
 		], $actualConfig );
 	}
 
@@ -298,7 +321,7 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 
 		$result = $this->maintenance->execute();
 
-		$this->assertTrue( $result, "Maintenance script failed, output:\n" . $this->getActualOutput() );
+		$this->assertTrue( $result );
 		$actualConfig = $this->getValidConfig();
 		$this->assertEquals( $expectedConfigValue, json_encode( $actualConfig ) );
 	}
@@ -313,8 +336,8 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 			[ 'CommunityConfigurationExample', 'CCExample_String', 'example' ],
 		);
 
-		$this->expectException( MaintenanceFatalError::class );
-		$result = $this->maintenance->execute();
+		$this->expectCallToFatalError();
+		$this->maintenance->execute();
 	}
 
 	public function testMissingFile() {
@@ -324,7 +347,7 @@ class ChangeWikiConfigTest extends MaintenanceBaseTestCase {
 			[ 'CommunityConfigurationExample', 'CCExample_String' ]
 		);
 
-		$this->expectException( MaintenanceFatalError::class );
-		$result = $this->maintenance->execute();
+		$this->expectCallToFatalError();
+		$this->maintenance->execute();
 	}
 }

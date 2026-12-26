@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Search;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusDebugOptions;
 use CirrusSearch\CrossSearchStrategy;
 use CirrusSearch\Parser\AST\ParsedQuery;
@@ -341,7 +342,7 @@ class SearchQuery {
 	}
 
 	public function mustTrackTotalHits(): bool {
-		$queryClasses = $this->getSearchConfig()->get( 'CirrusSearchMustTrackTotalHits' ) ?: [];
+		$queryClasses = $this->getSearchConfig()->get( CirrusConfigNames::MustTrackTotalHits ) ?: [];
 		foreach ( $queryClasses as $queryClass => $track ) {
 			if ( $queryClass === "default" ) {
 				continue;
@@ -372,7 +373,7 @@ class SearchQuery {
 	private function matchDefaultNamespaces( array $namespaces ): bool {
 		$defaultSearchedNamespaces = $this->getSearchConfig()->get( MainConfigNames::NamespacesToBeSearchedDefault );
 		if ( is_array( $defaultSearchedNamespaces ) ) {
-			$defaultSearchedNamespaces = array_map( static fn ( $n ) => intval( $n ), array_keys( $defaultSearchedNamespaces, true ) );
+			$defaultSearchedNamespaces = array_map( intval( ... ), array_keys( $defaultSearchedNamespaces, true ) );
 			return $namespaces == $defaultSearchedNamespaces;
 		}
 		return false;

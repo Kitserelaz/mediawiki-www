@@ -982,28 +982,14 @@ $wgConf->settings += [
 		'ext-InterwikiSorting' => 'code',
 	],
 
-	// ImportDump
-	'wgImportDumpEnableAutomatedJob' => [
-		'default' => true,
-	],
-	'wgImportDumpInterwikiMap' => [
+	// RequestImport uses the shared request queue and requires manual review.
+	'wgRequestImportInterwikiMap' => [
 		'default' => [
 			'fandom.com' => 'wikia',
 			'miraheze.org' => 'mh',
 			'cloudwiki.us' => 'cloudwiki',
 			$farmWikiDomain => 'cloudwiki',
 			'wikioasis.org' => 'wikioasis'
-		],
-	],
-	'wgImportDumpScriptCommand' => [
-		'default' => 'php {IP}/maintenance/importDump.php --wiki={wiki} --username-prefix="{username-prefix}" {file-path}',
-	],
-	'wgImportDumpUsersNotifiedOnAllRequests' => [
-		'default' => [
-		],
-	],
-	'wgImportDumpUsersNotifiedOnFailedImports' => [
-		'default' => [
 		],
 	],
         'wgMaxUploadSize' => [

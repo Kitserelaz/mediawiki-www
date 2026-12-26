@@ -2,9 +2,9 @@
 	"@metadata": {
 		"authors": [
 			"Revi",
+			"Tensama0415",
 			"Ykhwong",
-			"아라",
-			"Tensama0415"
+			"아라"
 		]
 	},
 	"apierror-centralnotice-cdn-permissions-error": "사용자는 프론트엔드 배너 내용을 새로 고칠 권한이 없습니다.",

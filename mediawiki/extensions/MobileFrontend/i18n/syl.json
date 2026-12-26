@@ -2,7 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"এম আবু সাঈদ",
-			"ꠢꠣꠍꠘ ꠞꠣꠎꠣ"
+			"ꠢꠣꠍꠘ ꠞꠣꠎꠣ",
+			"Amirhusenjihed"
 		]
 	},
 	"abusefilter-edit-builder-vars-user-mobile": "ꠁꠐꠣ ꠘꠤꠞ꠆ꠗꠣꠞꠘ ꠇꠞꠦ ꠅꠟꠣꠘ ꠨ ꠄꠇꠎꠘ ꠛꠦꠛꠀꠞꠇꠞ꠆ꠞꠣꠄ ꠝꠥꠛꠣꠁꠟ ꠁꠘ꠆ꠐꠣꠞꠚꠦꠍꠞ ꠝꠣꠁꠗ꠆ꠗꠝꠦ ꠄꠒꠤꠐ ꠇꠞꠍꠂꠘ ꠇꠤ ꠘꠣ ($1) ⁕",
@@ -70,7 +71,6 @@
 	"mf-font-size-regular-label": "ꠝꠣꠁꠎꠟꠣ",
 	"mf-font-size-large-label": "ꠛꠠꠅ",
 	"mobile-frontend-generic-404-title": "ꠉꠟꠖ - ꠙꠣꠔꠣ ꠝꠤꠟꠍꠦ ꠘꠣ",
-	"mobile-frontend-generic-login-new": "<strong>{{SITENAME}}  ꠀꠙꠘꠣꠞ ꠝꠔꠘ ꠝꠣꠁꠘꠡꠦ ꠔꠂꠀꠞꠤ ꠇꠞꠍꠂꠘ ⁕</strong><br />ꠁꠘꠅ ꠅꠛꠖꠣꠘ ꠞꠣꠈꠔꠦ ꠟꠉ ꠁꠘ ꠇꠞꠂꠘ ⁕",
 	"mobile-frontend-joined-just-now": "{{GENDER:$1|ꠎꠄꠘ ꠇꠞꠍꠂꠘ}} ꠅꠃ ꠅꠘꠦ",
 	"mobile-frontend-joined-seconds": "{{GENDER:$1|ꠎꠄꠘ ꠇꠞꠍꠂꠘ}} {{PLURAL:$2|$2 ꠍꠦꠇꠦꠘ꠆ꠒ}} ꠀꠉꠦ",
 	"mobile-frontend-joined-minutes": "{{GENDER:$1|ꠎꠄꠘ ꠇꠞꠍꠂꠘ}} {{PLURAL:$2|$2 ꠝꠤꠘꠤꠐ}} ꠀꠉꠦ",
@@ -93,11 +93,6 @@
 	"mobile-frontend-last-modified-with-user-years": "[$4 ꠢꠦꠡꠝꠦꠡ {{GENDER:$1|ꠛꠣꠇ ꠇꠞꠣ ꠅꠁꠍꠦ}} {{PLURAL:$3|$3 ꠛꠍ꠆ꠍꠞ ꠀꠉꠦ}}] {{PLURAL:$5|[$6 $2]|0=ꠄꠇꠢꠘ ꠀꠘꠣꠎꠣꠘꠣ ꠛꠦꠛꠀꠞꠇ꠆ꠞꠣꠖꠤ}}",
 	"mobile-frontend-main-menu": "ꠀꠍꠟꠤ ꠝꠦꠘꠥ",
 	"mobile-frontend-main-menu-settings-heading": "ꠍꠦꠐꠤꠋ",
-	"mobile-frontend-media-details": "ꠛꠤꠍ꠆ꠔꠣꠞꠤꠔꠅ",
-	"mobile-frontend-media-license-link": "ꠟꠣꠁꠌꠦꠍꠞ ꠔꠂꠔ꠆ꠔ",
-	"mobile-frontend-media-load-fail-retry": "ꠌꠦꠔꠚꠤꠞꠣꠘꠤ",
-	"mobile-frontend-media-next": "ꠛꠣꠖꠞ ꠍꠛꠤ ꠖꠦꠈꠣꠃꠇ꠆ꠇꠣ",
-	"mobile-frontend-media-prev": "ꠀꠉꠞ ꠍꠛꠤ ꠖꠦꠈꠣꠃꠇ꠆ꠇꠣ",
 	"mobile-frontend-missing-image": "ꠍꠛꠤ",
 	"mobile-frontend-overlay-close": "ꠛꠘ",
 	"mobile-frontend-privacy-link-text": "ꠙꠞ꠆ꠖꠣ",
@@ -111,17 +106,7 @@
 	"mobile-frontend-terms-text": "ꠛꠦꠛꠀꠞꠧꠞ ꠘꠤꠅꠝ",
 	"mobile-frontend-view": "ꠝꠥꠛꠣꠁꠟꠅ ꠎꠦꠟꠣꠘ",
 	"mobile-frontend-view-desktop": "ꠒꠦꠇꠍ꠆ꠐꠙ",
-	"mobile-frontend-watchlist-a-z-empty-howto": "ꠀꠙꠘꠦ ꠅꠘꠇꠥ ꠇꠥꠘꠥ ꠙꠣꠔꠣ ꠈꠤꠀꠟ ꠞꠣꠈꠍꠂꠘ ꠘꠣ ⁕ ꠀꠙꠘꠣꠞ ꠈꠤꠀꠟꠞꠣꠈꠣꠞ ꠟꠤꠡ꠆ꠐꠤ ꠀꠙꠘꠣꠞꠦ ꠎꠦꠡꠛ ꠙꠣꠔꠣꠞ ꠙꠔꠤ ꠀꠉ꠆ꠞꠁ ꠨ ꠢꠤꠉꠥꠁꠘ ꠐ꠆ꠞꠦꠇ ꠇꠞꠔꠦ ꠡꠣꠁꠎ꠆ꠎ ꠇꠞꠦ ⁕ ꠙꠣꠔꠣ ꠈꠤꠀꠟ ꠇꠞꠔꠦ ꠁꠡ꠆ꠐꠣꠞ ꠀꠁꠇꠘꠅ ꠐꠦꠙ ꠇꠞꠂꠘ ⁕",
-	"mobile-frontend-watchlist-a-z-empty-howto-alt": "ꠁꠍꠐꠣꠞ ꠀꠁꠇꠘꠅ ꠇꠤꠟꠤꠇ ꠝꠣꠞꠂꠘ",
-	"mobile-frontend-watchlist-back-home": "ꠇꠞꠦꠖꠤ",
 	"mobile-frontend-watchlist-cta-button-login": "ꠢꠣꠝꠣꠘꠤ",
-	"mobile-frontend-watchlist-cta-button-signup": "ꠛꠣꠞꠘꠤ",
-	"mobile-frontend-watchlist-feed-empty": "ꠁꠖꠣꠘꠤꠋꠅꠞ ꠛꠖꠟꠣꠘꠤꠔꠣ ꠡꠅ ꠇꠥꠘꠥ ꠙꠣꠔꠣ ꠘꠣꠁ ⁕",
-	"mobile-frontend-watchlist-filter-all": "ꠢꠇ꠆ꠇꠟ",
-	"mobile-frontend-watchlist-filter-articles": "ꠙꠣꠔꠣꠁꠘ",
-	"mobile-frontend-watchlist-filter-other": "ꠀꠞꠔꠣ",
-	"mobile-frontend-watchlist-filter-talk": "ꠇꠕꠣ",
-	"mobile-frontend-watchlist-more": "ꠀꠞꠅ",
 	"mobile-frontend-watchlist-purpose": "<strong>ꠄꠉꠥ ꠈꠤꠀꠟꠞꠣꠈꠣꠞ ꠟꠤꠡ꠆ꠐꠤ ꠀꠙꠘꠣꠞꠦ ꠙꠦꠁꠎꠣꠁꠘ ꠛꠥꠇꠝꠣꠞ꠆ꠇ ꠇꠞꠔꠦ ꠀꠞ ꠢꠤꠉꠥꠁꠘ꠆ꠔꠞ ꠙꠞꠤꠛꠞ꠆ꠔꠘ ꠐ꠆ꠞꠦꠇ ꠇꠞꠔꠦ ꠡꠣꠁꠎ꠆ꠎ ꠇꠞꠛꠅ ⁕</strong><br />ꠁꠐꠣ ꠖꠦꠈꠔꠦ ꠟꠉ ꠁꠘ ꠇꠞꠂꠘ ⁕",
 	"mobile-frontend-watchlist-signup-action": "<strong>ꠄꠉꠥ ꠈꠤꠀꠟꠞꠣꠈꠣꠞ ꠟꠤꠡ꠆ꠐꠤ ꠀꠙꠘꠣꠞꠦ ꠙꠦꠁꠎꠣꠁꠘ ꠛꠥꠇꠝꠣꠞ꠆ꠇ ꠇꠞꠔꠦ ꠀꠞ ꠢꠤꠉꠥꠁꠘ꠆ꠔꠞ ꠙꠞꠤꠛꠞ꠆ꠔꠘ ꠐ꠆ꠞꠦꠇ ꠇꠞꠔꠦ ꠡꠣꠁꠎ꠆ꠎ ꠇꠞꠛꠅ ⁕</strong><br />ꠅꠈꠘ ꠄꠉꠥ ꠡꠥꠞꠥ ꠇꠞꠔꠦ ꠍꠣꠁꠘ ꠀꠙ ꠇꠞꠂꠘ ⁕",
 	"mobile-frontend-user-page-no-owner-page-yet": "ꠀꠙꠘꠣꠞ ꠀꠛꠅ ꠇꠥꠘꠥ ꠛꠦꠛꠀꠞꠇꠞ꠆ꠞꠣ ꠙꠣꠔꠣ ꠘꠣꠄ",
@@ -148,6 +133,5 @@
 	"mobile-frontend-user-pref-description": "ꠀꠙꠘꠣꠞ ꠙꠍꠘ꠆ꠖꠉꠥꠁꠘ ꠛꠖꠟꠣꠁꠘ ꠨ ꠎꠣꠞ ꠝꠣꠎꠦ ꠙꠣꠍꠅꠀꠒ ꠨ ꠅꠦꠛꠍꠣꠁꠐꠞ ꠀꠃꠐꠟꠥꠇ ꠨ ꠘꠐꠤꠚꠤꠇꠦꠡꠘ ꠍꠦꠐꠤꠋꠍ ꠀꠞ ꠀꠞꠅ ꠛꠃꠔ꠆ꠔꠣ ꠢꠣꠞꠣꠁꠟ ꠀꠍꠦ ⁕",
 	"mobile-frontend-user-pref-link": "ꠌꠄꠎꠣꠁꠘ ꠛꠣꠞ ꠇꠞꠃꠇ꠆ꠇꠣ",
 	"mobile-frontend-console-recruit": "ꠀꠝꠞꠣꠞ ꠝꠥꠛꠣꠁꠟ ꠍꠣꠁꠐ ꠇꠤꠟꠣꠘ ꠔꠂꠀꠞꠤ ꠇꠞꠣ ꠅꠄ ꠨ ꠢꠤꠔꠣ ꠟꠂꠀ ꠀꠞꠅ ꠎꠣꠘꠂꠘ @ [https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:MobileFrontend](https://www.mediawiki.org/wiki/Special:MyLanguage/Extension:MobileFrontend) ⁕",
-	"mobile-frontend-special-pages-pref": "ꠝꠥꠛꠣꠁꠟꠞ ꠃꠙꠞꠦ ꠁꠍ꠆ꠙꠦꠡꠤꠀꠟ ꠙꠦꠁꠎꠁꠉꠥꠁꠘ ꠅꠙꠐꠤꠝꠣꠁꠎ ꠀꠞ ꠡꠥꠎꠣꠡꠣꠎꠣ ꠇꠞꠂꠘ ( ꠌꠣꠟ꠆ꠟꠣꠖꠦꠅꠀ ) ⁕",
 	"prefs-mobile": "ꠝꠥꠛꠣꠁꠟꠞ ꠌꠄꠎꠣꠁꠘ"
 }

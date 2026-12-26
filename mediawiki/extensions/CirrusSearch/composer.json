@@ -9,12 +9,11 @@
 		"wikimedia/lucene-explain-parser": "1.0.0 || 2.0.0"
 	},
 	"require-dev": {
-		"mediawiki/mediawiki-codesniffer": "51.0.1",
+		"mediawiki/mediawiki-codesniffer": "52.0.0",
 		"mediawiki/mediawiki-phan-config": "0.20.0",
 		"mediawiki/minus-x": "2.0.1",
 		"php-parallel-lint/php-console-highlighter": "1.0.0",
-		"php-parallel-lint/php-parallel-lint": "1.4.0",
-		"psr/log": "1.1.4"
+		"php-parallel-lint/php-parallel-lint": "1.4.0"
 	},
 	"scripts": {
 		"fix": [
@@ -35,6 +34,7 @@
 		},
 		"audit": {
 			"block-insecure": false
-		}
+		},
+		"prepend-autoloader": false
 	}
 }

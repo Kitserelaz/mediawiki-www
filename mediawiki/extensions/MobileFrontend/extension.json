@@ -18,7 +18,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "other",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"ConfigRegistry": {
 		"mobilefrontend": "MediaWiki\\Config\\GlobalVarConfig::newInstance"
@@ -36,8 +36,7 @@
 			"class": "SpecialMobileOptions",
 			"services": [
 				"UserOptionsManager",
-				"ReadOnlyMode",
-				"MobileFrontend.Config"
+				"ReadOnlyMode"
 			]
 		},
 		"MobileLanguages": "SpecialMobileLanguages",
@@ -83,7 +82,6 @@
 		"SpecialMobileHistory": "includes/specials/SpecialMobileHistory.php",
 		"SpecialMobileDiff": "includes/specials/SpecialMobileDiff.php",
 		"SpecialMobileOptions": "includes/specials/SpecialMobileOptions.php",
-		"SpecialMobileEditWatchlist": "includes/specials/SpecialMobileEditWatchlist.php",
 		"SpecialMobileLanguages": "includes/specials/SpecialMobileLanguages.php"
 	},
 	"TestAutoloadNamespaces": {
@@ -133,6 +131,11 @@
 				"resources/dist/mobile.init.js"
 			]
 		},
+		"mobile.quickFacts.styles": {
+			"styles": [
+				"resources/mobile.quickFacts/quickFacts.less"
+			]
+		},
 		"mobile.codex.styles": {
 			"class": "MediaWiki\\ResourceLoader\\CodexModule",
 			"codexStyleOnly": true,
@@ -168,7 +171,6 @@
 				"toc",
 				"mobile-frontend-references-citation-error",
 				"mobile-frontend-references-citation",
-				"mobile-frontend-watchlist-cta-button-signup",
 				"mobile-frontend-watchlist-cta-button-createaccount",
 				"mobile-frontend-watchlist-cta-button-login",
 				"mobile-frontend-editor-publish",
@@ -210,6 +212,38 @@
 				"resources/mobile.startup/exports.js"
 			]
 		},
+		"mobile.returnToApp": {
+			"dependencies": [
+				"mediawiki.storage",
+				"mediawiki.util",
+				"mobile.startup"
+			],
+			"messages": [
+				"mobile-frontend-return-to-app-close",
+				"mobile-frontend-return-to-app-return-link"
+			],
+			"packageFiles": [
+				"src/mobile.returnToApp/returnToApp.js",
+				"src/mobile.returnToApp/returnToAppBanner.js",
+				{
+					"name": "src/mobile.returnToApp/config.json",
+					"config": [
+						"MFReturnToAppScheme",
+						"MFReturnToAppBannerIcons",
+						"MFReturnToAppBehavior",
+						"ServerName"
+					]
+				}
+			],
+			"skinStyles": {
+				"minerva": [
+					"resources/mobile.returnToApp.styles/minerva.less"
+				]
+			},
+			"styles": [
+				"resources/mobile.returnToApp.styles/mobile.returnToApp.less"
+			]
+		},
 		"mobile.editor.overlay": {
 			"dependencies": [
 				"oojs-ui.styles.icons-editing-core",
@@ -220,6 +254,7 @@
 				"user.options",
 				"oojs-ui",
 				"mobile.startup",
+				"mobile.returnToApp",
 				"mediawiki.user",
 				"mediawiki.confirmCloseWindow",
 				"mediawiki.jqueryMsg",
@@ -230,9 +265,11 @@
 				"src/mobile.editor.overlay/BlockMessageDetails.js",
 				"src/mobile.editor.overlay/blockMessageDrawer.js",
 				"src/mobile.editor.overlay/EditorGateway.js",
+				"src/mobile.editor.overlay/actionParams.js",
 				"src/mobile.editor.overlay/EditorOverlayBase.js",
 				"src/mobile.editor.overlay/identifyLeadParagraph.js",
 				"src/mobile.editor.overlay/parseBlockInfo.js",
+				"src/mobile.editor.overlay/MessageBox.js",
 				"src/mobile.editor.overlay/saveFailureMessage.js",
 				"src/mobile.editor.overlay/setPreferredEditor.js",
 				"src/mobile.editor.overlay/SourceEditorOverlay.js",
@@ -272,10 +309,9 @@
 				"mobile-frontend-editor-switch-editor",
 				"mobile-frontend-editor-switch-visual-editor",
 				"mobile-frontend-editor-anonwarning",
-				"mobile-frontend-editor-anonwarning-soft-description",
-				"mobile-frontend-editor-anonwarning-soft-separator",
+				"mobile-frontend-editor-anonwarning-description",
+				"mobile-frontend-editor-anonwarning-separator",
 				"mobile-frontend-editor-autocreatewarning-soft-publish-description",
-				"mobile-frontend-editor-autocreatewarning",
 				"mobile-frontend-editor-editing",
 				"mobile-frontend-editor-blocked-drawer-action-login",
 				"mobile-frontend-editor-blocked-drawer-action-ok",
@@ -297,46 +333,19 @@
 				"mobile-frontend-editor-generic-block-reason",
 				"mobile-frontend-editor-viewing-source-page",
 				"mobile-frontend-editor-anon",
+				"mobile-editor-abandon-survey-title",
+				"mobile-editor-abandon-survey-description",
+				"mobile-editor-abandon-survey-error",
+				"mobile-editor-abandon-survey-success",
+				"mobile-editor-abandon-survey-submit",
+				"mobile-editor-abandon-survey-answer-exploring",
+				"mobile-editor-abandon-survey-answer-notsure",
+				"mobile-editor-abandon-survey-answer-worried-mistake",
+				"mobile-editor-abandon-survey-answer-complicated",
+				"mobile-editor-abandon-survey-answer-accident",
+				"mobile-editor-abandon-survey-answer-error",
+				"mobile-editor-abandon-survey-answer-other",
 				"parentheses"
-			]
-		},
-		"mobile.mediaViewer": {
-			"dependencies": [
-				"mobile.startup",
-				"mediawiki.router"
-			],
-			"styles": [
-				"resources/mobile.mediaViewer/ImageCarousel.less"
-			],
-			"scripts": [
-				"resources/dist/mobile.mediaViewer.js"
-			],
-			"messages": [
-				"mobile-frontend-media-details",
-				"mobile-frontend-media-license-link",
-				"mobile-frontend-media-load-fail-message",
-				"mobile-frontend-media-load-fail-retry",
-				"mobile-frontend-media-next",
-				"mobile-frontend-media-prev"
-			]
-		},
-		"mobile.languages.structured": {
-			"dependencies": [
-				"mediawiki.storage",
-				"mobile.startup"
-			],
-			"scripts": [
-				"resources/dist/mobile.languages.structured.js"
-			],
-			"styles": [
-				"resources/mobile.languages.structured/LanguageSearcher.less"
-			],
-			"messages": [
-				"mobile-frontend-languages-structured-overlay-suggested-languages-header",
-				"mobile-frontend-languages-structured-overlay-all-languages-header",
-				"mobile-frontend-languages-structured-overlay-search-input-placeholder",
-				"mobile-frontend-languages-structured-overlay-no-results",
-				"mobile-frontend-languages-structured-overlay-no-results-body"
 			]
 		},
 		"mobile.special.styles": {
@@ -344,16 +353,6 @@
 				"resources/mobile.special.styles/common.less",
 				"resources/mobile.special.styles/forms.less",
 				"resources/mobile.special.styles/login.less"
-			]
-		},
-		"mobile.special.watchlist.scripts": {
-			"dependencies": [
-				"mediawiki.api",
-				"mobile.startup",
-				"user.options"
-			],
-			"scripts": [
-				"resources/dist/mobile.special.watchlist.scripts.js"
 			]
 		},
 		"mobile.special.codex.styles": {
@@ -416,7 +415,6 @@
 		],
 		"APIQuerySiteInfoGeneralInfo": "MobileFrontendHooks",
 		"ApiBeforeMain": "MobileFrontendHooks",
-		"AuthChangeFormFields": "MobileFrontendHooks",
 		"RequestContextCreateSkin": "MobileFrontendHooks",
 		"BeforeDisplayNoArticleText": "MobileFrontendHooks",
 		"OutputPageBeforeHTML": "MobileFrontendHooks",
@@ -424,12 +422,10 @@
 		"ResourceLoaderBeforeResponse": "MobileFrontendHooks",
 		"ResourceLoaderSiteStylesModulePages": "MobileFrontendHooks",
 		"ResourceLoaderSiteModulePages": "MobileFrontendHooks",
-		"SkinAfterBottomScripts": "MobileFrontendHooks",
 		"SkinAddFooterLinks": "MobileFrontendHooks",
 		"BeforePageRedirect": "MobileFrontendHooks",
 		"MediaWikiPerformAction": "MobileFrontendHooks",
 		"GetCacheVaryCookies": "MobileFrontendHooks",
-		"SpecialPage_initList": "MobileFrontendHooks",
 		"ListDefinedTags": [
 			"MobileFrontendHooks",
 			"Amc"
@@ -445,7 +441,6 @@
 		"AbuseFilter-generateUserVars": "MobileFrontendHooks::onAbuseFilterGenerateUserVars",
 		"AbuseFilter-builder": "MobileFrontendHooks::onAbuseFilterBuilder",
 		"SpecialPageBeforeExecute": "MobileFrontendHooks",
-		"PostLoginRedirect": "MobileFrontendHooks",
 		"BeforePageDisplay": "MobileFrontendHooks",
 		"GetPreferences": [
 			"MobileFrontendHooks",
@@ -465,7 +460,6 @@
 		],
 		"TitleSquidURLs": "MobileFrontendHooks",
 		"UserGetDefaultOptions": [
-			"MobileFrontendHooks",
 			"Amc"
 		],
 		"ManualLogEntryBeforePublish": [
@@ -482,12 +476,12 @@
 				"SkinFactory",
 				"UrlUtils",
 				"UserOptionsLookup",
-				"WatchlistManager",
 				"MobileFrontend.Context",
 				"MobileFrontend.FeaturesManager"
 			],
 			"optional_services": [
-				"GadgetsRepo"
+				"GadgetsRepo",
+				"TestKitchen.ExperimentManager"
 			]
 		},
 		"MobileFrontendEditorHooks": {
@@ -515,15 +509,6 @@
 				"base": true
 			}
 		},
-		"MFEnableMobilePreferences": {
-			"value": false
-		},
-		"MFUseDesktopSpecialEditWatchlistPage": {
-			"value": {
-				"base": false,
-				"amc": true
-			}
-		},
 		"MFScriptPath": {
 			"description": "Reroute search queries to a different host. Only applies to Special:EditWatchlist.",
 			"value": ""
@@ -547,6 +532,21 @@
 			"description": "Enable the editor-abandon survey.",
 			"value": false
 		},
+		"MFReturnToAppBannerIcons": {
+			"description": "Controls what app icons are shown when MFReturnToAppBehavior is set to 'banner'. These images must have a square aspect ratio.",
+			"value": {
+				"android": false,
+				"ios": false
+			}
+		},
+		"MFReturnToAppBehavior": {
+			"description": "Controls how a return to a native app is handled. Valid values are 'immediate' and 'banner'.",
+			"value": "immediate"
+		},
+		"MFReturnToAppScheme": {
+			"description": "URL scheme of the native app which the editor hands back to when it is opened with a returntoapp parameter, for example \"wikipedia\". An empty string turns the handover off.",
+			"value": ""
+		},
 		"MFEnableJSConsoleRecruitment": {
 			"value": false
 		},
@@ -556,8 +556,6 @@
 					10,
 					-1
 				],
-				"maxImages": 1000,
-				"maxHeadings": 4000,
 				"headings": [
 					"h1",
 					"h2",
@@ -586,34 +584,16 @@
 				"base": true
 			}
 		},
+		"MFQuickFacts": {
+			"value": {
+				"base": false
+			}
+		},
 		"MFNamespacesWithLeadParagraphs": {
 			"value": [
 				0
 			],
 			"merge_strategy": "provide_default"
-		},
-		"MFLazyLoadImages": {
-			"value": {
-				"base": true
-			}
-		},
-		"MFLazyLoadSkipSmallImages": {
-			"value": false
-		},
-		"MFSpecialPageTaglines": {
-			"value": []
-		},
-		"MFSearchAPIParams": {
-			"description": "Configuration flag for Special:EditWatchlist.",
-			"value": {
-				"ppprop": "displaytitle"
-			}
-		},
-		"MFQueryPropModules": {
-			"description": "Configuration flag for Special:EditWatchlist.",
-			"value": [
-				"pageprops"
-			]
 		},
 		"MFAutodetectMobileView": {
 			"value": true
@@ -657,8 +637,6 @@
 		},
 		"MFDisplayWikibaseDescriptions": {
 			"value": {
-				"search": false,
-				"watchlist": false,
 				"tagline": false
 			}
 		},

@@ -76,11 +76,38 @@ class Updater extends ElasticsearchIntermediary implements WeightedTagsUpdater {
 		if ( $redirects === [] ) {
 			return;
 		}
+		if ( $this->connection->getConfig()->buildRedirectDocuments() ) {
+			// the redirect pages have their own documents, don't delete them
+			return;
+		}
 		$redirectDocIds = [];
 		foreach ( $redirects as $redirect ) {
 			$redirectDocIds[] = $this->connection->getConfig()->makeId( $redirect->getId() );
 		}
 		$this->deletePages( [], $redirectDocIds );
+	}
+
+	/**
+	 * Index a redirect page's own document directly, without tracing to its target. The
+	 * write is guarded against the edit-then-delete race: a stale job writes nothing.
+	 *
+	 * Only meaningful when redirect-document building is enabled; the caller is
+	 * responsible for that gating.
+	 *
+	 * @param Title $title the redirect page to index
+	 * @param string|null $updateKind kind of update to perform (used for monitoring)
+	 * @param int|null $rootEventTime the time of the MW event that caused this update (monitoring)
+	 */
+	public function updateRedirectDocument( $title, ?string $updateKind, ?int $rootEventTime ): void {
+		if ( !$this->connection->getConfig()->buildRedirectDocuments() ) {
+			// Was enabled when building, but not anymore.
+			return;
+		}
+		$page = MediaWikiServices::getInstance()->getWikiPageFactory()->newFromTitle( $title );
+		if ( !$page->exists() ) {
+			return;
+		}
+		$this->updatePages( [ $page ], BuildDocument::INDEX_EVERYTHING, $updateKind, $rootEventTime );
 	}
 
 	/**
@@ -109,7 +136,7 @@ class Updater extends ElasticsearchIntermediary implements WeightedTagsUpdater {
 			}
 
 			// Don't index special pages, interwiki links, bad namespaces, etc
-			$logger = LoggerFactory::getInstance( 'CirrusSearch' );
+			$logger = LoggerFactory::getInstance( LogChannel::DEFAULT );
 			if ( !$title->canExist() ) {
 				$logger->debug( "Ignoring an update for a page that cannot exist: $titleText" );
 				return [ null, $redirects ];
@@ -314,7 +341,7 @@ class Updater extends ElasticsearchIntermediary implements WeightedTagsUpdater {
 	 * @return bool
 	 */
 	public function archivePages( $archived ) {
-		if ( !$this->connection->getConfig()->getElement( 'CirrusSearchIndexDeletes' ) ) {
+		if ( !$this->connection->getConfig()->getElement( CirrusConfigNames::IndexDeletes ) ) {
 			// Disabled by config - don't do anything
 			return true;
 		}
@@ -356,7 +383,8 @@ class Updater extends ElasticsearchIntermediary implements WeightedTagsUpdater {
 				'wiki' => WikiMap::getCurrentWikiId(),
 			] );
 			$doc->setDocAsUpsert( true );
-			$doc->setRetryOnConflict( $this->connection->getConfig()->getElement( 'CirrusSearchUpdateConflictRetryCount' ) );
+			$doc->setRetryOnConflict(
+				$this->connection->getConfig()->getElement( CirrusConfigNames::UpdateConflictRetryCount ) );
 
 			$docs[] = $doc;
 		}
@@ -384,12 +412,10 @@ class Updater extends ElasticsearchIntermediary implements WeightedTagsUpdater {
 				continue;
 			}
 			// Resolve one level of redirects because only one level of redirects is scored.
-			if ( $page->isRedirect() ) {
-				$target = $page->getRedirectTarget();
-				if ( $target === null ) {
-					// Redirect to itself or broken redirect? ignore.
-					continue;
-				}
+			$target = Title::castFromLinkTarget(
+				MediaWikiServices::getInstance()->getRedirectLookup()->getRedirectTarget( $page )
+			);
+			if ( $target ) {
 				if ( !$target->exists() ) {
 					// Skip redirects to nonexistent pages
 					continue;

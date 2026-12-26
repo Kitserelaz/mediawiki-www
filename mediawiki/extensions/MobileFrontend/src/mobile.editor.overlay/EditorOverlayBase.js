@@ -15,9 +15,19 @@ const mobile = require( 'mobile.startup' ),
 	Button = mobile.class.Button,
 	IconButton = mobile.class.IconButton,
 	blockMessageDrawer = require( './blockMessageDrawer.js' ),
+	setPreferredEditor = require( './setPreferredEditor.js' ),
 	abandonSurvey = require( './abandonSurvey.js' ),
-	MessageBox = mobile.class.MessageBox,
+	returnToApp = require( 'mobile.returnToApp' ),
+	MessageBox = require( './MessageBox.js' ),
 	mwUser = mw.user;
+
+/**
+ * Notice key that tells the user why they cannot edit the page. Both editors use it:
+ * VisualEditor gets it from its own API, the source editor from EditorGateway.
+ *
+ * @private
+ */
+const PERMISSION_NOTICE = 'permissions-error';
 
 /**
  * 'Edit' button
@@ -102,6 +112,11 @@ class EditorOverlayBase extends Overlay {
 		// change the message to request a summary when not in article namespace
 		if ( mw.config.get( 'wgNamespaceNumber' ) !== 0 ) {
 			options.summaryRequestMsg = mw.msg( 'mobile-frontend-editor-summary' );
+		}
+		if ( options.returnToApp && !returnToApp.isEnabled() ) {
+			// This wiki has no app to hand over to, so the parameter means nothing.
+			// Drop it here, where all the editors get it.
+			options.returnToApp = null;
 		}
 		super( options );
 	}
@@ -208,6 +223,16 @@ class EditorOverlayBase extends Overlay {
 	 * @returns {string}
 	 */
 	getCaptchaPanelTemplateSource() {
+		return EditorOverlayBase.DEFAULT_CAPTCHA_PANEL_TEMPLATE;
+	}
+
+	/**
+	 * Default Mustache template for the captcha panel. Exposed as static so
+	 * subclasses can restore the panel DOM if an extension replaced it.
+	 *
+	 * @type {string}
+	 */
+	static get DEFAULT_CAPTCHA_PANEL_TEMPLATE() {
 		return `<div class="captcha-box">
 			<img id="image" src="">
 			<div id="question"></div>
@@ -272,6 +297,7 @@ class EditorOverlayBase extends Overlay {
 	 */
 	onSaveComplete( newRevId, redirectUrl, tempUserCreated ) {
 		this.saved = true;
+		this.savedRevId = newRevId;
 
 		if ( newRevId ) {
 			let action;
@@ -291,10 +317,6 @@ class EditorOverlayBase extends Overlay {
 			// eslint-disable-next-line camelcase
 			revision_id: newRevId
 		} );
-		if ( tempUserCreated && redirectUrl ) {
-			// The caller handles this redirect, either in SourceEditorOverlay or in VE's ArticleTarget
-			return;
-		}
 		setTimeout( () => {
 			// Wait for any other teardown navigation to happen (e.g. router.back())
 			// before setting our final location.
@@ -492,6 +514,7 @@ class EditorOverlayBase extends Overlay {
 		} );
 
 		this.saved = false;
+		this.savedRevId = null;
 		super.show();
 
 		// Inform other interested code that the editor has loaded
@@ -605,9 +628,9 @@ class EditorOverlayBase extends Overlay {
 		 * @event ~'mobileFrontend.editorClosed'
 		 * @memberof Hooks
 		 */
-		mw.hook( 'mobileFrontend.editorClosed' ).fire( !!this.switching );
+		mw.hook( 'mobileFrontend.editorClosed' ).fire( !!this.switching, !!this.saved );
 
-		if ( !this.switching ) {
+		if ( !this.switching && !this.saved ) {
 			const survey = abandonSurvey( this );
 			if ( survey ) {
 				document.body.appendChild( survey.$el[ 0 ] );
@@ -622,15 +645,33 @@ class EditorOverlayBase extends Overlay {
 	 * @param {Object} options
 	 * @return {jQuery.Element}
 	 */
-	createAnonWarningSoft( options ) {
+	createAnonWarning( options ) {
+		const queryParams = util.extend( {}, options.queryParams );
+		// Carry these parameters through the login flow
+		const carried = {
+			// Whether to return to the app after an edit is done
+			returnToApp: 'returntoapp',
+			// App install id for WikimediaEvents to use in logging
+			appInstallId: 'appinstallid',
+			// Which editor the user asked for, so that they get it again after logging in
+			veaction: 'veaction'
+		};
+		for ( const [ option, parameter ] of Object.entries( carried ) ) {
+			if ( options[ option ] ) {
+				queryParams.returntoquery = [
+					queryParams.returntoquery,
+					parameter + '=' + encodeURIComponent( options[ option ] )
+				].filter( Boolean ).join( '&' );
+			}
+		}
 		const $topDescription = $( '<p>' ).addClass( 'description' )
-				.text( mw.msg( 'mobile-frontend-editor-anonwarning-soft-description' ) ),
+				.text( mw.msg( 'mobile-frontend-editor-anonwarning-description' ) ),
 			params = util.extend( {
 				returnto: options.returnTo || (
 					// use wgPageName as this includes the namespace if outside Main
 					mw.config.get( 'wgPageName' ) + '#/editor/' + ( options.sectionId || 'all' )
 				)
-			}, options.queryParams ),
+			}, queryParams ),
 			signupParams = util.extend( { type: 'signup' }, options.signupQueryParams ),
 			signupButton = new Button( {
 				label: mw.msg( 'mobile-frontend-watchlist-cta-button-createaccount' ),
@@ -659,7 +700,7 @@ class EditorOverlayBase extends Overlay {
 				loginButton.$el,
 				$( '<div>' )
 					.addClass( 'separator' )
-					.append( $( '<span>' ).text( mw.msg( 'mobile-frontend-editor-anonwarning-soft-separator' ) ) ),
+					.append( $( '<span>' ).text( mw.msg( 'mobile-frontend-editor-anonwarning-separator' ) ) ),
 				publishAnon.$el,
 				$( '<p>' )
 					.addClass( 'publish-description anon-msg' )
@@ -670,75 +711,7 @@ class EditorOverlayBase extends Overlay {
 					)
 			] );
 
-		return $( '<div>' ).addClass( 'anonwarning-soft' ).append( $actions );
-	}
-
-	/**
-	 * Sets additional values used for anonymous editing warning.
-	 *
-	 * @param {Object} options
-	 * @return {jQuery.Element}
-	 */
-	createAnonWarning( options ) {
-		const $actions = $( '<div>' ).addClass( 'actions' ),
-			msg = this.gateway.wouldautocreate ?
-				'mobile-frontend-editor-autocreatewarning' :
-				'mobile-frontend-editor-anonwarning',
-			$anonWarning = $( '<div>' ).addClass( 'anonwarning content' ).append(
-				new MessageBox( {
-					type: 'notice',
-					className: 'anon-msg',
-					// eslint-disable-next-line mediawiki/msg-doc
-					msg: mw.message( msg, contLangMessages[ 'tempuser-helppage' ] ).parse()
-				} ).$el,
-				$actions
-			),
-			params = util.extend( {
-				returnto: options.returnTo || (
-					// use wgPageName as this includes the namespace if outside Main
-					mw.config.get( 'wgPageName' ) + '#/editor/' + ( options.sectionId || 'all' )
-				)
-			}, options.queryParams ),
-			signupParams = util.extend( {
-				type: 'signup'
-			}, options.signupQueryParams ),
-			anonymousEditorActions = [
-				new Button( {
-					label: mw.msg( 'mobile-frontend-editor-anon' ),
-					block: true,
-					additionalClassNames: 'anonymous progressive',
-					progressive: true,
-					eventname: 'anonwarning-edit'
-				} ),
-				new Button( {
-					block: true,
-					href: mw.util.getUrl( 'Special:UserLogin', params ),
-					label: mw.msg( 'mobile-frontend-watchlist-cta-button-login' ),
-					additionalClassNames: 'login',
-					eventname: 'anonwarning-login'
-				} ),
-				new Button( {
-					block: true,
-					href: mw.util.getUrl( 'Special:UserLogin', util.extend( params, signupParams ) ),
-					label: mw.msg( 'mobile-frontend-watchlist-cta-button-signup' ),
-					additionalClassNames: 'signup',
-					eventname: 'anonwarning-signup'
-				} )
-			];
-
-		$actions.append(
-			anonymousEditorActions.map( ( action ) => {
-				if ( action.options.eventname ) {
-					// These have stopPropagation called on them elsewhere:
-					action.$el.on( 'click', () => {
-						mw.track( 'webuiactions_log.click', action.options.eventname );
-					} );
-				}
-				return action.$el;
-			} )
-		);
-
-		return $anonWarning;
+		return $( '<div>' ).addClass( 'anonwarning' ).append( $actions );
 	}
 
 	/**
@@ -748,6 +721,19 @@ class EditorOverlayBase extends Overlay {
 	 */
 	createAnonTalkWarning() {
 		return $( '.minerva-anon-talk-message' ).clone();
+	}
+
+	/**
+	 * Remember which editor the user chose, so that they get it again next time.
+	 *
+	 * A read-only editor is not a choice about how to edit, so it records nothing.
+	 *
+	 * @param {string} editor 'VisualEditor' or 'SourceEditor'
+	 */
+	rememberPreferredEditor( editor ) {
+		if ( !this.options.readOnly ) {
+			setPreferredEditor( editor );
+		}
 	}
 
 	/**
@@ -772,6 +758,8 @@ class EditorOverlayBase extends Overlay {
 			isAnon: this.options.isAnon,
 			isNewPage: this.options.isNewPage,
 			oldId: this.options.oldId,
+			readOnly: this.options.readOnly,
+			isVESourceAvailable: this.options.isVESourceAvailable,
 			contentLang: this.options.contentLang,
 			contentDir: this.options.contentDir,
 			sectionId: this.options.sectionId
@@ -810,6 +798,10 @@ class EditorOverlayBase extends Overlay {
 		this.getLoadingPromise().then( ( data ) => {
 			if ( data.notices ) {
 				const editNotices = Object.keys( data.notices ).filter( ( key ) => {
+					if ( key === PERMISSION_NOTICE ) {
+						// Show this on every visit, not once a day like the edit notices
+						return true;
+					}
 					if ( key.indexOf( 'editnotice' ) !== 0 ) {
 						return false;
 					}

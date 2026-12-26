@@ -2,7 +2,7 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Upload;
+namespace Miraheze\RequestImport\Upload;
 
 use Exception;
 use MediaWiki\Config\ServiceOptions;
@@ -11,7 +11,7 @@ use MediaWiki\Message\Message;
 use MediaWiki\Shell\CommandFactory;
 use MediaWiki\Shell\Shell;
 use MediaWiki\Status\Status;
-use Miraheze\ImportDump\ConfigNames;
+use Miraheze\RequestImport\ConfigNames;
 use Shellbox\Command\BoxedResult;
 use function count;
 use function ctype_digit;
@@ -84,7 +84,7 @@ class ExternalBinaries {
 	private const int LISTING_EXTRA_BYTES = 65536;
 
 	/** Names the commands for the people who run the sandbox. */
-	private const string ROUTE_NAME = 'importdump-archive';
+	private const string ROUTE_NAME = 'requestimport-archive';
 
 	/** What a shell reports for a program that was ended because nothing reads its output anymore. */
 	private const int SIGPIPE_EXIT_CODE = 141;
@@ -513,7 +513,7 @@ class ExternalBinaries {
 
 			return Status::newGood( $boxed->execute() );
 		} catch ( Exception $e ) {
-			LoggerFactory::getInstance( 'ImportDump' )->error(
+			LoggerFactory::getInstance( 'RequestImport' )->error(
 				'Could not run a program to read an archive: {message}',
 				[ 'message' => $e->getMessage(), 'exception' => $e ]
 			);

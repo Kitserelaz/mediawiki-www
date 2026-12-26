@@ -4,7 +4,6 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\CommunityConfiguration\Tests;
 
-use HamcrestPHPUnitIntegration;
 use MediaWiki\Context\DerivativeContext;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Context\RequestContext;
@@ -21,8 +20,6 @@ use Psr\Log\LoggerInterface;
  * @group Database
  */
 class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
-	use HamcrestPHPUnitIntegration;
-
 	private const PROVIDER_ID = 'CommunityFeatureOverrides';
 	private const CONFIG_PAGE_TITLE = 'MediaWiki:CommunityFeatureOverrides.json';
 
@@ -34,6 +31,7 @@ class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
 			'CommunityConfiguration.HookRunner',
 			'CommunityConfiguration.MessagesProcessor',
 			'MainConfig',
+			'CommunityConfiguration.ControlRegistry',
 		],
 	];
 
@@ -43,7 +41,7 @@ class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
 		$sut = $objectFactory->createObject(
 			self::SPEC,
 			[
-				'extraArgs' => [ $this->getContext(), Title::newFromText( 'Special:CommunityConfiguration' ) ],
+				'extraArgs' => [ $this->getContext(), Title::makeTitle( NS_SPECIAL, 'CommunityConfiguration' ) ],
 			]
 		);
 
@@ -77,12 +75,10 @@ class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
 			'(communityconfigurationeditor: (communityconfiguration-communityfeatureoverrides-title))',
 			$output->getPageTitle()
 		);
-		$this->assertThatHamcrest(
-			'Shows the anchor to load the vue editor',
+		$this->assertStringContainsString(
+			'<div id="ext-communityConfiguration-app-root"></div>',
 			$output->getHTML(),
-			is( htmlPiece( havingChild(
-				tagMatchingOutline( '<div id="ext-communityConfiguration-app-root"></div>' )
-			) ) )
+			'Shows the anchor to load the vue editor'
 		);
 		$jsConfigVars = $output->getJsConfigVars()['communityConfigurationData'];
 		$this->assertSame( self::PROVIDER_ID, $jsConfigVars['providerId'] );
@@ -94,6 +90,11 @@ class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
 			],
 			$jsConfigVars['data']
 		);
+
+		// This schema declares no UI schema, so the editor keeps its previous behaviour and
+		// selects every control from the data schema.
+		$this->assertNull( $jsConfigVars['uiSchema'] );
+		$this->assertSame( [], $jsConfigVars['controls'] );
 
 		// This test should not bind against details of message generation.
 		$this->assertNotEmpty( $jsConfigVars['config']['i18nMessages'] );
@@ -126,12 +127,10 @@ class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
 		);
 
 		$output = $testContext->getOutput();
-		$this->assertThatHamcrest(
-			'Shows the anchor to load the vue editor',
+		$this->assertStringContainsString(
+			'<div id="ext-communityConfiguration-app-root"></div>',
 			$output->getHTML(),
-			is( htmlPiece( havingChild(
-				tagMatchingOutline( '<div id="ext-communityConfiguration-app-root"></div>' )
-			) ) )
+			'Shows the anchor to load the vue editor'
 		);
 		$jsConfigVars = $output->getJsConfigVars()['communityConfigurationData'];
 		$this->assertEquals( (object)[
@@ -160,12 +159,10 @@ class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
 
 		$output = $testContext->getOutput();
 		$html = $output->getHTML();
-		$this->assertThatHamcrest(
-			'Shows an error response',
+		$this->assertStringContainsString(
+			'<h2>(communityconfiguration-invalid-stored-config-error-details-headline)</h2>',
 			$html,
-			is( htmlPiece( havingChild( both( withTagName( 'h2' ) )->andAlso(
-				havingTextContents( '(communityconfiguration-invalid-stored-config-error-details-headline)' )
-			) ) ) )
+			'Shows an error response'
 		);
 	}
 
@@ -207,7 +204,7 @@ class GenericFormEditorCapabilityTest extends MediaWikiIntegrationTestCase {
 			'genericFormEditorCapability' => $this->getServiceContainer()->getObjectFactory()->createObject(
 				self::SPEC,
 				[
-					'extraArgs' => [ $testContext, Title::newFromText( 'Special:CommunityConfiguration' ) ],
+					'extraArgs' => [ $testContext, Title::makeTitle( NS_SPECIAL, 'CommunityConfiguration' ) ],
 				]
 			),
 		];

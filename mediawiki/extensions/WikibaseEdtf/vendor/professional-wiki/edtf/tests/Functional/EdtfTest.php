@@ -6,12 +6,13 @@ namespace EDTF\Tests\Functional;
 
 use EDTF\EdtfValue;
 use EDTF\PackagePrivate\Parser\Parser;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 
 /**
- * @covers \EDTF\PackagePrivate\Parser\Parser
  * @package EDTF\Tests\Functional
  */
+#[CoversClass( Parser::class )]
 class EdtfTest extends TestCase {
 
 	private function edtf( string $input ): EdtfValue {
@@ -34,7 +35,7 @@ class EdtfTest extends TestCase {
 
 		// Set type
 		$edtf = $this->edtf( '[..2016,2017]' );
-		$this->assertSame( 0, $edtf->getMin() );// Infinity
+		$this->assertSame( PHP_INT_MIN, $edtf->getMin() );
 		$this->assertSame( 1514764799, $edtf->getMax() );// 2017-12-31T23:59:59Z
 		$this->assertTrue( $edtf->covers( $this->edtf( '2016-01-01' ) ) );
 		$this->assertTrue( $edtf->covers( $this->edtf( '2016-12-31' ) ) );

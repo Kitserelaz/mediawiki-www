@@ -19,6 +19,7 @@
 	"cirrussearch-pref-label": "Riçerca nova",
 	"cirrussearch-pref-desc": "Prova ła nostra nova riserca che ła suporta un nùmaro major de łengue, ła fornise rezultati pì ajornà e ła pol trovar perfina testo dentro dei modełi.",
 	"cirrussearch-give-feedback": "Dìne 'sà che te pare",
+	"cirrussearch-query-too-complex-error": "Ła to interrogasion de riserca ła xe massa conplessa. Ła podarìa contenir massa caràteri jòłi, che i pol jenerar pì condision de cuełe che'l server el pol ełaborar. Prova a senplifegar ła to interrogasion e serca de novo.",
 	"cirrussearch-query-too-long": "Ła richiesta de riserca ła xe pì łonga de ła łonghesa màsima consentìa. (Reałe: $1; consentìa: $2)",
 	"cirrussearch-query-too-long-with-exemptions": "Ła richiesta de riserca ła xe pì łonga de ła łonghesa màsima consentìa. (Reałe: $1, consentìa: $2, sensa contar $3)",
 	"cirrussearch-completion-profile-strict": "Profiło rigorozo co pochi caràteri de puntejadura cavai, ma co diacrìteghi e asenti mantegnùi.",
@@ -69,6 +70,7 @@
 	"cirrussearch-explore-similar-related-none": "No ghe xé disponibiłi pàjine corełade",
 	"cirrussearch-article-words": "Conto de łe parołe in tute łe pàjine de contegnuo",
 	"cirrussearch-keyword-prefix-ns-mismatch": "El spasio dei nomi trovà inte'l tèrmene de riserca <code>prefix:</code> no'l xe conpatìbiłe coi spasi dei nomi richiesti. Te pol corejarło metendo <code>all:</code> prima de ła to interrogasion.",
+	"cirrussearch-keyword-prefix-exclusion-on-unselected-namespace": "<code>-prefix:</code> el vien injorà parché el esclude pàjine da un spasio dei nomi dove che no te sì drio sercar.",
 	"cirrussearch-autoselect-profile": "Łasa che el motor de riserca el desida el profiło meio da doparar.",
 	"cirrussearch-offset-too-large": "Inposìbiłe recuperar i rezultati. I xe suportà fin a $1 rezultati de riserca, ma xe stà richiesti i rezultati partindo da $2.",
 	"cirrussearch-offset-not-allowed-with-random-sort": "Richiesta de pajinar i rezultati ordinà a caxo injorada.",
@@ -77,5 +79,8 @@
 	"cirrussearch-invalid-keyword-boost": "Vałor de incremento '$1' fornìo mìa vàłido. Se speta un nùmaro desimałe poxitivo.",
 	"cirrussearch-invalid-keyword-threshold": "Vałor de soja '$1' fornìo mìa vàłido. Se speta un nùmaro desimałe fra 0 e 1.",
 	"cirrussearch-semantic-empty-query": "Ła riserca semàntega ła domanda un tèrmene de riserca mìa vodo.",
-	"cirrussearch-semantic-too-many-results": "Massa rezultati richiesti da ła riserca semàntega. Soło i primi $1 i vegnarà clasifegà coretamente."
+	"cirrussearch-semantic-too-many-results": "Massa rezultati richiesti da ła riserca semàntega. Soło i primi $1 i vegnarà clasifegà coretamente.",
+	"cirrussearch-feature-not-negatable": "Ła paroła ciave '$1' no ła pol èsar negada co '-' o '!'",
+	"cirrussearch-keyword-not-at-query-start": "Ła paroła ciave '$1' no ła xe stà aplicada. Sta paroła ciave ła funsiona soło a l'inisio de ła riserca.",
+	"cirrussearch-query-declined": "Nisuna riserca ezeguìa: el profiło $1 el ga refudà de ezeguir sta interrogasion"
 }

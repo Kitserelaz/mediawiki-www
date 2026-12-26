@@ -17,7 +17,7 @@
 	"antispoof-combining": "A Benotzernimm däerf d'Kombinatiounszeechen „$1“ net virkommen",
 	"antispoof-unassigned": "A Benotzernimm däerf d'Zeechen „$1“ net virkommen, well et en onbekannt Zeechen ass",
 	"antispoof-deprecated": "A Benotzernimm däerf d'Zeechen „$1“ net virkommen, well et vereelzt ass",
-	"antispoof-noletters": "Benotzernimm mussen een oder méi Zeechen enthalen.",
+	"antispoof-noletters": "Benotzernimm däerfen net nëmmen aus Zifferen an Interpunktiounszeechen bestoen",
 	"antispoof-mixedscripts": "Benotzernimm däerfe keng Zeechen aus ënnerschiddleche Schrëftsystemer enthalen",
 	"antispoof-tooshort": "De Benotzernumm, deen Dir uginn hutt, ass ze kuerz",
 	"antispoof-ignore": "Keng Kontroll op änlech Benotzernimm",

@@ -10,7 +10,7 @@ use Wikimedia\TestingAccessWrapper;
 
 /**
  * @group MobileFrontend
- * @covers MobileContext
+ * @covers \MobileContext
  */
 class MobileContextTest extends MediaWikiIntegrationTestCase {
 
@@ -68,7 +68,32 @@ class MobileContextTest extends MediaWikiIntegrationTestCase {
 		$this->assertFalse( $this->makeContext()->hasMobileDomain() );
 	}
 
-	public function testGetMobileUrl() {
+	public function testGetMobileUrl_NoCallback() {
+		$this->overrideConfigValues( [
+			MainConfigNames::Server => '//en.example.org',
+			'MobileUrlCallback' => null,
+		] );
+		$context = $this->makeContext();
+
+		$this->assertEquals(
+			'https://en.example.org/wiki/Article',
+			$context->getMobileUrl( 'https://en.example.org/wiki/Article' )
+		);
+		$this->assertEquals(
+			'http://en.example.org/wiki/Article',
+			$context->getMobileUrl( 'http://en.example.org/wiki/Article' )
+		);
+		$this->assertEquals(
+			'//en.example.org/wiki/Article',
+			$context->getMobileUrl( '//en.example.org/wiki/Article' )
+		);
+		$this->assertEquals(
+			'/wiki/Article',
+			$context->getMobileUrl( '/wiki/Article' )
+		);
+	}
+
+	public function testGetMobileUrl_WithCallback() {
 		$this->overrideConfigValues( [
 			'MFMobileHeader' => 'X-Subdomain',
 			MainConfigNames::Server => '//en.example.org',
@@ -110,7 +135,6 @@ class MobileContextTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * @covers MobileContext
 	 * @dataProvider provideUpdateDesktopUrlQuery
 	 */
 	public function testGetDesktopUrlQuery( $mobile, $expectedDesktop ) {
@@ -171,7 +195,6 @@ class MobileContextTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * @covers MobileContext::getMobileAction
 	 * @dataProvider getMobileActionProvider
 	 */
 	public function testGetMobileAction( $mobileaction = null ) {
@@ -193,9 +216,6 @@ class MobileContextTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
-	/**
-	 * @covers MobileContext::getUseFormatCookieExpiry
-	 */
 	public function testGetUseFormatCookieExpiry() {
 		$context = TestingAccessWrapper::newFromObject( $this->makeContext() );
 		$startTime = time();
@@ -335,7 +355,7 @@ class MobileContextTest extends MediaWikiIntegrationTestCase {
 			MainConfigNames::ScriptPath => '/w',
 		] );
 		$context = $this->makeContext( $url );
-		$context->getContext()->setTitle( Title::newFromText( $page ) );
+		$context->getContext()->setTitle( Title::makeTitle( NS_MAIN, $page ) );
 		$context->checkToggleView();
 		$context->doToggling();
 		$location = $context->getOutput()->getRedirect();

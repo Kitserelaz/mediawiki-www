@@ -1,14 +1,25 @@
 <?php
 
 use MediaWiki\Api\ApiBase;
-use MediaWiki\MediaWikiServices;
+use MediaWiki\Api\ApiMain;
+use MediaWiki\Config\Config;
 use MediaWiki\SpecialPage\SpecialPage;
+use MediaWiki\User\User;
 use Wikimedia\ParamValidator\ParamValidator;
+use Wikimedia\Rdbms\IConnectionProvider;
 
 class ChatSendPMAPI extends ApiBase {
 
+	public function __construct(
+		ApiMain $mainModule,
+		string $moduleName,
+		private readonly Config $config,
+		private readonly IConnectionProvider $dbProvider,
+	) {
+		parent::__construct( $mainModule, $moduleName );
+	}
+
 	public function execute() {
-		global $wgChatFloodMessages, $wgChatFloodSeconds, $wgChatMaxMessageLength;
 		$result = $this->getResult();
 		$user = $this->getUser();
 
@@ -19,28 +30,58 @@ class ChatSendPMAPI extends ApiBase {
 			$message = MediaWikiChat::parseMessage( $originalMessage, $user );
 
 			if ( $message != '' ) {
-				$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
+				$dbw = $this->dbProvider->getPrimaryDatabase();
 				$dbr = $this->getDB();
 
 				$fromId = $user->getID();
 				$timestamp = MediaWikiChat::now();
 
-				if ( strlen( $message ) > $wgChatMaxMessageLength ) {
+				if ( strlen( $message ) > $this->config->get( 'ChatMaxMessageLength' ) ) {
 					$result->addValue( $this->getModuleName(), 'error', 'length' );
 					return;
 				}
 
+				/**
+				 * Check for abusive text in the following sequence (cheapest
+				 * processing to most expensive, returning if we get a hit):
+				 * 1) Check SpamRegex
+				 * 2) Check SpamBlacklist
+				 * 3) Check AbuseFilter
+				 */
+				if ( MediaWikiChat::validateSpamRegex( $message ) ) {
+					$result->addValue( $this->getModuleName(), 'error', 'spam-regex' );
+					return;
+				} elseif ( MediaWikiChat::validateSpamBlacklist( $message, $user ) ) {
+					$result->addValue( $this->getModuleName(), 'error', 'spam-blacklist' );
+					return;
+				} else {
+					$error = MediaWikiChat::validateAbuseFilter( $message, $user, 'chat-pm' );
+
+					if ( $error !== false ) {
+						$errMsg = '';
+						// $messages = [];
+						foreach ( $error as $message ) {
+							$errMsg = $message[1];
+							// $messages[] = $message[1];
+						}
+
+						$result->addValue( $this->getModuleName(), 'error', $errMsg );
+						return;
+					}
+				}
+
 				// Flood check
+				$seconds = $this->config->get( 'ChatFloodSeconds' );
 				$res = $dbr->selectField(
 					'chat',
 					[ 'COUNT(*)' ],
 					[
-						'chat_timestamp > ' . ( $timestamp - ( $wgChatFloodSeconds * 100 ) ),
+						'chat_timestamp > ' . ( $timestamp - $seconds * 100 ),
 						'chat_user_id' => $fromId
 					],
 					__METHOD__
 				);
-				if ( $res > $wgChatFloodMessages ) {
+				if ( $res > $this->config->get( 'ChatFloodMessages' ) ) {
 					$result->addValue( $this->getModuleName(), 'error', 'flood' );
 					return;
 				}

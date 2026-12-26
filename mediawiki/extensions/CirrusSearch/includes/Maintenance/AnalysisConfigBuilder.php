@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Maintenance;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CirrusSearch;
 use CirrusSearch\CirrusSearchHookRunner;
 use CirrusSearch\Profile\SearchProfileService;
@@ -14,17 +15,6 @@ use MediaWiki\MediaWikiServices;
  * @license GPL-2.0-or-later
  */
 class AnalysisConfigBuilder {
-	/**
-	 * Version number for the core analysis. Increment the major
-	 * version when the analysis changes in an incompatible way,
-	 * and change the minor version when it changes but isn't
-	 * incompatible.
-	 *
-	 * You may also need to increment MetaStoreIndex::METASTORE_VERSION
-	 * manually as well.
-	 */
-	public const VERSION = '0.12';
-
 	/**
 	 * Maximum number of characters allowed in keyword terms.
 	 */
@@ -117,7 +107,7 @@ class AnalysisConfigBuilder {
 			$this->icu_tokenizer = 'textify_icu_tokenizer';
 		}
 		$config ??= MediaWikiServices::getInstance()->getConfigFactory()
-			->makeConfig( 'CirrusSearch' );
+			->makeConfig( CirrusSearch::NAME );
 		$similarity = $config->getProfileService()->loadProfile( SearchProfileService::SIMILARITY );
 		$similarity['similarity'] ??= [];
 		$this->cirrusSearchHookRunner = $cirrusSearchHookRunner ?? new CirrusSearchHookRunner(
@@ -139,7 +129,7 @@ class AnalysisConfigBuilder {
 			// ICU folding requires the icu plugin and the extra plugin
 			return false;
 		}
-		$in_config = $this->config->get( 'CirrusSearchUseIcuFolding' );
+		$in_config = $this->config->get( CirrusConfigNames::UseIcuFolding );
 		// BC code, this config var was originally a simple boolean
 		if ( $in_config === true ) {
 			$in_config = 'yes';
@@ -169,7 +159,7 @@ class AnalysisConfigBuilder {
 			// requires the icu or textify plugin
 			return false;
 		}
-		$in_config = $this->config->get( 'CirrusSearchUseIcuTokenizer' );
+		$in_config = $this->config->get( CirrusConfigNames::UseIcuTokenizer );
 		switch ( $in_config ) {
 			case 'yes':
 				return true;
@@ -286,7 +276,7 @@ class AnalysisConfigBuilder {
 			'type' => 'icu_folding',
 		];
 		if ( $unicodeSetFilter !== null ) {
-			$filter[ 'unicodeSetFilter' ] = $unicodeSetFilter;
+			$filter[ 'unicode_set_filter' ] = $unicodeSetFilter;
 		}
 		$config[ 'filter' ][ 'icu_folding' ] = $filter;
 
@@ -331,6 +321,9 @@ class AnalysisConfigBuilder {
 		// if lowercase_keyword exists, add icu_folding
 		if ( isset( $config[ 'analyzer' ][ 'lowercase_keyword' ] ) ) {
 			$config[ 'analyzer' ][ 'lowercase_keyword' ][ 'filter' ][] = 'icu_folding';
+		}
+		if ( isset( $config[ 'normalizer' ][ 'lowercase_keyword' ] ) ) {
+			$config[ 'normalizer' ][ 'lowercase_keyword' ][ 'filter' ][] = 'icu_folding';
 		}
 
 		// add remove_empty everywhere icu_folding happens, not just the ones we added here
@@ -430,8 +423,8 @@ class AnalysisConfigBuilder {
 	 * @return null|string
 	 */
 	protected function getICUSetFilter( $language ) {
-		if ( $this->config->get( 'CirrusSearchICUFoldingUnicodeSetFilter' ) !== null ) {
-			return $this->config->get( 'CirrusSearchICUFoldingUnicodeSetFilter' );
+		if ( $this->config->get( CirrusConfigNames::ICUFoldingUnicodeSetFilter ) !== null ) {
+			return $this->config->get( CirrusConfigNames::ICUFoldingUnicodeSetFilter );
 		}
 		return $this->icuSetFilters[ $language ] ?? null;
 	}
@@ -442,8 +435,8 @@ class AnalysisConfigBuilder {
 	 * @return null|string
 	 */
 	protected function getICUNormSetFilter( $language ) {
-		if ( $this->config->get( 'CirrusSearchICUNormalizationUnicodeSetFilter' ) !== null ) {
-			return $this->config->get( 'CirrusSearchICUNormalizationUnicodeSetFilter' );
+		if ( $this->config->get( CirrusConfigNames::ICUNormalizationUnicodeSetFilter ) !== null ) {
+			return $this->config->get( CirrusConfigNames::ICUNormalizationUnicodeSetFilter );
 		}
 		switch ( $language ) {
 			case 'de':
@@ -620,7 +613,7 @@ class AnalysisConfigBuilder {
 					'type' => 'keyword',
 				],
 				'trigram' => [
-					'type' => 'nGram',
+					'type' => 'ngram',
 					'min_gram' => 3,
 					'max_gram' => 3,
 				],
@@ -704,11 +697,20 @@ class AnalysisConfigBuilder {
 						// more consistent number parsing
 						"٬=>,", // Arabic thousands separator
 						"،=>,", // Arabic comma
+						// more Arabic conversions for Opensearch 2.19
+						"؀=>", // Arabic Number Sign
+						"؁=>", // Arabic Sign Sanah
+						"؂=>", // Arabic Footnote Marker
+						"۝=>", // Arabic End of Ayah
+						"\ufdf2=>الله", // Arabic Ligature Allah Isolated Form
 						// delete Armenian emphasis marks, exclamation marks, and question
 						// marks, since they modify words rather than follow them.
 						"՛=>", // Armenian emphasis mark
 						"՜=>", // Armenian exclamation mark
 						"՞=>", // Armenian question mark
+						// Opensearch 2.19 ICU tokenizer doesn't treat these as punctuation
+						"֊=>-", // Armenian hyphen
+						"։=>:", // Armenian full stops
 						// micro sign to mu, to prevent some unneeded ICU tokenizer splits
 						// icu_normalize does this, too.. just later
 						"µ=>μ",
@@ -856,7 +858,7 @@ class AnalysisConfigBuilder {
 			];
 			$unicodeSetFilter = $this->getICUNormSetFilter( $language );
 			if ( $unicodeSetFilter !== null ) {
-				$defaults[ 'filter' ][ 'icu_normalizer' ][ 'unicodeSetFilter' ] = $unicodeSetFilter;
+				$defaults[ 'filter' ][ 'icu_normalizer' ][ 'unicode_set_filter' ] = $unicodeSetFilter;
 			}
 			$defaults[ 'char_filter' ][ 'icu_normalizer' ] = $defaults[ 'filter' ][ 'icu_normalizer' ];
 		}
@@ -1415,11 +1417,14 @@ class AnalysisConfigBuilder {
 				];
 
 				// Nori-specific part of speech filter (add 'VCP', 'VCN', 'VX' to default)
+				// Opensearch 3.x does not accept the group tags 'E' and 'J'. Give the
+				// full list of tags in each group instead.
 				$config[ 'filter' ][ 'nori_posfilter' ] = [
 					'type' => 'nori_part_of_speech',
-					'stoptags' => [ 'E', 'IC', 'J', 'MAG', 'MAJ', 'MM', 'SP', 'SSC', 'SSO',
-						'SC', 'SE', 'XPN', 'XSA', 'XSN', 'XSV', 'UNA', 'NA', 'VSV', 'VCP',
-						'VCN', 'VX' ],
+					'stoptags' => [ 'EP', 'EF', 'EC', 'ETN', 'ETM', 'IC', 'JKS', 'JKC',
+						'JKG', 'JKO', 'JKB', 'JKV', 'JKQ', 'JX', 'JC', 'MAG', 'MAJ', 'MM',
+						'SP', 'SSC', 'SSO', 'SC', 'SE', 'XPN', 'XSA', 'XSN', 'XSV', 'UNA',
+						'NA', 'VSV', 'VCP', 'VCN', 'VX' ],
 				];
 
 				$config = $myAnalyzerBuilder->
@@ -1457,12 +1462,13 @@ class AnalysisConfigBuilder {
 				$plStopwords = require __DIR__ . '/AnalysisLanguageData/polishStopwords.php';
 
 				// Stempel-specific stop words--additional unreliable stems
-				$stempelStopwords = [ 'ować', 'iwać', 'obić', 'snąć', 'ywać', 'ium', 'my', 'um' ];
+				$stempelStopwords = [ 'ować', 'iwać', 'obić', 'snąć', 'ywać', 'iec',
+					'ium', 'my', 'um' ];
 
 				// Stempel is statistical, and certain stems are really terrible, so we filter them
 				// after stemming. See https://www.mediawiki.org/wiki/User:TJones_(WMF)/T186046
 				$config[ 'filter' ][ 'stempel_pattern_filter' ] =
-					AnalyzerBuilder::patternFilter( '^([a-zął]?[a-zćń]|..ć|\d.*ć)$' );
+					AnalyzerBuilder::patternFilter( '^([a-ząłśź]?[a-zćń]|..ć|\d.*ć)$' );
 
 				$config = $myAnalyzerBuilder->
 					withUnpackedAnalyzer()->
@@ -1687,6 +1693,13 @@ class AnalysisConfigBuilder {
 					withLimitedCharMap( [ 'Ð=>Đ', 'ð=>đ' ] )->
 					withCharFilters( [ 'vietnamese_charfilter' ] )->
 					withFilters( [ 'lowercase', 'icu_folding' ] )->
+					build( $config );
+				break;
+			case 'yiddish':
+				$config = $myAnalyzerBuilder->
+					withInvisCharMap()->
+					withCharFilters( [ 'invis_cleanup' ] )->
+					withFilters( [ 'lowercase' ] )->
 					build( $config );
 				break;
 			default:
@@ -2045,6 +2058,7 @@ class AnalysisConfigBuilder {
 		'th' => 'thai',
 		'uz' => 'uzbek',
 		'vi' => 'vietnamese',
+		'yi' => 'yiddish',
 	];
 
 	/**

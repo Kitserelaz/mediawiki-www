@@ -22,8 +22,11 @@
 	"apihelp-query+languagestats-summary": "د پوښتنې د ژبې شمارنې.",
 	"apihelp-query+languagestats-param-language": "د ژبې کوډ.",
 	"apihelp-query+languagestats-param-group": "د پيغام ډلې پېژند. <kbd>[[Special:ApiHelp/query+messagegroups|action=query&meta=messagegroups]]</kbd> وگورئ.",
+	"apihelp-query+languagestats-param-suppresscomplete": "هغه ډلې چې بشپړې ژباړې لري، پکې مه رانغاړئ.",
+	"apihelp-query+languagestats-param-suppressempty": "هغه ډلې چې هېڅ ژباړې نلري؛ پکې مه رانغاړئ.",
 	"apihelp-query+languagestats-example-1": "د فينلينډي ژبې لپاره د ژباړې بشپړلو د شمارنو لړليک",
 	"apihelp-query+languagestats-example-2": "د الپ گروپ لپاره د فينلينډي ژبې د ژباړې بشپړېدو د شمارنو لړليک",
+	"apihelp-query+languagestats-example-3": "د فينلينډي ژبې لپاره د ژباړې بشپړولو د شمارنې لړليک، په بشپړ ډول ژباړل شوې او تشې ډلې پټوي",
 	"apihelp-query+managemessagegroups-summary": "د رالېږدونو پرمهال په ډله کې د پيغام لپاره د شونو نومونو ترلاسنه",
 	"apihelp-query+managemessagegroups-param-groupId": "د پيغام ډلې پېژند. <kbd>[[Special:ApiHelp/query+messagegroups|action=query&meta=messagegroups]]</kbd> وگورئ.",
 	"apihelp-query+managemessagegroups-param-messageKey": "پيغام کونجي",
@@ -77,6 +80,8 @@
 	"apihelp-searchtranslations-param-sourcelanguage": "د سرچينې ليک ژبکوډ.",
 	"apihelp-searchtranslations-param-limit": "د پايلې کچه.",
 	"apihelp-searchtranslations-example-1": "د ټاکلې ژبې ژباړې ښکاره کول.",
+	"apierror-translate-language-disabled": "$1 ته ژباړل يې ناچارن شوې دي.",
+	"apierror-translate-language-disabled-reason": "$1 ته ژباړل ناچارن شوې دي: $2",
 	"apierror-translate-unknownmessage": "ناپېژانده پيغام",
 	"apihelp-translationentitysearch-param-query": "تپوس پلټل"
 }

@@ -6,24 +6,14 @@ namespace EDTF\Model;
 
 class IntervalSide {
 
-	/**
-	 * @var ExtDate|Season|null
-	 */
-	private $date;
-
-	private int $type;
-
-	private function __construct( int $type ) {
-		$this->type = $type;
+	private function __construct(
+		private readonly int $type,
+		private readonly ExtDate|Season|null $date = null
+	) {
 	}
 
-	/**
-	 * @param ExtDate|Season $date
-	 */
-	public static function newFromDate( $date ): self {
-		$instance = new self( Interval::NORMAL );
-		$instance->date = $date;
-		return $instance;
+	public static function newFromDate( ExtDate|Season $date ): self {
+		return new self( Interval::NORMAL, $date );
 	}
 
 	public static function newOpenInterval(): self {
@@ -46,10 +36,7 @@ class IntervalSide {
 		return Interval::UNKNOWN === $this->type;
 	}
 
-	/**
-	 * @return ExtDate|Season|null
-	 */
-	public function getDate() {
+	public function getDate(): ExtDate|Season|null {
 		return $this->date;
 	}
 

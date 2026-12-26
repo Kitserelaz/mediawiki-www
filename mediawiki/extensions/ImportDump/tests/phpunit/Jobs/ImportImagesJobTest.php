@@ -2,26 +2,22 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Jobs;
+namespace Miraheze\RequestImport\Tests\Jobs;
 
-use MediaWiki\FileRepo\LocalRepo;
-use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\MainConfigNames;
 use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ImportImagesJob;
-use Miraheze\ImportDump\Jobs\NotifyRequestJob;
-use Miraheze\ImportDump\Jobs\StoreImportOutputJob;
-use Miraheze\ImportDump\Progress\ImportHeartbeat;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ImportImagesJob;
+use Miraheze\RequestImport\Jobs\NotifyRequestJob;
+use Miraheze\RequestImport\Jobs\StoreImportOutputJob;
+use Miraheze\RequestImport\Progress\ImportHeartbeat;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
 use RuntimeException;
 use stdClass;
-use Wikimedia\FileBackend\FSFileBackend;
-use Wikimedia\Mime\MimeAnalyzer;
-use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 use function array_column;
 use function array_map;
@@ -30,30 +26,19 @@ use function file_put_contents;
 use function is_dir;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
- * @covers \Miraheze\ImportDump\Jobs\ImportImagesJob
+ * @covers \Miraheze\RequestImport\Jobs\ImportImagesJob
  */
 class ImportImagesJobTest extends MediaWikiIntegrationTestCase {
+
+	use UsesTempFileBackendTrait;
 
 	protected function setUp(): void {
 		parent::setUp();
 
-		$this->setService( 'RepoGroup', new RepoGroup(
-			[
-				'class' => LocalRepo::class,
-				'name' => 'temp',
-				'backend' => new FSFileBackend( [
-					'name' => 'temp-backend',
-					'wikiId' => WikiMap::getCurrentWikiId(),
-					'basePath' => $this->getNewTempDirectory(),
-				] ),
-			],
-			[],
-			WANObjectCache::newEmpty(),
-			$this->createMock( MimeAnalyzer::class )
-		) );
+		$this->useTempFileBackend();
 
 		$this->overrideConfigValues( [
 			MainConfigNames::VirtualDomainsMapping => [
@@ -184,7 +169,7 @@ class ImportImagesJobTest extends MediaWikiIntegrationTestCase {
 		$asked->limit = -1;
 		$asked->request = 0;
 
-		$this->setTemporaryHook( 'ImportImagesJobGetFiles',
+		$this->setTemporaryHook( 'RequestImportImagesGetFiles',
 			static function (
 				string $directory,
 				RequestManager $manager,
@@ -225,7 +210,7 @@ class ImportImagesJobTest extends MediaWikiIntegrationTestCase {
 	}
 
 	public function testFailureOfTheHookIsReported(): void {
-		$this->setTemporaryHook( 'ImportImagesJobGetFiles',
+		$this->setTemporaryHook( 'RequestImportImagesGetFiles',
 			static function (): never {
 				throw new RuntimeException( 'Download failed' );
 			}

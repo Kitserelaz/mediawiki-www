@@ -3,7 +3,7 @@ declare( strict_types = 1 );
 
 namespace MediaWiki\Extension\Translate\MessageGroupProcessing;
 
-use MessageGroup;
+use MediaWiki\Extension\Translate\MessageGroups\MessageGroup;
 use Wikimedia\Rdbms\IConnectionProvider;
 
 /**
@@ -69,23 +69,6 @@ class MessageGroupSubscriptionStore {
 			$subscriptions[$dbGroupIdMap[$row->tmgs_group] ?? $row->tmgs_group][] = (int)$row->tmgs_user_id;
 		}
 		return $subscriptions;
-	}
-
-	/**
-	 * @param string[] $groupIds
-	 * @return int[]
-	 */
-	public function getSubscriptionByGroupUnion( array $groupIds ): array {
-		$userIds = $this->dbProvider
-			->getReplicaDatabase( self::VIRTUAL_DOMAIN )
-			->newSelectQueryBuilder()
-			->select( 'tmgs_user_id' )
-			->from( self::TABLE_NAME )
-			->where( [ 'tmgs_group' => $groupIds ] )
-			->having( 'COUNT(tmgs_group) = ' . count( $groupIds ) )
-			->caller( __METHOD__ )
-			->fetchFieldValues();
-		return array_map( intval( ... ), $userIds );
 	}
 
 	public function removeSubscriptions( string $groupId, int $userId ): void {

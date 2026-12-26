@@ -2,11 +2,9 @@
 
 declare( strict_types = 1 );
 
-namespace Miraheze\ImportDump\Tests\Request;
+namespace Miraheze\RequestImport\Tests\Request;
 
 use Generator;
-use MediaWiki\FileRepo\LocalRepo;
-use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Logging\LogEntryBase;
 use MediaWiki\MainConfigNames;
 use MediaWiki\Notification\Notification;
@@ -20,26 +18,23 @@ use MediaWiki\User\UserGroupManagerFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityLookup;
 use MediaWiki\User\UserIdentityValue;
-use MediaWiki\WikiMap\WikiMap;
 use MediaWikiIntegrationTestCase;
-use Miraheze\ImportDump\ConfigNames;
-use Miraheze\ImportDump\Jobs\ProcessUploadJob;
-use Miraheze\ImportDump\Notifications\AttentionNotifier;
-use Miraheze\ImportDump\Notifications\RequestNotification;
-use Miraheze\ImportDump\Request\RequestHistory;
-use Miraheze\ImportDump\Request\RequestManager;
-use Miraheze\ImportDump\Request\RequestStage;
-use Miraheze\ImportDump\Request\RequestStatus;
-use Miraheze\ImportDump\Request\RequestType;
-use Miraheze\ImportDump\Requirements\RequirementProblem;
-use Miraheze\ImportDump\Requirements\RequirementProblemKind;
-use Miraheze\ImportDump\Tests\IsolatesManageWikiTrait;
-use Miraheze\ImportDump\Upload\SkippedFile;
+use Miraheze\RequestImport\ConfigNames;
+use Miraheze\RequestImport\Jobs\ProcessUploadJob;
+use Miraheze\RequestImport\Notifications\AttentionNotifier;
+use Miraheze\RequestImport\Notifications\RequestNotification;
+use Miraheze\RequestImport\Request\RequestHistory;
+use Miraheze\RequestImport\Request\RequestManager;
+use Miraheze\RequestImport\Request\RequestStage;
+use Miraheze\RequestImport\Request\RequestStatus;
+use Miraheze\RequestImport\Request\RequestType;
+use Miraheze\RequestImport\Requirements\RequirementProblem;
+use Miraheze\RequestImport\Requirements\RequirementProblemKind;
+use Miraheze\RequestImport\Tests\IsolatesManageWikiTrait;
+use Miraheze\RequestImport\Tests\UsesTempFileBackendTrait;
+use Miraheze\RequestImport\Upload\SkippedFile;
 use stdClass;
 use Wikimedia\FileBackend\FileBackend;
-use Wikimedia\FileBackend\FSFileBackend;
-use Wikimedia\Mime\MimeAnalyzer;
-use Wikimedia\ObjectCache\WANObjectCache;
 use Wikimedia\Timestamp\ConvertibleTimestamp;
 use Wikimedia\Timestamp\TimestampFormat;
 use function array_keys;
@@ -53,14 +48,15 @@ use function wfMessage;
 use function wfTimestamp;
 
 /**
- * @group ImportDump
+ * @group RequestImport
  * @group Database
  * @group medium
- * @coversDefaultClass \Miraheze\ImportDump\Request\RequestManager
+ * @coversDefaultClass \Miraheze\RequestImport\Request\RequestManager
  */
 class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 	use IsolatesManageWikiTrait;
+	use UsesTempFileBackendTrait;
 
 	public function addDBDataOnce(): void {
 		$this->overrideConfigValue( MainConfigNames::VirtualDomainsMapping, [
@@ -94,20 +90,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 		$this->overrideConfigValue( MainConfigNames::LocalDatabases, [ 'requestimporttest' ] );
 
-		$this->setService( 'RepoGroup', new RepoGroup(
-			[
-				'class' => LocalRepo::class,
-				'name' => 'temp',
-				'backend' => new FSFileBackend( [
-					'name' => 'temp-backend',
-					'wikiId' => WikiMap::getCurrentWikiId(),
-					'basePath' => $this->getNewTempDirectory(),
-				] ),
-			],
-			[],
-			WANObjectCache::newEmpty(),
-			$this->createMock( MimeAnalyzer::class )
-		) );
+		$this->useTempFileBackend();
 	}
 
 	/** The fixture is only added once, so undo what earlier tests did to it. */
@@ -347,7 +330,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testSetStatusRunsHook(): void {
 		$calls = [];
-		$this->setTemporaryHook( 'ImportDumpRequestStatusUpdate',
+		$this->setTemporaryHook( 'RequestImportStatusUpdate',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				RequestManager $manager,
@@ -373,7 +356,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testSetStatusUnchangedSkipsHook(): void {
 		$calls = 0;
-		$this->setTemporaryHook( 'ImportDumpRequestStatusUpdate',
+		$this->setTemporaryHook( 'RequestImportStatusUpdate',
 			static function () use ( &$calls ): void {
 				$calls++;
 			}
@@ -547,7 +530,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( [ 100 ], $percents );
 		$this->assertTrue( $images->fileExists() );
-		$this->assertSame( 5, $images->getFileSize() );
+		$this->assertSame( 0, $images->getFileSize() );
 
 		$names = $images->getImageObjectNames();
 		$this->assertCount( 2, $names );
@@ -589,7 +572,6 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 		$this->assertSame( [ 99, 100 ], $percents );
 		$this->assertCount( 101, $images->getImageObjectNames() );
-		$this->assertSame( 101, $images->getFileSize() );
 
 		$this->assertTrue( $images->deleteFile() );
 		$this->assertFalse( $images->fileExists() );
@@ -677,9 +659,6 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertStringContainsString( 'refreshLinks.php --wiki=requestimporttest', $commands[0] );
 		$this->assertStringContainsString( 'initEditCount.php', $commands[1] );
 		$this->assertStringContainsString( 'updateArticleCount.php --wiki=requestimporttest --update', $commands[2] );
-
-		$manager->setStage( RequestStage::AfterImport );
-		$this->assertSame( [], $manager->getRemainingCommands() );
 	}
 
 	/**
@@ -923,11 +902,11 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 */
 	public function testDeleteFile(): void {
 		$manager = $this->getRequestManager( id: 1 );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 
-		$this->assertStringContainsString( '/ImportDump/archive/', $manager->getArchiveFilePath() );
+		$this->assertStringContainsString( '/archive/', $manager->getArchiveFilePath() );
 
-		$this->assertStringContainsString( '/ImportDump/unverified/', $manager->getUnverifiedFilePath() );
+		$this->assertStringContainsString( '/unverified/', $manager->getUnverifiedFilePath() );
 
 		$paths = [ $manager->getFilePath(), $manager->getArchiveFilePath(), $manager->getUnverifiedFilePath() ];
 		foreach ( $paths as $path ) {
@@ -954,12 +933,12 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	/**
 	 * @covers ::getLocalUnverifiedFile
 	 * @covers ::publishUnverifiedFile
-	 * @covers ::publishVerified
+	 * @covers ::finishPublish
 	 * @covers ::deleteUnverifiedFile
 	 */
 	public function testPublishVerifiedFile(): void {
 		$manager = $this->getRequestManager( id: 1 );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 
 		$this->assertNull( $manager->getLocalUnverifiedFile() );
 
@@ -976,11 +955,11 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 
 	/**
 	 * @covers ::publishExtractedFile
-	 * @covers ::publishVerified
+	 * @covers ::finishPublish
 	 */
 	public function testPublishVerifiedFileFromExtractedFile(): void {
 		$manager = $this->getRequestManager( id: 1 );
-		$backend = $this->getServiceContainer()->getRepoGroup()->getLocalRepo()->getBackend();
+		$backend = $this->getFileBackend();
 
 		$unverified = $manager->getUnverifiedFilePath();
 		$this->assertStatusGood( $backend->prepare( [ 'dir' => FileBackend::parentStoragePath( $unverified ) ] ) );
@@ -1137,7 +1116,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	public function testRequirementProblemsAreUnknownWithoutHook(): void {
 		$this->setRemoteGroups( null );
 		// Other extensions can handle this hook.
-		$this->clearHook( 'ImportDumpGetTargetState' );
+		$this->clearHook( 'RequestImportGetTargetState' );
 
 		$manager = $this->getRequestManager( id: 1 );
 		$manager->setRequirements( [ 'WikibaseRepository' => true ] );
@@ -1181,7 +1160,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		] );
 
 		$received = null;
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				string $target,
@@ -1201,7 +1180,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( [ 'sysop', 'bureaucrat' ], $received );
 	}
 
-	/** @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify */
+	/** @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify */
 	public function testRequesterIsToldWhenTheImportCannotStart(): void {
 		$captured = [];
 		$service = $this->createMock( NotificationService::class );
@@ -1241,7 +1220,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	 * @param string[] $rights
 	 * @param ?string[] $groups
 	 * @param array<string, bool> $requirements
-	 * @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify
+	 * @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify
 	 * @dataProvider provideNoRequirementNotification
 	 */
 	public function testRequesterIsNotToldOtherwise(
@@ -1271,7 +1250,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		];
 	}
 
-	/** @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify */
+	/** @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify */
 	public function testRequesterIsToldAboutPartialHistory(): void {
 		$captured = [];
 		$service = $this->createMock( NotificationService::class );
@@ -1299,7 +1278,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	}
 
 	/**
-	 * @covers \Miraheze\ImportDump\Notifications\AttentionNotifier::notify
+	 * @covers \Miraheze\RequestImport\Notifications\AttentionNotifier::notify
 	 * @dataProvider provideHistoryWithoutProblem
 	 */
 	public function testRequesterIsNotToldAboutOtherHistory( ?RequestHistory $history ): void {
@@ -1431,7 +1410,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 			'WikibaseRepository' => [ 'models' => [], 'patterns' => [], 'settings' => [ 'allowEntityImport' ] ],
 		] );
 
-		$this->setTemporaryHook( 'ImportDumpGetTargetState',
+		$this->setTemporaryHook( 'RequestImportGetTargetState',
 			static function (
 				// @phan-suppress-next-line PhanUnusedClosureParameter
 				string $target,
@@ -1547,7 +1526,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	public function testGetVerificationProgress(): void {
 		$manager = $this->getRequestManager( id: 1 );
 		$progress = $this->getServiceContainer()->getService( 'RequestImport.VerificationProgress' );
-		'@phan-var \Miraheze\ImportDump\Progress\VerificationProgress $progress';
+		'@phan-var \Miraheze\RequestImport\Progress\VerificationProgress $progress';
 
 		$this->assertNull( $manager->getVerificationProgress() );
 
@@ -1588,7 +1567,7 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 	public function testRetryVerification(): void {
 		$manager = $this->getRequestManager( id: 1 );
 		$progress = $this->getServiceContainer()->getService( 'RequestImport.VerificationProgress' );
-		'@phan-var \Miraheze\ImportDump\Progress\VerificationProgress $progress';
+		'@phan-var \Miraheze\RequestImport\Progress\VerificationProgress $progress';
 
 		$progress->set( 1, 'checking', 40 );
 

@@ -4,6 +4,7 @@ namespace CirrusSearch\Query\Builder;
 
 use CirrusSearch\Parser\AST\KeywordFeatureNode;
 use CirrusSearch\Search\Fetch\HighlightFieldGenerator;
+use CirrusSearch\Search\RedirectMode;
 use CirrusSearch\SearchConfig;
 
 /**
@@ -28,4 +29,11 @@ interface QueryBuildingContext {
 	 * @return HighlightFieldGenerator
 	 */
 	public function getHighlightFieldGenerator(): HighlightFieldGenerator;
+
+	/**
+	 * @return RedirectMode How the query treats redirects. Mirrors
+	 *  SearchContext::getRedirectMode() so the AST builder drops the same redirect
+	 *  fields the live path does. RedirectMode::Standard by default.
+	 */
+	public function getRedirectMode(): RedirectMode;
 }

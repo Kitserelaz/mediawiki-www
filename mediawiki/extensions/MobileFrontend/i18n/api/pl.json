@@ -2,8 +2,8 @@
 	"@metadata": {
 		"authors": [
 			"Chrumps",
-			"Rail",
-			"PanWor"
+			"PanWor",
+			"Rail"
 		]
 	},
 	"apihelp-edit-param-editorinterface": "Nazwa używanego edytora (np. MobileFrontend-SourceEditor)",

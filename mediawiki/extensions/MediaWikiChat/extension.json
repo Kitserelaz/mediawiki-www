@@ -1,6 +1,6 @@
 {
 	"name": "MediaWikiChat",
-	"version": "2.25.0",
+	"version": "2.26.0",
 	"author": [
 		"Adam Carter/UltrasonicNXT"
 	],
@@ -51,12 +51,17 @@
 		"ChatMaxMessageLength": {
 			"value": 1000,
 			"description": "Maximum individual chat message length in characters."
+		},
+		"MediaWikiChatAbuseFilterGroup": {
+			"description": "Custom group name for AbuseFilter, for when that extension is installed. It ensures that AbuseFilter only pulls the filters related to MediaWikiChat. If you would like AbuseFilter to pull all of the filters, enter 'default' here.",
+			"value": "chat"
 		}
 	},
 	"SpecialPages": {
 		"Chat": {
 			"class": "SpecialChat",
 			"services": [
+				"MainConfig",
 				"UserOptionsLookup",
 				"UserGroupManager"
 			]
@@ -70,11 +75,43 @@
 	"ExtensionMessagesFiles": {
 		"MediaWikiChatAlias": "MediaWikiChat.alias.php"
 	},
+	"callback": "MediaWikiChatHooks::onRegistration",
 	"APIModules": {
-		"chatgetnew": "ChatGetNewAPI",
-		"chatsend": "ChatSendAPI",
-		"chatsendpm": "ChatSendPMAPI",
-		"chatkick": "ChatKickAPI"
+		"chatgetnew": {
+			"class": "ChatGetNewAPI",
+			"services": [
+				"MainConfig",
+				"ConnectionProvider",
+				"GenderCache",
+				"UserGroupManager"
+			]
+		},
+		"chatsend": {
+			"class": "ChatSendAPI",
+			"services": [
+				"MainConfig",
+				"ConnectionProvider",
+				"GenderCache",
+				"UserGroupManager"
+			],
+			"optional_services": [
+				"CheckUserInsert"
+			]
+		},
+		"chatsendpm": {
+			"class": "ChatSendPMAPI",
+			"services": [
+				"MainConfig",
+				"ConnectionProvider"
+			]
+		},
+		"chatkick": {
+			"class": "ChatKickAPI",
+			"services": [
+				"MainConfig",
+				"ConnectionProvider"
+			]
+		}
 	},
 	"LogTypes": [
 		"chat",
@@ -109,12 +146,17 @@
 		"MediaWikiChat": "includes/MediaWikiChat.php",
 		"MediaWikiChatHooks": "includes/MediaWikiChatHooks.php"
 	},
+	"HookHandlers": {
+		"main": {
+			"class": "MediaWikiChatHooks"
+		}
+	},
 	"Hooks": {
-		"UserGroupsChanged": "MediaWikiChatHooks::onUserGroupsChanged",
-		"LoadExtensionSchemaUpdates": "MediaWikiChatHooks::onLoadExtensionSchemaUpdates",
-		"SkinAfterPortlet": "MediaWikiChatHooks::onSkinAfterPortlet",
-		"SkinBuildSidebar": "MediaWikiChatHooks::onSkinBuildSidebar",
-		"GetPreferences": "MediaWikiChatHooks::onGetPreferences"
+		"UserGroupsChanged": "main",
+		"LoadExtensionSchemaUpdates": "main",
+		"SkinAfterPortlet": "main",
+		"SkinBuildSidebar": "main",
+		"GetPreferences": "main"
 	},
 	"ResourceFileModulePaths": {
 		"localBasePath": "",
@@ -135,7 +177,8 @@
 				"chat-block", "chat-private-message", "chat-user-is-moderator", "chat-you-are-moderator",
 				"chat-joined", "chat-left", "chat-mod-image", "chat-yesterday", "chat-flood", "chat-too-long",
 				"chat-idle-minutes", "chat-idle-hours", "chat-idle-more", "chat-today", "chat-message-from",
-				"chat-private-message-from", "chat-mentioned-by"
+				"chat-private-message-from", "chat-mentioned-by",
+				"chat-error-spam", "chat-error-abuse-filter"
 			],
 			"dependencies": [
 				"mediawiki.api",

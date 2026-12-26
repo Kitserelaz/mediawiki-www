@@ -41,8 +41,8 @@ class DataProviderIntegrationTest extends MediaWikiIntegrationTestCase {
 			->getConfigurationProviderFactory()
 			->newProvider( self::PROVIDER_ID );
 
-		// assert loadValidConfiguration() returns empty config initially
-		$result = $provider->loadValidConfiguration();
+		// assert loadValidConfigurationConvertedToLatest() returns empty config initially
+		$result = $provider->loadValidConfigurationConvertedToLatest();
 		$this->assertStatusOK( $result );
 		$this->assertStatusValue( (object)[
 			'NumberWithDefault' => 0,
@@ -53,7 +53,7 @@ class DataProviderIntegrationTest extends MediaWikiIntegrationTestCase {
 		$storeStatus = $provider->storeValidConfiguration( (object)[ 'NumberWithDefault' => 42 ], $authority );
 		$this->assertStatusOK( $storeStatus );
 
-		$result = $provider->loadValidConfiguration();
+		$result = $provider->loadValidConfigurationConvertedToLatest();
 		$this->assertStatusOK( $result );
 		$this->assertStatusValue( (object)[
 			'NumberWithDefault' => 42,
@@ -64,12 +64,39 @@ class DataProviderIntegrationTest extends MediaWikiIntegrationTestCase {
 		$storeStatus = $provider->storeValidConfiguration( (object)[ 'NumberWithDefault' => 'test' ], $authority );
 		$this->assertStatusNotOK( $storeStatus );
 
-		$result = $provider->loadValidConfiguration();
+		$result = $provider->loadValidConfigurationConvertedToLatest();
 		$this->assertStatusOK( $result );
 		$this->assertStatusValue( (object)[
 			'NumberWithDefault' => 42,
 			'Mentors' => (object)[],
 		], $result );
+	}
+
+	public function testLoadReturnsCopy(): void {
+		$authority = $this->getTestSysop()->getAuthority();
+		$provider = CommunityConfigurationServices::wrap( $this->getServiceContainer() )
+			->getConfigurationProviderFactory()
+			->newProvider( self::PROVIDER_ID );
+
+		$storeStatus = $provider->storeValidConfiguration( (object)[ 'NumberWithDefault' => 42 ], $authority );
+		$this->assertStatusOK( $storeStatus );
+
+		$resultA = $provider->loadValidConfiguration();
+		$valueA = $resultA->getValue();
+		unset( $valueA->NumberWithDefault );
+
+		// Unsetting on $resultA's value should be visible in the status...
+		$this->assertStatusOK( $resultA );
+		$this->assertStatusValue( (object)[ 'Mentors' => (object)[] ], $resultA );
+
+		// ...but a fresh load should start from the beginning.
+		$resultB = $provider->loadValidConfiguration();
+		$this->assertNotSame( $resultB, $resultA );
+		$this->assertStatusOK( $resultB );
+		$this->assertStatusValue(
+			(object)[ 'NumberWithDefault' => 42, 'Mentors' => (object)[] ],
+			$resultB
+		);
 	}
 
 	public function testStoreNoPermissions(): void {
@@ -116,7 +143,7 @@ class DataProviderIntegrationTest extends MediaWikiIntegrationTestCase {
 		$provider = CommunityConfigurationServices::wrap( $this->getServiceContainer() )
 			->getConfigurationProviderFactory()
 			->newProvider( self::PROVIDER_ID );
-		$result = $provider->loadValidConfigurationUncached();
+		$result = $provider->loadValidConfigurationUncachedConvertedToLatest();
 		$this->assertStatusOK( $result );
 		$this->assertStatusValue( (object)[
 			'NumberWithDefault' => 23,

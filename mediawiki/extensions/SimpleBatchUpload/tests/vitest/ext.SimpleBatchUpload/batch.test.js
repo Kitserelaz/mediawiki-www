@@ -30,6 +30,15 @@ function stored( filename ) {
 	return { upload: { result: 'Success', filename: filename } };
 }
 
+/**
+ * @param {string} filename
+ * @param {number} width What the wiki measured, 0 for a file it cannot preview
+ * @return {Object}
+ */
+function storedAs( filename, width ) {
+	return { upload: { result: 'Success', filename: filename, imageinfo: { width: width } } };
+}
+
 function alreadyThere( filename ) {
 	return {
 		upload: {
@@ -60,6 +69,20 @@ function unstashed( warnings ) {
 function refused( code, info ) {
 	return { error: { code: code, info: info } };
 }
+
+/**
+ * What uploadRequest.js rejects with when no 200 came back: the HTTP status, or
+ * 0 when nothing answered.
+ *
+ * @param {number} status
+ * @return {Function}
+ */
+function transportFailure( status ) {
+	return () => Promise.reject( { status: status } );
+}
+
+// What uploadRequest.js resolves with for a 200 whose body is not JSON.
+const NOT_JSON = null;
 
 /**
  * Answers one canned response per call, per file name. The last answer for a
@@ -327,6 +350,64 @@ describe( 'the summary the files are uploaded with', () => {
 
 		expect( batch.uploader.calls.map( ( call ) => call.comment ) )
 			.toEqual( [ 'Uploaded in a batch', 'Uploaded in a batch', 'Uploaded in a batch' ] );
+	} );
+} );
+
+describe( 'the license the files are uploaded with', () => {
+	const LICENSE = { label: 'CC BY 4.0', depth: 0, wikitext: '== Licensing ==\n{{Cc-by-4.0}}' };
+
+	it( 'starts as none', () => {
+		expect( batchAgainst().license ).toBeNull();
+	} );
+
+	it( 'is the very one chosen, so the menu can tell it from another of the same template', () => {
+		const batch = batchAgainst();
+
+		batch.setLicense( LICENSE );
+
+		expect( batch.license ).toBe( LICENSE );
+	} );
+
+	it( 'adds its section below the text', async () => {
+		const batch = batchAgainst();
+
+		batch.addFiles( dropped( [ 'A.png' ] ) );
+		batch.setLicense( LICENSE );
+		await uploadEverything( batch );
+
+		expect( batch.uploader.calls[ 0 ].text ).toBe( '{{Photo}}\n' + LICENSE.wikitext );
+	} );
+
+	it( 'gives a file page its section alone when there is no text', async () => {
+		const batch = batchAgainst( {}, { description: '' } );
+
+		batch.addFiles( dropped( [ 'A.png' ] ) );
+		batch.setLicense( LICENSE );
+		await uploadEverything( batch );
+
+		expect( batch.uploader.calls[ 0 ].text ).toBe( LICENSE.wikitext );
+	} );
+
+	it( 'gives every file in a running batch the same one', async () => {
+		const batch = batchAgainst();
+
+		batch.addFiles( dropped( [ 'A.png', 'B.png', 'C.png' ] ) );
+		batch.start();
+		batch.setLicense( LICENSE );
+		await settled( batch );
+
+		expect( batch.uploader.calls.map( ( call ) => call.text ) )
+			.toEqual( [ '{{Photo}}', '{{Photo}}', '{{Photo}}' ] );
+	} );
+
+	it( 'adds nothing for a license without a template', async () => {
+		const batch = batchAgainst();
+
+		batch.addFiles( dropped( [ 'A.png' ] ) );
+		batch.setLicense( { label: 'Not sure', depth: 0, wikitext: '' } );
+		await uploadEverything( batch );
+
+		expect( batch.uploader.calls[ 0 ].text ).toBe( '{{Photo}}' );
 	} );
 } );
 
@@ -1316,6 +1397,34 @@ describe( 'a file that would not upload', () => {
 		expect( batch.rows[ 0 ].detail ).toBe( 'simplebatchupload-result-unknown-error' );
 	} );
 
+	it.each( [ 413, 500 ] )( 'names the HTTP status when the server or a proxy answered with an error (%i)', async ( status ) => {
+		const batch = batchAgainst( { 'A.png': transportFailure( status ) } );
+
+		batch.addFiles( dropped( [ 'A.png' ] ) );
+		await uploadEverything( batch );
+
+		expect( statuses( batch ) ).toEqual( [ 'failed' ] );
+		expect( batch.rows[ 0 ].detail ).toBe( 'api-clientside-error-http(' + status + ')' );
+	} );
+
+	it( 'calls an answer that is not JSON unexpected', async () => {
+		const batch = batchAgainst( { 'A.png': NOT_JSON } );
+
+		batch.addFiles( dropped( [ 'A.png' ] ) );
+		await uploadEverything( batch );
+
+		expect( batch.rows[ 0 ].detail ).toBe( 'simplebatchupload-result-unknown-error' );
+	} );
+
+	it( 'says communication failed when nothing answered', async () => {
+		const batch = batchAgainst( { 'A.png': transportFailure( 0 ) } );
+
+		batch.addFiles( dropped( [ 'A.png' ] ) );
+		await uploadEverything( batch );
+
+		expect( batch.rows[ 0 ].detail ).toBe( 'simplebatchupload-result-network-error' );
+	} );
+
 	it( 'fails a file whose token could not be renewed, rather than hanging the batch on it', async () => {
 		const batch = batchAgainst( { 'A.png': { error: { code: 'badtoken' } } }, {
 			getToken: ( refresh ) => ( refresh ?
@@ -1835,5 +1944,99 @@ describe( 'what the batch says about itself', () => {
 		batch.start();
 
 		expect( batch.state.phase ).toBe( 'idle' );
+	} );
+} );
+
+describe( 'what can be copied of the files on the wiki', () => {
+	function documentNamed( name ) {
+		return {
+			file: new File( [ new Uint8Array( 8 ) ], name, { type: 'application/vnd.oasis.opendocument.text' } ),
+			path: ''
+		};
+	}
+
+	it( 'keeps the name the wiki holds an uploaded file under', async () => {
+		const batch = batchAgainst( { 'pond_1.jpg': storedAs( 'Pond_1.jpg', 640 ) } );
+
+		batch.addFiles( dropped( [ 'pond_1.jpg' ] ) );
+		await uploadEverything( batch );
+
+		expect( batch.rows[ 0 ].uploadedName ).toBe( 'Pond 1.jpg' );
+	} );
+
+	it( 'takes the wiki\'s word over the file type on whether it can preview a file', async () => {
+		const batch = batchAgainst( {
+			'Sheet.odt': storedAs( 'Sheet.odt', 1275 ),
+			'Photo.jpg': storedAs( 'Photo.jpg', 0 )
+		} );
+
+		batch.addFiles( [ documentNamed( 'Sheet.odt' ) ].concat( dropped( [ 'Photo.jpg' ] ) ) );
+		await uploadEverything( batch );
+
+		expect( batch.rows.map( ( row ) => row.previewable ) ).toEqual( [ true, false ] );
+	} );
+
+	it( 'judges a file the wiki already held unchanged by its type, as the wiki says nothing of it', async () => {
+		const unchanged = refused( 'fileexists-no-change', 'The upload is an exact duplicate.' );
+		const batch = batchAgainst( { 'A.jpg': unchanged, 'Notes.odt': unchanged } );
+
+		batch.addFiles( dropped( [ 'A.jpg' ] ).concat( documentNamed( 'Notes.odt' ) ) );
+		await uploadEverything( batch );
+
+		expect( batch.rows.map( ( row ) => row.previewable ) ).toEqual( [ true, false ] );
+	} );
+
+	it( 'offers the uploaded files as a gallery in the order they are listed, not finished', async () => {
+		const late = deferred();
+		const batch = batchAgainst( {
+			'B.jpg': () => late.promise.then( () => storedAs( 'B.jpg', 640 ) ),
+			'A.jpg': storedAs( 'A.jpg', 640 ),
+			'C.jpg': storedAs( 'C.jpg', 640 )
+		} );
+
+		batch.addFiles( dropped( [ 'B.jpg', 'A.jpg', 'C.jpg' ] ) );
+		batch.start();
+		await new Promise( ( resolve ) => {
+			setTimeout( resolve, 0 );
+		} );
+		late.resolve();
+		await settled( batch );
+
+		expect( batch.galleryNames ).toEqual( [ 'B.jpg', 'A.jpg', 'C.jpg' ] );
+	} );
+
+	it( 'leaves files the wiki cannot preview out of the gallery', async () => {
+		const batch = batchAgainst( {
+			'A.jpg': storedAs( 'A.jpg', 640 ),
+			'Notes.odt': storedAs( 'Notes.odt', 0 ),
+			'C.jpg': storedAs( 'C.jpg', 640 )
+		} );
+
+		batch.addFiles( dropped( [ 'A.jpg' ] ).concat( documentNamed( 'Notes.odt' ), dropped( [ 'C.jpg' ] ) ) );
+		await uploadEverything( batch );
+
+		expect( batch.galleryNames ).toEqual( [ 'A.jpg', 'C.jpg' ] );
+	} );
+
+	it( 'offers a file for the gallery under the name the wiki holds it under', async () => {
+		const batch = batchAgainst( { 'pond_1.jpg': storedAs( 'Pond_1.jpg', 640 ) } );
+
+		batch.addFiles( dropped( [ 'pond_1.jpg' ] ) );
+		await uploadEverything( batch );
+
+		expect( batch.galleryNames ).toEqual( [ 'Pond 1.jpg' ] );
+	} );
+
+	it( 'lists a file uploaded again once in the gallery, where it was first listed', async () => {
+		// Uploaded over itself, as after Replace: rows are never taken out, and
+		// a gallery shows every line it is given.
+		const batch = batchAgainst( { 'A.jpg': storedAs( 'A.jpg', 640 ), 'B.jpg': storedAs( 'B.jpg', 640 ) } );
+
+		batch.addFiles( dropped( [ 'A.jpg', 'B.jpg' ] ) );
+		await uploadEverything( batch );
+		batch.addFiles( dropped( [ 'A.jpg' ] ) );
+		await uploadEverything( batch );
+
+		expect( batch.galleryNames ).toEqual( [ 'A.jpg', 'B.jpg' ] );
 	} );
 } );

@@ -8,9 +8,9 @@
 	"url": "https://www.mediawiki.org/wiki/Extension:GlobalUserPage",
 	"descriptionmsg": "globaluserpage-desc",
 	"license-name": "GPL-3.0-or-later",
-	"type": "other",
+	"type": "wikifamily",
 	"requires": {
-		"MediaWiki": ">= 1.46"
+		"MediaWiki": ">= 1.47.0"
 	},
 	"MessagesDirs": {
 		"GlobalUserPage": [
@@ -21,11 +21,11 @@
 		"GlobalUserPageMagic": "GlobalUserPage.i18n.magic.php"
 	},
 	"Hooks": {
-		"TitleIsAlwaysKnown": "main",
+		"LinkTargetIsAlwaysKnownBatch": "main",
 		"ArticleFromTitle": "main",
 		"LinksUpdateComplete": "main",
 		"PageSaveComplete": "main",
-		"ArticleDeleteComplete": "main",
+		"PageDeleteComplete": "main",
 		"TitleGetEditNotices": "main",
 		"GetDoubleUnderscoreIDs": "main",
 		"WikiPageFactory": "main"
@@ -37,10 +37,12 @@
 			"services": [
 				"GlobalUserPage.GlobalUserPageManager",
 				"ConfigFactory",
+				"MainConfig",
 				"MainWANObjectCache",
 				"HttpRequestFactory",
 				"UrlUtils",
-				"NamespaceInfo"
+				"NamespaceInfo",
+				"JobQueueGroup"
 			]
 		}
 	},
@@ -76,7 +78,6 @@
 			"services": [
 				"CentralIdLookup",
 				"JobQueueGroupFactory",
-				"UserFactory",
 				"GlobalUserPage.GlobalUserPageManager"
 			],
 			"needsPage": false

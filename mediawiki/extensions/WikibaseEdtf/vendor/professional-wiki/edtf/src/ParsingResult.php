@@ -4,14 +4,14 @@ declare( strict_types = 1 );
 
 namespace EDTF;
 
+use TypeError;
+
 class ParsingResult {
 
-	private string $inputValue;
 	private ?EdtfValue $edtf = null;
 	private string $errorMessage = '';
 
-	private function __construct( string $inputValue ) {
-		$this->inputValue = $inputValue;
+	private function __construct( private readonly string $inputValue ) {
 	}
 
 	public static function newError( string $inputValue, string $errorMessage ): self {
@@ -31,13 +31,10 @@ class ParsingResult {
 	}
 
 	/**
-	 * @psalm-suppress InvalidNullableReturnType
+	 * @throws TypeError If the input is not valid EDTF
 	 */
 	public function getEdtfValue(): EdtfValue {
-		/**
-		 * @psalm-suppress NullableReturnStatement
-		 */
-		return $this->edtf;
+		return $this->edtf ?? throw new TypeError( 'Invalid EDTF has no EDTF value' );
 	}
 
 	public function getInput(): string {

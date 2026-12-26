@@ -3,7 +3,10 @@
 namespace CirrusSearch\Profile;
 
 use CirrusSearch\CirrusTestCase;
-use CirrusSearch\Dispatch\BasicSearchQueryRoute;
+use CirrusSearch\Dispatch\DefaultSearchQueryRoute;
+use CirrusSearch\Dispatch\VotedSearchQueryRoute;
+use CirrusSearch\Dispatch\Voter\AllQueriesCandidateVoter;
+use CirrusSearch\Dispatch\Voter\NamespaceVetoVoter;
 use CirrusSearch\HashSearchConfig;
 use CirrusSearch\Search\SearchQuery;
 use MediaWiki\Request\FauxRequest;
@@ -141,28 +144,34 @@ class SearchProfileServiceTest extends CirrusTestCase {
 
 	public function testRegisterRoute() {
 		$service = $this->getSearchProfileService();
-		$service->registerSearchQueryRoute( new BasicSearchQueryRoute( SearchQuery::SEARCH_TEXT,
-			[ 0 ], [], 'foo', 0.5 ) );
+		// The default route normally comes from the query dispatch profile. Nothing registers
+		// it for a service built without the factory, so the test supplies its own.
+		$service->registerQueryDispatchTable( 'unit_test', [],
+			new DefaultSearchQueryRoute( 'cirrus_default', SearchQuery::SEARCH_TEXT,
+				SearchProfileService::CONTEXT_DEFAULT ) );
+		$service->registerSearchQueryRoute( new VotedSearchQueryRoute( 'foo', SearchQuery::SEARCH_TEXT,
+			'foo', 0.5, [
+				'namespaces' => new NamespaceVetoVoter( [ 0 ] ),
+				'all' => new AllQueriesCandidateVoter(),
+			] ) );
 		$service->registerFTSearchQueryRoute( 'bar', 0.4, [ 1 ] );
 		$service->freeze();
 		$dispatch = $service->getDispatchService();
 		$query = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
 			->setInitialNamespaces( [ 0 ] )
 			->build();
-		$route = $dispatch->bestRoute( $query );
-		$this->assertEquals( 'foo', $route->getProfileContext() );
+		$this->assertEquals( 'foo', $dispatch->dispatch( $query )->getProfileContext() );
 
 		$query = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
 			->setInitialNamespaces( [ 1 ] )
 			->build();
-		$route = $dispatch->bestRoute( $query );
-		$this->assertEquals( 'bar', $route->getProfileContext() );
+		$this->assertEquals( 'bar', $dispatch->dispatch( $query )->getProfileContext() );
 
 		$query = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
 			->setInitialNamespaces( [ 2 ] )
 			->build();
-		$route = $dispatch->bestRoute( $query );
-		$this->assertEquals( SearchProfileService::CONTEXT_DEFAULT, $route->getProfileContext() );
+		$this->assertEquals( SearchProfileService::CONTEXT_DEFAULT,
+			$dispatch->dispatch( $query )->getProfileContext() );
 	}
 
 	public function testUndocumentedProfilesExcludedFromListExposedProfiles() {
@@ -178,42 +187,6 @@ class SearchProfileServiceTest extends CirrusTestCase {
 		$exposed = $service->listExposedProfiles( 'type' );
 		$this->assertArrayHasKey( 'documented', $exposed );
 		$this->assertArrayNotHasKey( 'undocumented_profile', $exposed );
-	}
-
-	public function testRegisterSemanticSearchQueryRoute() {
-		$requestWithSemantic = new FauxRequest( [ 'cirrusSemanticSearch' => '1' ] );
-		$service = new SearchProfileService( new StaticUserOptionsLookup( [] ), $requestWithSemantic );
-		$service->registerSemanticSearchQueryRoute( [ NS_MAIN ], 1.0 );
-		$service->freeze();
-
-		$dispatch = $service->getDispatchService();
-
-		// A main-namespace query with semantic search enabled should route to semantic context
-		$queryInMain = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
-			->setInitialNamespaces( [ NS_MAIN ] )
-			->build();
-		$this->assertEquals( SearchProfileService::CONTEXT_SEMANTIC, $dispatch->bestRoute( $queryInMain )->getProfileContext() );
-
-		// A non-main-namespace query should not route to the semantic route
-		$queryOutsideMain = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
-			->setInitialNamespaces( [ NS_TALK ] )
-			->build();
-		$this->assertNotEquals( SearchProfileService::CONTEXT_SEMANTIC, $dispatch->bestRoute( $queryOutsideMain )->getProfileContext() );
-	}
-
-	public function testRegisterSemanticSearchQueryRouteWithoutSemanticOption() {
-		// Without the semantic debug option, the route should not be selected
-		$requestWithoutSemantic = new FauxRequest( [] );
-		$service = new SearchProfileService( new StaticUserOptionsLookup( [] ), $requestWithoutSemantic );
-		$service->registerSemanticSearchQueryRoute( [ NS_MAIN ], 1.0 );
-		$service->freeze();
-
-		$dispatch = $service->getDispatchService();
-		$query = $this->getNewFTSearchQueryBuilder( new HashSearchConfig( [] ), 'foo' )
-			->setInitialNamespaces( [ NS_MAIN ] )
-			->build();
-		$route = $dispatch->bestRoute( $query );
-		$this->assertNotEquals( SearchProfileService::CONTEXT_SEMANTIC, $route->getProfileContext() );
 	}
 
 	private function getSearchProfileService(): SearchProfileService {

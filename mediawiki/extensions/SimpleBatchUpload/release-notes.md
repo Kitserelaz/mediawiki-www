@@ -1,5 +1,19 @@
 ## Release Notes
 
+### SimpleBatchUpload 4.1.0
+
+Released on December 17, 2026.
+
+* The file page text now starts with `MediaWiki:Upload-default-description` when no template is given, as the summary
+  on `Special:Upload` does
+* Added a **License** field to **Edit details** on wikis whose `MediaWiki:Licenses` lists licenses, as on
+  `Special:Upload`
+* Fixed some counts in the upload interface ignoring the interface language's digits and digit grouping
+* Fixed "Server communication failed" being shown for uploads the server did answer: a failed upload now names the
+  HTTP error, or says the response was unexpected
+* Added a copy menu to each uploaded file, for its name, a thumbnail or a wiki link, and **Copy as gallery** for the
+  uploaded files the wiki can preview
+
 ### SimpleBatchUpload 4.0.1
 
 Released on November 6, 2026.

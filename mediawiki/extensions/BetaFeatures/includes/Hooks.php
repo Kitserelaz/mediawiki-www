@@ -49,6 +49,7 @@ use MediaWiki\User\User;
 use MediaWiki\User\UserFactory;
 use MediaWiki\User\UserIdentity;
 use MediaWiki\User\UserIdentityUtils;
+use Wikimedia\ArrayUtils\ArrayUtils;
 use Wikimedia\Rdbms\IConnectionProvider;
 
 class Hooks implements
@@ -120,6 +121,11 @@ class Hooks implements
 	) {
 		if ( !$user->isRegistered() || $this->userIdentityUtils->isTemp( $user ) ) {
 			// Anonymous and temporary users do not have options, shorten out.
+			return;
+		}
+
+		if ( !$modifiedOptions ) {
+			// Nothing was modified, no beta feature counts to update.
 			return;
 		}
 
@@ -403,7 +409,7 @@ class Hooks implements
 		$user = $skintemplate->getUser();
 		if ( $user->isNamed() ) {
 			$personalUrls = $links['user-menu'] ?? [];
-			$personalUrls = wfArrayInsertAfter( $personalUrls, [
+			$personalUrls = ArrayUtils::insertAfter( $personalUrls, [
 				// The following messages are generated upstream
 				// * tooltip-pt-betafeatures
 				'betafeatures' => [

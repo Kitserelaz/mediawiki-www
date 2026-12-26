@@ -59,6 +59,7 @@ class ExtensionRepairs extends Maintenance {
             $this->semanticLink();
             return;
         }
+        $this->requestImport();
         $this->tiles();
         $this->parsers();
         $this->video();
@@ -85,6 +86,44 @@ class ExtensionRepairs extends Maintenance {
         $this->check( $update->wasSuccessful(), "Failed to save $title" );
         $this->flush();
         return $page;
+    }
+
+    private function requestImport(): void {
+        $services = $this->getServiceContainer();
+        foreach ( [ 'RequestImport', 'RequestImportQueue' ] as $name ) {
+            $this->check( (bool)$services->getSpecialPageFactory()->getPage( $name ), "Special:$name missing" );
+        }
+        $db = $services->getConnectionProvider()->getPrimaryDatabase( 'virtual-requestimport' );
+        $db->newSelectQueryBuilder()
+            ->select( [
+                'request_stage', 'request_history', 'request_requirements', 'request_skipped', 'request_type',
+                'request_linked_id', 'request_file_count', 'request_file_size', 'request_overwrite', 'request_skip_dupes',
+            ] )
+            ->from( 'import_requests' )->limit( 1 )->caller( __METHOD__ )->fetchRow();
+        $db->newSelectQueryBuilder()->select( [ 'request_id', 'request_handler_actor' ] )
+            ->from( 'import_request_handlers' )->limit( 1 )->caller( __METHOD__ )->fetchRow();
+
+        $storage = $services->get( 'RequestImport.Storage' );
+        $backend = $storage->getBackend();
+        $key = bin2hex( random_bytes( 12 ) ) . '.xml';
+        $dest = $storage->getPath( $key );
+        $archive = $storage->getArchivePath( $key );
+        $tmp = tempnam( sys_get_temp_dir(), 'request-import-' );
+        try {
+            foreach ( [ 'first', 'second' ] as $text ) {
+                file_put_contents( $tmp, $text );
+                $status = $storage->publishLocalFile( $tmp, $dest, $archive );
+                $this->check( $status->isOK(), 'Could not store the private import fixture' );
+            }
+            $this->check( $backend->getFileContents( [ 'src' => $dest ] ) === 'second', 'Incorrect import file' );
+            $this->check( $backend->getFileContents( [ 'src' => $archive ] ) === 'first', 'Incorrect archive' );
+        } finally {
+            unlink( $tmp );
+            foreach ( [ $dest, $archive ] as $path ) {
+                $backend->delete( [ 'src' => $path, 'ignoreMissingSource' => true ] );
+            }
+        }
+        $this->output( "PASS RequestImport pages, shared schema and private file replacement with archival\n" );
     }
 
     private function tiles(): void {

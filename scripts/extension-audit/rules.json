@@ -56,7 +56,7 @@
       "localOnly": "Farm-maintained source has no independent release channel."
     },
     "mediawiki/extensions/AutoCreateCategoryPages": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:Auto_Create_Category_Pages"
     },
     "mediawiki/extensions/AutoCreatePage": {
@@ -64,11 +64,11 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:AutoCreatePage"
     },
     "mediawiki/extensions/Babel": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:Babel"
     },
     "mediawiki/extensions/BlogPage": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:BlogPage"
     },
     "mediawiki/extensions/Bootstrap": {
@@ -121,7 +121,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:Data_Transfer"
     },
     "mediawiki/extensions/DeleteUserPages": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:DeleteUserPages"
     },
     "mediawiki/extensions/Description2": {
@@ -160,7 +160,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:EmbedVideo"
     },
     "mediawiki/extensions/EventStreamConfig": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:EventStreamConfig"
     },
     "mediawiki/extensions/ExternalData": {
@@ -173,7 +173,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:Flex_Diagrams"
     },
     "mediawiki/extensions/Genealogy": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:Genealogy"
     },
     "mediawiki/extensions/GlobalAccountClosure": {
@@ -200,7 +200,8 @@
     },
     "mediawiki/extensions/ImportDump": {
       "channel": "default",
-      "evidence": "https://www.mediawiki.org/wiki/Extension:ImportDump"
+      "evidence": "https://github.com/miraheze/RequestImport",
+      "notes": "RequestImport retains the existing ImportDump directory on this farm."
     },
     "mediawiki/extensions/IncidentReporting": {
       "channel": "default",
@@ -254,7 +255,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:MatomoAnalytics"
     },
     "mediawiki/extensions/MintyDocs": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:MintyDocs"
     },
     "mediawiki/extensions/MirahezeMagic": {
@@ -272,7 +273,7 @@
       "localOnly": "Farm-maintained source has no independent release channel."
     },
     "mediawiki/extensions/MsUpload": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:MsUpload"
     },
     "mediawiki/extensions/MyVariables": {
@@ -280,7 +281,7 @@
       "channel": "release"
     },
     "mediawiki/extensions/NativeSvgHandler": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:NativeSvgHandler"
     },
     "mediawiki/extensions/NewUserNotif": {
@@ -297,7 +298,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:OOJSPlus"
     },
     "mediawiki/extensions/OpenGraphMeta": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:OpenGraphMeta"
     },
     "mediawiki/extensions/PageForms": {
@@ -305,11 +306,11 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:Page_Forms"
     },
     "mediawiki/extensions/PageProperties": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:PageProperties"
     },
     "mediawiki/extensions/PageSchemas": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:Page_Schemas"
     },
     "mediawiki/extensions/PerPageLanguage": {
@@ -329,7 +330,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:PortableInfobox"
     },
     "mediawiki/extensions/ProtectionIndicator": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:ProtectionIndicator"
     },
     "mediawiki/extensions/Purge": {
@@ -373,11 +374,11 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:Spoilers"
     },
     "mediawiki/extensions/StructuredNavigation": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:StructuredNavigation"
     },
     "mediawiki/extensions/SyntaxHighlight_GeSHi": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:SyntaxHighlight"
     },
     "mediawiki/extensions/TabberNeue": {
@@ -392,23 +393,23 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:TimezoneConverter"
     },
     "mediawiki/extensions/Translate": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:Translate"
     },
     "mediawiki/extensions/UniversalLanguageSelector": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:UniversalLanguageSelector"
     },
     "mediawiki/extensions/UnlinkedWikibase": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:UnlinkedWikibase"
     },
     "mediawiki/extensions/UserFunctions": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:UserFunctions"
     },
     "mediawiki/extensions/VEForAll": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:VEForAll"
     },
     "mediawiki/extensions/Validator": {
@@ -420,11 +421,11 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:VisualEditor"
     },
     "mediawiki/extensions/VoteNY": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:VoteNY"
     },
     "mediawiki/extensions/WikiCategoryTagCloud": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:WikiCategoryTagCloud"
     },
     "mediawiki/extensions/WikiDiscover": {
@@ -448,7 +449,7 @@
       "evidence": "https://www.mediawiki.org/wiki/Extension:WikibaseLexemeCirrusSearch"
     },
     "mediawiki/extensions/cldr": {
-      "channel": "default",
+      "channel": "release",
       "evidence": "https://www.mediawiki.org/wiki/Extension:CLDR"
     },
     "mediawiki/extensions_staging/CreateWiki-old": {
@@ -504,6 +505,18 @@
     },
     "mediawiki/extensions/Video": {
       "blocked": "Available upstream source queries categorylinks columns removed in MediaWiki 1.46. Keep the farm compatibility patch until upstream supports the active schema."
+    },
+    "mediawiki/extensions/RobloxAPI": {
+      "channel": "release",
+      "branch": "master"
+    },
+    "mediawiki/extensions/SpeciallyCursed": {
+      "channel": "release",
+      "branch": "main"
+    },
+    "mediawiki/extensions/UserProfileV2": {
+      "channel": "release",
+      "branch": "main"
     }
   }
 }

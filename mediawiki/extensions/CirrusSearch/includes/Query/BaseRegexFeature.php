@@ -2,6 +2,7 @@
 
 namespace CirrusSearch\Query;
 
+use CirrusSearch\CirrusConfigNames;
 use CirrusSearch\CrossSearchStrategy;
 use CirrusSearch\Extra\Query\SourceRegex;
 use CirrusSearch\Parser\AST\KeywordFeatureNode;
@@ -10,6 +11,7 @@ use CirrusSearch\Search\Fetch\FetchPhaseConfigBuilder;
 use CirrusSearch\Search\Fetch\HighlightedField;
 use CirrusSearch\Search\Fetch\HighlightFieldGenerator;
 use CirrusSearch\Search\Filters;
+use CirrusSearch\Search\RedirectMode;
 use CirrusSearch\Search\SearchContext;
 use CirrusSearch\SearchConfig;
 use CirrusSearch\WarningCollector;
@@ -18,10 +20,9 @@ use MediaWiki\MainConfigNames;
 use Wikimedia\Assert\Assert;
 
 /**
- * Base class supporting regex searches. Works best when combined with the
- * wikimedia-extra plugin for elasticsearch, but can also fallback to a groovy
- * based implementation. Can be really expensive, but mostly ok if you have the
- * extra plugin enabled.
+ * Base class supporting regex searches. Requires the wikimedia-extra plugin for
+ * elasticsearch. Can be really expensive, but mostly ok with the extra plugin
+ * enabled.
  *
  * Examples:
  *   insource:/abc?/
@@ -35,7 +36,8 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 	private $fields;
 
 	/**
-	 * @var bool Is this feature enabled?
+	 * @var bool Is this feature enabled? Requires both CirrusSearchEnableRegex
+	 *  and the wikimedia-extra plugin's regex support to be enabled.
 	 */
 	private $enabled;
 
@@ -53,8 +55,7 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 	/**
 	 * @var int The maximum number of automaton states that Lucene's regex
 	 * compilation can expand to (even temporarily). Provides protection
-	 * against overloading the search cluster. Only works when using the
-	 * extra plugin, groovy based execution is unbounded.
+	 * against overloading the search cluster.
 	 */
 	private $maxDeterminizedStates;
 
@@ -69,13 +70,30 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 	 * @param string[] $fields
 	 */
 	public function __construct( SearchConfig $config, array $fields ) {
-		$this->enabled = $config->get( 'CirrusSearchEnableRegex' );
 		$this->languageCode = $config->get( MainConfigNames::LanguageCode );
-		$this->regexPlugin = $config->getElement( 'CirrusSearchWikimediaExtraPlugin', 'regex' );
-		$this->maxDeterminizedStates = $config->get( 'CirrusSearchRegexMaxDeterminizedStates' );
+		$this->regexPlugin = $config->getElement( CirrusConfigNames::WikimediaExtraPlugin, 'regex' );
+		// Regex is only usable when the wikimedia-extra plugin is available to serve it.
+		$this->enabled = $config->get( CirrusConfigNames::EnableRegex )
+			&& $this->regexPlugin && in_array( 'use', $this->regexPlugin );
+		$this->maxDeterminizedStates = $config->get( CirrusConfigNames::RegexMaxDeterminizedStates );
 		Assert::precondition( $fields !== [], 'must have at least one field' );
 		$this->fields = $fields;
-		$this->shardTimeout = $config->getElement( 'CirrusSearchSearchShardTimeout', 'regex' );
+		$this->shardTimeout = $config->getElement( CirrusConfigNames::SearchShardTimeout, 'regex' );
+	}
+
+	/**
+	 * The field set to query/highlight for this request.
+	 *
+	 * In any mode where the redirect array takes no part the fields under the
+	 * `redirect.` prefix are dropped, otherwise the full set is used. This has to be
+	 * part of parsing, rather than having appropriate fields provided in the
+	 * constructor, because at construction time we don't know the redirect mode.
+	 *
+	 * @param RedirectMode $mode
+	 * @return string[]
+	 */
+	private function effectiveFields( RedirectMode $mode ): array {
+		return array_filter( $this->fields, [ $mode, 'allowsField' ], ARRAY_FILTER_USE_KEY );
 	}
 
 	/**
@@ -176,9 +194,10 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 				return [ null, false ];
 			}
 
-			$filter = $this->buildRegexQuery( $pattern, $insensitive );
+			$fields = $this->effectiveFields( $context->getRedirectMode() );
+			$filter = $this->buildRegexQuery( $fields, $pattern, $insensitive );
 			if ( !$negated ) {
-				$this->configureHighlighting( $pattern, $insensitive, $context->getFetchPhaseBuilder() );
+				$this->configureHighlighting( $fields, $pattern, $insensitive, $context->getFetchPhaseBuilder() );
 			}
 			return [ $filter, false ];
 		} else {
@@ -198,7 +217,7 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 			'@phan-var array $parsedValue';
 			$pattern = $parsedValue['pattern'];
 			$insensitive = $parsedValue['insensitive'];
-			return $this->buildRegexQuery( $pattern, $insensitive );
+			return $this->buildRegexQuery( $this->effectiveFields( $context->getRedirectMode() ), $pattern, $insensitive );
 		} else {
 			return $this->getNonRegexFilterQuery( $node, $context );
 		}
@@ -216,7 +235,8 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 			'@phan-var array $parsedValue';
 			$pattern = $parsedValue['pattern'];
 			$insensitive = $parsedValue['insensitive'];
-			return $this->doGetRegexHLFields( $context->getHighlightFieldGenerator(), $pattern, $insensitive );
+			return $this->doGetRegexHLFields( $context->getHighlightFieldGenerator(),
+				$this->effectiveFields( $context->getRedirectMode() ), $pattern, $insensitive );
 		}
 		return $this->buildNonRegexHLFields( $node, $context );
 	}
@@ -237,60 +257,52 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 	abstract protected function getRegexHLFlavor(): string;
 
 	/**
-	 * @param string $pattern
-	 * @param bool $insensitive
-	 * @return AbstractQuery
-	 */
-	private function buildRegexQuery( $pattern, $insensitive ) {
-		return $this->regexPlugin && in_array( 'use', $this->regexPlugin )
-			? $this->buildRegexWithPlugin( $pattern, $insensitive )
-			: $this->buildRegexWithGroovy( $pattern, $insensitive );
-	}
-
-	/**
+	 * @param string[] $fields
 	 * @param string $pattern
 	 * @param bool $insensitive
 	 * @param FetchPhaseConfigBuilder $fetchPhaseConfigBuilder
 	 */
-	private function configureHighlighting( $pattern, $insensitive, FetchPhaseConfigBuilder $fetchPhaseConfigBuilder ) {
-		foreach ( $this->doGetRegexHLFields( $fetchPhaseConfigBuilder, $pattern, $insensitive ) as $f ) {
+	private function configureHighlighting( array $fields, $pattern, $insensitive, FetchPhaseConfigBuilder $fetchPhaseConfigBuilder ) {
+		foreach ( $this->doGetRegexHLFields( $fetchPhaseConfigBuilder, $fields, $pattern, $insensitive ) as $f ) {
 			$fetchPhaseConfigBuilder->addHLField( $f );
 		}
 	}
 
 	/**
 	 * @param HighlightFieldGenerator $generator
+	 * @param string[] $fields
 	 * @param string $pattern
 	 * @param bool $insensitive
 	 * @return HighlightedField[]
 	 */
-	private function doGetRegexHLFields( HighlightFieldGenerator $generator, $pattern, $insensitive ) {
-		$fields = [];
+	private function doGetRegexHLFields( HighlightFieldGenerator $generator, array $fields, $pattern, $insensitive ) {
+		$hlFields = [];
 		if ( !$generator->supportsRegexFields() ) {
-			return $fields;
+			return $hlFields;
 		}
 		$regexFlavor = $this->getRegexHLFlavor();
-		foreach ( $this->fields as $field => $hlTarget ) {
-			$fields[] = $generator->newRegexField( "$field.plain", $hlTarget,
+		foreach ( $fields as $field => $hlTarget ) {
+			$hlFields[] = $generator->newRegexField( "$field.plain", $hlTarget,
 				$pattern, $insensitive, HighlightedField::COSTLY_EXPERT_SYNTAX_PRIORITY,
 				$regexFlavor );
 		}
-		return $fields;
+		return $hlFields;
 	}
 
 	/**
 	 * Builds a regular expression query using the wikimedia-extra plugin.
 	 *
+	 * @param string[] $fields
 	 * @param string $pattern The regular expression to match
 	 * @param bool $insensitive Should the match be case insensitive?
 	 * @return AbstractQuery Regular expression query
 	 */
-	private function buildRegexWithPlugin( $pattern, $insensitive ) {
+	private function buildRegexQuery( array $fields, $pattern, $insensitive ) {
 		$filters = [];
 		// TODO: Update plugin to accept multiple values for the field property
 		// so that at index time we can create a single trigram index with
 		// copy_to instead of creating multiple queries.
-		foreach ( $this->fields as $field => $hlTarget ) {
+		foreach ( $fields as $field => $hlTarget ) {
 			$filter = new SourceRegex( $pattern, $field, $field . '.trigram' );
 			// set some defaults
 			$filter->setMaxDeterminizedStates( $this->maxDeterminizedStates );
@@ -304,57 +316,6 @@ abstract class BaseRegexFeature extends SimpleKeywordFeature implements FilterQu
 			$filter->setLocale( $this->languageCode );
 
 			$filters[] = $filter;
-		}
-
-		return Filters::booleanOr( $filters );
-	}
-
-	/**
-	 * Builds a regular expression query using groovy. It's significantly less
-	 * good than the wikimedia-extra plugin, but it's something.
-	 *
-	 * @param string $pattern The regular expression to match
-	 * @param bool $insensitive Should the match be case insensitive?
-	 * @return AbstractQuery Regular expression query
-	 */
-	private function buildRegexWithGroovy( $pattern, $insensitive ) {
-		$filters = [];
-		foreach ( $this->fields as $field ) {
-			$script = <<<GROOVY
-import org.apache.lucene.util.automaton.*;
-sourceText = _source.get("{$field}");
-if (sourceText == null) {
-    false;
-} else {
-    if (automaton == null) {
-        if (insensitive) {
-            locale = new Locale(language);
-            pattern = pattern.toLowerCase(locale);
-        }
-        regexp = new RegExp(pattern, RegExp.ALL ^ RegExp.AUTOMATON);
-        automaton = new CharacterRunAutomaton(regexp.toAutomaton());
-    }
-    if (insensitive) {
-        sourceText = sourceText.toLowerCase(locale);
-    }
-    automaton.run(sourceText);
-}
-
-GROOVY;
-
-			$filters[] = new \Elastica\Query\Script( new \Elastica\Script\Script(
-				$script,
-				[
-					'pattern' => '.*(' . $pattern . ').*',
-					'insensitive' => $insensitive,
-					'language' => $this->languageCode,
-					// The null here creates a slot in which the script will shove
-					// an automaton while executing.
-					'automaton' => null,
-					'locale' => null,
-				],
-				'groovy'
-			) );
 		}
 
 		return Filters::booleanOr( $filters );

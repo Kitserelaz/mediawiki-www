@@ -13,6 +13,7 @@ export interface SourceEvidence {
   baseline?: string;
   baselineKind?: string;
   installedCommit?: string;
+  mergeBaseline?: string;
   behind?: number;
   merge?: MergeCheck;
   matchedFiles: number;
@@ -304,6 +305,11 @@ export class Upstream {
       [...local].every(([path, entry]) => !shipped(path, entry) || sameFile(entry, baselineTree.get(path)));
     const installedCommit = recordedCheckoutCommit(component) ?? (verifiedBaseline ? baseRef : undefined);
     const comparableHistory = installedCommit && installedCommit === baseRef && installedCommit === common;
+    // A vendored tree with local patches cannot equal an upstream commit. Its
+    // recorded port still supplies a three-way base if the current channel
+    // descends from that exact pin. Never promote a similarity guess to a pin.
+    const mergeBaseline = installedCommit ?? (baseKind === "source port" && baseRef === component.baseline &&
+      baseRef === common && total && matched / total >= 0.65 ? baseRef : undefined);
     if ((!common || !total || matched / total < 0.65) && compareTrees(local, target).status !== "current") {
       const history = (await this.git(["rev-list", "--first-parent", "--max-count=129", revision.commit])).trim().split("\n");
       let bestScore = 0;
@@ -326,6 +332,6 @@ export class Upstream {
       ? await this.git(["rev-list", "--count", installedCommit + ".." + revision.commit]).catch(() => undefined)
       : undefined;
     const behind = count && /^\d+$/.test(count.trim()) ? Number(count.trim()) : undefined;
-    return { ...result, baseline: baseRef, baselineKind: baseKind, installedCommit, behind };
+    return { ...result, baseline: baseRef, baselineKind: baseKind, installedCommit, mergeBaseline, behind };
   }
 }

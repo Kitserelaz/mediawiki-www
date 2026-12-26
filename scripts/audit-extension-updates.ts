@@ -113,7 +113,7 @@ async function discover(input: Inventory, directory: string, workers: number): P
             }
             const local = input.trees.get(item.path)!;
             const source = await remote.evidence(item, local, revision);
-            const checkMerge = () => remote.checkMerge(join(input.root, item.path), local, revision, source.installedCommit);
+            const checkMerge = () => remote.checkMerge(join(input.root, item.path), local, revision, source.mergeBaseline);
             if (source.status === "unclear" && source.overlap.length) {
               source.merge = await checkMerge();
               if (source.merge.status === "conflicts") {

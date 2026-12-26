@@ -123,6 +123,15 @@ test("compares commits and manifests from an offline Git repository", async () =
   expect(await info.evidence(fork, local, target)).toMatchObject({ installedCommit: diverged, behind: undefined });
   const guessed = await info.evidence(component(), local, target);
   expect(guessed).toMatchObject({ baselineKind: "matching upstream files", installedCommit: undefined, behind: undefined });
+  expect(guessed.mergeBaseline).toBeUndefined();
+  const patched = new Map(local);
+  patched.set("custom.php", entry("1".repeat(40)));
+  const port = await info.evidence(component({ baseline, baselineKind: "source port" }), patched, target);
+  expect(port).toMatchObject({ installedCommit: undefined, mergeBaseline: baseline, behind: undefined });
+  const unrelated = await info.evidence(component({ baseline: diverged, baselineKind: "source port" }), patched, target);
+  expect(unrelated.mergeBaseline).toBeUndefined();
+  const historical = await info.evidence(component({ baseline, baselineKind: "historical ref" }), patched, target);
+  expect(historical.mergeBaseline).toBeUndefined();
 }, 15_000);
 
 test("simulates three-way merges without changing the local checkout", async () => {

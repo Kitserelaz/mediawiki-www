@@ -22,6 +22,7 @@
 		// Messages that can be used here:
 		// * requestimport-stage-counts
 		// * requestimport-stage-download
+		// * requestimport-stage-images
 		// * requestimport-stage-import
 		// * requestimport-stage-recentchanges
 		// * requestimport-stage-refreshlinks

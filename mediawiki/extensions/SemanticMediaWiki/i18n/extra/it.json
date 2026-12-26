@@ -2,16 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "Proprietà",
-            "SMW_NS_PROPERTY_TALK": "Discussione proprietà",
-            "SMW_NS_CONCEPT": "Concetto",
-            "SMW_NS_CONCEPT_TALK": "Discussione concetto"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "Pagina",
@@ -134,36 +124,6 @@
             [
                 "dicembre",
                 "dic"
-            ]
-        ],
-        "days": [
-            [
-                "Monday",
-                "Mon"
-            ],
-            [
-                "Tuesday",
-                "Tue"
-            ],
-            [
-                "Wednesday",
-                "Wed"
-            ],
-            [
-                "Thursday",
-                "Thu"
-            ],
-            [
-                "Friday",
-                "Fri"
-            ],
-            [
-                "Saturday",
-                "Sat"
-            ],
-            [
-                "Sunday",
-                "Sun"
             ]
         ],
         "precision": {

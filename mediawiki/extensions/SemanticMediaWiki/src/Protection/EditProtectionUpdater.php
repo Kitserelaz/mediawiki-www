@@ -2,9 +2,8 @@
 
 namespace SMW\Protection;
 
-use MediaWiki\Context\RequestContext;
 use MediaWiki\MediaWikiServices;
-use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
 use Psr\Log\LoggerAwareInterface;
 use Psr\Log\LoggerInterface;
 use SMW\DataItems\Property;
@@ -35,15 +34,14 @@ class EditProtectionUpdater implements LoggerAwareInterface {
 	private ?LoggerInterface $logger = null;
 
 	/**
+	 * $user is the user whose save may change the page's protection; with null, no one may.
+	 *
 	 * @since 2.5
 	 */
 	public function __construct(
 		private readonly WikiPage $wikiPage,
-		private ?User $user = null,
+		private readonly ?UserIdentity $user,
 	) {
-		if ( $this->user === null ) {
-			$this->user = RequestContext::getMain()->getUser();
-		}
 	}
 
 	/**
@@ -145,6 +143,17 @@ class EditProtectionUpdater implements LoggerAwareInterface {
 	}
 
 	private function doUpdateRestrictions( $isEditProtected ): void {
+		// Applying or lifting the annotation-driven protection is a privileged
+		// action: only the configured `editProtectionRight` (or the generic
+		// `protect` right) may change restrictions. `WikiPage::doUpdateRestrictions`
+		// performs no authorization of its own, so without this gate any editor
+		// able to add `[[Is edit protected::true]]` could impose indefinite
+		// protection at a right they do not hold.
+		if ( !$this->userMayChangeProtection() ) {
+			$this->log( __METHOD__ . ' skipped, not saved in this request by a user with the required right' );
+			return;
+		}
+
 		$protections = [];
 		$expiry = [];
 
@@ -174,6 +183,17 @@ class EditProtectionUpdater implements LoggerAwareInterface {
 			$reason,
 			$this->user
 		);
+	}
+
+	private function userMayChangeProtection(): bool {
+		if ( $this->user === null || !is_string( $this->editProtectionRight ) ) {
+			return false;
+		}
+
+		$permissionManager = MediaWikiServices::getInstance()->getPermissionManager();
+
+		return $permissionManager->userHasRight( $this->user, $this->editProtectionRight )
+			|| $permissionManager->userHasRight( $this->user, 'protect' );
 	}
 
 	private function log( string $message, array $context = [] ): void {

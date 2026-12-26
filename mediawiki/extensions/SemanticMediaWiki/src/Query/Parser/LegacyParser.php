@@ -45,11 +45,15 @@ class LegacyParser implements Parser {
 	private array $separatorStack = [];
 
 	/**
-	 * Remaining string to be parsed (parsing eats query string from the front)
-	 *
-	 * @var string
+	 * Full query string being parsed. Read through $queryOffset rather than
+	 * trimmed from the front, so tokenizing stays linear in its length.
 	 */
-	private $currentString;
+	private string $queryString = '';
+
+	/**
+	 * How far into $queryString parsing has consumed.
+	 */
+	private int $queryOffset = 0;
 
 	/**
 	 * Cache label of category namespace . ':'
@@ -77,6 +81,51 @@ class LegacyParser implements Parser {
 	 * @var bool
 	 */
 	private $selfReference = false;
+
+	/**
+	 * Maximum query nesting depth for the current parse, mirrored from
+	 * $smwgQMaxDepth so recursion is bounded at the point of descent rather
+	 * than only when the finished description tree is pruned.
+	 */
+	private int $maxQueryDepth = 0;
+
+	/**
+	 * Set once the nesting exceeds $maxQueryDepth, so every open subquery frame
+	 * unwinds without descending or reading further input.
+	 */
+	private bool $queryDepthExceeded = false;
+
+	/**
+	 * Hard stack-safety cap on total parser recursion, independent of
+	 * $smwgQMaxDepth. Legitimate queries recurse far below this: they are
+	 * bounded by $smwgQMaxSize and $smwgQMaxDepth and trimmed by pruning. It
+	 * only stops pathological deeply-nested or conjunction-heavy input (e.g. a
+	 * long `AND` chain) from exhausting the stack before pruning can run.
+	 */
+	private const MAX_PARSE_RECURSION_DEPTH = 1000;
+
+	/**
+	 * Hard safety cap on the number of conditions parsed for one query,
+	 * independent of $smwgQMaxSize. A flat conjunction ([[..]][[..]]...) does
+	 * not recurse, so MAX_PARSE_RECURSION_DEPTH never bounds it; without this
+	 * cap its breadth would keep Conjunction::addDescription recomputing its
+	 * membership fingerprint per added condition, which is quadratic in the
+	 * number of conditions, before pruning against $smwgQMaxSize can run. The
+	 * cap sits far above any real query (the default $smwgQMaxSize is 16), so
+	 * it only stops pathological input.
+	 */
+	private const MAX_PARSE_CONDITIONS = 1000;
+
+	/**
+	 * Number of conditions parsed so far for the current query.
+	 */
+	private int $conditionCount = 0;
+
+	/**
+	 * Set once the condition count passes MAX_PARSE_CONDITIONS, so the parser
+	 * stops reading further input and finalizes the conditions already parsed.
+	 */
+	private bool $conditionLimitExceeded = false;
 
 	/**
 	 * @since 3.0
@@ -225,10 +274,15 @@ class LegacyParser implements Parser {
 		$this->descriptionProcessor->clear();
 		$this->descriptionProcessor->setContextPage( $this->contextPage );
 
-		$this->currentString = $queryString;
+		$this->queryString = $queryString;
+		$this->queryOffset = 0;
 		$this->separatorStack = [];
 
 		$this->selfReference = false;
+		$this->queryDepthExceeded = false;
+		$this->conditionCount = 0;
+		$this->conditionLimitExceeded = false;
+		$this->maxQueryDepth = (int)( $GLOBALS['smwgQMaxDepth'] ?? 4 );
 		$setNS = false;
 
 		$description = $this->getSubqueryDescription( $setNS );
@@ -272,7 +326,16 @@ class LegacyParser implements Parser {
 	 *
 	 * @return Description|null
 	 */
-	private function getSubqueryDescription( bool &$setNS ): ?Description {
+	private function getSubqueryDescription( bool &$setNS, int $depth = 0, int $recursion = 0 ): ?Description {
+		// Stack-safety guard: bail before descending past the hard recursion
+		// cap, regardless of whether the depth came from <q> nesting or from a
+		// long conjunction chain (which does not raise $depth).
+		if ( $recursion >= self::MAX_PARSE_RECURSION_DEPTH ) {
+			$this->descriptionProcessor->addErrorWithMsgKey( 'smw-query-nesting-level-exceeded', self::MAX_PARSE_RECURSION_DEPTH );
+			$this->queryDepthExceeded = true;
+			return null;
+		}
+
 		$conjunction = null;      // used for the current inner conjunction
 		$disjuncts = [];     // (disjunctive) array of subquery conjunctions
 
@@ -286,16 +349,29 @@ class LegacyParser implements Parser {
 
 			switch ( $chunk ) {
 				case '[[': // start new link block
-					$ld = $this->getLinkDescription( $setsubNS );
+					$ld = $this->getLinkDescription( $setsubNS, $depth, $recursion );
 
 					if ( $ld !== null ) {
 						$conjunction = $this->descriptionProcessor->asAnd( $conjunction, $ld );
+						$this->countCondition();
 					}
 					break;
 				case 'AND':
-				case '<q>': // enter new subquery, currently irrelevant but possible
+					// A conjunction stays at the same nesting level: `asAnd`
+					// flattens same-level conjuncts, so `AND` must not count
+					// toward the subquery depth limit. Only `<q>` opens a new
+					// level. Recurse at the current depth.
 					$this->pushDelimiter( '</q>' );
-					$conjunction = $this->descriptionProcessor->asAnd( $conjunction, $this->getSubqueryDescription( $setsubNS ) );
+					$conjunction = $this->descriptionProcessor->asAnd( $conjunction, $this->getSubqueryDescription( $setsubNS, $depth, $recursion + 1 ) );
+					break;
+				case '<q>': // enter a new subquery level
+					if ( $depth >= $this->maxQueryDepth ) {
+						$this->descriptionProcessor->addErrorWithMsgKey( 'smw-query-nesting-level-exceeded', $this->maxQueryDepth );
+						$this->queryDepthExceeded = true;
+						break;
+					}
+					$this->pushDelimiter( '</q>' );
+					$conjunction = $this->descriptionProcessor->asAnd( $conjunction, $this->getSubqueryDescription( $setsubNS, $depth + 1, $recursion + 1 ) );
 					break;
 				case 'OR':
 				case '||':
@@ -342,6 +418,12 @@ class LegacyParser implements Parser {
 					// return null; // Try to go on, it can only get better ...
 			}
 
+			// Nesting exceeded the depth limit somewhere below: unwind at once
+			// instead of reading and recursing through the rest of the input.
+			if ( $this->queryDepthExceeded ) {
+				return null;
+			}
+
 			if ( $setsubNS ) { // namespace restrictions encountered in current conjunct
 				$hasNamespaces = true;
 			}
@@ -381,7 +463,7 @@ class LegacyParser implements Parser {
 	 *
 	 * Parameters $setNS has the same use as in getSubqueryDescription().
 	 */
-	private function getLinkDescription( bool &$setNS ) {
+	private function getLinkDescription( bool &$setNS, int $depth, int $recursion ) {
 		// This method is called when we encountered an opening '[['. The following
 		// block could be a Category-statement, fixed object, or property statement.
 
@@ -399,7 +481,7 @@ class LegacyParser implements Parser {
 
 		if ( ( $sep == '::' ) || ( $sep == ':=' ) ) {
 			if ( $chunk[0] != ':' ) { // property statement
-				return $this->getPropertyDescription( $chunk, $setNS );
+				return $this->getPropertyDescription( $chunk, $setNS, $depth, $recursion );
 			} else { // escaped article description, read part after :: to get full contents
 				$chunk .= $this->readChunk( '\[\[|\]\]|\|\||\|' );
 				return $this->getArticleDescription( trim( $chunk ), $setNS );
@@ -485,7 +567,7 @@ class LegacyParser implements Parser {
 	 * suitable description. The "::" is the first chunk on the current
 	 * string.
 	 */
-	private function getPropertyDescription( string $propertyName, bool &$setNS ) {
+	private function getPropertyDescription( string $propertyName, bool &$setNS, int $depth, int $recursion ) {
 		// Consume separator ":=" or "::"
 		$this->readChunk();
 		$dataValueFactory = DataValueFactory::getInstance();
@@ -563,9 +645,14 @@ class LegacyParser implements Parser {
 				 // subquery, set default namespaces
 				case '<q>':
 					if ( $this->isPagePropertyType( $typeid ) || $inverse ) {
-						$this->pushDelimiter( '</q>' );
-						$setsubNS = true;
-						$innerdesc = $this->descriptionProcessor->asOr( $innerdesc, $this->getSubqueryDescription( $setsubNS ) );
+						if ( $depth >= $this->maxQueryDepth ) {
+							$this->descriptionProcessor->addErrorWithMsgKey( 'smw-query-nesting-level-exceeded', $this->maxQueryDepth );
+							$this->queryDepthExceeded = true;
+						} else {
+							$this->pushDelimiter( '</q>' );
+							$setsubNS = true;
+							$innerdesc = $this->descriptionProcessor->asOr( $innerdesc, $this->getSubqueryDescription( $setsubNS, $depth + 1, $recursion + 1 ) );
+						}
 					} else { // no subqueries allowed for non-pages
 						$this->descriptionProcessor->addErrorWithMsgKey( 'smw_valuesubquery', end( $propertynames ) );
 						$innerdesc = $this->descriptionProcessor->asOr( $innerdesc, $this->descriptionFactory->newThingDescription() );
@@ -620,6 +707,12 @@ class LegacyParser implements Parser {
 
 			}
 			$continue = ( $chunk == '||' );
+
+			// A nested subquery blew the depth limit: stop reading this property
+			// so the parse unwinds instead of scanning the rest of the input.
+			if ( $this->queryDepthExceeded ) {
+				break;
+			}
 		}
 
 		// No description, make a wildcard search
@@ -778,7 +871,28 @@ class LegacyParser implements Parser {
 	 * @see Tokenizer::read
 	 */
 	private function readChunk( string $stoppattern = '', bool $consume = true, bool $trim = true ): string|false {
-		return $this->tokenizer->getToken( $this->currentString, $stoppattern, $consume, $trim );
+		// Once the condition cap is reached, report end of input so every open
+		// frame finalizes the conditions already parsed and no more of the
+		// remaining string is tokenized.
+		if ( $this->conditionLimitExceeded ) {
+			return '';
+		}
+
+		return $this->tokenizer->getToken( $this->queryString, $this->queryOffset, $stoppattern, $consume, $trim );
+	}
+
+	/**
+	 * Count one parsed condition against MAX_PARSE_CONDITIONS. Once the cap is
+	 * passed, record the error and set the flag so readChunk reports end of
+	 * input and the parser finalizes the conditions already parsed.
+	 */
+	private function countCondition(): void {
+		if ( ++$this->conditionCount > self::MAX_PARSE_CONDITIONS && !$this->conditionLimitExceeded ) {
+			$this->descriptionProcessor->addErrorWithMsgKey(
+				'smw-query-condition-count-exceeded', self::MAX_PARSE_CONDITIONS
+			);
+			$this->conditionLimitExceeded = true;
+		}
 	}
 
 	/**

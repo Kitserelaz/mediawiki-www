@@ -85,8 +85,6 @@ When `true`, refreshes semantic data in the store when a page is moved.
 
 When `true`, refreshes semantic data in the store when a page is manually purged.
 
-**Requires:** `$smwgMainCacheType` to be set.
-
 **Since:** 1.9
 **Default:** `true`
 
@@ -135,10 +133,15 @@ Defines time-to-live (in seconds) for each named cache instance used by Semantic
 
 Set any key to `false` to disable caching for that lookup entirely. Each key is independent — override only the entries you want to tune.
 
+For the `special.*` keys, `0` means no expiry: every distinct search or page of these lists then leaves an entry in
+the cache for good.
+
 - `special.wantedproperties` — TTL for the lookup powering Special:WantedProperties.
 - `special.unusedproperties` — TTL for the lookup powering Special:UnusedProperties.
-- `special.properties` — TTL for the property-usage lookup powering Special:Properties.
-- `special.statistics` — TTL for the statistics lookup powering Special:Statistics.
+- `special.properties` — TTL for the property-usage lookup powering Special:Properties and the usage counts on
+  property pages.
+- `special.statistics` — TTL for the statistics lookup powering Special:Statistics, the statistics on
+  Special:SemanticMediaWiki and the `smwinfo` API.
 - `table.statistics` — TTL for the table-level statistics used internally.
 - `api.browse` — TTL for the general `wbgetentities`-style browse API response.
 - `api.browse.pvalue` — TTL for browse API responses that return property values.
@@ -450,11 +453,11 @@ Deprecated in 7.x, removed in 8.0:
 
 ## $smwgEditProtectionRight
 
-User right required to edit pages protected via `Is edit protected`; `false`
-disables the feature. Once a page is annotated with
-`[[Is edit protected::true]]`, only users with the named right can edit or
-revoke the restriction. The dedicated right `smw-pageedit` is available to
-keep this distinct from standard MediaWiki edit protections.
+User right required to edit pages protected via `Is edit protected`; `false` disables the feature. Once a page is
+annotated with `[[Is edit protected::true]]`, only users with the named right can edit or revoke the restriction. The
+annotation changes a page's protection when a user with the named right or `protect` saves the page; an annotation
+from a template applies to each page that uses it when that page is saved, null edits included. The dedicated right
+`smw-pageedit` is available to keep this distinct from standard MediaWiki edit protections.
 
 **Since:** 2.5
 **Default:** `false`
@@ -550,12 +553,10 @@ override) the defaults in `smwgElasticsearchConfig`.
 
 ## $smwgEnabledDeferredUpdate
 
-When `true`, defers store updates via MediaWiki's `DeferredUpdates`
-mechanism, improving page responsiveness for purge and move actions
-significantly. Introduced to align with MediaWiki 1.26+ behaviour where
-many update operations already use `DeferredUpdates`.
+Has no effect on Semantic MediaWiki's own updates.
 
 **Since:** 2.4
+**Deprecated since:** 7.5.0; will be removed in 8.0.0.
 **Default:** `true`
 
 ## $smwgEnabledEditPageHelp
@@ -618,8 +619,9 @@ Collation strategy for entity sort values. This must correspond to
 applies to all entities in the wiki — it cannot be applied selectively
 per-query because the `smw_sort` field stores a pre-computed sort value.
 
-Any change to this setting requires running the `updateEntityCollation.php`
-maintenance script.
+After changing this setting, run `update.php` or `setupStore.php`, then `updateEntityCollation.php`.
+You can keep the wiki online while it runs, but until it finishes, query results sort pages in a mix
+of the old and new collation.
 
 **Since:** 3.0
 **Default:** `"identity"`
@@ -1256,7 +1258,7 @@ Sub-keys:
 - `run-jobs` — jobs to execute on post-edit to run in a timely manner independent of the user's job-scheduler environment. The integer value is the expected number of jobs to execute per request.
 - `purge-page` — controls active page-purge behaviour:
   - `on-outdated-query-dependency` — when `true`, issues an API-driven page purge after a post-edit so that newly stored annotation values (including those depending on query output) are recomputed, not just the parser cache.
-- `check-query` — **(experimental)** uses the `post-edit` event to re-run embedded queries and compare their `result_hash` before and after; if the hash differs the page is reloaded to show fresh results. Because this invokes the API as a background task for every page that embeds a query, it is strongly recommended to enable this only together with the query cache (`$smwgQueryResultCacheType`) and the query dependency links store (`$smwgEnabledQueryDependencyLinksStore`).
+- `check-query` — **(experimental)** uses the `post-edit` event to re-run the page's first 10 embedded queries and compare their `result_hash` before and after; if the hash differs the page is reloaded to show fresh results. Because this invokes the API as a background task for every page that embeds a query, it is strongly recommended to enable this only together with the query cache (`$smwgQueryResultCacheType`) and the query dependency links store (`$smwgEnabledQueryDependencyLinksStore`).
 
 **Since:** 3.0
 **Default:**

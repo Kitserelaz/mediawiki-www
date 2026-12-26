@@ -49,6 +49,9 @@
       <directory>tests/phpunit/Structure</directory>
       <exclude>tests/phpunit/Structure/PHPUnitCheckRunnerTest.php</exclude>
     </testsuite>
+    <testsuite name="semantic-mediawiki-parser">
+      <directory>tests/phpunit/ParserTests</directory>
+    </testsuite>
     <testsuite name="semantic-mediawiki-benchmark">
       <directory>tests/phpunit/Benchmark</directory>
     </testsuite>
@@ -63,7 +66,6 @@
     <var name="wgUseFileCache" value="false"/>
     <var name="smwgSparqlDefaultGraph" value="http://example.org/phpunit-testrun"/>
     <var name="smwgSparqlQFeatures" value="false"/>
-    <var name="smwgEnabledDeferredUpdate" value="false"/>
     <var name="smwgImportReqVersion" value="false"/>
     <var name="smwgEnabledFulltextSearch" value="true"/>
     <var name="smwgEnabledQueryDependencyLinksStore" value="true"/>

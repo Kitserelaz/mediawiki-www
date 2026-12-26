@@ -15,6 +15,11 @@ use MediaWiki\Title\Title;
 use MediaWiki\User\Options\UserOptionsLookup;
 use MediaWiki\User\User;
 use SMW\DataItems\WikiPage;
+use SMW\DataValues\Time\DateVocabulary;
+use SMW\DataValues\Time\DateWords;
+use SMW\DataValues\Time\EraNames;
+use SMW\DataValues\Time\GregorianEraNames;
+use SMW\DataValues\Time\MonthNames;
 use SMW\Localizer\LocalLanguage\LocalLanguage;
 use SMW\MediaWiki\ExtendedDateTime;
 use SMW\MediaWiki\LocalTime;
@@ -39,6 +44,31 @@ class Localizer {
 	private static ?Localizer $instance = null;
 
 	private readonly MapCacheLRU $contentLanguageCache;
+
+	/**
+	 * @var MonthNames[] by language code
+	 */
+	private array $monthNames = [];
+
+	/**
+	 * @var GregorianEraNames[] by language code
+	 */
+	private array $gregorianEraNames = [];
+
+	/**
+	 * @var EraNames[] by language code
+	 */
+	private array $eraNames = [];
+
+	/**
+	 * @var DateWords[] by language code
+	 */
+	private array $dateWords = [];
+
+	/**
+	 * @var DateVocabulary[] by the codes of the page and the wiki language
+	 */
+	private array $dateVocabularies = [];
 
 	/**
 	 * @since 2.1
@@ -248,6 +278,71 @@ class Localizer {
 	}
 
 	/**
+	 * @since 7.5.0
+	 */
+	public function getMonthNames( string $languageCode ): MonthNames {
+		$language = $this->getLanguage( $languageCode );
+
+		if ( !isset( $this->monthNames[$language->getCode()] ) ) {
+			$localLanguage = LocalLanguage::getInstance()->fetch( $language->getCode() );
+
+			$this->monthNames[$language->getCode()] = new MonthNames(
+				$language,
+				$localLanguage->getMonthLabels(),
+				$localLanguage->getCanonicalMonthLabels()
+			);
+		}
+
+		return $this->monthNames[$language->getCode()];
+	}
+
+	/**
+	 * @since 7.5.0
+	 */
+	public function getGregorianEraNames( string $languageCode ): GregorianEraNames {
+		$language = $this->getLanguage( $languageCode );
+
+		$this->gregorianEraNames[$language->getCode()] ??= new GregorianEraNames( $language );
+
+		return $this->gregorianEraNames[$language->getCode()];
+	}
+
+	/**
+	 * The names and words the date parser reads on a page in $pageLanguageCode
+	 *
+	 * @since 7.5.0
+	 */
+	public function getDateVocabulary( string $pageLanguageCode ): DateVocabulary {
+		$codes = array_values( array_unique( [ $this->getLanguage( $pageLanguageCode )->getCode(), $this->contentLanguage->getCode() ] ) );
+		$key = implode( '|', $codes );
+
+		$this->dateVocabularies[$key] ??= new DateVocabulary(
+			array_map( $this->getMonthNames( ... ), $codes ),
+			array_map( $this->getGregorianEraNames( ... ), $codes ),
+			$this->getEraNames( $codes[0] ),
+			array_map( $this->getDateWords( ... ), $codes )
+		);
+
+		return $this->dateVocabularies[$key];
+	}
+
+	private function getEraNames( string $languageCode ): EraNames {
+		$language = $this->getLanguage( $languageCode );
+
+		$this->eraNames[$language->getCode()] ??= new EraNames( $language );
+
+		return $this->eraNames[$language->getCode()];
+	}
+
+	private function getDateWords( string $languageCode ): DateWords {
+		$language = $this->getLanguage( $languageCode );
+
+		$this->dateWords[$language->getCode()] ??= DateWords::newFromLanguage( $language );
+
+		return $this->dateWords[$language->getCode()];
+	}
+
+	/**
 	 * @since 2.1
 	 */
 	public function getNsText( int $index ): string {
@@ -380,10 +475,19 @@ class Localizer {
 			$text = $this->contentLanguage->ucfirst( $text );
 		}
 
+		return self::normalizeTitleSpaces( $text );
+	}
+
+	/**
+	 * @since 7.5.0
+	 */
+	public static function normalizeTitleSpaces( string $text ): string {
 		// https://www.mediawiki.org/wiki/Manual:Page_title
 		// Titles beginning or ending with a space (underscore), or containing two
-		// or more consecutive spaces (underscores).
-		return str_replace( [ '__', '_', '  ' ], ' ', $text );
+		// or more consecutive spaces (underscores). A leading underscore is kept
+		// as a space, so that a record's field list can name a predefined
+		// property by its key, such as `_MDAT`.
+		return rtrim( preg_replace( '/[ _]+/', ' ', $text ) );
 	}
 
 	/**

@@ -2,16 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "Propriedade",
-            "SMW_NS_PROPERTY_TALK": "Discussão_propriedade",
-            "SMW_NS_CONCEPT": "Conceito",
-            "SMW_NS_CONCEPT_TALK": "Discussão_conceito"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "Página",
@@ -24,7 +14,7 @@
             "_dat": "Data",
             "_ema": "Email",
             "_uri": "URL",
-            "_anu": "URI",
+            "_anu": "Anotação de URI",
             "_tel": "Número de telefone",
             "_rec": "Registro",
             "_qty": "Quantidade",
@@ -39,7 +29,8 @@
             "Inteiro": "_num",
             "Coordenadas": "_geo",
             "E-mail": "_ema",
-            "Anotação de URI": "_uri",
+            "Anotação de URI": "_anu",
+            "Anotação-URI": "_anu",
             "Telefone": "_tel",
             "URI": "_uri",
             "Número inteiro": "_num",
@@ -151,36 +142,6 @@
             [
                 "Dezembro",
                 "Dez"
-            ]
-        ],
-        "days": [
-            [
-                "Segunda-feira",
-                "Seg"
-            ],
-            [
-                "Terça-feira",
-                "Ter"
-            ],
-            [
-                "Quarta-feira",
-                "Qua"
-            ],
-            [
-                "Quinta-feira",
-                "Qui"
-            ],
-            [
-                "Sexta-feira",
-                "Sex"
-            ],
-            [
-                "Sábado",
-                "Sáb"
-            ],
-            [
-                "Domingo",
-                "Dom"
             ]
         ],
         "precision": {

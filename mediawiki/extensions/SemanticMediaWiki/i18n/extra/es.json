@@ -2,19 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "Propiedad",
-            "SMW_NS_PROPERTY_TALK": "Propiedad_discusión",
-            "SMW_NS_CONCEPT": "Concepto",
-            "SMW_NS_CONCEPT_TALK": "Concepto_discusión"
-        },
-        "aliases": {
-            "Atributo": "SMW_NS_PROPERTY",
-            "Atributo_discusión": "SMW_NS_PROPERTY_TALK"
-        }
-    },
     "datatype": {
         "labels": {
             "_wpg": "Página",
@@ -145,36 +132,6 @@
             [
                 "diciembre",
                 "dic"
-            ]
-        ],
-        "days": [
-            [
-                "Lunes",
-                "Lun"
-            ],
-            [
-                "Martes",
-                "Mar"
-            ],
-            [
-                "Miércoles",
-                "Mie"
-            ],
-            [
-                "Jueves",
-                "Jue"
-            ],
-            [
-                "Viernes",
-                "Vie"
-            ],
-            [
-                "Sábado",
-                "Sab"
-            ],
-            [
-                "Domingo",
-                "Dom"
             ]
         ],
         "precision": {

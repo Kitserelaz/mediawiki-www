@@ -47,6 +47,72 @@ class TermParserTest extends TestCase {
 		);
 	}
 
+	public function testNormalCompactExpressionStillExpandsToTheExpectedQueryString() {
+		$this->assertSame(
+			'[[in:foo]] && [[in:bar]]',
+			( new TermParser() )->parse( 'in:(foo && bar)' )
+		);
+	}
+
+	public function testCompactExpressionsBeyondTheExpansionCapAreLeftUnexpanded() {
+		// The parser expands at most 1000 compact `in:(...)` expressions per
+		// term. A term carrying more must not expand them all, so the parsing
+		// work stays bounded instead of growing with the number of expressions.
+		$term = implode(
+			'&&',
+			array_map( static fn ( int $i ): string => "in:(v$i)", range( 1, 1005 ) )
+		);
+
+		$this->assertSame(
+			1000,
+			preg_match_all( '/\[\[in:v\d+\]\]/', ( new TermParser() )->parse( $term ) )
+		);
+	}
+
+	public function testHasChainExpansionStaysLinearInTheTermLength() {
+		// has: expansion rewrote the whole accumulated term once per has: token,
+		// which is quadratic in the number of tokens. The fix makes it linear
+		// without changing the output, so the regression shows up only as
+		// runtime: quadrupling the token count roughly quadruples linear work
+		// but grows an order of magnitude when the work is quadratic. The bound
+		// sits well above the linear factor of four to stay robust under load.
+		$small = $this->fastestHasChainParse( 10000 );
+		$large = $this->fastestHasChainParse( 40000 );
+
+		$this->assertLessThan(
+			6 * $small,
+			$large,
+			'parsing a four-times-longer has: chain took more than six times as long, indicating quadratic work'
+		);
+	}
+
+	private function fastestHasChainParse( int $tokens ): float {
+		$best = INF;
+
+		for ( $run = 0; $run < 5; $run++ ) {
+			// Each run must parse a distinct term: TermParser caches by term, so
+			// reusing one would make runs after the first cache hits and hide
+			// the quadratic cost this test guards.
+			$term = $this->hasChain( $tokens, $run );
+
+			$start = hrtime( true );
+			( new TermParser() )->parse( $term );
+			$best = min( $best, hrtime( true ) - $start );
+		}
+
+		return $best;
+	}
+
+	private function hasChain( int $tokens, int $salt ): string {
+		$parts = [];
+
+		for ( $i = 0; $i < $tokens; $i++ ) {
+			$parts[] = "has:p{$salt}x{$i}";
+		}
+
+		return implode( ' ', $parts );
+	}
+
 	public function termProvider() {
 		yield [
 			'in:foo',

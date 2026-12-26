@@ -2,18 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "속성",
-            "SMW_NS_PROPERTY_TALK": "속성토론",
-            "SMW_NS_CONCEPT": "개념",
-            "SMW_NS_CONCEPT_TALK": "개념토론",
-            "SMW_NS_SCHEMA": "smw/스키마",
-            "SMW_NS_SCHEMA_TALK": "smw/스키마토론"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": [],
         "aliases": []
@@ -93,36 +81,6 @@
             [
                 "12월",
                 "12월"
-            ]
-        ],
-        "days": [
-            [
-                "월요일",
-                "월"
-            ],
-            [
-                "화요일",
-                "화"
-            ],
-            [
-                "수요일",
-                "수"
-            ],
-            [
-                "목요일",
-                "목"
-            ],
-            [
-                "금요일",
-                "금"
-            ],
-            [
-                "토요일",
-                "토"
-            ],
-            [
-                "일요일",
-                "일"
             ]
         ]
     }

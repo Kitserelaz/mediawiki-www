@@ -55,6 +55,11 @@ class ChangePropagationUpdateJob extends Job {
 	 * @since 3.0
 	 */
 	public function run(): bool {
+		// Another runner can have changed the specification moments ago, and this
+		// job is the page's only reprocess: an outdated type would store its values
+		// in a table that reads under the new type do not look at
+		ApplicationFactory::getInstance()->getStore()->clear();
+
 		ChangePropagationDispatchJob::cleanUp(
 			WikiPage::newFromTitle( $this->getTitle() )
 		);
@@ -65,6 +70,13 @@ class ChangePropagationUpdateJob extends Job {
 		);
 
 		$updateJob->run();
+
+		// The change leaves the page's stored data as it is, but not what the
+		// page shows, such as property labels and the results of its queries
+		if ( $this->getParameter( UpdateJob::SHALLOW_UPDATE ) ) {
+			$this->getTitle()->invalidateCache();
+			ApplicationFactory::getInstance()->getEntityCache()->invalidate( $this->getTitle() );
+		}
 
 		return true;
 	}

@@ -2,18 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "属性",
-            "SMW_NS_PROPERTY_TALK": "属性讨论",
-            "SMW_NS_CONCEPT": "概念",
-            "SMW_NS_CONCEPT_TALK": "概念讨论",
-            "SMW_NS_SCHEMA": "SMW/模式",
-            "SMW_NS_SCHEMA_TALK": "SMW/模式讨论"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "页面",
@@ -231,36 +219,6 @@
             [
                 "12月",
                 "12月"
-            ]
-        ],
-        "days": [
-            [
-                "星期一",
-                "一"
-            ],
-            [
-                "星期二",
-                "二"
-            ],
-            [
-                "星期三",
-                "三"
-            ],
-            [
-                "星期四",
-                "四"
-            ],
-            [
-                "星期五",
-                "五"
-            ],
-            [
-                "星期六",
-                "六"
-            ],
-            [
-                "星期日",
-                "日"
             ]
         ]
     }

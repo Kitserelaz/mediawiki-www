@@ -16,18 +16,25 @@ use SMW\MediaWiki\Jobs\UpdateJob;
 class UpdateTask extends Task {
 
 	/**
+	 * One request settles chains of `@annotation` queries up to this deep.
+	 */
+	private const MAX_UPDATES = 10;
+
+	/**
 	 * @since 3.1
 	 */
 	public function __construct( private readonly JobFactory $jobFactory ) {
 	}
 
 	/**
-	 * Triggered by post-edit processing for the user who just saved the page.
+	 * Forces a store update for the subject, so the caller must be authorized
+	 * to edit that specific page rather than merely holding a wiki-wide right.
+	 * The legitimate post-edit flow acts on the page the caller just saved.
 	 *
-	 * @since 7.3.0
+	 * @since 7.3.1
 	 */
-	public function getRequiredPermission(): string {
-		return 'edit';
+	public function getAuthorizationSubject( array $parameters ): ?string {
+		return $parameters['subject'] ?? '';
 	}
 
 	/**
@@ -50,9 +57,7 @@ class UpdateTask extends Task {
 		// where one query follows another to ensure that results are updated
 		// according to the value dependency of the referenced annotations that
 		// rely on a computed (#ask) value
-		if ( !isset( $parameters['ref'] ) ) {
-			$parameters['ref'] = [ $subject->getHash() ];
-		}
+		$refs = (array)( $parameters['ref'] ?? [ $subject->getHash() ] );
 
 		$isPost = $parameters['post'] ?? false;
 		$origin = [];
@@ -61,7 +66,7 @@ class UpdateTask extends Task {
 			$origin = [ 'origin' => $parameters['origin'] ];
 		}
 
-		foreach ( $parameters['ref'] as $ref ) {
+		foreach ( array_slice( $refs, 0, self::MAX_UPDATES ) as $ref ) {
 			$updateJob = $this->jobFactory->newUpdateJob(
 				$title,
 				[

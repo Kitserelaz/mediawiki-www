@@ -2,16 +2,26 @@
 
 namespace SMW\Tests\Unit\MediaWiki\Hooks;
 
+use MediaWiki\Deferred\DeferredUpdates;
+use MediaWiki\Json\JsonCodec;
+use MediaWiki\Parser\ParserOutput;
 use PHPUnit\Framework\TestCase;
+use SMW\DataItems\WikiPage as DIWikiPage;
+use SMW\DataModel\SemanticData;
 use SMW\EventDispatcher\EventDispatcher;
-use SMW\Factbox\CachedFactbox;
 use SMW\MediaWiki\Hooks\ArticlePurge;
+use SMW\MediaWiki\Jobs\ContentParserFactory;
+use SMW\MediaWiki\Jobs\ParserDataFactory;
+use SMW\MediaWiki\PurgedPages;
+use SMW\MediaWiki\RevisionGuard;
+use SMW\NamespaceExaminer;
+use SMW\Parser\ContentParser;
+use SMW\ParserData;
 use SMW\Services\ServicesFactory as ApplicationFactory;
 use SMW\Settings;
 use SMW\Store;
 use SMW\Tests\TestEnvironment;
 use SMW\Tests\Utils\Mock\MockTitle;
-use Wikimedia\ObjectCache\HashBagOStuff;
 use WikiPage;
 
 /**
@@ -27,7 +37,6 @@ class ArticlePurgeTest extends TestCase {
 
 	private $applicationFactory;
 	private $testEnvironment;
-	private $cache;
 	private $eventDispatcher;
 
 	protected function setUp(): void {
@@ -40,8 +49,6 @@ class ArticlePurgeTest extends TestCase {
 		];
 
 		$this->testEnvironment = new TestEnvironment( $settings );
-
-		$this->cache = new HashBagOStuff();
 
 		$this->eventDispatcher = $this->getMockBuilder( EventDispatcher::class )
 			->disableOriginalConstructor()
@@ -64,67 +71,75 @@ class ArticlePurgeTest extends TestCase {
 			->with( 'InvalidateEntityCache' );
 
 		$wikiPage = new WikiPage( $setup['title'] );
-		$pageId   = $wikiPage->getTitle()->getArticleID();
 
 		$settings = $this->createMock( Settings::class );
 		$settings->method( 'get' )
 			->willReturnMap( [
 				[ 'smwgAutoRefreshOnPurge', $setup['smwgAutoRefreshOnPurge'] ],
+				[ 'smwgCheckForRemnantEntities', $setup['smwgCheckForRemnantEntities'] ?? 'purge' ],
 				[ 'smwgFactboxFeatures', [ 'purge-refresh' ] ],
 				[ 'smwgQueryResultCacheRefreshOnPurge', $setup['smwgQueryResultCacheRefreshOnPurge'] ],
 			] );
 
 		$store = $this->createMock( Store::class );
 
-		$instance = new ArticlePurge( $store, $this->cache, $settings, $this->eventDispatcher );
+		$contentParser = $this->createStub( ContentParser::class );
+		$contentParser->method( 'setRevision' )->willReturnSelf();
+		$contentParser->method( 'parse' )->willReturnSelf();
+		$contentParser->method( 'getOutput' )->willReturn( new ParserOutput() );
 
-		$factboxCacheKey = CachedFactbox::makeCacheKey( $pageId );
-		$purgeCacheKey = smwfCacheKey( ArticlePurge::CACHE_NAMESPACE, $pageId );
+		$contentParserFactory = $this->createStub( ContentParserFactory::class );
+		$contentParserFactory->method( 'newContentParser' )->willReturn( $contentParser );
 
-		$this->assertEquals(
-			$expected['autorefreshPreProcess'],
-			$this->cache->get( $purgeCacheKey ),
-			'Asserts the autorefresh cache status before processing'
+		$semanticData = new SemanticData( DIWikiPage::newFromText( 'ArticlePurgeTest' ) );
+		$storeUpdates = 0;
+
+		$parserData = $this->createStub( ParserData::class );
+		$parserData->method( 'getSemanticData' )->willReturn( $semanticData );
+		$parserData->method( 'updateStore' )->willReturnCallback( static function () use ( &$storeUpdates ) {
+			$storeUpdates++;
+			return true;
+		} );
+
+		$parserDataFactory = $this->createStub( ParserDataFactory::class );
+		$parserDataFactory->method( 'newParserData' )->willReturn( $parserData );
+
+		$namespaceExaminer = $this->createStub( NamespaceExaminer::class );
+		$namespaceExaminer->method( 'isSemanticEnabled' )
+			->willReturn( $setup['semanticNamespace'] ?? true );
+
+		$instance = new ArticlePurge(
+			$store,
+			$contentParserFactory,
+			$parserDataFactory,
+			$namespaceExaminer,
+			$this->createStub( RevisionGuard::class ),
+			new PurgedPages( new JsonCodec() ),
+			$settings,
+			$this->eventDispatcher
 		);
 
-		// Travis 210.5, 305.3
-		$travis = $this->cache->get( $factboxCacheKey );
-		$travisText = json_encode( $travis );
-		$this->assertEquals(
-			$expected['factboxPreProcess'],
-			$travis,
-			"Asserts the factbox cache status before processing, {$travisText}"
-		);
-
-		$this->assertFalse(
-			$this->cache->get( $purgeCacheKey ),
-			'Asserts that before processing ...'
-		);
-
-		$result = $instance->onArticlePurge( $wikiPage );
-
-		// Post-process check
 		$this->assertTrue(
-			$result
+			$instance->onArticlePurge( $wikiPage )
 		);
 
-		$this->assertEquals(
-			$expected['autorefreshPostProcess'],
-			$this->cache->get( $purgeCacheKey ),
-			'Asserts the autorefresh cache status after processing'
+		DeferredUpdates::doUpdates();
+
+		$this->assertSame(
+			$expected['storeUpdates'],
+			$storeUpdates
 		);
 
-		$this->assertEquals(
-			$expected['factboxPostProcess'],
-			$this->cache->get( $factboxCacheKey ),
-			'Asserts the factbox cache status after processing'
+		$this->assertSame(
+			$expected['remnantEntityCheck'] ?? null,
+			$semanticData->getOption( SemanticData::OPT_CHECK_REMNANT_ENTITIES )
 		);
 	}
 
 	public function titleDataProvider() {
 		$validIdTitle = MockTitle::buildMock( 'validIdTitle' );
 
-		$validIdTitle->expects( $this->atLeastOnce() )
+		$validIdTitle->expects( $this->any() )
 			->method( 'getArticleID' )
 			->willReturn( 9999 );
 
@@ -136,7 +151,7 @@ class ArticlePurgeTest extends TestCase {
 			->method( 'canExist' )
 			->willReturn( true );
 
-		# 0 Id = cache
+		# 0 Page with an ID
 		$provider[] = [
 			[
 				'title'  => $validIdTitle,
@@ -145,17 +160,15 @@ class ArticlePurgeTest extends TestCase {
 				'smwgQueryResultCacheRefreshOnPurge' => false
 			],
 			[
-				'factboxPreProcess'      => false,
-				'autorefreshPreProcess'  => false,
-				'autorefreshPostProcess' => true,
-				'factboxPostProcess'     => false,
+				'storeUpdates' => 1,
+				'remnantEntityCheck' => true,
 			]
 		];
 
 		# 1 Disabled setting
 		$validIdTitle = MockTitle::buildMock( 'Disabled' );
 
-		$validIdTitle->expects( $this->atLeastOnce() )
+		$validIdTitle->expects( $this->any() )
 			->method( 'getArticleID' )
 			->willReturn( 9099 );
 
@@ -175,17 +188,14 @@ class ArticlePurgeTest extends TestCase {
 				'smwgQueryResultCacheRefreshOnPurge' => false
 			],
 			[
-				'factboxPreProcess'      => false,
-				'autorefreshPreProcess'  => false,
-				'autorefreshPostProcess' => false,
-				'factboxPostProcess'     => false,
+				'storeUpdates' => 0,
 			]
 		];
 
 		// #2 No Id
 		$nullIdTitle = MockTitle::buildMock( 'NullId' );
 
-		$nullIdTitle->expects( $this->atLeastOnce() )
+		$nullIdTitle->expects( $this->any() )
 			->method( 'getArticleID' )
 			->willReturn( 0 );
 
@@ -205,10 +215,7 @@ class ArticlePurgeTest extends TestCase {
 				'smwgQueryResultCacheRefreshOnPurge' => false
 			],
 			[
-				'factboxPreProcess'      => false,
-				'autorefreshPreProcess'  => false,
-				'autorefreshPostProcess' => false,
-				'factboxPostProcess'     => false,
+				'storeUpdates' => 0,
 			]
 		];
 
@@ -221,10 +228,56 @@ class ArticlePurgeTest extends TestCase {
 				'smwgQueryResultCacheRefreshOnPurge' => false
 			],
 			[
-				'factboxPreProcess'      => false,
-				'autorefreshPreProcess'  => false,
-				'autorefreshPostProcess' => false,
-				'factboxPostProcess'     => false,
+				'storeUpdates' => 0,
+			]
+		];
+
+		# 4 Schema page
+		$schemaTitle = MockTitle::buildMock( 'Schema' );
+
+		$schemaTitle->method( 'getArticleID' )
+			->willReturn( 9199 );
+
+		$schemaTitle->method( 'getNamespace' )
+			->willReturn( SMW_NS_SCHEMA );
+
+		$schemaTitle->method( 'canExist' )
+			->willReturn( true );
+
+		$provider[] = [
+			[
+				'title'  => $schemaTitle,
+				'smwgAutoRefreshOnPurge'         => true,
+				'smwgQueryResultCacheRefreshOnPurge' => false
+			],
+			[
+				'storeUpdates' => 0,
+			]
+		];
+
+		# 5 Page in a namespace without semantic links
+		$provider[] = [
+			[
+				'title'  => $validIdTitle,
+				'semanticNamespace' => false,
+				'smwgAutoRefreshOnPurge'         => true,
+				'smwgQueryResultCacheRefreshOnPurge' => false
+			],
+			[
+				'storeUpdates' => 0,
+			]
+		];
+
+		# 6 Remnant entity check on every update rather than on purge
+		$provider[] = [
+			[
+				'title'  => $validIdTitle,
+				'smwgCheckForRemnantEntities' => true,
+				'smwgAutoRefreshOnPurge'         => true,
+				'smwgQueryResultCacheRefreshOnPurge' => false
+			],
+			[
+				'storeUpdates' => 1,
 			]
 		];
 

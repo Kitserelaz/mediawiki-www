@@ -2639,10 +2639,10 @@
       "type": "extensions",
       "name": "SemanticMediaWiki",
       "manifest": "mediawiki/extensions/SemanticMediaWiki/extension.json",
-      "version": "7.3.0",
-      "sha256": "c98203e8a0e4129412a678885a732d898ea75f0c1e67edac55c49fd6350153e3",
+      "version": "7.5.2",
+      "sha256": "295440629928873878468c719490aef1dd1eb129b1507f8861d27b0db7b799fb",
       "requires": {
-        "MediaWiki": ">= 1.43"
+        "MediaWiki": ">= 1.43.4"
       }
     },
     {
@@ -4024,7 +4024,7 @@
     }
   ],
   "lockfiles": {
-    "mediawiki/composer.lock": "f0d3b81cba278f07cdf1d44710e0c30b80cee51e2fd8975b271c83195271020a",
+    "mediawiki/composer.lock": "4e606b0e3a5925cc6ae1b71715b4d853c4749f8d627a2ce5e8e0c8f67948c115",
     "Moe-Counter/pnpm-lock.yaml": "3e3113bc0fe60e08c6494142cc5678b2c0dc2ec5e4817c13db7e84731fc61cc7",
     "Moe-Counter/bun.lock": "f29b44e02bf3f69482b821e6184e5ec3cbda86c9be6efbc3a6d724bb9ff7444a",
     "mediawiki/extensions/AWS/composer.lock": "98b7ef5e95e9e7893e4667bd613e019c015b6b9bc5eb731dfcd6466bfb603355",
@@ -5027,8 +5027,8 @@
       },
       {
         "name": "composer/installers",
-        "version": "v2.3.0",
-        "reference": "12fb2dfe5e16183de69e784a7b84046c43d97e8e"
+        "version": "v2.4.0",
+        "reference": "d4ed731e9e1a7c13de31273d536a718f3dffcb16"
       },
       {
         "name": "composer/pcre",
@@ -5237,8 +5237,8 @@
       },
       {
         "name": "mediawiki/semantic-media-wiki",
-        "version": "7.3.0",
-        "reference": "2ea382cee576933c0fa272d81d2d7a48f24e10ee"
+        "version": "7.5.2",
+        "reference": "ca488b2e9daa85c3cc9b50a367793ed2e79aa371"
       },
       {
         "name": "monolog/monolog",
@@ -5973,9 +5973,10 @@
       },
       "SemanticMediaWiki": {
         "repository": "https://github.com/SemanticMediaWiki/SemanticMediaWiki.git",
-        "version": "7.3.0",
-        "commit": "2ea382cee576933c0fa272d81d2d7a48f24e10ee",
-        "installation": "root Composer lockfile"
+        "version": "7.5.2",
+        "commit": "ca488b2e9daa85c3cc9b50a367793ed2e79aa371",
+        "installation": "root Composer lockfile",
+        "source_port_report": "docs/upgrade-semanticmediawiki-source.json"
       },
       "TorBlock": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-TorBlock",
@@ -14963,6 +14964,25 @@
           "matched_runtime_and_manifest_files": 8,
           "method": "Exact Git blobs for all installed non-test, non-vendor PHP and extension.json"
         }
+      }
+    },
+    "docs/upgrade-semanticmediawiki-source.json": {
+      "sha256": "94a6c4c648d24774005fb9e5412b8994cee8c6d9e357ead95c97ffab15e51dc7",
+      "report": {
+        "component": "mediawiki/extensions/SemanticMediaWiki",
+        "baseline": "2ea382cee576933c0fa272d81d2d7a48f24e10ee",
+        "target": "ca488b2e9daa85c3cc9b50a367793ed2e79aa371",
+        "preserved_changes": [
+          {
+            "path": "maintenance/seedDemoData.php",
+            "change": "local-source-edit"
+          }
+        ],
+        "dependency_status": "Updated the root Composer lock and autoload files for Semantic MediaWiki 7.5.2 and composer/installers 2.4.0.",
+        "upstreamed_changes": [
+          "src/CacheFactory.php",
+          "src/GlobalFunctions.php"
+        ]
       }
     },
     "docs/upgrade-skin-api-ports-additional.json": {

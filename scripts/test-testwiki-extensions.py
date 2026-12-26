@@ -71,6 +71,7 @@ def main():
             ('CommentStreams', [], 'extension-repairs.php'),
             ('SimpleBlogPage', ['StandardDialogs', 'DataMaps', 'Data Transfer'], 'extension-repairs.php'),
             ('DataTransfer', ['Highlight Links in Category'], 'legacy-linktarget.php'),
+            ('SemanticMediaWiki', [], 'extension-repairs.php'),
         ]:
             options = [
                 'run', '--rm', '-T', '--no-deps', '--user', 'www-data',

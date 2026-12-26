@@ -2,16 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "Tulajdonság",
-            "SMW_NS_PROPERTY_TALK": "Tulajdonságvita",
-            "SMW_NS_CONCEPT": "Koncepció",
-            "SMW_NS_CONCEPT_TALK": "Koncepcióvita"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "Oldal",
@@ -128,36 +118,6 @@
             [
                 "December",
                 "Dec"
-            ]
-        ],
-        "days": [
-            [
-                "Monday",
-                "Mon"
-            ],
-            [
-                "Tuesday",
-                "Tue"
-            ],
-            [
-                "Wednesday",
-                "Wed"
-            ],
-            [
-                "Thursday",
-                "Thu"
-            ],
-            [
-                "Friday",
-                "Fri"
-            ],
-            [
-                "Saturday",
-                "Sat"
-            ],
-            [
-                "Sunday",
-                "Sun"
             ]
         ],
         "precision": {

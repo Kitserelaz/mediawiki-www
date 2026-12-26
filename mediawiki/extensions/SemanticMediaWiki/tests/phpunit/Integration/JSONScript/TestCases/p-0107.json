@@ -11,7 +11,7 @@
 		},
 		{
 			"page": "smwdoc-list",
-			"contents": "{{#smwdoc: list |parameters=all |language=de }}"
+			"contents": "{{#smwdoc: list |parameters=all |language=qqx }}"
 		},
 		{
 			"page": "smwdoc-count",
@@ -20,6 +20,10 @@
 		{
 			"page": "smwdoc-debug",
 			"contents": "{{#smwdoc: debug |parameters=specific |language=en }}"
+		},
+		{
+			"page": "smwdoc-list-en",
+			"contents": "{{#smwdoc: list |parameters=all |language=en }}"
 		}
 	],
 	"tests": [
@@ -52,7 +56,7 @@
 			"assert-output": {
 				"to-contain": [
 					"</td>",
-					"<td>Legt fest, welche zusätzliche CSS-Klasse genutzt werden soll",
+					"<td>(smw-paramdesc-class)",
 					"</td></tr>",
 					"</td></tr></tbody></table>"
 				]
@@ -75,6 +79,29 @@
 			"assert-output": {
 				"to-contain": [
 					"This result format does not provide format specific parameters."
+				]
+			}
+		},
+		{
+			"type": "parser",
+			"about": "#5 (#6080)",
+			"subject": "smwdoc-list-en",
+			"assert-output": {
+				"to-contain": [
+					"<table"
+				],
+				"not-contain": [
+					"⧼"
+				]
+			}
+		},
+		{
+			"type": "parser",
+			"about": "#6 (#7295) the searchlabel default is in the requested language",
+			"subject": "smwdoc-list",
+			"assert-output": {
+				"to-contain": [
+					"(smw_iq_moreresults)"
 				]
 			}
 		}

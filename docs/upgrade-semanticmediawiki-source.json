@@ -1,0 +1,16 @@
+{
+  "component": "mediawiki/extensions/SemanticMediaWiki",
+  "baseline": "2ea382cee576933c0fa272d81d2d7a48f24e10ee",
+  "target": "ca488b2e9daa85c3cc9b50a367793ed2e79aa371",
+  "preserved_changes": [
+    {
+      "path": "maintenance/seedDemoData.php",
+      "change": "local-source-edit"
+    }
+  ],
+  "dependency_status": "Updated the root Composer lock and autoload files for Semantic MediaWiki 7.5.2 and composer/installers 2.4.0.",
+  "upstreamed_changes": [
+    "src/CacheFactory.php",
+    "src/GlobalFunctions.php"
+  ]
+}

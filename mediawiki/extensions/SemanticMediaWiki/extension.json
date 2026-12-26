@@ -1,6 +1,6 @@
 {
 	"name": "SemanticMediaWiki",
-	"version": "7.3.0",
+	"version": "7.5.2",
 	"author": [
 		"[https://korrekt.org Markus Krötzsch]",
 		"[https://EntropyWins.wtf/mediawiki Jeroen De Dauw]",
@@ -14,7 +14,7 @@
 	"license-name": "GPL-2.0-or-later",
 	"type": "semantic",
 	"requires": {
-		"MediaWiki": ">= 1.43"
+		"MediaWiki": ">= 1.43.4"
 	},
 	"MessagesDirs": {
 		"SemanticMediaWiki": [
@@ -50,12 +50,17 @@
 		"TitleQuickPermissions": "SemanticMediaWiki.TitleQuickPermissions",
 		"TitleIsMovable": "SemanticMediaWiki.TitleIsMovable",
 		"ArticlePurge": "SemanticMediaWiki.ArticlePurge",
-		"ArticleDelete": "SemanticMediaWiki.ArticleDelete",
+		"PageDeleteComplete": "SemanticMediaWiki.PageDeleteComplete",
 		"ArticleFromTitle": "SemanticMediaWiki.ArticleFromTitle",
 		"ArticleProtectComplete": "SemanticMediaWiki.ArticleProtectComplete",
 		"ArticleViewHeader": "SemanticMediaWiki.ArticleViewHeader",
 		"RevisionFromEditComplete": "SemanticMediaWiki.RevisionFromEditComplete",
+		"PageSaveComplete": "SemanticMediaWiki.PageSaveComplete",
+		"LinksUpdate": "SemanticMediaWiki.LinksUpdate",
 		"LinksUpdateComplete": "SemanticMediaWiki.LinksUpdateComplete",
+		"ParserCacheSaveComplete": "SemanticMediaWiki.ParserCacheSaveComplete",
+		"ContentAlterParserOutput": "SemanticMediaWiki.ContentAlterParserOutput",
+		"GetDoubleUnderscoreIDs": "SemanticMediaWiki.GetDoubleUnderscoreIDs",
 		"FileUpload": "SemanticMediaWiki.FileUpload",
 		"MaintenanceUpdateAddParams": "SemanticMediaWiki.MaintenanceUpdateAddParams",
 		"ResourceLoaderGetConfigVars": "SemanticMediaWiki.ResourceLoaderGetConfigVars",
@@ -88,6 +93,18 @@
 		"SMW::Admin::RegisterTaskHandlers": "SemanticMediaWiki.Elastic.RegisterTaskHandlers"
 	},
 	"HookHandlers": {
+		"SemanticMediaWiki.ContentAlterParserOutput": {
+			"class": "SMW\\MediaWiki\\Hooks\\ContentAlterParserOutput",
+			"services": [
+				"SMW.PageCompleter"
+			]
+		},
+		"SemanticMediaWiki.GetDoubleUnderscoreIDs": {
+			"class": "SMW\\MediaWiki\\Hooks\\GetDoubleUnderscoreIDs",
+			"services": [
+				"HookContainer"
+			]
+		},
 		"SemanticMediaWiki.CanonicalNamespaces": {
 			"class": "SMW\\MediaWiki\\Hooks\\CanonicalNamespaces"
 		},
@@ -95,12 +112,8 @@
 			"class": "SMW\\MediaWiki\\Hooks\\ParserAfterTidy",
 			"services": [
 				"SMW.NamespaceExaminer",
-				"SMW.ObjectCache",
-				"SMW.ApplicationFactory",
-				"HookContainer",
-				"SMW.Settings",
 				"SMW.Logger",
-				"RestrictionStore"
+				"SMW.PageCompleter"
 			]
 		},
 		"SemanticMediaWiki.ParserClearState": {
@@ -201,19 +214,23 @@
 			"class": "SMW\\MediaWiki\\Hooks\\ArticlePurge",
 			"services": [
 				"SMW.Store",
-				"SMW.ObjectCache",
+				"SMW.ContentParserFactory",
+				"SMW.ParserDataFactory",
+				"SMW.NamespaceExaminer",
+				"SMW.RevisionGuard",
+				"SMW.PurgedPages",
 				"SMW.Settings",
 				"SMW.EventDispatcher"
 			]
 		},
-		"SemanticMediaWiki.ArticleDelete": {
+		"SemanticMediaWiki.PageDeleteComplete": {
 			"class": "SMW\\MediaWiki\\Hooks\\ArticleDelete",
 			"services": [
 				"SMW.Store",
 				"SMW.JobFactory",
 				"SMW.EventDispatcher",
 				"SMW.SerializerFactory",
-				"SMW.ApplicationFactory"
+				"SMW.RevisionGuard"
 			]
 		},
 		"SemanticMediaWiki.ArticleFromTitle": {
@@ -246,10 +263,21 @@
 			"services": [
 				"SMW.PropertyAnnotatorFactory",
 				"SMW.SchemaFactory",
-				"SMW.Store",
 				"SMW.EventDispatcher",
 				"SMW.MwCollaboratorFactory",
 				"UserFactory"
+			]
+		},
+		"SemanticMediaWiki.PageSaveComplete": {
+			"class": "SMW\\MediaWiki\\Hooks\\PageSaveComplete",
+			"services": [
+				"SMW.SavedRevisions"
+			]
+		},
+		"SemanticMediaWiki.LinksUpdate": {
+			"class": "SMW\\MediaWiki\\Hooks\\LinksUpdate",
+			"services": [
+				"SMW.PurgedPages"
 			]
 		},
 		"SemanticMediaWiki.LinksUpdateComplete": {
@@ -259,7 +287,15 @@
 				"SMW.ContentParserFactory",
 				"SMW.RevisionGuard",
 				"SMW.SiteReadiness",
+				"SMW.ParsoidAnnotationLinks",
+				"SMW.PurgedPages",
 				"SMW.Logger"
+			]
+		},
+		"SemanticMediaWiki.ParserCacheSaveComplete": {
+			"class": "SMW\\MediaWiki\\Hooks\\ParserCacheSaveComplete",
+			"services": [
+				"SMW.PurgedPages"
 			]
 		},
 		"SemanticMediaWiki.FileUpload": {
@@ -431,8 +467,7 @@
 		"SemanticMediaWiki.Elastic.RegisterEntityExaminerDeferrableIndicatorProviders": {
 			"class": "SMW\\Elastic\\Hooks\\RegisterEntityExaminerDeferrableIndicatorProviders",
 			"services": [
-				"SMW.ElasticFactory",
-				"SMW.EntityCache"
+				"SMW.ElasticFactory"
 			]
 		},
 		"SemanticMediaWiki.Elastic.RegisterTaskHandlers": {
@@ -442,6 +477,14 @@
 			]
 		}
 	},
+	"ParsoidModules": [
+		{
+			"name": "SemanticMediaWiki",
+			"domProcessors": [
+				"SMW\\MediaWiki\\Parsoid\\InTextAnnotationProcessor"
+			]
+		}
+	],
 	"APIModules": {
 		"smwinfo": {
 			"class": "SMW\\MediaWiki\\Api\\Info",
@@ -534,7 +577,8 @@
 	],
 	"ExtensionMessagesFiles": {
 		"SemanticMediaWikiAlias": "i18n/extra/SemanticMediaWiki.alias.php",
-		"SemanticMediaWikiMagic": "i18n/extra/SemanticMediaWiki.magic.php"
+		"SemanticMediaWikiMagic": "i18n/extra/SemanticMediaWiki.magic.php",
+		"SemanticMediaWikiNamespaces": "i18n/extra/SemanticMediaWiki.namespaces.php"
 	},
 	"AvailableRights": [
 		"smw-admin",
@@ -1002,7 +1046,7 @@
 			}
 		},
 		"ext.smw.factbox": {
-			"packagedFiles": [
+			"packageFiles": [
 				"smw/ext.smw.factbox.js"
 			]
 		},
@@ -1248,7 +1292,8 @@
 	"config": {
 		"AdminFeatures": {
 			"value": [ "refresh", "setup", "disposal", "pstats", "fullt", "maintenance-script-docs", "show-overview", "alert-last-optimization-run" ],
-			"description": "Special:Admin feature flags. Array of any of: `refresh`, `setup`, `disposal`, `pstats`, `fullt`, `maintenance-script-docs`, `show-overview`, `alert-last-optimization-run`. Legacy `SMW_ADM_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Special:Admin feature flags. Array of any of: `refresh`, `setup`, `disposal`, `pstats`, `fullt`, `maintenance-script-docs`, `show-overview`, `alert-last-optimization-run`. Legacy `SMW_ADM_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"AllowRecursiveExport": {
 			"value": false,
@@ -1272,7 +1317,8 @@
 		},
 		"BrowseFeatures": {
 			"value": [ "toolbox-link", "show-incoming", "show-group", "use-api" ],
-			"description": "Special:Browse feature flags. Array of any of: `toolbox-link`, `show-inverse`, `show-incoming`, `show-group`, `show-sortkey`, `use-api`. Legacy `SMW_BROWSE_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Special:Browse feature flags. Array of any of: `toolbox-link`, `show-inverse`, `show-incoming`, `show-group`, `show-sortkey`, `use-api`. Legacy `SMW_BROWSE_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"CacheUsage": {
 			"value": {
@@ -1297,7 +1343,8 @@
 		},
 		"CategoryFeatures": {
 			"value": [ "redirect", "instance", "hierarchy" ],
-			"description": "Category feature flags. Array of any of: `redirect`, `instance`, `hierarchy`. Legacy `SMW_CAT_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Category feature flags. Array of any of: `redirect`, `instance`, `hierarchy`. Legacy `SMW_CAT_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"CheckForConstraintErrors": {
 			"value": "check/all",
@@ -1332,7 +1379,8 @@
 		},
 		"DVFeatures": {
 			"value": [ "provider-redirect", "monolingual-langcode", "pattern-validation", "wpv-display-title", "time-calendar-model", "preferred-label", "provider-link-hint" ],
-			"description": "DataValue feature flags. Array of any of: `provider-redirect`, `monolingual-langcode`, `number-value-usespaces`, `pattern-validation`, `wpv-display-title`, `provider-display-title`, `unique-constraint`, `time-calendar-model`, `preferred-label`, `provider-link-hint`, `wpv-pipetrick`. Legacy `SMW_DV_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "DataValue feature flags. Array of any of: `provider-redirect`, `monolingual-langcode`, `number-value-usespaces`, `pattern-validation`, `wpv-display-title`, `provider-display-title`, `unique-constraint`, `time-calendar-model`, `preferred-label`, `provider-link-hint`, `wpv-pipetrick`. Legacy `SMW_DV_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"DefaultLoggerRole": {
 			"value": "production",
@@ -1385,7 +1433,7 @@
 		},
 		"EnabledDeferredUpdate": {
 			"value": true,
-			"description": "When `true`, defers store updates via MediaWiki's `DeferredUpdates` mechanism."
+			"description": "Deprecated since 7.5.0. Has no effect on Semantic MediaWiki's own updates."
 		},
 		"EnabledEditPageHelp": {
 			"value": false,
@@ -1434,7 +1482,8 @@
 		},
 		"ExperimentalFeatures": {
 			"value": [ "queryresult-prefetch", "showparser-curtailment" ],
-			"description": "Experimental feature flags. Array of any of: `queryresult-prefetch`, `showparser-curtailment`. Legacy `SMW_QUERYRESULT_*` / `SMW_SHOWPARSER_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Experimental feature flags. Array of any of: `queryresult-prefetch`, `showparser-curtailment`. Legacy `SMW_QUERYRESULT_*` / `SMW_SHOWPARSER_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"ExtraneousLanguageFileDir": {
 			"value": "i18n/extra",
@@ -1443,7 +1492,8 @@
 		},
 		"FactboxFeatures": {
 			"value": [ "cache", "purge-refresh", "display-subobject", "display-attachment" ],
-			"description": "Factbox feature flags. Array of any of: 'cache', 'purge-refresh', 'display-subobject', 'display-attachment'. Legacy `SMW_FACTBOX_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Factbox feature flags. Array of any of: 'cache', 'purge-refresh', 'display-subobject', 'display-attachment'. Legacy `SMW_FACTBOX_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"FallbackSearchType": {
 			"value": null,
@@ -1469,7 +1519,8 @@
 		},
 		"FulltextSearchIndexableDataTypes": {
 			"value": [ "blob", "uri" ],
-			"description": "DataTypes whose values are eligible for fulltext indexing. Array of any of: `blob`, `uri`, `wikipage`. Legacy `SMW_FT_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "DataTypes whose values are eligible for fulltext indexing. Array of any of: `blob`, `uri`, `wikipage`. Legacy `SMW_FT_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"FulltextSearchMinTokenSize": {
 			"value": 3,
@@ -1581,7 +1632,8 @@
 		},
 		"ParserFeatures": {
 			"value": [ "strict", "inline-errors", "hidden-categories" ],
-			"description": "Parser feature flags. Array of any of: `strict`, `unstrip`, `inline-errors`, `hidden-categories`, `links-in-values`. Legacy `SMW_PARSER_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Parser feature flags. Array of any of: `strict`, `unstrip`, `inline-errors`, `hidden-categories`, `links-in-values`. Legacy `SMW_PARSER_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"PostEditUpdate": {
 			"value": {
@@ -1650,7 +1702,8 @@
 		},
 		"QConceptFeatures": {
 			"value": [ "property", "category", "concept", "namespace", "conjunction", "disjunction" ],
-			"description": "Query feature flags applied to concept-page query parsing. Array of any of: `property`, `category`, `concept`, `namespace`, `conjunction`, `disjunction`. Legacy `SMW_*_QUERY` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Query feature flags applied to concept-page query parsing. Array of any of: `property`, `category`, `concept`, `namespace`, `conjunction`, `disjunction`. Legacy `SMW_*_QUERY` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"QDefaultLimit": {
 			"value": 50,
@@ -1682,7 +1735,8 @@
 		},
 		"QFeatures": {
 			"value": [ "property", "category", "concept", "namespace", "conjunction", "disjunction" ],
-			"description": "Query feature flags. Array of any of: `property`, `category`, `concept`, `namespace`, `conjunction`, `disjunction`. Each enables the matching query type in inline queries; removing one disables it (e.g. drop `disjunction` to forbid OR clauses). Legacy `SMW_*_QUERY` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Query feature flags. Array of any of: `property`, `category`, `concept`, `namespace`, `conjunction`, `disjunction`. Each enables the matching query type in inline queries; removing one disables it (e.g. drop `disjunction` to forbid OR clauses). Legacy `SMW_*_QUERY` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"QFilterDuplicates": {
 			"value": false,
@@ -1710,7 +1764,8 @@
 		},
 		"QSortFeatures": {
 			"value": [ "sort", "random" ],
-			"description": "Sort feature flags. Array of any of: `sort` (allow sorting), `random` (allow random ordering), `unconditional` (allow unconditional sort). Legacy `SMW_QSORT*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Sort feature flags. Array of any of: `sort` (allow sorting), `random` (allow random ordering), `unconditional` (allow unconditional sort). Legacy `SMW_QSORT*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"QStrictComparators": {
 			"value": false,
@@ -1735,7 +1790,8 @@
 		},
 		"QueryProfiler": {
 			"value": [],
-			"description": "Query profiler. Accepts `false` to disable profiling entirely, `[]` for basic profiling, or an array of any of `parameters`, `duration` for granular detail fields. Note that `[]` enables basic profiling (it does NOT disable); use `false` to disable. Legacy `true` (alias for `[]`) and `SMW_QPRFL_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Query profiler. Accepts `false` to disable profiling entirely, `[]` for basic profiling, or an array of any of `parameters`, `duration` for granular detail fields. Note that `[]` enables basic profiling (it does NOT disable); use `false` to disable. Legacy `true` (alias for `[]`) and `SMW_QPRFL_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"QueryResultCacheLifetime": {
 			"value": 604800,
@@ -1764,7 +1820,8 @@
 		},
 		"RemoteReqFeatures": {
 			"value": [ "send-response", "show-note" ],
-			"description": "Remote-query feature flags. Array of any of: `send-response` (allow the remote wiki to respond to a query), `show-note` (display a hint when the result came from a remote source). Legacy `SMW_REMOTE_REQ_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "Remote-query feature flags. Array of any of: `send-response` (allow the remote wiki to respond to a query), `show-note` (display a hint when the result came from a remote source). Legacy `SMW_REMOTE_REQ_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"ResultAliases": {
 			"value": {
@@ -1852,7 +1909,8 @@
 		},
 		"SparqlQFeatures": {
 			"value": [ "redirects", "subproperties", "subcategories" ],
-			"description": "SPARQL query feature flags. Array of any of: `redirects`, `subproperties`, `subcategories`, `collation`, `no-case`. Legacy `SMW_SPARQL_QF_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0."
+			"description": "SPARQL query feature flags. Array of any of: `redirects`, `subproperties`, `subcategories`, `collation`, `no-case`. Legacy `SMW_SPARQL_QF_*` integer constants are accepted with a deprecation notice in 7.x and will be removed in 8.0.",
+			"merge_strategy": "provide_default"
 		},
 		"SparqlReplicationPropertyExemptionList": {
 			"value": [],

@@ -2,9 +2,12 @@
 
 namespace SMW\MediaWiki\Jobs;
 
+use MediaWiki\Deferred\AutoCommitUpdate;
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\Title;
 use SMW\MediaWiki\Job;
 use SMW\Services\ServicesFactory as ApplicationFactory;
+use SMW\SQLStore\SQLStore;
 use SMW\Store;
 
 /**
@@ -38,25 +41,27 @@ class PropertyStatisticsRebuildJob extends Job {
 			return true;
 		}
 
-		$deferredCallableUpdate = ApplicationFactory::getInstance()->newDeferredTransactionalCallableUpdate(
+		// Run within the job, so that a failed rebuild fails the job and the queue retries it
+		$update = new AutoCommitUpdate(
+			MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase(),
+			__METHOD__,
 			[ $this, 'rebuild' ]
 		);
-
-		$deferredCallableUpdate->setOrigin( __METHOD__ );
-		$deferredCallableUpdate->runAsAutoCommit();
-		$deferredCallableUpdate->pushUpdate();
+		$update->doUpdate();
 
 		return true;
 	}
 
 	public function rebuild(): void {
-		$maintenanceFactory = ApplicationFactory::getInstance()->newMaintenanceFactory();
+		$applicationFactory = ApplicationFactory::getInstance();
 
-		// The property statistics table and its update are bound to the
-		// SQLStore. The injected Store is the default Store; production
-		// always wires SQLStore here, and tests inject a SQLStore mock.
-		$propertyStatisticsRebuilder = $maintenanceFactory->newPropertyStatisticsRebuilder(
-			$this->store
+		// The default store may wrap the SQLStore rather than be one, as the SPARQLStore does
+		$store = $this->store instanceof SQLStore
+			? $this->store
+			: $applicationFactory->getStore( SQLStore::class );
+
+		$propertyStatisticsRebuilder = $applicationFactory->newMaintenanceFactory()->newPropertyStatisticsRebuilder(
+			$store
 		);
 
 		$propertyStatisticsRebuilder->rebuild();

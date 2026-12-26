@@ -3,20 +3,23 @@
 namespace SMW;
 
 use Exception;
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
+use MediaWiki\User\UserIdentity;
 use Psr\Log\LoggerAwareTrait;
 use SMW\DataItems\Property;
 use SMW\DataItems\WikiPage as DIWikiPage;
 use SMW\DataModel\SemanticData;
 use SMW\EventDispatcher\EventDispatcher;
-use SMW\MediaWiki\Deferred\TransactionalCallableUpdate as DeferredUpdate;
+use SMW\MediaWiki\Jobs\UpdateJob;
 use SMW\MediaWiki\PageCreator;
 use SMW\MediaWiki\RevisionGuardAwareTrait;
 use SMW\Property\ChangePropagationNotifier;
 use SMW\Services\ServicesFactory as ApplicationFactory;
+use Throwable;
 use WikiPage;
 
 /**
@@ -176,42 +179,17 @@ class DataUpdater {
 			return false;
 		}
 
-		DeferredUpdate::releasePendingUpdates();
-
 		if ( !$this->isDeferrableUpdate || $this->isCommandLineMode ) {
-			return $this->runUpdate();
+			return $this->update( null );
 		}
 
-		$hash = $this->getSubject()->getHash();
-
-		$deferredUpdate = DeferredUpdate::newUpdate(
-			[
-				$this,
-				'runUpdate'
-			],
-			$this->store->getConnection( 'mw.db' )
+		DeferredUpdates::addCallableUpdate(
+			function ( string $fname ): void {
+				$this->update( $this->store->getConnection( 'mw.db' )->getEmptyTransactionTicket( $fname ) );
+			},
+			DeferredUpdates::POSTSEND,
+			MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()
 		);
-
-		$deferredUpdate->catchExceptionAndRethrow( true );
-
-		$deferredUpdate->setOrigin(
-			[
-				__METHOD__,
-				$this->origin,
-				$hash
-			]
-		);
-
-		$deferredUpdate->setLogger(
-			$this->logger
-		);
-
-		$deferredUpdate->isDeferrableUpdate(
-			$this->isDeferrableUpdate
-		);
-
-		$deferredUpdate->commitWithTransactionTicket();
-		$deferredUpdate->pushUpdate();
 
 		return true;
 	}
@@ -228,11 +206,21 @@ class DataUpdater {
 	}
 
 	/**
+	 * @deprecated since 7.5.0, use doUpdate()
+	 */
+	public function runUpdate(): bool {
+		return $this->update( null );
+	}
+
+	/**
 	 * @note Make sure to have a valid revision (null means delete etc.) and
 	 * check if semantic data should be processed and displayed for a page in
 	 * the given namespace
+	 *
+	 * @param int|null $transactionTicket Null leaves the commit to the caller's transaction
 	 */
-	public function runUpdate(): bool {
+	private function update( ?int $transactionTicket ): bool {
+		$startTime = microtime( true );
 		$applicationFactory = ApplicationFactory::getInstance();
 
 		if ( $this->canCreateUpdateJob === null ) {
@@ -268,19 +256,32 @@ class DataUpdater {
 		// In case of a restricted update, only the protection update is required
 		// hence the process bails-out early to avoid unnecessary DB connections
 		// or updates
-		if ( $this->checkUpdateEditProtection( $wikiPage, $user ) === true ) {
+		if ( $this->checkUpdateEditProtection( $wikiPage, $revision ) === true ) {
 			return true;
 		}
 
 		$this->checkChangePropagation();
-		$this->updateData();
 
-		$context = [
-			'context' => 'DataUpdater',
-			'subject' => $this->getSubject()
-		];
+		$connection = $this->store->getConnection( 'mw.db' );
 
-		$this->eventDispatcher->dispatch( 'InvalidatePropertySpecificationLookupCache', $context );
+		// An update job doesn't repeat the steps only an edit runs, so a failed store update must not undo them
+		$connection->commitAndWaitForReplication( __METHOD__, $transactionTicket, [ 'ifWritesSince' => $startTime ] );
+
+		try {
+			$this->updateData();
+			$connection->commitAndWaitForReplication( __METHOD__, $transactionTicket );
+		} catch ( Throwable $e ) {
+			// The ID cache can hold IDs and hashes that the rollback removes, and the retry can run in this process
+			$this->store->getObjectIds()->initCache();
+			$this->queueRetry( $e );
+			throw $e;
+		} finally {
+			// Also when the update fails, as the store may already have saved the data
+			$this->eventDispatcher->dispatch(
+				'InvalidatePropertySpecificationLookupCache',
+				[ 'context' => 'DataUpdater', 'subject' => $this->getSubject() ]
+			);
+		}
 
 		return true;
 	}
@@ -357,18 +358,35 @@ class DataUpdater {
 			);
 	}
 
-	private function checkUpdateEditProtection( $wikiPage, ?User $user ) {
+	private function checkUpdateEditProtection( $wikiPage, ?RevisionRecord $revision ) {
 		$applicationFactory = ApplicationFactory::getInstance();
 
 		$editProtectionUpdater = $applicationFactory->create(
 			'EditProtectionUpdater',
 			$wikiPage,
-			$user
+			$this->takeSavedBy( $revision )
 		);
 
 		$editProtectionUpdater->doUpdateFrom( $this->semanticData );
 
 		return $editProtectionUpdater->isRestrictedUpdate();
+	}
+
+	/**
+	 * An `Is edit protected` annotation changes the page's protection only for the user who saved the stored
+	 * revision, and only in the store update of that save. Neither the request's user nor the revision's author will
+	 * do: a template edit refreshes the pages that use it in jobs, which can run in any user's request, and the latest
+	 * revision of a protected page is the protecting admin's. A job runner keeps the record of a save made by one job
+	 * while it runs the later ones, so a refresh of the saved revision must not find it.
+	 */
+	private function takeSavedBy( ?RevisionRecord $revision ): ?UserIdentity {
+		$revisionId = $revision?->getId();
+
+		if ( $revisionId === null ) {
+			return null;
+		}
+
+		return MediaWikiServices::getInstance()->getService( 'SMW.SavedRevisions' )->takeSavedBy( $revisionId );
 	}
 
 	/**
@@ -411,15 +429,47 @@ class DataUpdater {
 		return true;
 	}
 
+	/**
+	 * Nothing else stores the page's data again once its update failed. Update jobs cannot create
+	 * update jobs; one that fails in the job queue is retried by the queue.
+	 */
+	private function queueRetry( Throwable $e ): void {
+		$applicationFactory = ApplicationFactory::getInstance();
+
+		if ( !$this->canCreateUpdateJob || !$applicationFactory->getSettings()->get( 'smwgEnableUpdateJobs' ) ) {
+			return;
+		}
+
+		$title = $this->getSubject()->getTitle();
+
+		try {
+			$applicationFactory->newJobFactory()->newUpdateJob(
+				$title,
+				[ UpdateJob::FORCED_UPDATE => true, 'origin' => 'DataUpdater' ]
+			)->lazyPush();
+		} catch ( Throwable $queueError ) {
+			// The caller has to see why the update failed, not why queuing its retry failed
+			$this->logger->warning(
+				'Queuing an update job for {title} failed: {error}',
+				[ 'role' => 'production', 'title' => $title->getPrefixedDBkey(), 'error' => $queueError->getMessage() ]
+			);
+			return;
+		}
+
+		$this->logger->info(
+			'Queued an update job for {title} ({origin}) because storing its semantic data failed: {error}',
+			[
+				'role' => 'production',
+				'title' => $title->getPrefixedDBkey(),
+				'origin' => implode( ', ', (array)$this->origin ),
+				'error' => $e->getMessage()
+			]
+		);
+	}
+
 	private function checkForPossibleRedirectPreUpdate(
 		SemanticData $semanticData
 	): SemanticData {
-		// Check only during online-mode so that when a user operates Special:MovePage
-		// or #redirect the same process is applied
-		if ( !$this->canCreateUpdateJob ) {
-			return $semanticData;
-		}
-
 		$redirects = $semanticData->getPropertyValues(
 			new Property( '_REDI' )
 		);
@@ -432,15 +482,48 @@ class DataUpdater {
 			return $semanticData;
 		}
 
-		return $this->updateRedirectTarget( $semanticData, $target );
+		if ( $this->canCreateUpdateJob ) {
+			return $this->updateRedirectTarget( $semanticData, $target );
+		}
+
+		// Changing the title runs or queues more update jobs, so an update job that did it could repeat without end
+		if ( $this->isStoredWithoutRedirect( $semanticData->getSubject() ) ) {
+			$this->store->clearData( $semanticData->getSubject() );
+		}
+
+		return $this->newRedirectOnlyData( $semanticData, $target );
+	}
+
+	private function isStoredWithoutRedirect( DIWikiPage $subject ): bool {
+		$entityIdManager = $this->store->getObjectIds();
+
+		return $entityIdManager->exists( $subject ) && !$entityIdManager->isRedirect( $subject );
 	}
 
 	private function updateRedirectTarget(
 		SemanticData $semanticData,
 		DIWikiPage $target
 	): SemanticData {
-		$subject = $semanticData->getSubject();
+		// #895
+		// Force a manual changeTitle before the general update otherwise
+		// #redirect can cause an inconsistent data container
+		$sourceTitle = $semanticData->getSubject()->getTitle();
+		$targetTitle = $target->getTitle();
 
+		$this->store->changeTitle(
+			$sourceTitle,
+			$targetTitle,
+			$sourceTitle->getArticleID(),
+			$targetTitle->getArticleID()
+		);
+
+		return $this->newRedirectOnlyData( $semanticData, $target );
+	}
+
+	private function newRedirectOnlyData(
+		SemanticData $semanticData,
+		DIWikiPage $target
+	): SemanticData {
 		// The general rule is that a redirect page is not expected to contain
 		// any other annotation other than that of the redirect target.
 
@@ -452,23 +535,10 @@ class DataUpdater {
 		// Clear the data and only keep the reference to the traget, using this as
 		// safeguard so that even when text contains annotations there are removed
 		// from the `Store`.
-		$semanticData = new SemanticData( $subject );
-		$semanticData->addPropertyObjectValue( new Property( '_REDI' ), $target );
+		$redirectOnlyData = new SemanticData( $semanticData->getSubject() );
+		$redirectOnlyData->addPropertyObjectValue( new Property( '_REDI' ), $target );
 
-		// #895
-		// Force a manual changeTitle before the general update otherwise
-		// #redirect can cause an inconsistent data container
-		$source = $subject->getTitle();
-		$target = $target->getTitle();
-
-		$this->store->changeTitle(
-			$source,
-			$target,
-			$source->getArticleID(),
-			$target->getArticleID()
-		);
-
-		return $semanticData;
+		return $redirectOnlyData;
 	}
 
 }

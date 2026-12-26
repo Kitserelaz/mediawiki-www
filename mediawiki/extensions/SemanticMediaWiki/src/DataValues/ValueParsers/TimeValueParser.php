@@ -3,6 +3,9 @@
 namespace SMW\DataValues\ValueParsers;
 
 use SMW\DataValues\Time\Components;
+use SMW\DataValues\Time\DateTokenizer;
+use SMW\DataValues\Time\DateVocabulary;
+use SMW\DataValues\Time\Era;
 use SMW\DataValues\Time\TimeStringParser;
 use SMW\DataValues\Time\Timezone;
 use SMW\Localizer\Localizer;
@@ -20,27 +23,27 @@ use SMW\Localizer\Localizer;
  */
 class TimeValueParser implements ValueParser {
 
-	private const TYPE_SPACE = 'space';
-	private const TYPE_DASH = 'dash';
-	private const TYPE_NUMBER = 'number';
-	private const TYPE_ERA = 'era';
-	private const TYPE_CALENDAR_MODEL = 'calendar_model';
-	private const TYPE_AMPM = 'ampm';
-	private const TYPE_TIME = 'time';
-	private const TYPE_MILITARY_TZ = 'military_tz';
-	private const TYPE_TIMEZONE = 'timezone';
-	private const TYPE_MONTH = 'month';
-	private const TYPE_ORDINAL_SUFFIX = 'ordinal_suffix';
-	private const TYPE_OTHER = 'other';
-
-	private const ERA_POSITIVE = [ 'AD', 'CE' ];
-	private const ERA_NEGATIVE = [ 'BC', 'BCE' ];
-	private const CALENDAR_MODELS = [ 'Gr', 'GR', 'He', 'Jl', 'JL', 'MJD', 'JD', 'OS' ];
-	private const ORDINAL_SUFFIXES = [ 'st', 'nd', 'rd', 'th' ];
+	/**
+	 * Kinds of token made of letters that are no era and no month
+	 */
+	private const WORD_TYPES = [
+		DateTokenizer::TYPE_OTHER,
+		DateTokenizer::TYPE_TIME_WORD,
+		DateTokenizer::TYPE_CALENDAR_MODEL,
+		DateTokenizer::TYPE_AMPM,
+		DateTokenizer::TYPE_MILITARY_TZ,
+		DateTokenizer::TYPE_TIMEZONE,
+	];
 
 	private array $errors = [];
 	private string $userValue = '';
-	private string $languageCode = 'en';
+	private string $pageLanguageCode = 'en';
+
+	/**
+	 * The names and words of the page language and the wiki language, for the
+	 * date that parse() reads
+	 */
+	private DateVocabulary $vocabulary;
 
 	/**
 	 * @since 3.0
@@ -53,7 +56,7 @@ class TimeValueParser implements ValueParser {
 	 * @since 3.0
 	 */
 	public function setLanguageCode( string $languageCode ): void {
-		$this->languageCode = $languageCode;
+		$this->pageLanguageCode = $languageCode;
 	}
 
 	/**
@@ -69,19 +72,49 @@ class TimeValueParser implements ValueParser {
 	public function parse( $userValue ): Components|false {
 		$this->errors = [];
 		$this->userValue = $userValue;
+		$this->vocabulary = Localizer::getInstance()->getDateVocabulary( $this->pageLanguageCode );
 
-		return $this->parseDateString( $userValue );
+		$string = $this->replaceMonthPhrases( $this->replaceEraNames( $userValue ) );
+		[ $string, $timezoneoffset, $timezone ] = $this->readTimezone( $string );
+		[ $tokens, $eraYear ] = $this->readTokens( DateTokenizer::tokenize( $string ) );
+
+		return $this->assembleComponents( $tokens, $timezoneoffset, $timezone, $eraYear );
 	}
 
 	/**
-	 * Pre-process the input string, tokenize, classify, and assemble into
-	 * a Components result.
+	 * Reads names of BC and AD, such as "v. Chr." or 紀元前, as a whole, before any
+	 * of their words is taken for another kind of token
 	 */
-	private function parseDateString( string $string ): Components|false {
+	private function replaceEraNames( string $string ): string {
+		return $this->vocabulary->replaceEraNames(
+			$string,
+			static fn ( bool $beforeChrist ): string => ' ' . ( $beforeChrist ? DateTokenizer::ERA_NEGATIVE[0] : DateTokenizer::ERA_POSITIVE[0] ) . ' '
+		);
+	}
+
+	/**
+	 * Reads month names of several tokens, such as "de gener", before any of
+	 * their words is taken for another kind of token
+	 */
+	private function replaceMonthPhrases( string $string ): string {
+		return $this->vocabulary->replaceMonthPhrases(
+			$string,
+			static fn ( int $number ): string => ' ' . Components::$monthsShort[$number - 1] . ' '
+		);
+	}
+
+	/**
+	 * Reads a time zone identifier at the end, such as "America/Argentina/Mendoza",
+	 * and turns a date with an RFC 2822 offset, such as "2018-10-11 18:23:59 +0200",
+	 * into an ISO 8601 date
+	 *
+	 * @return array{string, int|float|false, string|false} the date without the
+	 *  identifier, and the time zone offset and time zone
+	 */
+	private function readTimezone( string $string ): array {
 		$timezoneoffset = false;
 		$timezone = false;
 
-		// Fetch possible "America/Argentina/Mendoza"
 		$timzoneIdentifier = substr( $string, strrpos( $string, ' ' ) + 1 );
 
 		if ( Timezone::isValid( $timzoneIdentifier ) ) {
@@ -90,41 +123,63 @@ class TimeValueParser implements ValueParser {
 			$timezone = Timezone::getIdByAbbreviation( $timzoneIdentifier );
 		}
 
-		// Handle RFC 2822 offset notation, e.g. `2002-11-01T00:00:00.000-0800`
-		// or `2018-10-11 18:23:59 +0200`
 		$offsetMarker = substr( $string, -5, 1 );
 
 		if ( ( $offsetMarker === '+' || $offsetMarker === '-' ) && substr_count( $string, ':' ) == 2 ) {
-			$string = date( 'c', strtotime( $string ) ); // ISO 8601 date
+			$string = date( 'c', strtotime( $string ) );
 		}
 
-		// Normalize date separation characters
-		$parsevalue = str_replace(
-			[ '/', '.', '&nbsp;', ',', '年', '月', '日', '時', '分' ],
-			[ '-', ' ', ' ', ' ', ' ', ' ', ' ', ':', ' ' ],
-			$string
-		);
+		return [ $string, $timezoneoffset, $timezone ];
+	}
 
-		$regex = "/([T]?[0-2]?[0-9]:[\:0-9]+[+\-]?[0-2]?[0-9\:]+|[\p{L}]+|[0-9]+|[ ])/u";
-		$rawTokens = preg_split( $regex, $parsevalue, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+	/**
+	 * Single-word month names of the wiki language and ICU's are read only where
+	 * the page language's names leave the date without a month, so that they
+	 * take no other word, such as a weekday, for a month.
+	 *
+	 * @param string[] $tokens
+	 *
+	 * @return array{array<array{type: string, value: string}>, array{era: Era, name: string, year: int}|null}
+	 *  the classified tokens and the year of an era
+	 */
+	private function readTokens( array $tokens ): array {
+		$date = $this->readWordsBeforeYears( $this->classifyTokens( $tokens, $this->vocabulary->findPageLanguageMonthNumber( ... ) ) );
 
-		$classifiedTokens = $this->classifyTokens( $rawTokens );
+		if ( $this->hasMonth( $date[0] ) ) {
+			return $date;
+		}
 
-		return $this->assembleComponents( $classifiedTokens, $this->userValue, $timezoneoffset, $timezone );
+		return $this->readWordsBeforeYears( $this->classifyTokens( $tokens, $this->vocabulary->findMonthNumber( ... ) ) );
+	}
+
+	/**
+	 * Whether the date has a month name, or its day, month and year in numbers
+	 *
+	 * @param array<array{type: string, value: string}> $tokens
+	 */
+	private function hasMonth( array $tokens ): bool {
+		if ( in_array( DateTokenizer::TYPE_MONTH, array_column( $tokens, 'type' ), true ) ) {
+			return true;
+		}
+
+		[ $datecomponents ] = $this->buildDateComponents( $tokens );
+
+		return count( array_filter( $datecomponents, 'is_numeric' ) ) >= 3;
 	}
 
 	/**
 	 * Classify each token independently.
 	 *
 	 * @param string[] $tokens
+	 * @param callable(string): (int|false) $findMonthNumber
 	 *
 	 * @return array<array{type: string, value: string}>
 	 */
-	private function classifyTokens( array $tokens ): array {
+	private function classifyTokens( array $tokens, callable $findMonthNumber ): array {
 		$classified = [];
 
 		foreach ( $tokens as $token ) {
-			$classified[] = $this->classifyToken( $token );
+			$classified[] = $this->classifyToken( $token, $findMonthNumber );
 		}
 
 		return $classified;
@@ -133,60 +188,160 @@ class TimeValueParser implements ValueParser {
 	/**
 	 * Classify a single token. Priority order matches the original elseif chain.
 	 *
+	 * @param string $token
+	 * @param callable(string): (int|false) $findMonthNumber
+	 *
 	 * @return array{type: string, value: string}
 	 */
-	private function classifyToken( string $token ): array {
-		if ( $token === ' ' ) {
-			return [ 'type' => self::TYPE_SPACE, 'value' => $token ];
+	private function classifyToken( string $token, callable $findMonthNumber ): array {
+		$classified = DateTokenizer::classifyBeforeMonth( $token );
+
+		// A letter written in dates, such as "d" in "5 d." or "e" in "2e", is no military time zone there
+		if ( $classified !== null && $classified['type'] === DateTokenizer::TYPE_MILITARY_TZ ) {
+			return [ 'type' => $this->findDateWordType( $token ) ?? DateTokenizer::TYPE_MILITARY_TZ, 'value' => $token ];
 		}
 
-		if ( $token === '-' ) {
-			return [ 'type' => self::TYPE_DASH, 'value' => $token ];
+		if ( $classified !== null ) {
+			return $classified;
 		}
 
-		if ( is_numeric( $token ) ) {
-			return [ 'type' => self::TYPE_NUMBER, 'value' => $token ];
+		$monthNumber = $findMonthNumber( $token );
+
+		if ( $monthNumber !== false ) {
+			return [ 'type' => DateTokenizer::TYPE_MONTH, 'value' => Components::$monthsShort[$monthNumber - 1] ];
 		}
 
-		if ( in_array( $token, self::ERA_POSITIVE, true ) ) {
-			return [ 'type' => self::TYPE_ERA, 'value' => '+' ];
+		return [ 'type' => $this->findDateWordType( $token ) ?? DateTokenizer::TYPE_OTHER, 'value' => $token ];
+	}
+
+	/**
+	 * TYPE_SPACE for a word written in dates that is no part of the date, such as
+	 * "de" in "5 de noviembre de 2020" or a weekday, TYPE_ORDINAL_SUFFIX for the
+	 * ending of an ordinal day, such as "er" in "1er novembre 2020", and
+	 * TYPE_TIME_WORD for a word written with a time, such as "at", which ends the
+	 * date as other words do. A word of several kinds reads as the first of them,
+	 * so that a word between the parts of a date does not end it.
+	 */
+	private function findDateWordType( string $token ): ?string {
+		if ( $this->vocabulary->isFiller( $token ) ) {
+			return DateTokenizer::TYPE_SPACE;
 		}
 
-		if ( in_array( $token, self::ERA_NEGATIVE, true ) ) {
-			return [ 'type' => self::TYPE_ERA, 'value' => '-' ];
+		if ( $this->vocabulary->isOrdinalEnding( $token ) ) {
+			return DateTokenizer::TYPE_ORDINAL_SUFFIX;
 		}
 
-		if ( in_array( $token, self::CALENDAR_MODELS, true ) ) {
-			return [ 'type' => self::TYPE_CALENDAR_MODEL, 'value' => $token ];
+		return $this->vocabulary->isTimeWord( $token ) ? DateTokenizer::TYPE_TIME_WORD : null;
+	}
+
+	/**
+	 * Reads a word directly before a year, as in 平成31年 or 令和元年, as the name
+	 * of a Japanese or Republic of China era that ICU knows, or, joined to the
+	 * year, as ICU's narrow name of such an era, such as H in H31年. After any
+	 * other word, such as X in X31年, the number may count the years of an era SMW
+	 * does not know, so it is read as a plain number.
+	 *
+	 * @param array<array{type: string, value: string}> $tokens
+	 *
+	 * @return array{array<array{type: string, value: string}>, array{era: Era, name: string, year: int}|null}
+	 */
+	private function readWordsBeforeYears( array $tokens ): array {
+		$eraYear = null;
+		$previous = null;
+
+		foreach ( $tokens as $i => $token ) {
+			if ( $token['type'] === DateTokenizer::TYPE_SPACE ) {
+				continue;
+			}
+
+			$year = self::findYearOfEra( $token );
+			$word = $year === null ? null : $this->findWordBeforeYear( $tokens, $i, $previous );
+
+			if ( $word !== null ) {
+				[ $tokens[$word], $tokens[$i], $wordEraYear ] = $this->readYearAfterWord( $tokens[$word], $token, $year, $word === $i - 1 );
+				$eraYear ??= $wordEraYear;
+			}
+
+			$previous = $i;
 		}
 
-		$lower = strtolower( $token );
-		if ( $lower === 'am' || $lower === 'pm' ) {
-			return [ 'type' => self::TYPE_AMPM, 'value' => $lower ];
+		return [ $tokens, $eraYear ];
+	}
+
+	/**
+	 * The position of the word that may name the era of the year at $position:
+	 * the word joined to the year where it names an era, whatever else it is
+	 * read as, such as H, Hungarian for Monday; else the word before the year
+	 * where it is no part of the date
+	 *
+	 * @param array<array{type: string, value: string}> $tokens
+	 */
+	private function findWordBeforeYear( array $tokens, int $position, ?int $previous ): ?int {
+		$joined = $tokens[$position - 1] ?? null;
+
+		if ( $joined !== null && $this->findEraOfWord( $joined, true ) !== null ) {
+			return $position - 1;
 		}
 
-		if ( TimeStringParser::parseTimeString( $token ) !== false ) {
-			return [ 'type' => self::TYPE_TIME, 'value' => $token ];
+		return $previous !== null && in_array( $tokens[$previous]['type'], self::WORD_TYPES, true ) ? $previous : null;
+	}
+
+	/**
+	 * @param array{type: string, value: string} $word
+	 * @param array{type: string, value: string} $yearToken
+	 *
+	 * @return array{array{type: string, value: string}, array{type: string, value: string}, array{era: Era, name: string, year: int}|null}
+	 *  the word and the year as read, and the year of the era the word names
+	 */
+	private function readYearAfterWord( array $word, array $yearToken, int $year, bool $joined ): array {
+		$era = $this->findEraOfWord( $word, $joined );
+
+		if ( $era === null ) {
+			$number = $yearToken['type'] === DateTokenizer::TYPE_YEAR ? [ 'type' => DateTokenizer::TYPE_NUMBER, 'value' => (string)$year ] : $yearToken;
+
+			return [ $word, $number, null ];
 		}
 
-		if ( Timezone::isMilitary( $token ) ) {
-			return [ 'type' => self::TYPE_MILITARY_TZ, 'value' => $token ];
+		return [
+			[ 'type' => DateTokenizer::TYPE_SPACE, 'value' => ' ' ],
+			self::newYearToken( $era->getGregorianYear( $year ) ),
+			[ 'era' => $era, 'name' => $word['value'], 'year' => $year ],
+		];
+	}
+
+	/**
+	 * The era that $word names before a year: by its narrow name only where it is
+	 * joined to the year, since a single letter elsewhere is a military time zone
+	 *
+	 * @param array{type: string, value: string} $word
+	 */
+	private function findEraOfWord( array $word, bool $joined ): ?Era {
+		if ( $joined ) {
+			return $this->vocabulary->findEra( $word['value'], joinedToYear: true );
 		}
 
-		if ( Timezone::isValid( $token ) ) {
-			return [ 'type' => self::TYPE_TIMEZONE, 'value' => $token ];
+		return $word['type'] === DateTokenizer::TYPE_OTHER ? $this->vocabulary->findEra( $word['value'], joinedToYear: false ) : null;
+	}
+
+	/**
+	 * @return array{type: string, value: string}
+	 */
+	private static function newYearToken( int $year ): array {
+		return [ 'type' => DateTokenizer::TYPE_YEAR, 'value' => 'y' . $year ];
+	}
+
+	/**
+	 * The year of a token that can follow an era name: a number marked as a year,
+	 * or 元年, the first year of an era
+	 *
+	 * @param array{type: string, value: string} $token
+	 */
+	private static function findYearOfEra( array $token ): ?int {
+		if ( $token['type'] === DateTokenizer::TYPE_YEAR ) {
+			return (int)substr( $token['value'], 1 );
 		}
 
-		$monthname = '';
-		if ( $this->parseMonthString( $token, $monthname ) ) {
-			return [ 'type' => self::TYPE_MONTH, 'value' => $monthname ];
-		}
-
-		if ( in_array( $token, self::ORDINAL_SUFFIXES, true ) ) {
-			return [ 'type' => self::TYPE_ORDINAL_SUFFIX, 'value' => $token ];
-		}
-
-		return [ 'type' => self::TYPE_OTHER, 'value' => $token ];
+		return $token['value'] === '元年' ? 1 : null;
 	}
 
 	/**
@@ -194,15 +349,15 @@ class TimeValueParser implements ValueParser {
 	 * result.
 	 *
 	 * @param array<array{type: string, value: string}> $tokens
-	 * @param string $originalValue
 	 * @param int|float|false $preTimezoneoffset timezone offset from pre-processing
 	 * @param string|false $preTimezone timezone ID from pre-processing
+	 * @param array{era: Era, name: string, year: int}|null $eraYear
 	 */
 	private function assembleComponents(
 		array $tokens,
-		string $originalValue,
 		int|float|false $preTimezoneoffset,
 		string|false $preTimezone,
+		?array $eraYear,
 	): Components|false {
 		[ $era, $calendarmodel, $ampm ] = $this->extractSingletons( $tokens );
 
@@ -217,6 +372,13 @@ class TimeValueParser implements ValueParser {
 		if ( $timeFoundAtIndex !== false ) {
 			[ $timezoneoffset, $timezone ]
 				= $this->resolveTimezone( $tokens, $timeFoundAtIndex, $timezoneoffset, $timezone );
+		}
+
+		$word = $this->findUnknownWordWhereAMonthGoes( $tokens );
+
+		if ( $word !== null ) {
+			$this->errors[] = [ 'smw-datavalue-time-unknown-word', $this->userValue, $word ];
+			return false;
 		}
 
 		[ $datecomponents, $microseconds ] = $this->buildDateComponents( $tokens );
@@ -246,8 +408,8 @@ class TimeValueParser implements ValueParser {
 			$calendarmodel = 'JD';
 		}
 
-		return new Components( [
-			'value' => $originalValue,
+		$components = [
+			'value' => $this->userValue,
 			'datecomponents' => $datecomponents,
 			'calendarmodel' => $calendarmodel,
 			'era' => $era,
@@ -257,7 +419,82 @@ class TimeValueParser implements ValueParser {
 			'microseconds' => $microseconds,
 			'timeoffset' => $timeoffset,
 			'timezone' => $timezone,
-		] );
+		];
+
+		if ( $eraYear !== null ) {
+			$components['erayear'] = $eraYear;
+		}
+
+		return new Components( $components );
+	}
+
+	/**
+	 * A word the parser does not know where a month name would go: between the
+	 * parts of the date, or next to the day of a date of two numbers, without a
+	 * month name, separated by spaces, as in "Novmber 5, 2020". Other words, such
+	 * as "ca." in "ca. 1850" or "ca. 11/2020", are ignored.
+	 *
+	 * @param array<array{type: string, value: string}> $tokens
+	 */
+	private function findUnknownWordWhereAMonthGoes( array $tokens ): ?string {
+		$tokens = self::markUnknownWords( $tokens );
+		$types = array_column( $tokens, 'type' );
+		$partPositions = array_keys( array_intersect( $types, [ DateTokenizer::TYPE_NUMBER, DateTokenizer::TYPE_MONTH, DateTokenizer::TYPE_YEAR ] ) );
+
+		if ( $partPositions === [] ) {
+			return null;
+		}
+
+		$dayMayStandForAMonth = !in_array( DateTokenizer::TYPE_MONTH, $types, true )
+			&& count( array_keys( $types, DateTokenizer::TYPE_NUMBER, true ) ) === 2
+			&& preg_match( '/[0-9][.\/-][0-9]/', $this->userValue ) !== 1;
+
+		foreach ( $tokens as $position => $token ) {
+			if ( !$token['unknown'] ) {
+				continue;
+			}
+
+			$betweenParts = $position > min( $partPositions ) && $position < max( $partPositions );
+			$nextToDay = self::isDay( $tokens[$position - 1] ?? null ) || self::isDay( $tokens[$position + 1] ?? null );
+
+			if ( $betweenParts || ( $dayMayStandForAMonth && $nextToDay ) ) {
+				return $token['value'];
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Leaves out the spaces and marks the words that the parser does not read as
+	 * part of a date: words of no known kind, and time zones, which are read only
+	 * after a time and never where a month would go, such as "Est" in "17 Est 1987"
+	 *
+	 * @param array<array{type: string, value: string}> $tokens
+	 *
+	 * @return array<array{type: string, value: string, unknown: bool}>
+	 */
+	private static function markUnknownWords( array $tokens ): array {
+		$marked = [];
+
+		foreach ( $tokens as $token ) {
+			if ( $token['type'] !== DateTokenizer::TYPE_SPACE ) {
+				$marked[] = $token + [ 'unknown' => match ( $token['type'] ) {
+					DateTokenizer::TYPE_OTHER => preg_match( '/^\p{L}/u', $token['value'] ) === 1,
+					DateTokenizer::TYPE_MILITARY_TZ, DateTokenizer::TYPE_TIMEZONE => true,
+					default => false,
+				} ];
+			}
+		}
+
+		return $marked;
+	}
+
+	/**
+	 * @param array{type: string, value: string}|null $token
+	 */
+	private static function isDay( ?array $token ): bool {
+		return $token !== null && $token['type'] === DateTokenizer::TYPE_NUMBER && (int)$token['value'] >= 1 && (int)$token['value'] <= 31;
 	}
 
 	/**
@@ -273,11 +510,11 @@ class TimeValueParser implements ValueParser {
 		$ampm = false;
 
 		foreach ( $tokens as $token ) {
-			if ( $era === false && $token['type'] === self::TYPE_ERA ) {
+			if ( $era === false && $token['type'] === DateTokenizer::TYPE_ERA ) {
 				$era = $token['value'];
-			} elseif ( $calendarmodel === false && $token['type'] === self::TYPE_CALENDAR_MODEL ) {
+			} elseif ( $calendarmodel === false && $token['type'] === DateTokenizer::TYPE_CALENDAR_MODEL ) {
 				$calendarmodel = $token['value'];
-			} elseif ( $ampm === false && $token['type'] === self::TYPE_AMPM ) {
+			} elseif ( $ampm === false && $token['type'] === DateTokenizer::TYPE_AMPM ) {
 				$ampm = $token['value'];
 			}
 		}
@@ -306,7 +543,7 @@ class TimeValueParser implements ValueParser {
 		$timeFoundAtIndex = false;
 
 		foreach ( $tokens as $i => $token ) {
-			if ( $token['type'] === self::TYPE_TIME ) {
+			if ( $token['type'] === DateTokenizer::TYPE_TIME ) {
 				$timeResult = TimeStringParser::parseTimeString( $token['value'] );
 				if ( $timeResult !== false ) {
 					$hours = $timeResult['hours'];
@@ -345,10 +582,10 @@ class TimeValueParser implements ValueParser {
 		$prevNumberValue = '';
 
 		foreach ( $tokens as $i => $token ) {
-			if ( $token['type'] === self::TYPE_NUMBER ) {
+			if ( $token['type'] === DateTokenizer::TYPE_NUMBER ) {
 				$prevNumberIndex = $i;
 				$prevNumberValue = $token['value'];
-			} elseif ( $token['type'] === self::TYPE_MILITARY_TZ && $prevNumberIndex !== false ) {
+			} elseif ( $token['type'] === DateTokenizer::TYPE_MILITARY_TZ && $prevNumberIndex !== false ) {
 				$milResult = TimeStringParser::parseMilTimeString( $prevNumberValue );
 				if ( $milResult !== false ) {
 					$hours = $milResult['hours'];
@@ -358,7 +595,7 @@ class TimeValueParser implements ValueParser {
 					$timezone = Timezone::getIdByAbbreviation( $token['value'] );
 					$timeFoundAtIndex = $i;
 					// Mark the number token as consumed
-					$tokens[$prevNumberIndex]['type'] = self::TYPE_SPACE;
+					$tokens[$prevNumberIndex]['type'] = DateTokenizer::TYPE_SPACE;
 					break;
 				}
 			} else {
@@ -390,7 +627,7 @@ class TimeValueParser implements ValueParser {
 	): array {
 		if ( $timezoneoffset === false ) {
 			foreach ( $tokens as $i => $token ) {
-				if ( $i > $timeFoundAtIndex && $token['type'] === self::TYPE_TIMEZONE ) {
+				if ( $i > $timeFoundAtIndex && $token['type'] === DateTokenizer::TYPE_TIMEZONE ) {
 					$timezoneoffset = Timezone::getOffsetByAbbreviation( $token['value'] ) / 3600;
 					$timezone = Timezone::getIdByAbbreviation( $token['value'] );
 					break;
@@ -418,11 +655,12 @@ class TimeValueParser implements ValueParser {
 		foreach ( $tokens as $token ) {
 			$type = $token['type'];
 
-			if ( $type === self::TYPE_SPACE ) {
+			// An era may stand between the parts of a date, as in "5 November AD 2020"
+			if ( $type === DateTokenizer::TYPE_SPACE || $type === DateTokenizer::TYPE_ERA ) {
 				continue;
 			}
 
-			if ( $type === self::TYPE_NUMBER && ( $inDateBlock || $datecomponents === [] ) ) {
+			if ( $type === DateTokenizer::TYPE_NUMBER && ( $inDateBlock || $datecomponents === [] ) ) {
 				$datecomponents[] = $token['value'];
 				$inDateBlock = true;
 				$prevWasNumber = true;
@@ -431,35 +669,35 @@ class TimeValueParser implements ValueParser {
 
 			// A number outside the date block (e.g. "100" from "12:00:00.100"
 			// after dot→space normalization) is microseconds.
-			if ( $type === self::TYPE_NUMBER ) {
+			if ( $type === DateTokenizer::TYPE_NUMBER ) {
 				$microseconds = $token['value'];
 				$inDateBlock = false;
 				$prevWasNumber = false;
 				continue;
 			}
 
-			if ( $type === self::TYPE_DASH ) {
+			if ( $type === DateTokenizer::TYPE_DASH ) {
 				$datecomponents[] = $token['value'];
 				$inDateBlock = true;
 				$prevWasNumber = false;
 				continue;
 			}
 
-			if ( $type === self::TYPE_MONTH && ( $inDateBlock || $datecomponents === [] ) ) {
+			if ( ( $type === DateTokenizer::TYPE_MONTH || $type === DateTokenizer::TYPE_YEAR ) && ( $inDateBlock || $datecomponents === [] ) ) {
 				$datecomponents[] = $token['value'];
 				$inDateBlock = true;
 				$prevWasNumber = false;
 				continue;
 			}
 
-			if ( $type === self::TYPE_ORDINAL_SUFFIX && $prevWasNumber && $inDateBlock ) {
+			if ( $type === DateTokenizer::TYPE_ORDINAL_SUFFIX && $prevWasNumber && $inDateBlock ) {
 				$last = array_pop( $datecomponents );
 				$datecomponents[] = 'd' . strval( $last );
 				$prevWasNumber = false;
 				continue;
 			}
 
-			if ( $type === self::TYPE_OTHER ) {
+			if ( $type === DateTokenizer::TYPE_OTHER ) {
 				$microseconds = $token['value'];
 			}
 
@@ -469,31 +707,6 @@ class TimeValueParser implements ValueParser {
 		}
 
 		return [ $datecomponents, $microseconds ];
-	}
-
-	/**
-	 * Check if the string refers to a month name or abbreviation.
-	 */
-	private function parseMonthString( string $string, string &$monthname ): bool {
-		$monthnum = Localizer::getInstance()->getLang(
-			$this->languageCode
-		)->findMonthNumberByLabel( $string );
-
-		if ( $monthnum !== false ) {
-			$monthnum -= 1;
-		} else {
-			$monthnum = array_search( $string, Components::$months );
-		}
-
-		if ( $monthnum !== false ) {
-			$monthname = Components::$monthsShort[$monthnum];
-			return true;
-		} elseif ( array_search( $string, Components::$monthsShort ) !== false ) {
-			$monthname = $string;
-			return true;
-		}
-
-		return false;
 	}
 
 }

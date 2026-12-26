@@ -2,18 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "Властивість",
-            "SMW_NS_PROPERTY_TALK": "Обговорення_властивості",
-            "SMW_NS_CONCEPT": "Концепція",
-            "SMW_NS_CONCEPT_TALK": "Обговорення_концепції",
-            "SMW_NS_SCHEMA": "smw/schema",
-            "SMW_NS_SCHEMA_TALK": "smw/schema_talk"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "Сторінка",
@@ -190,36 +178,6 @@
             [
                 "грудня",
                 "гру"
-            ]
-        ],
-        "days": [
-            [
-                "Понеділок",
-                "Пн"
-            ],
-            [
-                "Вівторок",
-                "Вт"
-            ],
-            [
-                "Середа",
-                "Ср"
-            ],
-            [
-                "Четвер",
-                "Чт"
-            ],
-            [
-                "П’ятниця",
-                "Пт"
-            ],
-            [
-                "Субота",
-                "Сб"
-            ],
-            [
-                "Неділя",
-                "Нд"
             ]
         ]
     }

@@ -2,12 +2,15 @@
 
 namespace SMW\MediaWiki\Hooks;
 
+use MediaWiki\Deferred\LinksUpdate\LinksDeletionUpdate;
 use MediaWiki\Hook\LinksUpdateCompleteHook;
 use MediaWiki\Parser\ParserOutputLinkTypes;
 use MediaWiki\Title\Title;
 use Psr\Log\LoggerInterface;
 use SMW\DataModel\SemanticData;
 use SMW\MediaWiki\Jobs\ContentParserFactory;
+use SMW\MediaWiki\ParsoidAnnotationLinks;
+use SMW\MediaWiki\PurgedPages;
 use SMW\MediaWiki\RevisionGuard;
 use SMW\NamespaceExaminer;
 use SMW\ParserData;
@@ -35,6 +38,8 @@ class LinksUpdateComplete implements LinksUpdateCompleteHook {
 		private readonly ContentParserFactory $contentParserFactory,
 		private readonly RevisionGuard $revisionGuard,
 		private readonly SiteReadiness $siteReadiness,
+		private readonly ParsoidAnnotationLinks $parsoidAnnotationLinks,
+		private readonly PurgedPages $purgedPages,
 		private readonly LoggerInterface $logger,
 	) {
 	}
@@ -50,13 +55,25 @@ class LinksUpdateComplete implements LinksUpdateCompleteHook {
 	 * @since 7.0.0
 	 */
 	public function onLinksUpdateComplete( $linksUpdate, $ticket ) {
+		$this->parsoidAnnotationLinks->removeFrom( $linksUpdate );
+
 		if ( !$this->siteReadiness->isReady() ) {
 			return $this->doAbort();
+		}
+
+		// ArticleDelete removes a deleted page's data. A parse here would read whichever page has the title by now,
+		// and could record it as stored before that page's own update runs
+		if ( $linksUpdate instanceof LinksDeletionUpdate ) {
+			return true;
 		}
 
 		$title = $linksUpdate->getTitle();
 
 		if ( $this->revisionGuard->isSkippableUpdate( $title ) ) {
+			return true;
+		}
+
+		if ( $this->purgedPages->refreshStoresDataOf( $linksUpdate->getParserOutput() ) ) {
 			return true;
 		}
 

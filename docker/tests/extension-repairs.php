@@ -21,6 +21,9 @@ use MediaWiki\WikiMap\WikiMap;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx as XlsxReader;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use SMW\DataItems\Property;
+use SMW\DataItems\WikiPage as SemanticPage;
+use SMW\StoreFactory;
 
 /** Exercise real writes and deferred updates in the disposable development farm only. */
 class ExtensionRepairs extends Maintenance {
@@ -50,6 +53,10 @@ class ExtensionRepairs extends Maintenance {
         if ( $registry->isLoaded( 'SimpleBlogPage' ) ) {
             $this->indexes();
             $this->mapsAndSheets();
+            return;
+        }
+        if ( $registry->isLoaded( 'SemanticMediaWiki' ) ) {
+            $this->semanticLink();
             return;
         }
         $this->tiles();
@@ -193,6 +200,19 @@ class ExtensionRepairs extends Maintenance {
             unlink( $file );
         }
         $this->output( "PASS DataMaps content and Data Transfer spreadsheet round trip\n" );
+    }
+
+    private function semanticLink(): void {
+        // A successful edit alone doesn't tell us whether Parsoid indexed the annotation.
+        $target = Title::newFromText( $this->name . ' target' );
+        $source = $this->save( $this->name, '[[Test fixture link::' . $target->getText() . ']]' );
+        $values = StoreFactory::getStore()->getPropertyValues(
+            SemanticPage::newFromTitle( $source->getTitle() ),
+            Property::newFromUserLabel( 'Test fixture link' )
+        );
+        $this->check( count( $values ) === 1 && SemanticPage::newFromTitle( $target )->equals( reset( $values ) ),
+            'Semantic MediaWiki did not store the annotated page link' );
+        $this->output( "PASS Semantic MediaWiki link annotation and store lookup\n" );
     }
 
     private function comments(): void {

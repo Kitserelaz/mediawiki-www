@@ -69,7 +69,7 @@ class SQLStoreUpdater {
 		$this->propertyTableRowDiffer = $this->factory->newPropertyTableRowDiffer();
 		$this->propertyTableUpdater = $this->factory->newPropertyTableUpdater();
 		$this->semanticDataLookup = $this->factory->newSemanticDataLookup();
-		$this->redirectUpdater = $this->factory->newRedirectUpdater();
+		$this->redirectUpdater = $this->factory->newRedirectUpdater( $this->propertyTableUpdater );
 		$this->hookContainer = MediaWikiServices::getInstance()->getHookContainer();
 	}
 
@@ -101,8 +101,14 @@ class SQLStoreUpdater {
 
 		foreach ( $idList as $id ) {
 			$this->doDelete( $id, $subject, $subobjectListFinder, $deleteList );
-			$this->doDataUpdate( $emptySemanticData );
+		}
 
+		// The update finds the entity by title, and creates a live one if the title has none
+		if ( $this->hasLiveOrRedirectEntity( $title ) ) {
+			$this->doDataUpdate( $emptySemanticData );
+		}
+
+		foreach ( $idList as $id ) {
 			if ( $propertyTableIdReferenceFinder->hasResidualPropertyTableReference( $id ) === false ) {
 				// Mark subject/subobjects with a special IW, the final removal is being
 				// triggered by the `EntityRebuildDispatcher`
@@ -129,6 +135,18 @@ class SQLStoreUpdater {
 		$this->hookContainer->run( 'SMW::SQLStore::AfterDeleteSubjectComplete', [ $this->store, $title ] );
 
 		return $status;
+	}
+
+	private function hasLiveOrRedirectEntity( Title $title ): bool {
+		$entityIdManager = $this->store->getObjectIds();
+
+		foreach ( [ '', SMW_SQL3_SMWREDIIW ] as $interwiki ) {
+			if ( $entityIdManager->findIdsByTitle( $title->getDBkey(), $title->getNamespace(), $interwiki ) !== [] ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	private function doDelete( $id, WikiPage $subject, $subobjectListFinder, array &$extensionList ): void {
@@ -203,10 +221,6 @@ class SQLStoreUpdater {
 				$propertyChangeListener
 			);
 
-			if ( $semanticData->getOption( SemanticData::OPT_CHECK_REMNANT_ENTITIES ) ) {
-				$this->propertyTableRowDiffer->checkRemnantEntities( true );
-			}
-
 			// Update data about our main subject
 			$this->doFlatDataUpdate( $semanticData );
 			$sid = $subject->getId();
@@ -215,13 +229,18 @@ class SQLStoreUpdater {
 			$subSemanticData = $semanticData->getSubSemanticData();
 			$connection = $this->store->getConnection( 'mw.db' );
 			$isForcedUpdate = $semanticData->getOption( Enum::FORCED_UPDATE, false );
+			$checkRemnantEntities = (bool)$semanticData->getOption( SemanticData::OPT_CHECK_REMNANT_ENTITIES );
 
 			foreach ( $subSemanticData as $subobjectData ) {
 
-				// Inherit the option from the parent to ensure all associated
+				// Inherit the options from the parent to ensure all associated
 				// entities are going to be updated
 				if ( $isForcedUpdate ) {
 					$subobjectData->setOption( Enum::FORCED_UPDATE, $isForcedUpdate );
+				}
+
+				if ( $checkRemnantEntities ) {
+					$subobjectData->setOption( SemanticData::OPT_CHECK_REMNANT_ENTITIES, true );
 				}
 
 				$this->doFlatDataUpdate( $subobjectData );
@@ -232,8 +251,10 @@ class SQLStoreUpdater {
 			// Mark subobjects without reference to be deleted
 			foreach ( $subobjectListFinder->find( $subject ) as $subobject ) {
 				if ( !$semanticData->hasSubSemanticData( $subobject->getSubobjectName() ) ) {
+					$deletedSubobjectData = new SemanticData( $subobject );
+					$deletedSubobjectData->setOption( SemanticData::OPT_CHECK_REMNANT_ENTITIES, $checkRemnantEntities );
 
-					$this->doFlatDataUpdate( new SemanticData( $subobject ) );
+					$this->doFlatDataUpdate( $deletedSubobjectData );
 					$deleteList[] = $subobject->getId();
 
 					$this->store->getObjectIds()->updateInterwikiField(
@@ -243,6 +264,8 @@ class SQLStoreUpdater {
 					);
 				}
 			}
+
+			$this->propertyTableUpdater->writeSharedRowsOnCommit();
 
 			$rev_id = $semanticData->getExtensionData( 'revision_id' );
 			if ( $rev_id !== null ) {
@@ -279,6 +302,11 @@ class SQLStoreUpdater {
 			// section back and rethrow so callers (e.g. rebuildData
 			// --ignore-exceptions) can log and skip this entity and continue.
 			$this->cancelUpdateSectionTransaction( $connection, $subject, $e );
+			$this->propertyTableUpdater->discardSharedRows();
+
+			// The ID table's cache still holds the IDs and hashes the rolled-back update wrote, so
+			// repeating the update in this process would find nothing to change
+			$this->store->getObjectIds()->initCache();
 
 			throw $e;
 		}
@@ -463,11 +491,18 @@ class SQLStoreUpdater {
 			'redirect_id' => $redirectId
 		];
 
-		$this->redirectUpdater->doUpdate(
-			WikiPage::newFromTitle( $oldTitle ),
-			WikiPage::newFromTitle( $newTitle ),
-			$options
-		);
+		try {
+			$this->redirectUpdater->doUpdate(
+				WikiPage::newFromTitle( $oldTitle ),
+				WikiPage::newFromTitle( $newTitle ),
+				$options
+			);
+		} catch ( Throwable $e ) {
+			$this->propertyTableUpdater->discardSharedRows();
+			throw $e;
+		}
+
+		$this->propertyTableUpdater->writeSharedRowsOnCommit();
 
 		$this->redirectUpdater->invalidateLookupCache(
 			$this->semanticDataLookup

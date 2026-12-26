@@ -1,8 +1,8 @@
 <?php return array(
     'root' => array(
         'name' => 'mediawiki/core',
-        'pretty_version' => '1.47.1',
-        'version' => '1.47.1.0',
+        'pretty_version' => '1.0.0+no-version-set',
+        'version' => '1.0.0.0',
         'reference' => null,
         'type' => 'mediawiki-core',
         'install_path' => __DIR__ . '/../../',
@@ -20,9 +20,9 @@
             'dev_requirement' => true,
         ),
         'composer/installers' => array(
-            'pretty_version' => 'v2.3.0',
-            'version' => '2.3.0.0',
-            'reference' => '12fb2dfe5e16183de69e784a7b84046c43d97e8e',
+            'pretty_version' => 'v2.4.0',
+            'version' => '2.4.0.0',
+            'reference' => 'd4ed731e9e1a7c13de31273d536a718f3dffcb16',
             'type' => 'composer-plugin',
             'install_path' => __DIR__ . '/./installers',
             'aliases' => array(),
@@ -422,8 +422,8 @@
             'dev_requirement' => false,
         ),
         'mediawiki/core' => array(
-            'pretty_version' => '1.47.1',
-            'version' => '1.47.1.0',
+            'pretty_version' => '1.0.0+no-version-set',
+            'version' => '1.0.0.0',
             'reference' => null,
             'type' => 'mediawiki-core',
             'install_path' => __DIR__ . '/../../',
@@ -473,9 +473,9 @@
             'dev_requirement' => true,
         ),
         'mediawiki/semantic-media-wiki' => array(
-            'pretty_version' => '7.3.0',
-            'version' => '7.3.0.0',
-            'reference' => '2ea382cee576933c0fa272d81d2d7a48f24e10ee',
+            'pretty_version' => '7.5.2',
+            'version' => '7.5.2.0',
+            'reference' => 'ca488b2e9daa85c3cc9b50a367793ed2e79aa371',
             'type' => 'mediawiki-extension',
             'install_path' => __DIR__ . '/../../extensions/SemanticMediaWiki',
             'aliases' => array(),

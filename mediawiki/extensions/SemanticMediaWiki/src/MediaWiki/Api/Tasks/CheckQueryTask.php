@@ -16,18 +16,40 @@ use SMW\Store;
 class CheckQueryTask extends Task {
 
 	/**
+	 * The post-edit client sends one entry per query on the page.
+	 */
+	private const MAX_QUERIES = 10;
+
+	/**
+	 * $enabled is whether `$smwgPostEditUpdate['check-query']` is on.
+	 *
 	 * @since 3.1
 	 */
-	public function __construct( private readonly Store $store ) {
+	public function __construct(
+		private readonly Store $store,
+		private readonly bool $enabled
+	) {
 	}
 
 	/**
-	 * Triggered by post-edit processing for the user who just saved the page.
+	 * Runs a caller-supplied query with the subject as its context page, so the
+	 * caller must be authorized to edit that specific page rather than merely
+	 * holding a wiki-wide right. The legitimate post-edit flow checks the query
+	 * on the page the caller just saved.
 	 *
-	 * @since 7.3.0
+	 * @since 7.4.0
 	 */
-	public function getRequiredPermission(): string {
-		return 'edit';
+	public function getAuthorizationSubject( array $parameters ): ?string {
+		return $parameters['subject'] ?? '';
+	}
+
+	/**
+	 * The post-edit client sends queries only while the check is on.
+	 *
+	 * @since 7.5.0
+	 */
+	public function requestedWorkIsPermitted( array $parameters ): bool {
+		return $this->enabled;
 	}
 
 	/**
@@ -38,7 +60,7 @@ class CheckQueryTask extends Task {
 	 * @return array
 	 */
 	public function process( array $parameters ): array {
-		if ( $parameters['subject'] === '' || $parameters['query'] === '' ) {
+		if ( $parameters['subject'] === '' || !is_array( $parameters['query'] ?? null ) ) {
 			return [ 'done' => false ];
 		}
 
@@ -46,7 +68,7 @@ class CheckQueryTask extends Task {
 			$parameters['subject']
 		);
 
-		foreach ( $parameters['query'] as $hash => $raw_query ) {
+		foreach ( array_slice( $parameters['query'], 0, self::MAX_QUERIES ) as $hash => $raw_query ) {
 
 			// @see PostProcHandler::addQuery
 			[ $query_hash, $result_hash ] = explode( '#', $hash );
@@ -82,12 +104,10 @@ class CheckQueryTask extends Task {
 				$printouts
 			);
 
-			$query->setUnboundLimit(
-				$parameters['limit']
-			);
-
-			$query->setUnboundOffset(
-				$parameters['offset']
+			// As QueryCreator sets it, but for the query mode set below
+			$query->setLimit(
+				(int)$parameters['limit'],
+				$parameters['querymode'] != Query::MODE_COUNT
 			);
 
 			$query->setQueryMode(

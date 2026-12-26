@@ -37,7 +37,7 @@ class RedirectUpdater {
 		private readonly Store $store,
 		private readonly IdChanger $idChanger,
 		private readonly TableFieldUpdater $tableFieldUpdater,
-		private readonly PropertyStatisticsStore $propertyStatisticsStore,
+		private readonly PropertyTableUpdater $propertyTableUpdater,
 	) {
 		$this->equalitySupport = new Flag( 0 );
 	}
@@ -123,6 +123,8 @@ class RedirectUpdater {
 		$idTable = $this->store->getObjectIds();
 		$this->lookupCache = [];
 
+		$this->deleteConceptCache( $source );
+
 		// get IDs but do not resolve redirects:
 		$sid = $idTable->getSMWPageID(
 			$source->getDBkey(),
@@ -145,6 +147,16 @@ class RedirectUpdater {
 			$this->updateTarget( $source, $target, $sid );
 		} else { // General move method: should always be correct
 			$this->moveAsRedirect( $source, $target, $sid, $tid, $options );
+		}
+	}
+
+	/**
+	 * A concept's cached results come from its own definition, so they must not move to the page it
+	 * becomes a redirect to.
+	 */
+	private function deleteConceptCache( WikiPage $source ): void {
+		if ( $source->getNamespace() === SMW_NS_CONCEPT ) {
+			$this->store->deleteConceptCache( $source->getTitle() );
 		}
 	}
 
@@ -250,6 +262,11 @@ class RedirectUpdater {
 	 * @param WikiPage $subject
 	 */
 	public function discardRemnantRedirects( WikiPage $subject ): void {
+		// The lookup ignores the subobject name and would find the redirect of the page
+		if ( $subject->getSubobjectName() !== '' ) {
+			return;
+		}
+
 		$entityIdManager = $this->store->getObjectIds();
 		$target_id = 0;
 
@@ -350,6 +367,8 @@ class RedirectUpdater {
 		// Make relevant changes in property tables (don't write the new
 		// redirect yet)
 		if ( ( $old_tid == 0 ) && ( $sid != 0 ) && $this->equalitySupport->not( SMW_EQ_NONE ) ) { // new redirect
+			$this->deleteConceptCache( $source );
+
 			// $smwgQEqualitySupport requires us to change all tables' page references from $sid to $new_tid.
 			// Since references must not be 0, we don't have to do this is $sid == 0.
 			$this->idChanger->change(
@@ -471,7 +490,7 @@ class RedirectUpdater {
 		// with redirect updates
 		$this->lookupCache = [ $sid, $new_tid, $old_tid ];
 
-		$this->propertyStatisticsStore->addToUsageCount(
+		$this->propertyTableUpdater->addToUsageCount(
 			$idTable->getSMWPropertyID( new Property( '_REDI' ) ),
 			$count
 		);
@@ -552,7 +571,7 @@ class RedirectUpdater {
 			$source->getNamespace()
 		);
 
-		$this->propertyStatisticsStore->addToUsageCount(
+		$this->propertyTableUpdater->addToUsageCount(
 			$idTable->getSMWPropertyID( new Property( '_REDI' ) ),
 			1
 		);

@@ -161,25 +161,21 @@ class ConceptMaterializer {
 			ISQLPlatform::QUERY_CHANGE_ROWS
 		);
 
+		// Leaves the cache unmarked if a new definition was stored while it was being built
 		$db->newUpdateQueryBuilder()
 			->update( 'smw_fpt_conc' )
 			->set( [
 				'cache_date'  => strtotime( "now" ),
 				'cache_count' => $db->affectedRows(),
 			] )
-			->where( [ 's_id' => $cid ] )
+			->where( [ 's_id' => $cid, 'concept_txt' => $conceptQueryText ] )
 			->caller( __METHOD__ )
 			->execute();
 
 		return [];
 	}
 
-	/**
-	 * @param Title $concept
-	 *
-	 * @return string
-	 */
-	public function getConceptCacheText( Title $concept ): string|bool {
+	public function getConceptCacheText( Title $concept ): string|false {
 		$values = $this->store->getPropertyValues(
 			WikiPage::newFromTitle( $concept ),
 			new Property( '_CONC' )
@@ -189,9 +185,8 @@ class ConceptMaterializer {
 		 * @var bool|Concept $di
 		 */
 		$di = end( $values );
-		$conceptQueryText = $di === false ?: $di->getConceptQuery();
 
-		return $conceptQueryText;
+		return $di === false ? false : $di->getConceptQuery();
 	}
 
 	public function delete( Title $concept ): void {

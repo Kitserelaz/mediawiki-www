@@ -1,21 +1,21 @@
-It provides "local" language functions independent of MediaWiki that are required by Semantic MediaWiki and its registration system.
+It provides the language data Semantic MediaWiki keeps in its own JSON files, such as the names of built-in datatypes and properties.
 
 ## JSON format
 
 The location of the content files is determined by the [`$smwgExtraneousLanguageFileDir`](https://www.semantic-mediawiki.org/wiki/Help:$smwgExtraneousLanguageFileDir) setting.
 
+A language falls back along MediaWiki's fallback chain for it, which ends with English. Datatype and property
+labels and aliases fall back one entry at a time; every other field comes whole from the first language in the chain
+that has it.
+
 ### Field definitions
 
-- `fallback_language`defines a fallback language tag
 - `datatype`
   - `labels` datatype labels
   - `aliases` datatype aliases
 - `property`
   - `labels` predefined property labels
   - `aliases` predefined property aliases
-- `namespace`
-  - `labels` namespace names
-  - `aliases` namespace aliases
 - `date`
   - `format` to define a rule set of how to resolve preferred date formats for dates with 1, 2, and 3 components. It is defined as an array where the constants define the order of the interpretation.
     - `SMW_MDY` Month-Day-Year
@@ -35,15 +35,17 @@ The location of the content files is determined by the [`$smwgExtraneousLanguage
     - `SMW_PREC_YMD` Year, Month, and Day
     - `SMW_PREC_YMDT` Year, Month, Day, and Time
     - `SMW_PREC_YMDTZ` Year, Month, Day, Time and Timezone
-  - `months` twelve strings naming the months and short strings briefly naming the month
-  - `days` follows ISO-8601 numeric representation, starting with Monday together with the corresponding short name
+  - `months` twelve lists naming each month, accepted in dates besides MediaWiki's month names and taking precedence over them; date captions use the first name of each list when MediaWiki's names cannot be read back
 - `@...` fields leading with `@` are identified as comment fields
+
+### Changing labels
+
+When a datatype or property label changes, the old label moves to that language's `aliases` in the same change. Aliases are never removed.
 
 ### Example
 
 <pre>
 {
-	"fallback_language": false,
 	"datatype": {
 		"labels":{
 			"_wpg": "Page"
@@ -58,14 +60,6 @@ The location of the content files is determined by the [`$smwgExtraneousLanguage
 		},
 		"aliases": {
 			"Has type": "_TYPE"
-		}
-	},
-	"namespaces": {
-		"labels":{
-			"SMW_NS_PROPERTY": "Property"
-		},
-		"aliases": {
-			"Property": "SMW_NS_PROPERTY"
 		}
 	},
 	"date":{
@@ -83,12 +77,6 @@ The location of the content files is determined by the [`$smwgExtraneousLanguage
 				"Jan"
 			]
 		]
-		"days":[
-			[
-				"Monday",
-				"Mon"
-			]
-		]
 	}
 }
 </pre>
@@ -99,5 +87,5 @@ The location of the content files is determined by the [`$smwgExtraneousLanguage
 SMW\Localizer\LocalLanguage
 ├─ LocalLanguage 			# interface to the language functions
 ├─ JsonContentsFileReader	# access the contents of a `JSON` file
-└─ FallbackFinder		# resolving a fallback language
+└─ FallbackFinder		# resolving the fallback chain
 </pre>

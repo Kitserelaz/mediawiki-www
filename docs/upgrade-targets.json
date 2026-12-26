@@ -114,9 +114,10 @@
     },
     "SemanticMediaWiki": {
       "repository": "https://github.com/SemanticMediaWiki/SemanticMediaWiki.git",
-      "version": "7.3.0",
-      "commit": "2ea382cee576933c0fa272d81d2d7a48f24e10ee",
-      "installation": "root Composer lockfile"
+      "version": "7.5.2",
+      "commit": "ca488b2e9daa85c3cc9b50a367793ed2e79aa371",
+      "installation": "root Composer lockfile",
+      "source_port_report": "docs/upgrade-semanticmediawiki-source.json"
     },
     "TorBlock": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-TorBlock",

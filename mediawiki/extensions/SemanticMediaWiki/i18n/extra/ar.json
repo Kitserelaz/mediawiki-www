@@ -2,16 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "خاصية",
-            "SMW_NS_PROPERTY_TALK": "نقاش_الخاصية",
-            "SMW_NS_CONCEPT": "مبدأ",
-            "SMW_NS_CONCEPT_TALK": "نقاش_المبدأ"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "الصفحة",
@@ -132,36 +122,6 @@
             [
                 "ديسمبر",
                 "ديسمبر"
-            ]
-        ],
-        "days": [
-            [
-                "Monday",
-                "Mon"
-            ],
-            [
-                "Tuesday",
-                "Tue"
-            ],
-            [
-                "Wednesday",
-                "Wed"
-            ],
-            [
-                "Thursday",
-                "Thu"
-            ],
-            [
-                "Friday",
-                "Fri"
-            ],
-            [
-                "Saturday",
-                "Sat"
-            ],
-            [
-                "Sunday",
-                "Sun"
             ]
         ],
         "precision": {

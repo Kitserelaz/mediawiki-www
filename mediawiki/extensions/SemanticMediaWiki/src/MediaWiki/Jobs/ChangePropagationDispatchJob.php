@@ -302,14 +302,12 @@ class ChangePropagationDispatchJob extends Job {
 			self::CHUNK_SIZE
 		);
 
-		$i = 0;
-
 		foreach ( $chunkedIterator as $chunk ) {
-			$this->pushChangePropagationDispatchJob( $i++, $chunk );
+			$this->pushChangePropagationDispatchJob( $chunk );
 		}
 	}
 
-	private function pushChangePropagationDispatchJob( int $num, $chunk ): void {
+	private function pushChangePropagationDispatchJob( $chunk ): void {
 		$data = [];
 
 		// Filter any subobject
@@ -319,8 +317,6 @@ class ChangePropagationDispatchJob extends Job {
 
 		// Filter duplicates
 		$contents = implode( "\n", array_keys( array_flip( $data ) ) );
-
-		$checkSum = md5( $contents );
 
 		$params = [ 'data' => $contents ];
 
@@ -334,9 +330,7 @@ class ChangePropagationDispatchJob extends Job {
 
 		$changePropagationDispatchJob = $this->jobFactory->newChangePropagationDispatchJob(
 			$this->getTitle(),
-			$params + self::newRootJobParams(
-				"ChangePropagationDispatchJob:smw_chgprop_$num\_tmp:$checkSum"
-			)
+			$params
 		);
 
 		$changePropagationDispatchJob->lazyPush();
@@ -416,6 +410,8 @@ class ChangePropagationDispatchJob extends Job {
 			]
 		);
 
+		$changePropagationUpdateJobs = [];
+
 		foreach ( $dataItems as $dataItem ) {
 
 			if ( $dataItem === '' ) {
@@ -424,15 +420,19 @@ class ChangePropagationDispatchJob extends Job {
 
 			$title = WikiPage::doUnserialize( $dataItem )->getTitle();
 
-			$changePropagationUpdateJob = $this->newChangePropagationUpdateJob(
+			if ( $title === null ) {
+				continue;
+			}
+
+			$changePropagationUpdateJobs[] = $this->newChangePropagationUpdateJob(
 				$title,
 				[
 					$strategy => true
 				]
 			);
-
-			$changePropagationUpdateJob->insert();
 		}
+
+		$this->jobFactory->batchInsert( $changePropagationUpdateJobs );
 	}
 
 	/**

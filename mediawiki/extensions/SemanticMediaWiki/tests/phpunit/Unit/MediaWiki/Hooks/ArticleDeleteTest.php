@@ -9,9 +9,9 @@ use SMW\EventDispatcher\EventDispatcher;
 use SMW\MediaWiki\Hooks\ArticleDelete;
 use SMW\MediaWiki\JobFactory;
 use SMW\MediaWiki\Jobs\UpdateDispatcherJob;
+use SMW\MediaWiki\RevisionGuard;
 use SMW\SerializerFactory;
 use SMW\Serializers\SemanticDataSerializer;
-use SMW\Services\ServicesFactory as ApplicationFactory;
 use SMW\SQLStore\EntityStore\EntityIdManager;
 use SMW\SQLStore\SQLStore;
 use SMW\Store;
@@ -32,15 +32,13 @@ class ArticleDeleteTest extends TestCase {
 	private $jobFactory;
 	private $eventDispatcher;
 	private $serializerFactory;
-	private $servicesFactory;
 
 	protected function setUp(): void {
 		parent::setUp();
 
 		$this->testEnvironment = new TestEnvironment(
 			[
-				'smwgEnableUpdateJobs' => false,
-				'smwgEnabledDeferredUpdate' => false
+				'smwgEnableUpdateJobs' => false
 			]
 		);
 
@@ -58,8 +56,6 @@ class ArticleDeleteTest extends TestCase {
 		$this->serializerFactory = $this->createMock( SerializerFactory::class );
 		$this->serializerFactory->method( 'newSemanticDataSerializer' )
 			->willReturn( $semanticDataSerializer );
-
-		$this->servicesFactory = ApplicationFactory::getInstance();
 	}
 
 	protected function tearDown(): void {
@@ -72,7 +68,13 @@ class ArticleDeleteTest extends TestCase {
 			->disableOriginalConstructor()
 			->getMockForAbstractClass();
 
-		$instance = new ArticleDelete( $store, $this->jobFactory, $this->eventDispatcher, $this->serializerFactory, $this->servicesFactory );
+		$instance = new ArticleDelete(
+			$store,
+			$this->jobFactory,
+			$this->eventDispatcher,
+			$this->serializerFactory,
+			$this->createMock( RevisionGuard::class )
+		);
 
 		$this->assertInstanceOf(
 			ArticleDelete::class,
@@ -121,7 +123,7 @@ class ArticleDeleteTest extends TestCase {
 			$this->jobFactory,
 			$this->eventDispatcher,
 			$this->serializerFactory,
-			$this->servicesFactory
+			$this->createMock( RevisionGuard::class )
 		);
 
 		$instance->doDelete( $subject->getTitle() );

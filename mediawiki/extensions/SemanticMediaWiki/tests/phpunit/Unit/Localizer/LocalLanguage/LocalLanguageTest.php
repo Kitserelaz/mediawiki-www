@@ -46,50 +46,6 @@ class LocalLanguageTest extends TestCase {
 		LocalLanguage::clear();
 	}
 
-	public function testGetNamespaces() {
-		$contents = [
-			"SMW_NS_PROPERTY" => "Property"
-		];
-
-		$this->languageContents->expects( $this->atLeastOnce() )
-			->method( 'get' )
-			->with(
-				'namespace.labels',
-				$this->anything() )
-			->willReturn( $contents );
-
-		$instance = new LocalLanguage(
-			$this->languageContents
-		);
-
-		$this->assertEquals(
-			[ SMW_NS_PROPERTY => "Property" ],
-			$instance->getNamespaces()
-		);
-	}
-
-	public function testGetNamespaceAliases() {
-		$contents = [
-			"Property" => "SMW_NS_PROPERTY"
-		];
-
-		$this->languageContents->expects( $this->atLeastOnce() )
-			->method( 'get' )
-			->with(
-				'namespace.aliases',
-				$this->anything() )
-			->willReturn( $contents );
-
-		$instance = new LocalLanguage(
-			$this->languageContents
-		);
-
-		$this->assertEquals(
-			[ "Property" => SMW_NS_PROPERTY ],
-			$instance->getNamespaceAliases()
-		);
-	}
-
 	public function testGetPreferredDateFormatByPrecisionOnMatchedPrecision() {
 		$contents = [
 			"SMW_PREC_YMDT" => "d m Y"
@@ -176,17 +132,15 @@ class LocalLanguageTest extends TestCase {
 	}
 
 	public function testGetPropertyIdByLabel() {
-		$this->languageContents->expects( $this->exactly( 4 ) )
+		$this->languageContents->expects( $this->exactly( 3 ) )
 			->method( 'get' )
 			->withConsecutive(
 				[ $this->equalTo( 'property.labels' ), $this->anything() ],
 				[ $this->equalTo( 'datatype.labels' ), $this->anything() ],
-				[ $this->equalTo( 'property.aliases' ), $this->anything() ],
 				[ $this->equalTo( 'property.aliases' ), $this->anything() ]
 			)
 			->willReturnOnConsecutiveCalls(
 				[ "_FOO" => "Foo" ],
-				[],
 				[],
 				[]
 			);
@@ -203,17 +157,15 @@ class LocalLanguageTest extends TestCase {
 
 	public function testGetPropertyIdByLabel_NoMatch() {
 		// inverse testing - Mocking the data to ensure that the label does not match any property ID.
-		$this->languageContents->expects( $this->exactly( 4 ) )
+		$this->languageContents->expects( $this->exactly( 3 ) )
 			->method( 'get' )
 			->withConsecutive(
 				[ $this->equalTo( 'property.labels' ), $this->anything() ],
 				[ $this->equalTo( 'datatype.labels' ), $this->anything() ],
-				[ $this->equalTo( 'property.aliases' ), $this->anything() ],
 				[ $this->equalTo( 'property.aliases' ), $this->anything() ]
 			)
 			->willReturnOnConsecutiveCalls(
 				[ '_FOO' => 'Bar' ],
-				[],
 				[],
 				[]
 		);
@@ -226,16 +178,14 @@ class LocalLanguageTest extends TestCase {
 
 	public function testGetPropertyIdByLabel_AllSourcesEmpty() {
 		// inverse testing - Mocking the data to simulate empty arrays from all sources
-		$this->languageContents->expects( $this->exactly( 4 ) )
+		$this->languageContents->expects( $this->exactly( 3 ) )
 			->method( 'get' )
 			->withConsecutive(
 				[ $this->equalTo( 'property.labels' ), $this->anything() ],
 				[ $this->equalTo( 'datatype.labels' ), $this->anything() ],
-				[ $this->equalTo( 'property.aliases' ), $this->anything() ],
 				[ $this->equalTo( 'property.aliases' ), $this->anything() ]
 			)
 			->willReturnOnConsecutiveCalls(
-				[],
 				[],
 				[],
 				[]
@@ -256,7 +206,7 @@ class LocalLanguageTest extends TestCase {
 
 		$this->languageContents->expects( $this->any() )
 			->method( 'get' )
-			->willReturnOnConsecutiveCalls( $propertyLabels, [], [], [] );
+			->willReturnOnConsecutiveCalls( $propertyLabels, [], [] );
 
 		$instance = new LocalLanguage(
 			$this->languageContents
@@ -272,6 +222,81 @@ class LocalLanguageTest extends TestCase {
 			] ],
 			$instance->getPropertyLabelList()
 		);
+	}
+
+	/**
+	 * @dataProvider canonicalPropertyAliasesProvider
+	 */
+	public function testGetCanonicalPropertyAliases( $languageCode, $canonicalMatch, $aliasMatch, $expected ) {
+		$lang = LocalLanguage::getInstance()->fetch(
+			$languageCode
+		);
+
+		$canonicalPropertyAliases = $lang->getCanonicalPropertyAliases();
+
+		$this->assertEquals(
+			$expected,
+			$canonicalPropertyAliases[$canonicalMatch]
+		);
+	}
+
+	/**
+	 * @dataProvider canonicalPropertyAliasesProvider
+	 */
+	public function testGetPropertyAliases( $languageCode, $canonicalMatch, $aliasMatch, $expected ) {
+		$lang = LocalLanguage::getInstance()->fetch(
+			$languageCode
+		);
+
+		$propertyAliases = $lang->getPropertyAliases();
+
+		$this->assertEquals(
+			$expected,
+			$propertyAliases[$aliasMatch]
+		);
+	}
+
+	/**
+	 * @dataProvider canonicalPropertyLabelsProvider
+	 */
+	public function testGetCanonicalPropertyLabels( $languageCode, $aliasMatch, $expected ) {
+		$lang = LocalLanguage::getInstance()->fetch(
+			$languageCode
+		);
+
+		$propertyLabels = $lang->getCanonicalPropertyLabels();
+
+		$this->assertEquals(
+			$expected,
+			$propertyLabels[$aliasMatch]
+		);
+	}
+
+	public function canonicalPropertyAliasesProvider() {
+		$provider[] = [
+			'fr',
+			'Query size',
+			'Taille de la requête',
+			'_ASKSI'
+		];
+
+		return $provider;
+	}
+
+	public function canonicalPropertyLabelsProvider() {
+		$provider[] = [
+			'fr',
+			'Boolean',
+			'_boo'
+		];
+
+		$provider[] = [
+			'en',
+			'Float',
+			'_num'
+		];
+
+		return $provider;
 	}
 
 	public function testGetDateFormats() {
@@ -319,6 +344,63 @@ class LocalLanguageTest extends TestCase {
 			3,
 			$instance->findMonthNumberByLabel( 'mar' )
 		);
+	}
+
+	public function testFindMonthNumberByLabelIgnoresCaseOfNonAsciiLetters() {
+		$this->languageContents->method( 'get' )->willReturn( [
+			[ 'января', 'янв' ],
+			[ 'февраля', 'фев' ],
+		] );
+
+		$instance = new LocalLanguage( $this->languageContents );
+
+		$this->assertSame( 1, $instance->findMonthNumberByLabel( 'Января' ) );
+	}
+
+	public function testFindMonthNumberByLabelFallsBackToEnglishInAnyCase() {
+		$instance = $this->newLocalLanguageWithMonths( [
+			'de' => [ [ 'Januar', 'Jan' ], [ 'Februar', 'Feb' ], [ 'März', 'Mär' ] ],
+			'en' => [ [ 'January', 'Jan' ], [ 'February', 'Feb' ], [ 'March', 'Mar' ] ]
+		] )->fetch( 'de' );
+
+		$this->assertSame( 2, $instance->findMonthNumberByLabel( 'february' ) );
+	}
+
+	public function testFindMonthNumberByLabelPrefersTheMonthNamesOfTheLanguageOverEnglish() {
+		$instance = $this->newLocalLanguageWithMonths( [
+			'foo' => [ [ 'Foo' ], [ 'May' ], [ 'Bar' ] ],
+			'en' => [ [ 'March', 'Mar' ], [ 'April', 'Apr' ], [ 'May', 'May' ] ]
+		] )->fetch( 'foo' );
+
+		$this->assertSame( 2, $instance->findMonthNumberByLabel( 'may' ) );
+	}
+
+	public function testMonthLabelsAreThoseOfTheLanguage() {
+		$instance = $this->newLocalLanguageWithMonths( [
+			'de' => [ [ 'Januar', 'Jan' ], [ 'Februar', 'Feb' ] ],
+			'en' => [ [ 'January', 'Jan' ], [ 'February', 'Feb' ] ]
+		] )->fetch( 'de' );
+
+		$this->assertSame( [ [ 'Januar', 'Jan' ], [ 'Februar', 'Feb' ] ], $instance->getMonthLabels() );
+	}
+
+	public function testCanonicalMonthLabelsAreThoseOfEnglish() {
+		$instance = $this->newLocalLanguageWithMonths( [
+			'de' => [ [ 'Januar', 'Jan' ], [ 'Februar', 'Feb' ] ],
+			'en' => [ [ 'January', 'Jan' ], [ 'February', 'Feb' ] ]
+		] )->fetch( 'de' );
+
+		$this->assertSame( [ [ 'January', 'Jan' ], [ 'February', 'Feb' ] ], $instance->getCanonicalMonthLabels() );
+	}
+
+	private function newLocalLanguageWithMonths( array $monthsByLanguage ): LocalLanguage {
+		$languageContents = $this->createStub( LanguageContents::class );
+		$languageContents->method( 'getCanonicalFallbackLanguageCode' )->willReturn( 'en' );
+		$languageContents->method( 'get' )->willReturnCallback(
+			static fn ( string $id, string $languageCode ) => $monthsByLanguage[$languageCode]
+		);
+
+		return new LocalLanguage( $languageContents );
 	}
 
 	public function testGetMonthLabelByNumber() {

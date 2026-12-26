@@ -2,16 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "Propietat",
-            "SMW_NS_PROPERTY_TALK": "Propietat_Discussió",
-            "SMW_NS_CONCEPT": "Concepte",
-            "SMW_NS_CONCEPT_TALK": "Concepte_Discussió"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "Pàgina",
@@ -143,36 +133,6 @@
             [
                 "desembre",
                 "des"
-            ]
-        ],
-        "days": [
-            [
-                "dilluns",
-                "dl"
-            ],
-            [
-                "dimarts",
-                "dm"
-            ],
-            [
-                "dimecres",
-                "dc"
-            ],
-            [
-                "dijous",
-                "dj"
-            ],
-            [
-                "divendres",
-                "dv"
-            ],
-            [
-                "dissabte",
-                "ds"
-            ],
-            [
-                "diumenge",
-                "dg"
             ]
         ],
         "precision": {

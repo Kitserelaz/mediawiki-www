@@ -73,6 +73,14 @@
 		{
 			"page": "Example/P0414/9a",
 			"contents": "{{#ask: [[Example/P0414/9]]  |?Has date |?Has date#-F[Y年m月d日 H:i] }}"
+		},
+		{
+			"page": "Example/P0414/10",
+			"contents": "[[Has date::3 February 12000]]"
+		},
+		{
+			"page": "Example/P0414/10a",
+			"contents": "{{#ask: [[Example/P0414/10]] |?Has date#-F[Y/m/d] }}"
 		}
 	],
 	"tests": [
@@ -127,7 +135,7 @@
 						"_MDAT"
 					],
 					"propertyValues": [
-						"--100000-01-01"
+						"-99999-01-01"
 					]
 				}
 			},
@@ -143,7 +151,7 @@
 			"subject": "Example/P0414/2a",
 			"assert-output": {
 				"to-contain": [
-					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"-1000010000000\">--100000-01-01</td>",
+					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"-1000010000000\">-99999-01-01</td>",
 					"<td class=\"JD smwtype&#95;dat\" data-sort-value=\"-1000010000000\">-34802824.5</td>"
 				]
 			}
@@ -234,7 +242,7 @@
 						"_MDAT"
 					],
 					"propertyValues": [
-						"--100000-01-01"
+						"-99999-01-01"
 					]
 				}
 			},
@@ -250,7 +258,7 @@
 			"subject": "Example/P0414/5a",
 			"assert-output": {
 				"to-contain": [
-					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"-1000010000000\">--100000-01-01</td>",
+					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"-1000010000000\">-99999-01-01</td>",
 					"<td class=\"JD smwtype&#95;dat\" data-sort-value=\"-1000010000000\">-34802824.5</td>"
 				]
 			}
@@ -285,7 +293,7 @@
 			"subject": "Example/P0414/6a",
 			"assert-output": {
 				"to-contain": [
-					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"24157505000000\"><time datetime=\"1902\">AD 1902</time></td>",
+					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"24157505000000\"><time datetime=\"1902\">1902 AD</time></td>",
 					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"24157505000000\"><time datetime=\"1902\">1902</time></td>",
 					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"24157505000000\"><time datetime=\"1902\">1902/01/01</time></td>"
 				]
@@ -358,6 +366,16 @@
 				"to-contain": [
 					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"24552032062500\"><time datetime=\"2010-01-06T16:57:00\">6 January 2010 16:57:00</time></td>",
 					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"24552032062500\"><time datetime=\"2010-01-06T16:57:00\">2010年01月06日 16:57</time></td>"
+				]
+			}
+		},
+		{
+			"type": "parser",
+			"about": "#17 year after 9999",
+			"subject": "Example/P0414/10a",
+			"assert-output": {
+				"to-contain": [
+					"<td class=\"Has-date smwtype&#95;dat\" data-sort-value=\"61040025000000\"><time datetime=\"12000-02-03\">12000/02/03</time></td>"
 				]
 			}
 		}

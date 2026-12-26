@@ -2,7 +2,14 @@
 
 namespace SMW\MediaWiki\Hooks;
 
-use MediaWiki\Page\Hook\ArticleDeleteHook;
+use ManualLogEntry;
+use MediaWiki\Deferred\DeferredUpdates;
+use MediaWiki\MediaWikiServices;
+use MediaWiki\Page\Hook\PageDeleteCompleteHook;
+use MediaWiki\Page\PageIdentityValue;
+use MediaWiki\Page\ProperPageIdentity;
+use MediaWiki\Permissions\Authority;
+use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Status\Status;
 use MediaWiki\Title\Title;
 use MediaWiki\User\User;
@@ -11,20 +18,21 @@ use SMW\DataModel\SemanticData;
 use SMW\EventDispatcher\EventDispatcher;
 use SMW\MediaWiki\JobFactory;
 use SMW\MediaWiki\Jobs\UpdateDispatcherJob;
+use SMW\MediaWiki\RevisionGuard;
 use SMW\SerializerFactory;
-use SMW\Services\ServicesFactory as ApplicationFactory;
+use SMW\Site;
 use SMW\Store;
 use WikiPage;
 
 /**
- * @see https://www.mediawiki.org/wiki/Manual:Hooks/ArticleDelete
+ * @see https://www.mediawiki.org/wiki/Manual:Hooks/PageDeleteComplete
  *
  * @license GPL-2.0-or-later
  * @since 2.0
  *
  * @author mwjames
  */
-class ArticleDelete implements ArticleDeleteHook {
+class ArticleDelete implements PageDeleteCompleteHook {
 
 	private string $origin = 'ArticleDelete';
 
@@ -36,7 +44,7 @@ class ArticleDelete implements ArticleDeleteHook {
 		private readonly JobFactory $jobFactory,
 		private readonly EventDispatcher $eventDispatcher,
 		private readonly SerializerFactory $serializerFactory,
-		private readonly ApplicationFactory $servicesFactory,
+		private readonly RevisionGuard $revisionGuard,
 	) {
 	}
 
@@ -50,7 +58,23 @@ class ArticleDelete implements ArticleDeleteHook {
 	}
 
 	/**
+	 * @since 7.5.1
+	 */
+	public function onPageDeleteComplete(
+		ProperPageIdentity $page,
+		Authority $deleter,
+		string $reason,
+		int $pageID,
+		RevisionRecord $deletedRev,
+		ManualLogEntry $logEntry,
+		int $archivedRevisionCount
+	) {
+		$this->scheduleDeleteFor( Title::newFromPageIdentity( $page ) );
+	}
+
+	/**
 	 * @since 7.0.0
+	 * @deprecated since 7.5.1, SMW handles PageDeleteComplete instead
 	 */
 	public function onArticleDelete( WikiPage $wikiPage, User $user, &$reason, &$error, Status &$status, $suppress ) {
 		$this->scheduleDeleteFor( $wikiPage->getTitle() );
@@ -64,12 +88,61 @@ class ArticleDelete implements ArticleDeleteHook {
 	 * @since 7.0.0
 	 */
 	public function scheduleDeleteFor( Title $title ): void {
-		$deferredCallableUpdate = $this->servicesFactory->newDeferredCallableUpdate( function () use( $title ): void {
+		if ( $this->isCommandLineMode() ) {
 			$this->doDelete( $title );
-		} );
+			return;
+		}
 
-		$deferredCallableUpdate->setOrigin( __METHOD__ );
-		$deferredCallableUpdate->pushUpdate();
+		$scheduledPageId = $this->findPageId( $title );
+
+		// Given the connection, MediaWiki drops the update when the page deletion is rolled back
+		DeferredUpdates::addCallableUpdate(
+			function () use ( $title, $scheduledPageId ): void {
+				if ( !$this->anotherPageReplacesTheData( $title, $scheduledPageId ) ) {
+					$this->doDelete( $title );
+				}
+			},
+			DeferredUpdates::POSTSEND,
+			MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()
+		);
+	}
+
+	private function anotherPageReplacesTheData( Title $title, int $scheduledPageId ): bool {
+		$pageId = $this->findPageId( $title );
+
+		// A page that already held the title loses its data too, like a user page UserMerge leaves before DeleteAccount
+		if ( $pageId === 0 || $pageId === $scheduledPageId ) {
+			return false;
+		}
+
+		// Approval extensions look the page up by its ID, and the deleted page's Title still holds the old one
+		$page = Title::newFromPageIdentity(
+			PageIdentityValue::localIdentity( $pageId, $title->getNamespace(), $title->getDBkey() )
+		);
+
+		return !$this->revisionGuard->isSkippableUpdate( $page );
+	}
+
+	/**
+	 * Reads the primary database: a replica or the link cache can still have the deleted page.
+	 *
+	 * @return int 0 if there is no page
+	 */
+	private function findPageId( Title $title ): int {
+		return (int)MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase()
+			->newSelectQueryBuilder()
+			->select( 'page_id' )
+			->from( 'page' )
+			->where( [ 'page_namespace' => $title->getNamespace(), 'page_title' => $title->getDBkey() ] )
+			->caller( __METHOD__ )
+			->fetchField();
+	}
+
+	/**
+	 * Seam over `Site::isCommandLineMode()`, as PHPUnit always runs on the command line.
+	 */
+	protected function isCommandLineMode(): bool {
+		return Site::isCommandLineMode();
 	}
 
 	/**

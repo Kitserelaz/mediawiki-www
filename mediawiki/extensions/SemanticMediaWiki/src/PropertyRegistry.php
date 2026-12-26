@@ -5,7 +5,10 @@ namespace SMW;
 use MediaWiki\MediaWikiServices;
 use RuntimeException;
 use SMW\Localizer\Localizer;
+use SMW\Localizer\LocalLanguage\LocalLanguage;
 use SMW\Services\ServicesFactory as ApplicationFactory;
+use Wikimedia\ObjectCache\CachedBagOStuff;
+use Wikimedia\ObjectCache\EmptyBagOStuff;
 
 /**
  * @license GPL-2.0-or-later
@@ -52,6 +55,11 @@ class PropertyRegistry {
 	private array $dataTypePropertyExemptionList;
 
 	/**
+	 * @var array<string,array<string,string>> property ID by alias, per language code
+	 */
+	private array $propertyAliasesByLanguageCode = [];
+
+	/**
 	 * @since 2.1
 	 *
 	 * @return PropertyRegistry
@@ -66,7 +74,8 @@ class PropertyRegistry {
 		$lang = $localizer->getLang();
 
 		$propertyAliasFinder = new PropertyAliasFinder(
-			$applicationFactory->getObjectCache(),
+			// Read for every property label looked up by language, so also kept in process memory
+			new CachedBagOStuff( $applicationFactory->getObjectCache() ),
 			$lang->getPropertyAliases(),
 			$lang->getCanonicalPropertyAliases()
 		);
@@ -357,14 +366,38 @@ class PropertyRegistry {
 		}
 
 		// Those are mostly from extension that register a msgKey as no dedicated
-		// lang. file exists; maybe this should be cached somehow?
+		// lang. file exists
 		foreach ( $this->propertyAliasFinder->getKnownPropertyAliasesByLanguageCode( $languageCode ) as $alias => $id ) {
 			if ( $label === $alias ) {
 				return $id;
 			}
 		}
 
-		return false;
+		return $this->getPropertyAliasesByLanguageCode( $languageCode, $lang )[$label] ?? false;
+	}
+
+	/**
+	 * Ranks the aliases of a language the way getInstance() ranks those of the content
+	 * language: a datatype alias wins over a property alias with the same text.
+	 */
+	private function getPropertyAliasesByLanguageCode( string $languageCode, LocalLanguage $lang ): array {
+		if ( !isset( $this->propertyAliasesByLanguageCode[$languageCode] ) ) {
+			$propertyAliasFinder = new PropertyAliasFinder(
+				new EmptyBagOStuff(),
+				$lang->getPropertyAliases(),
+				$lang->getCanonicalPropertyAliases()
+			);
+
+			foreach ( $lang->getDatatypeAliases() as $alias => $id ) {
+				if ( !isset( $this->dataTypePropertyExemptionList[$alias] ) ) {
+					$propertyAliasFinder->registerAliasByFixedLabel( $id, $alias );
+				}
+			}
+
+			$this->propertyAliasesByLanguageCode[$languageCode] = $propertyAliasFinder->getKnownPropertyAliases();
+		}
+
+		return $this->propertyAliasesByLanguageCode[$languageCode];
 	}
 
 	/**

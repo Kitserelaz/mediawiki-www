@@ -2,10 +2,11 @@
 
 namespace SMW\Localizer\LocalLanguage;
 
+use MediaWiki\MediaWikiServices;
+
 /**
- * This class provides "local" language functions independent from MediaWiki
- * to handle certain language options in a way required by Semantic MediaWiki
- * and its registration system.
+ * The language data Semantic MediaWiki keeps in its own JSON files, such as the
+ * names of built-in datatypes and properties
  *
  * @license GPL-2.0-or-later
  * @since 2.4
@@ -42,12 +43,10 @@ class LocalLanguage {
 			return self::$instance;
 		}
 
-		$jsonContentsFileReader = new JsonContentsFileReader();
-
 		self::$instance = new self(
 			new LanguageContents(
-				$jsonContentsFileReader,
-				new FallbackFinder( $jsonContentsFileReader )
+				new JsonContentsFileReader(),
+				new FallbackFinder( MediaWikiServices::getInstance()->getLanguageFallback() )
 			)
 		);
 
@@ -73,66 +72,9 @@ class LocalLanguage {
 	 */
 	public function fetch( string $languageCode ): static {
 		$this->languageCode = strtolower( trim( $languageCode ) );
-
-		if ( !$this->languageContents->isLoaded( $this->languageCode ) ) {
-			$this->languageContents->load( $this->languageCode );
-		}
-
 		$this->canonicalFallbackLanguageCode = $this->languageContents->getCanonicalFallbackLanguageCode();
 
 		return $this;
-	}
-
-	/**
-	 * Function that returns an array of namespace identifiers.
-	 *
-	 * @since 2.4
-	 */
-	public function getNamespaces(): array {
-		$namespaces = (array)$this->languageContents->get(
-			'namespace.labels',
-			$this->languageCode
-		);
-
-		$namespaces += (array)$this->languageContents->get(
-			'namespace.labels',
-			$this->canonicalFallbackLanguageCode
-		);
-
-		foreach ( $namespaces as $key => $value ) {
-			unset( $namespaces[$key] );
-
-			if ( defined( $key ) ) {
-				$namespaces[constant( $key )] = $value;
-			}
-		}
-
-		return $namespaces;
-	}
-
-	/**
-	 * Function that returns an array of namespace aliases, if any
-	 *
-	 * @since 2.4
-	 */
-	public function getNamespaceAliases(): array {
-		$namespaceAliases = (array)$this->languageContents->get(
-			'namespace.aliases',
-			$this->languageCode
-		);
-
-		$namespaceAliases += (array)$this->languageContents->get(
-			'namespace.aliases',
-			$this->canonicalFallbackLanguageCode
-		);
-
-		foreach ( $namespaceAliases as $alias => $namespace ) {
-			if ( defined( $namespace ) ) {
-				$namespaceAliases[$alias] = constant( $namespace );
-			}
-		}
-
-		return $namespaceAliases;
 	}
 
 	/**
@@ -144,17 +86,10 @@ class LocalLanguage {
 	 * @since 2.4
 	 */
 	public function getDatatypeLabels(): array {
-		$datatypeLabels = (array)$this->languageContents->get(
+		return $this->languageContents->get(
 			'datatype.labels',
 			$this->languageCode
 		);
-
-		$datatypeLabels += (array)$this->languageContents->get(
-			'datatype.labels',
-			$this->canonicalFallbackLanguageCode
-		);
-
-		return $datatypeLabels;
 	}
 
 	/**
@@ -197,36 +132,29 @@ class LocalLanguage {
 	 * @since 2.4
 	 */
 	public function getDatatypeAliases(): array {
-		$datatypeAliases = (array)$this->languageContents->get(
+		return $this->languageContents->get(
 			'datatype.aliases',
 			$this->languageCode
 		);
-
-		$datatypeAliases += (array)$this->languageContents->get(
-			'datatype.aliases',
-			$this->canonicalFallbackLanguageCode
-		);
-
-		return $datatypeAliases;
 	}
 
 	/**
 	 * @since 2.4
 	 */
 	public function getCanonicalPropertyLabels(): array {
-		$canonicalPropertyLabels = (array)$this->languageContents->get(
+		$canonicalPropertyLabels = $this->languageContents->get(
 			'property.labels',
 			$this->canonicalFallbackLanguageCode
 		);
 
 		$canonicalPropertyLabels = array_flip( $canonicalPropertyLabels );
 
-		$canonicalPropertyLabels += (array)$this->languageContents->get(
+		$canonicalPropertyLabels += $this->languageContents->get(
 			'property.aliases',
 			$this->canonicalFallbackLanguageCode
 		);
 
-		$canonicalPropertyLabels += (array)$this->languageContents->get(
+		$canonicalPropertyLabels += $this->languageContents->get(
 			'datatype.aliases',
 			$this->canonicalFallbackLanguageCode
 		);
@@ -240,17 +168,10 @@ class LocalLanguage {
 	 * @since 2.4
 	 */
 	public function getPropertyLabels(): array {
-		$propertyLabels = (array)$this->languageContents->get(
+		return $this->languageContents->get(
 			'property.labels',
 			$this->languageCode
 		);
-
-		$propertyLabels += (array)$this->languageContents->get(
-			'property.labels',
-			$this->canonicalFallbackLanguageCode
-		);
-
-		return $propertyLabels;
 	}
 
 	/**
@@ -259,14 +180,14 @@ class LocalLanguage {
 	 * @since 2.4
 	 */
 	public function getCanonicalPropertyAliases(): array {
-		$canonicalPropertyAliases = (array)$this->languageContents->get(
+		$canonicalPropertyAliases = $this->languageContents->get(
 			'property.aliases',
 			$this->canonicalFallbackLanguageCode
 		);
 
 		// Add standard property lables from the canonical language as
 		// aliases
-		$propertyLabels = (array)$this->languageContents->get(
+		$propertyLabels = $this->languageContents->get(
 			'property.labels',
 			$this->canonicalFallbackLanguageCode
 		);
@@ -282,12 +203,12 @@ class LocalLanguage {
 	 * @since 2.4
 	 */
 	public function getPropertyAliases(): array {
-		$propertyAliases = (array)$this->languageContents->get(
+		$propertyAliases = $this->languageContents->get(
 			'property.aliases',
 			$this->languageCode
 		);
 
-		$propertyLabels = (array)$this->languageContents->get(
+		$propertyLabels = $this->languageContents->get(
 			'property.labels',
 			$this->languageCode
 		);
@@ -321,6 +242,7 @@ class LocalLanguage {
 	}
 
 	/**
+	 * @deprecated since 7.5.0
 	 * @since 3.0
 	 */
 	public function getPropertyLabelList(): array {
@@ -357,7 +279,7 @@ class LocalLanguage {
 	 * @since 2.4
 	 */
 	public function getPreferredDateFormatByPrecision( ?int $precision = null ): string {
-		$dateOutputFormats = (array)$this->languageContents->get(
+		$dateOutputFormats = $this->languageContents->get(
 			'date.precision',
 			$this->languageCode
 		);
@@ -382,16 +304,14 @@ class LocalLanguage {
 	 * @return false|int
 	 */
 	public function findMonthNumberByLabel( $label ): int|float|false {
-		$languageCode = $this->languageCode;
+		$label = mb_strtolower( $label );
 
-		if ( !isset( $this->months[$languageCode] ) || $this->months[$languageCode] === [] ) {
-			$this->months[$languageCode] = $this->languageContents->get( 'date.months', $languageCode );
-		}
-
-		foreach ( $this->months[$languageCode] as $key => $value ) {
-			foreach ( $value as $variant ) {
-				if ( strcasecmp( $variant, $label ) == 0 ) {
-					return $key + 1; // array starts with 0
+		foreach ( array_unique( [ $this->languageCode, $this->canonicalFallbackLanguageCode ] ) as $languageCode ) {
+			foreach ( $this->getMonths( $languageCode ) as $key => $value ) {
+				foreach ( $value as $variant ) {
+					if ( mb_strtolower( $variant ) === $label ) {
+						return $key + 1; // array starts with 0
+					}
 				}
 			}
 		}
@@ -400,20 +320,46 @@ class LocalLanguage {
 	}
 
 	/**
+	 * The labels of each month from January, as SMW's language file lists them
+	 *
+	 * @since 7.5.0
+	 *
+	 * @return string[][]
+	 */
+	public function getMonthLabels(): array {
+		return $this->getMonths( $this->languageCode );
+	}
+
+	/**
+	 * As getMonthLabels(), in the canonical fallback language, English
+	 *
+	 * @since 7.5.0
+	 *
+	 * @return string[][]
+	 */
+	public function getCanonicalMonthLabels(): array {
+		return $this->getMonths( $this->canonicalFallbackLanguageCode );
+	}
+
+	private function getMonths( string $languageCode ): array {
+		if ( !isset( $this->months[$languageCode] ) || $this->months[$languageCode] === [] ) {
+			$this->months[$languageCode] = $this->languageContents->get( 'date.months', $languageCode );
+		}
+
+		return $this->months[$languageCode];
+	}
+
+	/**
 	 * Return the name of the month with the given number.
 	 *
 	 * @since 2.4
 	 */
 	public function getMonthLabelByNumber( int $number ): string {
-		$languageCode = $this->languageCode;
+		$months = $this->getMonths( $this->languageCode );
 		$number = (int)( $number - 1 ); // array starts with 0
 
-		if ( !isset( $this->months[$languageCode] ) || $this->months[$languageCode] === [] ) {
-			$this->months[$languageCode] = $this->languageContents->get( 'date.months', $languageCode );
-		}
-
-		if ( ( ( $number >= 0 ) && ( $number <= 11 ) ) && isset( $this->months[$languageCode][$number] ) ) {
-			return $this->months[$languageCode][$number][0]; // Long name
+		if ( ( ( $number >= 0 ) && ( $number <= 11 ) ) && isset( $months[$number] ) ) {
+			return $months[$number][0]; // Long name
 		}
 
 		return '';
@@ -442,12 +388,12 @@ class LocalLanguage {
 
 		$this->propertyIdByLabelMap[$languageCode] = [];
 
-		$propertyLabels = (array)$this->languageContents->get(
+		$propertyLabels = $this->languageContents->get(
 			'property.labels',
 			$languageCode
 		);
 
-		$propertyLabels += (array)$this->languageContents->get(
+		$propertyLabels += $this->languageContents->get(
 			'datatype.labels',
 			$languageCode
 		);
@@ -456,14 +402,9 @@ class LocalLanguage {
 			$this->propertyIdByLabelMap[$languageCode]['label'][$label] = $id;
 		}
 
-		$propertyAliases = (array)$this->languageContents->get(
+		$propertyAliases = $this->languageContents->get(
 			'property.aliases',
 			$languageCode
-		);
-
-		$propertyAliases += (array)$this->languageContents->get(
-			'property.aliases',
-			$this->canonicalFallbackLanguageCode
 		);
 
 		foreach ( $propertyAliases as $label => $id ) {

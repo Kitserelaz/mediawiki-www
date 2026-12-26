@@ -3,8 +3,17 @@
 namespace SMW\Tests\Unit\Updater;
 
 use MediaWiki\Content\Content;
+use MediaWiki\Context\RequestContext;
+use MediaWiki\Deferred\DeferredUpdates;
+use MediaWiki\Deferred\DeferredUpdatesScopeMediaWikiStack;
+use MediaWiki\Deferred\DeferredUpdatesScopeStack;
+use MediaWiki\Permissions\PermissionManager;
+use MediaWiki\Permissions\RestrictionStore;
 use MediaWiki\Revision\RevisionRecord;
+use MediaWiki\Title\Title;
+use MediaWiki\User\User;
 use PHPUnit\Framework\TestCase;
+use SMW\DataItemFactory;
 use SMW\DataItems\Property;
 use SMW\DataItems\WikiPage;
 use SMW\DataModel\SemanticData;
@@ -16,6 +25,8 @@ use SMW\MediaWiki\PageCreator;
 use SMW\MediaWiki\RevisionGuard;
 use SMW\Property\ChangePropagationNotifier;
 use SMW\Property\SpecificationLookup;
+use SMW\Protection\SavedRevisions;
+use SMW\SQLStore\EntityStore\EntityIdManager;
 use SMW\SQLStore\SQLStore;
 use SMW\Store;
 use SMW\Tests\TestEnvironment;
@@ -33,7 +44,6 @@ use SMW\Tests\TestEnvironment;
 class DataUpdaterTest extends TestCase {
 
 	private $testEnvironment;
-	private $transactionalCallableUpdate;
 	private $semanticDataFactory;
 	private $spyLogger;
 	private $store;
@@ -43,6 +53,7 @@ class DataUpdaterTest extends TestCase {
 	private SpecificationLookup $propertySpecificationLookup;
 	private $pageCreator;
 	private $revision;
+	private $restoreUser;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -105,9 +116,13 @@ class DataUpdaterTest extends TestCase {
 		$this->testEnvironment->registerObject( 'PropertySpecificationLookup', $this->propertySpecificationLookup );
 
 		$this->semanticDataFactory = $this->testEnvironment->getUtilityFactory()->newSemanticDataFactory();
+
+		$this->restoreUser = RequestContext::getMain()->getUser();
 	}
 
 	protected function tearDown(): void {
+		DeferredUpdates::setScopeStack( new DeferredUpdatesScopeMediaWikiStack() );
+		RequestContext::getMain()->setUser( $this->restoreUser );
 		$this->testEnvironment->tearDown();
 		parent::tearDown();
 	}
@@ -151,12 +166,78 @@ class DataUpdaterTest extends TestCase {
 		);
 	}
 
-	public function testDeferredUpdate() {
-		$this->revisionGuard->expects( $this->any() )
-			->method( 'getRevision' )
-			->willReturn( $this->revision );
+	public function testEditProtectionIsNotChangedWithoutASaveOfTheStoredRevisionInThisRequest() {
+		$this->runEditProtectionUpdate( [], [ 'RequestUser', 'ProtectionAuthor' ], false );
+	}
 
-		$semanticData = $this->semanticDataFactory->newEmptySemanticData( __METHOD__ );
+	public function testEditProtectionIsChangedWhenTheUserWhoSavedTheStoredRevisionHoldsTheRight() {
+		$this->runEditProtectionUpdate( [ 42 => 'SavingUser' ], [ 'SavingUser' ], true );
+	}
+
+	public function testEditProtectionIsNotChangedWhenTheUserWhoSavedTheStoredRevisionLacksTheRight() {
+		$this->runEditProtectionUpdate( [ 42 => 'SavingUser' ], [ 'RequestUser', 'ProtectionAuthor' ], false );
+	}
+
+	public function testEditProtectionIsNotChangedWhenAUserWithTheRightSavedAnotherRevision() {
+		$this->runEditProtectionUpdate( [ 41 => 'SavingUser', 43 => 'SavingUser' ], [ 'SavingUser' ], false );
+	}
+
+	/**
+	 * @param string[] $savesInThisRequest user names by revision ID; the stored revision is 42
+	 * @param string[] $usersWithTheRight
+	 */
+	private function runEditProtectionUpdate(
+		array $savesInThisRequest,
+		array $usersWithTheRight,
+		bool $expectProtectionApplied
+	): void {
+		$this->testEnvironment->addConfiguration( 'smwgEditProtectionRight', 'smw-pageedit' );
+
+		$this->revision->method( 'getId' )->willReturn( 42 );
+		$this->revision->method( 'getUser' )->willReturn( User::newFromName( 'ProtectionAuthor' ) );
+		$this->revisionGuard->method( 'getRevision' )->willReturn( $this->revision );
+
+		// Setting the request user resets MediaWiki's service instances, so the
+		// service overrides below must follow it.
+		RequestContext::getMain()->setUser( User::newFromName( 'RequestUser' ) );
+
+		$savedRevisions = new SavedRevisions();
+		foreach ( $savesInThisRequest as $revisionId => $userName ) {
+			$savedRevisions->add( $revisionId, User::newFromName( $userName ) );
+		}
+		$this->testEnvironment->redefineMediaWikiService( 'SMW.SavedRevisions', static fn () => $savedRevisions );
+
+		$this->testEnvironment->redefineMediaWikiService( 'PermissionManager', function () use ( $usersWithTheRight ) {
+			$permissionManager = $this->createMock( PermissionManager::class );
+			$permissionManager->method( 'userHasRight' )->willReturnCallback(
+				static fn ( $user, $right ): bool => in_array( $user->getName(), $usersWithTheRight, true )
+			);
+			return $permissionManager;
+		} );
+
+		$this->testEnvironment->redefineMediaWikiService( 'RestrictionStore', function () {
+			$restrictionStore = $this->createMock( RestrictionStore::class );
+			$restrictionStore->method( 'isProtected' )->willReturn( false );
+			$restrictionStore->method( 'getRestrictions' )->willReturn( [] );
+			return $restrictionStore;
+		} );
+
+		$wikiPage = $this->getMockBuilder( '\WikiPage' )
+			->disableOriginalConstructor()
+			->getMock();
+
+		$wikiPage->method( 'getTitle' )->willReturn( Title::newFromText( 'ProtectedPage' ) );
+		$wikiPage->expects( $expectProtectionApplied ? $this->once() : $this->never() )
+			->method( 'doUpdateRestrictions' );
+
+		$this->pageCreator->method( 'createPage' )->willReturn( $wikiPage );
+
+		$dataItemFactory = new DataItemFactory();
+		$semanticData = $this->semanticDataFactory->newEmptySemanticData( 'ProtectedPage' );
+		$semanticData->addPropertyObjectValue(
+			new Property( '_EDIP' ),
+			$dataItemFactory->newDIBoolean( true )
+		);
 
 		$instance = new DataUpdater(
 			$this->store,
@@ -166,18 +247,52 @@ class DataUpdaterTest extends TestCase {
 			$this->eventDispatcher
 		);
 
-		$instance->setRevisionGuard(
-			$this->revisionGuard
-		);
+		$instance->setRevisionGuard( $this->revisionGuard );
+		$instance->doUpdate();
+	}
 
-		$instance->setLogger( $this->spyLogger );
-		$instance->isDeferrableUpdate( true );
+	public function testDeferredUpdateStoresTheDataWhenDeferredUpdatesRun() {
+		$updates = 0;
+		$instance = $this->newDeferrableDataUpdaterCounting( $updates );
+
+		$instance->doUpdate();
+		$updatesBeforeDeferredUpdatesRun = $updates;
+		DeferredUpdates::doUpdates();
+
+		$this->assertSame( [ 0, 1 ], [ $updatesBeforeDeferredUpdatesRun, $updates ] );
+	}
+
+	public function testUpdateOnTheCommandLineIsNotDeferred(): void {
+		$updates = 0;
+		$instance = $this->newDeferrableDataUpdaterCounting( $updates );
+		$instance->isCommandLineMode( true );
+
 		$instance->doUpdate();
 
-		$this->assertStringContainsString(
-			'DeferrableUpdate',
-			$this->spyLogger->getMessagesAsString()
+		$this->assertSame( 1, $updates );
+	}
+
+	/**
+	 * Its deferred updates run without transaction rounds, and never at once.
+	 */
+	private function newDeferrableDataUpdaterCounting( int &$updates ): DataUpdater {
+		$this->revisionGuard->method( 'getRevision' )->willReturn( $this->revision );
+		$this->store->method( 'updateData' )->willReturnCallback( static function () use ( &$updates ): void {
+			$updates++;
+		} );
+		DeferredUpdates::setScopeStack( new DeferredUpdatesScopeStack() );
+
+		$instance = new DataUpdater(
+			$this->store,
+			$this->semanticDataFactory->newEmptySemanticData( __METHOD__ ),
+			$this->changePropagationNotifier,
+			$this->pageCreator,
+			$this->eventDispatcher
 		);
+		$instance->setRevisionGuard( $this->revisionGuard );
+		$instance->isDeferrableUpdate( true );
+
+		return $instance;
 	}
 
 	/**
@@ -504,6 +619,96 @@ class DataUpdaterTest extends TestCase {
 		);
 
 		$instance->canCreateUpdateJob( true );
+		$instance->doUpdate();
+	}
+
+	/**
+	 * @dataProvider storedRedirectStateProvider
+	 */
+	public function testUpdateJobOfARedirectStartsNoFurtherJobsAndClearsOnlyAPageStoredWithoutItsRedirect(
+		bool $exists, bool $isRedirect, array $expectedCalls
+	): void {
+		$calls = [];
+		$stored = null;
+
+		$this->runUpdateJobOfRedirect(
+			$this->newStoreRecordingRedirectUpdate( $exists, $isRedirect, $calls, $stored ),
+			$this->newRedirectData()
+		);
+
+		$this->assertSame( $expectedCalls, $calls );
+	}
+
+	public static function storedRedirectStateProvider(): iterable {
+		yield 'stored without its redirect' => [ true, false, [ 'clearData', 'updateData' ] ];
+		yield 'stored as a redirect' => [ true, true, [ 'updateData' ] ];
+		yield 'not stored yet' => [ false, false, [ 'updateData' ] ];
+	}
+
+	public function testUpdateJobStoresOnlyTheRedirectOfARedirectWithASubobject(): void {
+		$calls = [];
+		$stored = null;
+		$semanticData = $this->newRedirectData();
+		$semanticData->addSubSemanticData( new SemanticData( new WikiPage( 'Foo', NS_MAIN, '', 'Part' ) ) );
+
+		$this->runUpdateJobOfRedirect(
+			$this->newStoreRecordingRedirectUpdate( true, true, $calls, $stored ),
+			$semanticData
+		);
+
+		$this->assertSame(
+			[ 'properties' => [ '_REDI' ], 'subobjects' => [] ],
+			[ 'properties' => array_keys( $stored->getProperties() ), 'subobjects' => $stored->getSubSemanticData() ]
+		);
+	}
+
+	private function newRedirectData(): SemanticData {
+		$semanticData = new SemanticData( new WikiPage( 'Foo', NS_MAIN ) );
+		$semanticData->addPropertyObjectValue( new Property( '_REDI' ), new WikiPage( 'Bar', NS_MAIN ) );
+
+		return $semanticData;
+	}
+
+	private function newStoreRecordingRedirectUpdate(
+		bool $exists, bool $isRedirect, array &$calls, ?SemanticData &$stored
+	): Store {
+		$idTable = $this->createMock( EntityIdManager::class );
+		$idTable->method( 'exists' )->willReturn( $exists );
+		$idTable->method( 'isRedirect' )->willReturn( $isRedirect );
+
+		$store = $this->createMock( SQLStore::class );
+		$store->method( 'getObjectIds' )->willReturn( $idTable );
+		$store->method( 'getConnection' )->willReturn( $this->createMock( Database::class ) );
+
+		foreach ( [ 'changeTitle', 'clearData' ] as $method ) {
+			$store->method( $method )->willReturnCallback( static function () use ( $method, &$calls ): void {
+				$calls[] = $method;
+			} );
+		}
+
+		$store->method( 'updateData' )->willReturnCallback(
+			static function ( SemanticData $semanticData ) use ( &$calls, &$stored ): void {
+				$calls[] = 'updateData';
+				$stored = $semanticData;
+			}
+		);
+
+		return $store;
+	}
+
+	private function runUpdateJobOfRedirect( Store $store, SemanticData $semanticData ): void {
+		$this->revisionGuard->method( 'getRevision' )->willReturn( $this->revision );
+
+		$instance = new DataUpdater(
+			$store,
+			$semanticData,
+			$this->changePropagationNotifier,
+			$this->pageCreator,
+			$this->eventDispatcher
+		);
+
+		$instance->setRevisionGuard( $this->revisionGuard );
+		$instance->canCreateUpdateJob( false );
 		$instance->doUpdate();
 	}
 

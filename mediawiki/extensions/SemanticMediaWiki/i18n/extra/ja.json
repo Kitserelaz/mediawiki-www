@@ -2,11 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": [],
-        "aliases": []
-    },
     "datatype": {
         "labels": [],
         "aliases": []
@@ -17,7 +12,6 @@
     },
     "date": {
         "months": [],
-        "days": [],
         "precision": {
             "SMW_PREC_Y": "Y年",
             "SMW_PREC_YM": "Y年n月",

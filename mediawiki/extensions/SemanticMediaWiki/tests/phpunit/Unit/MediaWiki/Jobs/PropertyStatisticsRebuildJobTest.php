@@ -2,8 +2,10 @@
 
 namespace SMW\Tests\Unit\MediaWiki\Jobs;
 
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\Title\Title;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use SMW\DataItems\WikiPage;
 use SMW\MediaWiki\Connection\Database;
 use SMW\MediaWiki\Jobs\PropertyStatisticsRebuildJob;
@@ -11,7 +13,6 @@ use SMW\SQLStore\SQLStore;
 use SMW\Tests\TestEnvironment;
 use SMW\Tests\Unit\MediaWiki\Connection\MockSelectQueryBuilderTrait;
 use SMW\Tests\Unit\MediaWiki\Connection\MockWriteQueryBuilderTrait;
-use stdClass;
 
 /**
  * @covers \SMW\MediaWiki\Jobs\PropertyStatisticsRebuildJob
@@ -33,8 +34,7 @@ class PropertyStatisticsRebuildJobTest extends TestCase {
 		parent::setUp();
 
 		// Needed because PropertyStatisticsRebuildJob::rebuild() goes through
-		// ApplicationFactory::newDeferredTransactionalCallableUpdate(); the
-		// test environment ensures no global state leaks.
+		// ApplicationFactory; the test environment ensures no global state leaks.
 		$this->testEnvironment = new TestEnvironment();
 	}
 
@@ -44,16 +44,12 @@ class PropertyStatisticsRebuildJobTest extends TestCase {
 	}
 
 	private function newStore(): SQLStore {
-		$row = new stdClass();
-		$row->smw_title = 'Test';
-		$row->smw_id = 42;
-
 		$connection = $this->getMockBuilder( Database::class )
 			->disableOriginalConstructor()
 			->getMock();
 
 		$connection->method( 'newSelectQueryBuilder' )
-			->willReturnCallback( fn () => $this->createMockSelectQueryBuilder( [ $row ] ) );
+			->willReturnCallback( fn () => $this->createMockSelectQueryBuilder() );
 		$connection->method( 'newDeleteQueryBuilder' )
 			->willReturnCallback( fn () => $this->createMockDeleteQueryBuilder() );
 		$connection->method( 'newInsertQueryBuilder' )
@@ -100,6 +96,18 @@ class PropertyStatisticsRebuildJobTest extends TestCase {
 		$this->assertTrue(
 			$instance->run()
 		);
+	}
+
+	public function testFailedRebuildFailsTheJob(): void {
+		$store = $this->createMock( SQLStore::class );
+		$store->method( 'getConnection' )->willThrowException( new RuntimeException( 'Rebuild failed' ) );
+		$instance = new PropertyStatisticsRebuildJob( WikiPage::newFromText( __METHOD__ )->getTitle(), [], $store );
+
+		// A job runner runs deferred updates only once the job is done
+		$scope = DeferredUpdates::preventOpportunisticUpdates();
+
+		$this->expectExceptionMessage( 'Rebuild failed' );
+		$instance->run();
 	}
 
 	public function parametersProvider() {

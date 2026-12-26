@@ -2,16 +2,6 @@
     "@metadata": {
         "authors": []
     },
-    "fallback_language": "en",
-    "namespace": {
-        "labels": {
-            "SMW_NS_PROPERTY": "Attribut",
-            "SMW_NS_PROPERTY_TALK": "Discussion_attribut",
-            "SMW_NS_CONCEPT": "Concept",
-            "SMW_NS_CONCEPT_TALK": "Discussion_concept"
-        },
-        "aliases": []
-    },
     "datatype": {
         "labels": {
             "_wpg": "Page",
@@ -132,36 +122,6 @@
             [
                 "décembre",
                 "déc"
-            ]
-        ],
-        "days": [
-            [
-                "Monday",
-                "Mon"
-            ],
-            [
-                "Tuesday",
-                "Tue"
-            ],
-            [
-                "Wednesday",
-                "Wed"
-            ],
-            [
-                "Thursday",
-                "Thu"
-            ],
-            [
-                "Friday",
-                "Fri"
-            ],
-            [
-                "Saturday",
-                "Sat"
-            ],
-            [
-                "Sunday",
-                "Sun"
             ]
         ],
         "precision": {

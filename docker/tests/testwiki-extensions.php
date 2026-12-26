@@ -196,6 +196,16 @@ class TestWikiExtensions extends Maintenance {
         if ( $absent !== null && isset( $registered[$absent] ) ) {
             $this->fatalError( 'Unexpected registered component: ' . $absent );
         }
+        if ( in_array( 'Phonos', $names, true ) && str_ends_with( $this->getConfig()->get( 'UploadPath' ), '/img_auth.php' ) ) {
+            $services = $this->getServiceContainer();
+            $uri = $this->getConfig()->get( 'ImgAuthUrlPathMap' )['/phonos-render/'] ?? null;
+            $backend = $uri ? $services->getFileBackendGroup()->backendFromPath( $uri ) : null;
+            if ( !$backend || $backend->getName() !== $this->getConfig()->get( 'PhonosFileBackend' ) ||
+                $uri !== $backend->getRootStoragePath() . '/phonos-render/'
+            ) {
+                $this->fatalError( 'Phonos playback must use the same authenticated backend as synthesis.' );
+            }
+        }
 
         $context = new RequestContext();
         $context->setRequest( new FauxRequest( [

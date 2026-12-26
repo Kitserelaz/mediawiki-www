@@ -346,6 +346,24 @@ if ( $wmgSharedDomainPathPrefix ) {
 
 if ( (getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER')) ) { farmRuntime(); }
 require __DIR__ . '/S3Settings.php';
+
+// Phonos caches speech outside the File: repository. Let img_auth.php serve
+// that wiki's audio directory through its normal read-permission check.
+if ( $wi->isExtensionActive( 'Phonos' ) && str_ends_with( $wgUploadPath, '/img_auth.php' )
+    && empty( $wgPhonosFileBackend ) && empty( $wgPhonosPath )
+) {
+    $wgPhonosFileBackend = 'phonos-backend';
+    $wgFileBackends[] = [
+        'name' => $wgPhonosFileBackend,
+        'class' => Wikimedia\FileBackend\FSFileBackend::class,
+        'domainId' => $wgDBname,
+        'lockManager' => 'nullLockManager',
+        'containerPaths' => [
+            'phonos-render' => $wgPhonosFileBackendDirectory ?? "$wgUploadDirectory/phonos-render",
+        ],
+    ];
+    $wgImgAuthUrlPathMap['/phonos-render/'] = 'mwstore://phonos-backend/phonos-render/';
+}
 require_once __DIR__ . '/FarmPermissionHooks.php';
 
 # wfLoadExtension( 'Wiki2ban' );

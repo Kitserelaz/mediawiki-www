@@ -1,0 +1,198 @@
+import importlib.util
+import io
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def module(name, path):
+    spec = importlib.util.spec_from_file_location(name, ROOT / path)
+    value = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(value)
+    return value
+
+
+up = module('system_update', 'scripts/system_update.py')
+native = module('native_updates', 'deploy/native/control.py')
+
+
+class PortTests(unittest.TestCase):
+    def test_only_stable_patches(self):
+        up.check_version('1.47.9', '1.47.10')
+        for bad in ['1.48.0', '1.47.9', '1.47.8', '1.47.11-rc', '1.47.010', '../1.47.10']:
+            with self.assertRaises(ValueError):
+                up.check_version('1.47.9', bad)
+
+    def test_extension_channel_requires_pinned_branch_or_same_major_tag(self):
+        self.assertEqual(up.extension_ref({'branch': 'main'}, 'main', 'REL1_47'), 'refs/heads/main')
+        self.assertEqual(up.extension_ref({'tag': 'v2.9.0'}, 'v2.10.0', 'REL1_47'), 'refs/tags/v2.10.0')
+        for ref in ['main', 'master', 'REL1_46', 'REL1_48', '3.0.0', 'v2.4.2', 'refs/tags/v2.9.1']:
+            with self.assertRaises(ValueError):
+                up.extension_ref({'branch': 'REL1_47', 'tag': 'v2.6.0'}, ref, 'REL1_47')
+
+    def test_preserves_clean_changes_and_rejects_overlaps_and_binary_edits(self):
+        base = b'hello\nworld\n1\n2\n3\n4\nend\n'
+        local = base.replace(b'hello', b'custom')
+        new = base.replace(b'end', b'upstream')
+        self.assertEqual(up.merge_bytes('x', base, local, new), new.replace(b'hello', b'custom'))
+        self.assertEqual(up.merge_bytes('x', base, base, None), None)
+        self.assertEqual(up.merge_bytes('x', None, None, new), new)
+        for conflict in [(base, local, None), (None, local, new), (base, local, base.replace(b'hello', b'another')),
+                         (b'\0', b'\0binary', b'\0asset')]:
+            with self.assertRaises(ValueError):
+                up.merge_bytes('x', *conflict)
+
+    def test_composer_preserves_overrides_and_only_supersedes_intermediate_security_bumps(self):
+        base = {'require': {'a/b': '2.3.0'}, 'require-dev': {'c/d': '1'}}
+        local = {'require': {'a/b': '2.3.1'}, 'require-dev': {'c/d': '1', 'farm/tool': '2'}}
+        new = {'require': {'a/b': '2.3.2'}, 'require-dev': {}}
+        self.assertEqual(up.merge_manifest(base, local, new), {'require': {'a/b': '2.3.2'}, 'require-dev': {'farm/tool': '2'}})
+        for value in ['2.2.8', '3.0.0', '^2.3', None]:
+            with self.assertRaises(ValueError):
+                up.merge_manifest(base, local, {'require': {'a/b': value}})
+
+    def test_protects_paths_and_farm_configuration(self):
+        for bad in ['.git/hooks/pre-commit', 'foo/.Git/config', '../secret', '/root', 'folder//a', 'etc\\b', '.env.prod', 'a\nb']:
+            with self.assertRaises(ValueError):
+                up.safe_name(bad)
+        for bad in ['.github/workflows/deploy.yml', 'mediawiki/LocalSettings.php', 'mediawiki/skins/Test/foo',
+                    'mediawiki/extensions/Example/extension.json', 'mediawiki/images/temp']:
+            with self.assertRaises(ValueError):
+                up.screen_changes([bad], ['mediawiki'])
+        with patch.object(up, 'git', return_value=b'+ public function onLoadExtensionSchemaUpdates()'):
+            self.assertTrue(up.screen_changes(['mediawiki/extensions/Example/Hooks.php'], ['mediawiki/extensions/Example']))
+        for path in ['Table.sql', 'includes/installer/MysqlUpdater.php', 'x/schema/a.json', 'x/maintenance/archives/patch']:
+            self.assertTrue(up.migration_path(path))
+
+    def test_archive_rejects_links_traversal_protected_names_and_invalid_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            for path, link in [('mediawiki-1.47.2/LocalSettings.php', False), ('mediawiki-1.47.2/../escape', False),
+                               ('mediawiki-1.47.2/includes/file', True), ('other/source.php', False)]:
+                with tarfile.open(work / 'bad.tar.gz', 'w:gz') as tar:
+                    item = tarfile.TarInfo(path)
+                    if link:
+                        item.type, item.linkname = tarfile.SYMTYPE, '/etc'
+                    tar.addfile(item, io.BytesIO())
+                with self.assertRaises(ValueError):
+                    up.extract_core(work / 'bad.tar.gz', '1.47.2', work / 'result')
+                self.assertFalse((work / 'escape').exists())
+
+    def test_archive_does_not_replace_vendored_trees(self):
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            with tarfile.open(work / 'release.tar.gz', 'w:gz') as tar:
+                for path in ['includes/Defines.php', 'composer.json', 'extensions/Score/file', 'skins/A/file', 'vendor/x']:
+                    tar.addfile(tarfile.TarInfo('mediawiki-1.47.2/' + path), io.BytesIO())
+            self.assertEqual(set(up.extract_core(work / 'release.tar.gz', '1.47.2', work / 'files')),
+                             {'includes/Defines.php', 'composer.json'})
+
+    def test_only_the_pinned_signer_can_authorize_an_archive(self):
+        with patch.object(subprocess, 'check_output', return_value='[GNUPG:] VALIDSIG forged\n'):
+            with self.assertRaises(ValueError):
+                up.verify_archive(Path('missing'), 'test.gpg')
+
+
+class RehearsalTest(unittest.TestCase):
+    def test_real_git_bundle_includes_only_candidate_and_can_be_verified_on_another_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            root = base / 'origin'
+            root.mkdir()
+            def git(*args, cwd=root):
+                return subprocess.check_output(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                    '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', *args], cwd=cwd).decode().strip()
+            git('init', '-q')
+            targets = root / 'targets.json'
+            targets.write_text('{}')
+            git('add', 'targets.json')
+            git('commit', '--quiet', '-m', 'baseline')
+            revision = git('rev-parse', 'HEAD')
+            clone = base / 'clone'
+            git('clone', '--quiet', '--depth=1', root.as_uri(), str(clone))
+            with patch.object(up, 'ROOT', root), patch.object(up, 'TARGETS', targets):
+                plan = json.dumps({'base': revision, 'kind': 'verify'})
+                with self.assertRaises(ValueError):
+                    up.prepare(plan, '../untrusted', base)
+                commit, gate = up.prepare(plan, str(uuid.uuid4()), base)
+                self.assertEqual(gate, 'verify')
+                git('bundle', 'create', str(base / 'candidate.bundle'), 'HEAD', '^HEAD^')
+            git('-c', 'fetch.fsckObjects=true', 'fetch', '-q', '--no-tags', str(base / 'candidate.bundle'), 'HEAD', cwd=clone)
+            self.assertEqual(git('rev-parse', 'FETCH_HEAD', cwd=clone), commit)
+            self.assertEqual(git('show', '-s', '--format=%P', 'FETCH_HEAD', cwd=clone), revision)
+
+
+class NativeGateTest(unittest.TestCase):
+    def setUp(self):
+        self.commit, self.base = '1' * 40, '2' * 40
+        self.operation = str(uuid.uuid4())
+        self.approval = dict(kind='extensions', operation=self.operation, base=self.base, backup=int(time.time()), planHash='3' * 64)
+        self.paths = ['mediawiki/extensions/Test/Hook.php']
+        self.pushed = []
+        self.parent = self.base
+
+    def git(self, *args, **kwargs):
+        if args[0] == 'branch':
+            return b'main\n'
+        if args[:2] == ('rev-parse', 'HEAD'):
+            return self.base.encode()
+        if args[:2] == ('rev-parse', 'FETCH_HEAD'):
+            return self.commit.encode()
+        if args[0] == 'show':
+            if args[2] == '--format=%P':
+                return self.parent.encode()
+            return f"CloudWiki extensions update\n\nOperation: {self.operation}\nPlan: {'3' * 64}\n".encode()
+        if args[0] == 'diff':
+            return '\0'.join(self.paths).encode()
+        if args[0] == 'push':
+            self.pushed.append(args)
+        return b''
+
+    def promote(self, **overrides):
+        with patch.object(native, 'active', return_value=native.ROOT), patch.object(native, 'git', self.git), \
+             patch.object(native, 'check_update_backup'), patch.object(native, 'capacity'), \
+             patch.object(native, 'php_manage'), patch.object(native, 'assert_clean'):
+            native.promote_update(self.commit, {**self.approval, **overrides}, 'fixture')
+
+    def test_exact_one_parent_lease(self):
+        self.promote()
+        self.assertEqual(len(self.pushed), 1)
+        self.assertIn('--force-with-lease=refs/heads/main:' + self.base, self.pushed[0])
+        self.assertIn(self.commit + ':refs/heads/main', self.pushed[0])
+
+    def test_mismatch_or_migration_never_advances_main(self):
+        for overrides in [{'operation': 'oops'}, {'planHash': '4' * 64}, {'base': self.commit}, {'kind': 'core'}]:
+            with self.assertRaises((RuntimeError, ValueError)):
+                self.promote(**overrides)
+        for path in ['.github/workflows/untrusted.yml', 'mediawiki/LocalSettings.php',
+                     'mediawiki/extensions/Example/install.sql', 'mediawiki/extensions/Test/schema/patch.json']:
+            self.paths = [path]
+            with self.assertRaises(RuntimeError):
+                self.promote()
+        self.parent = self.base + ' ' + self.commit
+        with self.assertRaises(RuntimeError):
+            self.promote()
+        self.assertFalse(self.pushed)
+
+    def test_missing_backup_or_configuration_drift_stops_promotion(self):
+        for check in ['check_update_backup', 'assert_clean']:
+            with patch.object(native, 'active', return_value=native.ROOT), patch.object(native, 'git', self.git), \
+                 patch.object(native, 'check_update_backup'), patch.object(native, 'capacity'), \
+                 patch.object(native, 'php_manage'), patch.object(native, 'assert_clean'), \
+                 patch.object(native, check, side_effect=RuntimeError('denied')):
+                with self.assertRaises(RuntimeError):
+                    native.promote_update(self.commit, self.approval, 'fixture')
+        self.assertFalse(self.pushed)
+
+
+if __name__ == '__main__':
+    unittest.main()

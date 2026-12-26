@@ -399,12 +399,71 @@ def editor_permissions(previous,commit):
         for offset in range(0,len(values),100):run(['setfacl','-m',permission,*values[offset:offset+100]])
 
 
-def deploy(commit, token=None):
+def check_update_backup(created):
+    marker = json.loads(Path('/var/lib/cloudwiki-db-backup/last-success.json').read_text())
+    if not isinstance(created, int) or marker.get('created') != created or not 0 <= time.time() - created <= 1800:
+        raise RuntimeError('A fresh, verified offsite backup is required')
+    for farm in ('production', 'beta'):
+        entry = marker['farms'][farm]
+        if entry['size'] <= 0 or not re.fullmatch('[a-f0-9]{64}', entry['sha256']):
+            raise RuntimeError('Incomplete backup verification record')
+
+
+def promote_update(commit, update, token):
+    """Called under deploy.lock. Promotion is one fast-forward from the tested parent."""
+    base, operation = update['base'], update['operation']
+    if (not token or not re.fullmatch('[a-f0-9]{40}', base) or not re.fullmatch('[a-f0-9-]{36}', operation)
+            or not re.fullmatch('[a-f0-9]{64}', update['planHash']) or update['kind'] not in ('core', 'extensions', 'revert')):
+        raise ValueError('Invalid update approval')
+    if active() != ROOT or git('rev-parse', 'HEAD').decode().strip() != base or git('branch', '--show-current').strip() != b'main':
+        raise RuntimeError('Live checkout changed since testing')
+    check_update_backup(update['backup'])
+    capacity(0)
+    git('fetch', '--no-tags', REPO, 'refs/heads/cloudwiki/update-' + operation, token=token)
+    expected = f"CloudWiki {update['kind']} update\n\nOperation: {operation}\nPlan: {update['planHash']}"
+    if (git('rev-parse', 'FETCH_HEAD').decode().strip() != commit or
+            git('show', '-s', '--format=%P', commit).decode().strip() != base or
+            git('show', '-s', '--format=%B', commit).decode().strip() != expected):
+        raise RuntimeError('Tested commit, plan or parent no longer matches')
+    paths = git('diff', '--no-renames', '--name-only', '-z', base, commit).decode().strip('\0').split('\0')
+    for path in paths:
+        if path in ('docs/upgrade-targets.json', 'docs/dependency-inventory.json'):
+            continue
+        if (not path.startswith('mediawiki/') or re.search(r'(?i)(\.sql(?:\.gz)?$|/(?:sql|schemas?|maintenance/archives|db_patches)/'
+                r'|schema(?:update|change)|databaseupdater|updater\.php$|migration|/\.htaccess$)', path) or
+                re.fullmatch(r'mediawiki/(?:\w*Settings\.php|composer\.local\.json|ManageWikiExtensions\.php)', path) or
+                (update['kind'] == 'extensions' and not path.startswith('mediawiki/extensions/')) or
+                (update['kind'] == 'core' and path.startswith('mediawiki/extensions/'))):
+            raise RuntimeError('Update contains a protected path or a migration')
+    php_manage('preflight')
+    assert_clean()
+    check_update_backup(update['backup'])
+    # The exact one-parent check above makes this a fast-forward. The lease also
+    # rejects a deletion or any main branch change during backup or testing.
+    git('push', '--force-with-lease=refs/heads/main:' + base, REPO, commit + ':refs/heads/main', token=token)
+
+
+def probe_update():
+    env = dict(os.environ, **environment())
+    env.pop('CLOUDWIKI_GITHUB_TOKEN', None)
+    prefix = [RUNUSER, '-u', 'www-data', '--', 'php']
+    cwd = active() / 'mediawiki'
+    wikis = run([*prefix, str(active() / 'docker/mediawiki/manage.php'), 'list'], cwd=cwd, env=env).decode().splitlines()
+    if not wikis or not all(re.fullmatch(r'[A-Za-z0-9_-]+', wiki) for wiki in wikis):
+        raise RuntimeError('Unexpected active wiki list')
+    for wiki in wikis:
+        run([*prefix, 'maintenance/run.php', 'showSiteStats', '--wiki=' + wiki], cwd=cwd, env=env, timeout=60)
+    print(f'Checked site statistics on {len(wikis)} wikis', flush=True)
+
+
+def deploy(commit, token=None, update=None):
     if not re.fullmatch('[a-f0-9]{40}', commit): raise ValueError('Invalid commit')
     with lock():
         assert_clean()
         progress(commit,'preparing')
         try:
+            if update is not None:
+                promote_update(commit, update, token)
             git('fetch', '--no-tags', REPO, 'refs/heads/main', token=token)
             latest = git('rev-parse', 'FETCH_HEAD').decode().strip()
             if latest != commit: raise RuntimeError('Main changed before preparation; click Deploy again')
@@ -418,6 +477,8 @@ def deploy(commit, token=None):
             return {'message':'This commit is already active','commit':commit,'skipped':True}
         diff=[name for name in git('diff','--name-only','-z',previous_commit,commit).decode('utf8','surrogateescape').split('\0') if name]
         has_schema=any(name.endswith('.sql') for name in diff)
+        if update is not None and (has_schema or previous_commit != update['base'] or previous != ROOT):
+            raise RuntimeError('Live checkout moved or update requires maintenance')
         has_counter=any(name.startswith('Moe-Counter/') for name in diff)
         last_success={}
         try: last_success=json.loads((STATE/'last-success.json').read_text())
@@ -435,6 +496,8 @@ def deploy(commit, token=None):
                 systemctl('restart',APP_UNITS)
                 time.sleep(5)
                 probe()
+                if update is not None:
+                    probe_update()
                 record={'runtime':'native','commit':commit,'previous_commit':previous_commit,'snapshot':None,
                         'created':int(time.time()),'schema_commit':schema_commit,'deployment_mode':'online'}
                 write_json(STATE/'history'/('native-'+str(time.time_ns())+'.json'),record)
@@ -442,7 +505,11 @@ def deploy(commit, token=None):
                 progress(commit,'complete','success')
                 return {'message':'Native production release activated (online)','commit':commit}
             except Exception:
-                git('reset','--hard',previous_commit)
+                if update is not None:
+                    git('reset','--keep',previous_commit)
+                    editor_permissions(commit,previous_commit)
+                else:
+                    git('reset','--hard',previous_commit)
                 if active()!=previous: activate_link(previous)
                 systemctl('restart',APP_UNITS)
                 progress(commit,'recovered','failed','Previous application resumed after online activation failure')
@@ -510,9 +577,13 @@ def overview():
 
 def main():
     os.umask(0o077)
+    token = os.environ.pop('CLOUDWIKI_GITHUB_TOKEN', None)
     body=json.load(sys.stdin)
     if body.get('action')=='overview': return overview()
-    if body.get('action')=='deploy': return deploy(body['commit'],os.environ.get('CLOUDWIKI_GITHUB_TOKEN'))
+    if body.get('action')=='deploy': return deploy(body['commit'],token)
+    if body.get('action')=='system_update':
+        if not isinstance(body.get('approval'), dict): raise ValueError('A tested update is required')
+        return deploy(body['commit'],token,body['approval'])
     if body.get('action')=='manage':
         with lock(): php_manage(body.get('command'))
         return {'message':'Management command completed'}

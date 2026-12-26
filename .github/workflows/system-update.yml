@@ -1,0 +1,113 @@
+name: System update
+run-name: System update ${{ inputs.operation }}
+'on':
+  workflow_dispatch:
+    inputs:
+      operation:
+        required: true
+        description: Panel operation UUID
+        type: string
+      plan:
+        required: true
+        description: Exact update plan from the panel
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cloudwiki-system-update
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      commit: ${{ steps.candidate.outputs.commit }}
+      gate: ${{ steps.candidate.outputs.gate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify upstream sources and preserve farm patches
+        id: candidate
+        env:
+          UPDATE_OPERATION: ${{ inputs.operation }}
+          UPDATE_PLAN: ${{ inputs.plan }}
+        run: python3 scripts/system_update.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update-bundle
+          path: ${{ runner.temp }}/candidate.bundle
+          retention-days: 2
+          if-no-files-found: error
+  test:
+    name: Test ${{ needs.prepare.outputs.commit }} (${{ needs.prepare.outputs.gate }})
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: update-bundle
+          path: ${{ runner.temp }}
+      - name: Verify the exact candidate
+        env:
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          git fetch --no-tags "$RUNNER_TEMP/candidate.bundle" HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
+          test "$(git show -s --format=%P FETCH_HEAD)" = "$GITHUB_SHA"
+          git checkout --detach "$COMMIT"
+          python3 scripts/verify-checkout.py
+          python3 -m unittest discover -s scripts/tests
+      - name: Build the PHP runtime and check syntax
+        run: |
+          python3 scripts/setup-dev.py
+          docker compose build php
+          sh scripts/lint-php-image.sh > "$RUNNER_TEMP/lint.log" || { tail -30 "$RUNNER_TEMP/lint.log"; exit 1; }
+          tail -1 "$RUNNER_TEMP/lint.log"
+      - name: Test ManageWiki, search, import and local repairs on disposable databases
+        run: |
+          python3 scripts/source-release.py
+          python3 scripts/test-testwiki-extensions.py --search --repairs
+      - name: Check registration and skin rendering
+        env:
+          COMPOSE_PROJECT_NAME: cloudwiki-update-catalogue
+        run: |
+          compose() { docker compose -f compose.yaml -f docker/tests/upgrade-isolated.compose.yaml "$@"; }
+          trap 'compose down -v --remove-orphans' EXIT
+          compose up -d --wait database redis memcached
+          compose run --rm --no-deps init php /opt/farm/manage.php fresh
+          python3 scripts/check-catalogue.py --env-file .env --immutable --workers 2 --report-directory docker/tests/test-results/registration
+          python3 scripts/check-catalogue.py --env-file .env --immutable --workers 2 --gate skin-render --report-directory docker/tests/test-results/skins
+  stage:
+    # This is the only write-capable job. Never check out or execute the candidate here.
+    needs: [prepare, test]
+    if: needs.prepare.outputs.gate == 'online' || needs.prepare.outputs.gate == 'review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: update-bundle
+          path: ${{ runner.temp }}
+      - name: Publish only the tested commit to a new review branch
+        env:
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          [[ "$OPERATION" =~ ^[a-f0-9-]{36}$ && "$COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          git -c fetch.fsckObjects=true fetch --no-tags "$RUNNER_TEMP/candidate.bundle" HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
+          test "$(git show -s --format=%P FETCH_HEAD)" = "$GITHUB_SHA"
+          ref="refs/heads/cloudwiki/update-$OPERATION"
+          git -c core.hooksPath=/dev/null push --force-with-lease="$ref:" origin "$COMMIT:$ref"

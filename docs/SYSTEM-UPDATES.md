@@ -1,0 +1,33 @@
+# MediaWiki system updates
+
+Use **System updates** in the CloudWiki admin panel. A check reads the live revision. Testing creates a separate review branch. Deployment promotes a specific successful result, and only the native deployment controller can change production.
+
+## What the workflow accepts
+
+The worker dispatches [system-update.yml](../.github/workflows/system-update.yml) on main with a UUID and an exact JSON plan. The base must equal the clean workflow checkout. Neither credentials nor a repository URL are plan fields.
+
+- Core accepts a higher stable patch on the installed release line. Both distribution archives must pass GPG verification using the [Wikimedia key list](https://www.mediawiki.org/keys/keys.html) and the pinned primary signing fingerprint in [system_update.py](../scripts/system_update.py). The old archive must match its recorded hash. When the release signer changes, verify the replacement independently and review the fingerprint change in Git.
+- Extensions must be top-level vendored components with a commit and an approved branch or version tag in [upgrade-targets.json](upgrade-targets.json). Only the currently pinned release branch, a previously selected publisher main/master branch or a newer same-major tag is allowed. The upstream ref must still point to the requested SHA and descend from the recorded commit within the fetched history. Investigate moved refs, older histories, coordinated updates and Composer-managed packages separately.
+- The updater applies the difference between the two upstream versions to the farm copy. It keeps local files and rejects conflicting edits, symlinks and Git links. Core never replaces farm settings, uploads, cache directories, bundled extension copies or skins. Refresh extensions separately when a core patch includes bundled fixes.
+- Changed requirements use the pinned Composer in a disposable container with a copy of the dependency inputs, no App token and no Composer scripts. Existing dev installation mode is preserved. The regular checkout verifier remains authoritative for compatibility patches and supplemental vendored hashes. Follow [VENDORED-SOURCES.md](VENDORED-SOURCES.md) for changes that require regenerating those records or coordinating multiple dependency trees.
+- Changes to database update hooks, migrations, schema files or major dependency versions require review. A successful test for such a change produces a review branch only. Use the [maintenance procedure](ZERO-DOWNTIME.md) when a database update is required. These checks are conservative and cannot prove arbitrary upstream PHP is safe.
+
+## Test, publish and recover
+
+Preparation produces a one-parent Git bundle. A second, read-only job checks its commit and parent, verifies the checkout, runs the farm tests, builds the immutable PHP runtime, lints PHP and runs the disposable ManageWiki, search, registration and skin checks. A separate write job imports the exact tested commit without executing it and creates `cloudwiki/update-<operation>`. The workflow never writes main. Review branches remain available for inspection until removed by a maintainer.
+
+The worker rechecks the successful workflow, test job, plan digest, parent, live checkout, configuration and branch head. It requires the MariaDB backup service to upload and restore-verify both farm archives on AWS. Under the deployment lock, the native controller verifies the fresh backup marker and exact candidate, checks capacity, runs read-only preflight, then advances main with an exact lease and a single-parent fast-forward. The online release restarts the native services, runs the usual probes and boots every active wiki to read site statistics. No migration is allowed in this path.
+
+If activation fails, check the deployment output and compare main and the live checkout. The controller attempts to resume the previous code after an online failure. It never rewrites GitHub history or restores databases. A failed activation can leave main ahead. Inspect the cause and submit a forward correction or a reviewed revert before attempting another release. After a successful update, **Test rollback** prepares a new code-only inverse of the most recent updater commit if it is still live. The normal testing and deployment gates apply again.
+
+## Rehearsal
+
+From this repository, a maintainer can exercise the exact bundle transport and isolated test jobs without publishing a branch or changing the farm.
+
+```sh
+gh workflow run system-update.yml --ref main \
+  -f operation="$(uuidgen | tr '[:upper:]' '[:lower:]')" \
+  -f plan="{\"kind\":\"verify\",\"base\":\"$(git rev-parse HEAD)\"}"
+```
+
+Use a local checkout at the same commit as main. The staging job must be skipped for this rehearsal. Run `python3 -m unittest discover -s scripts/tests` and `python3 scripts/verify-checkout.py` before changing the workflow or controller. Install the reviewed controller at `/usr/local/libexec/cloudwiki-native.py` and review the native configuration baseline after updating the panel services.

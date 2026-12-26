@@ -1,5 +1,7 @@
 # Native production and Docker development
 
+For checks, isolated tests, Git publication and guarded native rollout of MediaWiki core and extensions, see [System updates](SYSTEM-UPDATES.md).
+
 Production uses the runtime inventory in `/etc/cloudwiki/runtime.json`. The complete farm, counter, editor, tunnel, and monitoring stack runs as `cloudwiki-*.service` systemd units. Development continues through `scripts/farm` and Docker Compose.
 
 Ubuntu 26.04 supplies Redis 8 and Node 22. MariaDB 12.3 LTS uses the official MariaDB Community Server repository. PHP 8.5 comes from [Sury’s signed APT repository](https://packages.sury.org/php/) and Caddy uses its own upstream repository. `/etc/cloudwiki/package-versions.json` records installation-time versions. Use `dpkg-query` for current versions.

@@ -35,13 +35,13 @@ class ConvertSubtitles extends Maintenance {
 
 	public function execute() {
 		$services = $this->getServiceContainer();
-		$dbr = $services->getDBLoadBalancerFactory()->getReplicaDatabase();
+		$dbr = $services->getConnectionProvider()->getReplicaDatabase();
 		$where = [ 'page_namespace' => $services->getMainConfig()->get( 'TimedTextNS' ) ];
 		if ( $this->hasOption( 'file' ) ) {
 			$file = Title::newFromText( $this->getOption( 'file' ), NS_FILE );
 			if ( $file ) {
 				$where[] = $dbr->expr( 'page_title', IExpression::LIKE,
-					new LikeValue( $file->getDbKey() . '.', $dbr->anyString() ) );
+					new LikeValue( $file->getDBkey() . '.', $dbr->anyString() ) );
 			} else {
 				$this->fatalError( "Invalid file title\n" );
 			}
@@ -85,9 +85,10 @@ class ConvertSubtitles extends Maintenance {
 		$title = Title::makeTitle( $data['page_namespace'], $data['page_title'] );
 		$wikiPageFactory = $this->getServiceContainer()->getWikiPageFactory();
 		$page = $wikiPageFactory->newFromTitle( $title );
-		if ( $page->isRedirect() ) {
-			$title = $page->getRedirectTarget();
-			$page = $wikiPageFactory->newFromTitle( $title );
+		$redirectTarget = $this->getServiceContainer()->getRedirectLookup()
+			->getRedirectTarget( $title->toPageIdentity() );
+		if ( $redirectTarget !== null ) {
+			$page = $wikiPageFactory->newFromLinkTarget( $redirectTarget );
 		}
 		$content = $page->getContent();
 		$raw = $content instanceof TextContent ? $content->getText() : '';
@@ -102,7 +103,7 @@ class ConvertSubtitles extends Maintenance {
 		if ( count( $errors ) ) {
 			return $data + [
 				'result' => 1,
-				'errors' => array_map( [ $this, 'formatError' ], $errors ),
+				'errors' => array_map( $this->formatError( ... ), $errors ),
 				'output' => $out,
 			];
 		} else {
@@ -118,7 +119,7 @@ class ConvertSubtitles extends Maintenance {
 	 *
 	 * @return string
 	 */
-	public function formatError( TimedText\ParseError $error ) {
+	private function formatError( TimedText\ParseError $error ) {
 		return $error->getError() .
 			" at line " .
 			$error->getLine() .

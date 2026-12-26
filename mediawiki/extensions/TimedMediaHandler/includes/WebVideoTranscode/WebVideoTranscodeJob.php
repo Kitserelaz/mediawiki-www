@@ -503,26 +503,14 @@ class WebVideoTranscodeJob extends Job {
 		if ( $options->novideo ) {
 			$videoOpts[] = '-vn';
 		} else {
-			$fps = $this->effectiveFrameRate( $options );
 			if ( $options->framerate ) {
 				// $options->framerate is a float
 				$videoOpts[] = "-r {$options->framerate}";
+				$fps = $options->framerate;
 			} else {
-				// Note -fpsmax is not available on Wikimedia's Debian as of 2023-02-02
-				//
-				//   $cmd .= " -fpsmax " . wfEscapeShellArg( $options['fpsmax'] );
-				//   $cmd .= " -fpsmax " . self::MAX_FPS;
-				//
-				// Instead, manually check the detected framerate.
-				// Note some files report incorrectly via GetID3, and may
-				// end up actually increasing in frame rate because of this!
-				$orig = $this->frameRate();
-				if ( $this->isInterlaced() ) {
-					$orig *= 2;
-				}
-				if ( $orig > $fps ) {
-					$videoOpts[] = "-r {$fps}";
-				}
+				$maxFps = (int)min( $this->frameRate(), self::MAX_FPS );
+				$videoOpts[] = " -fpsmax " . (string)$maxFps;
+				$fps = $maxFps;
 			}
 
 			if ( $this->remuxVirtualUrl !== null ) {
@@ -809,7 +797,7 @@ class WebVideoTranscodeJob extends Job {
 	/**
 	 * Adds ffmpeg shell options for h264
 	 * @param TranscodePreset $options
-	 * @return array
+	 * @return string[]
 	 */
 	public function ffmpegAddH264VideoOptions( TranscodePreset $options ): array {
 		// Set the codec:
@@ -824,7 +812,7 @@ class WebVideoTranscodeJob extends Job {
 	/**
 	 * Adds ffmpeg shell options for mpeg4
 	 * @param TranscodePreset $options
-	 * @return array
+	 * @return string[]
 	 */
 	public function ffmpegAddMPEG4VideoOptions( TranscodePreset $options ): array {
 		return [
@@ -836,7 +824,7 @@ class WebVideoTranscodeJob extends Job {
 
 	/**
 	 * @param TranscodePreset $options
-	 * @return array
+	 * @return string[]
 	 */
 	private function ffmpegAddGenericVideoOptions( TranscodePreset $options ): array {
 		return [
@@ -848,7 +836,7 @@ class WebVideoTranscodeJob extends Job {
 
 	/**
 	 * @param TranscodePreset $options
-	 * @return array
+	 * @return string[]
 	 */
 	private function ffmpegAddVideoSizeOptions( TranscodePreset $options ): array {
 		$opts = [];
@@ -876,7 +864,7 @@ class WebVideoTranscodeJob extends Job {
 	/**
 	 * Adds ffmpeg shell options for webm
 	 * @param TranscodePreset $options
-	 * @return array
+	 * @return string[]
 	 */
 	private function ffmpegAddWebmVideoOptions( TranscodePreset $options ): array {
 		$opts = [
@@ -951,7 +939,7 @@ class WebVideoTranscodeJob extends Job {
 
 	/**
 	 * @param TranscodePreset $options
-	 * @return array<string>
+	 * @return string[]
 	 */
 	private function ffmpegAddDeinterlaceOptions( TranscodePreset $options ): array {
 		if ( $this->isInterlaced() ) {
@@ -967,7 +955,7 @@ class WebVideoTranscodeJob extends Job {
 
 	/**
 	 * @param TranscodePreset $options
-	 * @return array<string>
+	 * @return string[]
 	 */
 	private function ffmpegAddAudioOptions( TranscodePreset $options ): array {
 		$opts = [];

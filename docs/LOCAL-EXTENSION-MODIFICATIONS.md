@@ -21,6 +21,7 @@ This is an inventory of **known** local changes that need review when updating t
 | DataTransfer, ImageRating, SemanticMediaWiki, Video, VoteNY | Legacy queries use the 1.46 linktarget/name-table and connection APIs while retaining query output conventions. | [Patch](../patches/mediawiki-146-linktarget-queries.patch); [per-file hashes and recorded test status](upgrade-legacy-schema-source.json). HighlightLinksInCategory now uses its upstream 1.46-compatible query. Do not infer a live-query pass for entries marked pending. |
 | Maps | The target record documents retained 10.3.0 source, production dependency repairs, toolchain changes and loading its component autoloader after core. Recent uncommitted edits adapt its Semantic MediaWiki query classes. | [Dependency patch record](upgrade-targets.json); current working-tree changes below. |
 | CommentStreams | Keep the farm Composer loader in 10.0.1. ManageWiki provisions all five tables including `cs_associated_pages`. | Test the namespace-page store separately from Moderation. Preserve their catalog conflict. |
+| TimedMediaHandler and FlaggedRevs | ManageWiki uses the MySQL schemas under `TimedMediaHandler/sql/mysql` and `FlaggedRevs/includes/backend/schema/mysql`. TimedMediaHandler 1.47 needs getID3 and vtt-vivid. | Check both [pinned sources](upgrade-installer-ports.json), the subtitle round trip and new wiki installs. |
 | Moderation | Allow an import summary only for a silent internal dummy edit with the same content in every slot as the current primary revision. | The [write tests](../docker/tests/extension-repairs.php) use the same flags on a real edit and check that it still enters moderation. |
 | Tilesheets and OreDict | Tilesheets requires OreDict. The two schema handlers have distinct class names and load SQL from each extension root. Tile links are a per-parser-output set written on deferred links updates. | Retain the move and deletion hooks and the indexes on new tile link tables. Check repeated icons, ordinary pages and removing the last icon. |
 | Video | Use core category queries, collect videos in a separate gallery and match only the video namespace on Special:UnusedVideos. | Preserve the farm statistics changes and linktarget joins when updating the 1.47 branch. |
@@ -38,7 +39,7 @@ This is an inventory of **known** local changes that need review when updating t
 
 The 1.47 revisions are recorded in [upgrade-targets.json](upgrade-targets.json). The Score extension was retired from the farm and the ManageWiki catalog. Existing wiki text is preserved.
 
-Run `python3 scripts/test-testwiki-extensions.py --repairs --search` to test the catalog and exercise the write paths in separate, disposable configurations. Without `--search`, the two search-dependent cases are disabled.
+Run `python3 scripts/test-testwiki-extensions.py --repairs --search` to check the catalog, run the ManageWiki SQL installer on a disposable wiki and exercise writes in separate configurations. Without `--search`, the two search-dependent cases are disabled.
 
 ## Working-tree compatibility edits from the catalog investigation
 

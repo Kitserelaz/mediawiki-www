@@ -1,0 +1,19 @@
+{
+  "mediawiki": "1.47.1",
+  "extensions": {
+    "FlaggedRevs": {
+      "component": "mediawiki/extensions/FlaggedRevs",
+      "baseline": "517385cc58769af86664d72261c29a0fd198a284",
+      "target": "4ca9be6addff85461727f8b73e42ddc3c455d5c0",
+      "preserved_changes": [],
+      "dependency_status": "Runtime dependencies are unchanged."
+    },
+    "TimedMediaHandler": {
+      "component": "mediawiki/extensions/TimedMediaHandler",
+      "baseline": "33a23aa1a005b48c14b22c65ee5f661d5982965b",
+      "target": "a3a7b8a7cfa4fabac1a0cf00e3ead0a7ab30dda7",
+      "preserved_changes": [],
+      "dependency_status": "Regenerated the Composer lock and production vendor tree for getID3 1.9.29 and vtt-vivid 1.0.3."
+    }
+  }
+}

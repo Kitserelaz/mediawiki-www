@@ -96,8 +96,8 @@
     "FlaggedRevs": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-FlaggedRevs",
       "branch": "REL1_47",
-      "commit": "517385cc58769af86664d72261c29a0fd198a284",
-      "source_port_report": "docs/upgrade-beta-extension-ports.json"
+      "commit": "4ca9be6addff85461727f8b73e42ddc3c455d5c0",
+      "source_port_report": "docs/upgrade-installer-ports.json"
     },
     "Flow": {
       "repository": "https://github.com/wikimedia/mediawiki-extensions-Flow",
@@ -1475,6 +1475,12 @@
       "local_changes": [
         "Use namespaced HTML helpers and the mobile Codex breakpoint. Check image titles and row counts."
       ]
+    },
+    "TimedMediaHandler": {
+      "repository": "https://github.com/wikimedia/mediawiki-extensions-TimedMediaHandler",
+      "branch": "REL1_47",
+      "commit": "a3a7b8a7cfa4fabac1a0cf00e3ead0a7ab30dda7",
+      "source_port_report": "docs/upgrade-installer-ports.json"
     }
   },
   "rollback_images": [

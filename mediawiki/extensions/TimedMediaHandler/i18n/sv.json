@@ -3,6 +3,7 @@
 		"authors": [
 			"Abbedabb",
 			"Ainali",
+			"Boivie",
 			"Fader",
 			"Felba",
 			"JohanahoJ",
@@ -14,8 +15,7 @@
 			"Sabelöga",
 			"Skalman",
 			"Stefan2255",
-			"WikiPhoenix",
-			"Boivie"
+			"WikiPhoenix"
 		]
 	},
 	"timedmediahandler-desc": "Hanterare för ljud-, video- och tidsbestämd text, med stöd för format WebM, Ogg Theora, Vorbis, srt",
@@ -145,7 +145,7 @@
 	"timedmedia-resolution-1440": "UHD 1440p",
 	"timedmedia-resolution-2160": "UHD 2160p",
 	"timedmedia-subtitle-new": "Skapa ny översättning eller redigera befintlig",
-	"timedmedia-subtitle-new-desc": "Välj språk och tryck på knappen '''{{int:Timedmedia-subtitle-new-go}}'''",
+	"timedmedia-subtitle-new-desc": "Välj språk och tryck på knappen '''{{int:timedmedia-subtitle-new-go}}'''",
 	"timedmedia-subtitle-new-go": "Gå",
 	"timedmedia-subtitle-no-video": "Det finns ingen video som är associerade med den aktuella undertextssidan",
 	"timedmedia-subtitle-no-subtitles": "Det finns för närvarande ingen textning på $1 för denna video, du kan [{{fullurl:{{FULLPAGENAME}}|action=edit}} redigera denna sida] för att lägga till dem",
@@ -163,6 +163,10 @@
 	"timedmedia-duration-hms": "{{PLURAL:$1|$1 timme|$1 timmar}}, {{PLURAL:$2|$2 minut|$2 minuter}} och {{PLURAL:$3|$3 sekund|$3 sekunder}}",
 	"timedmedia-duration-ms": "{{PLURAL:$1|$1 minut|$1 minuter}} och {{PLURAL:$2|$2 sekund|$2 sekunder}}",
 	"timedmedia-duration-s": "{{PLURAL:$1|$1 sekund|$1 sekunder}}",
+	"timedmedia-thumbnail-error-generic": "ffmpeg misslyckades.",
+	"timedmedia-thumbnail-error-timeout": "ffmpeg fick timeout.",
+	"timedmedia-thumbnail-error-killed": "ffmpeg avslutades, möjligen på grund av att minnesgränsen överskreds.",
+	"timedmedia-thumbnail-error-exec": "ffmpeg kunde inte köras.",
 	"right-transcode-reset": "Återställ misslyckade eller transkodade videor så att de åter infogas i jobbkön.",
 	"right-transcode-status": "Visa [[Special:TimedMediaHandler|information om den aktuella transkodningsaktivitetet]]",
 	"action-transcode-reset": "nollställa transkodningar",
@@ -190,5 +194,13 @@
 	"videojs-endcard-embed-title": "Bädda in detta material på din webbplats",
 	"videojs-endcard-embed-copy": "Kopiera",
 	"videojs-endcard-copied": "Kopierad till urklipp!",
-	"videojs-endcard-copy-failed": "Kan inte kopiera till urklipp"
+	"videojs-endcard-copy-failed": "Kan inte kopiera till urklipp",
+	"videojs-a11y-rate-change": "Uppspelningshastighet $1",
+	"videojs-a11y-seek-forward": "Framåt $1 sekunder",
+	"videojs-a11y-seek-backward": "Bakåt $1 sekunder",
+	"videojs-a11y-step-forward": "Ram framåt",
+	"videojs-a11y-step-backward": "Ram bakåt",
+	"videojs-a11y-pause": "Pausad",
+	"videojs-a11y-ended": "Mediauppspelning avslutad",
+	"videojs-a11y-muted": "Ljudlös"
 }

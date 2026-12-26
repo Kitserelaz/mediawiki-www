@@ -3,18 +3,23 @@
 namespace MediaWiki\TimedMediaHandler;
 
 use MediaWiki\Config\Config;
+use MediaWiki\Content\Content;
+use MediaWiki\Content\TextContent;
 use MediaWiki\Context\IContextSource;
 use MediaWiki\Diff\DifferenceEngine;
 use MediaWiki\Diff\Hook\ArticleContentOnDiffHook;
+use MediaWiki\EditPage\EditPage;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\FileRepo\File\LocalFile;
 use MediaWiki\FileRepo\Hook\FileUploadHook;
 use MediaWiki\FileRepo\RepoGroup;
+use MediaWiki\Hook\EditFilterMergedContentHook;
 use MediaWiki\Hook\FileDeleteCompleteHook;
 use MediaWiki\Hook\ParserTestGlobalsHook;
 use MediaWiki\Hook\TitleMoveHook;
 use MediaWiki\Html\Html;
 use MediaWiki\Linker\LinkRenderer;
+use MediaWiki\Message\Message;
 use MediaWiki\Output\Hook\BeforePageDisplayHook;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Page\Article;
@@ -52,6 +57,7 @@ class Hooks implements
 	ArticlePurgeHook,
 	BeforePageDisplayHook,
 	CanonicalNamespacesHook,
+	EditFilterMergedContentHook,
 	FileDeleteCompleteHook,
 	FileUndeleteCompleteHook,
 	FileUploadHook,
@@ -88,17 +94,17 @@ class Hooks implements
 	 * These are configurable due to Commons history: T123823
 	 * These need to be before registerhooks due to: T123695
 	 *
-	 * @param array &$list
+	 * @param array<int,string> &$namespaces
 	 */
-	public function onCanonicalNamespaces( &$list ) {
+	public function onCanonicalNamespaces( &$namespaces ) {
 		if ( !defined( 'NS_TIMEDTEXT' ) ) {
 			$timedTextNS = $this->config->get( 'TimedTextNS' );
 			define( 'NS_TIMEDTEXT', $timedTextNS );
 			define( 'NS_TIMEDTEXT_TALK', $timedTextNS + 1 );
 		}
 
-		$list[NS_TIMEDTEXT] = 'TimedText';
-		$list[NS_TIMEDTEXT_TALK] = 'TimedText_talk';
+		$namespaces[NS_TIMEDTEXT] = 'TimedText';
+		$namespaces[NS_TIMEDTEXT_TALK] = 'TimedText_talk';
 	}
 
 	/**
@@ -145,6 +151,43 @@ class Hooks implements
 	}
 
 	/**
+	 * Block saving a TimedText page whose content fails WebVTT/SRT parsing.
+	 *
+	 * @param IContextSource $context
+	 * @param Content $content
+	 * @param Status $status
+	 * @param string $summary
+	 * @param User $user
+	 * @param bool $minoredit
+	 * @return bool|void
+	 */
+	public function onEditFilterMergedContent( $context, $content, $status, $summary, $user, $minoredit ) {
+		$title = $context->getTitle();
+		if ( !$title || $title->getNamespace() !== $this->config->get( 'TimedTextNS' )
+			|| !$content instanceof TextContent
+		) {
+			return true;
+		}
+		// Redirects and blanking aren't subtitle content to validate.
+		if ( $content->isRedirect() || trim( $content->getText() ) === '' ) {
+			return true;
+		}
+		$page = new TimedTextPage( $title );
+		if ( !$page->isActualTimedTextTitle() ) {
+			return true;
+		}
+		$errors = TimedTextPage::validateSubtitleText(
+			$context, $page->getTimedTextFormat(), $content->getText() );
+		if ( $errors ) {
+			$status->fatal( 'timedmedia-subtitle-validation-fatal',
+				Message::rawParam( TimedTextPage::buildValidationErrorList( $context, $errors ) ) );
+			$status->value = EditPage::AS_HOOK_ERROR_EXPECTED;
+			return false;
+		}
+		return true;
+	}
+
+	/**
 	 * @param DifferenceEngine $diffEngine
 	 * @param OutputPage $output
 	 * @return bool|void True or no return value to continue or false to abort
@@ -171,7 +214,7 @@ class Hooks implements
 
 			// Lookup if we have any corresponding timed text available already
 			$file = $this->repoGroup->findFile( $sktemplate->getTitle(), [ 'ignoreRedirect' => true ] );
-			$textHandler = new TextHandler( $file, [ TimedTextPage::VTT_SUBTITLE_FORMAT ] );
+			$textHandler = new TextHandler( $file );
 			$ttExists = count( $textHandler->getTracks() ) > 0;
 			$tab[ 'exists' ] = $ttExists;
 			if ( !$ttExists ) {

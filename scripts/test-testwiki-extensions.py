@@ -17,7 +17,7 @@ def main():
                         help='ManageWiki key to test. Repeat to select multiple cases.')
     parser.add_argument('--search', action='store_true', help='Include the optional CirrusSearch profile')
     parser.add_argument('--repairs', action='store_true',
-                        help='Also exercise page saves, import summaries, comments, video and speech')
+                        help='Also install catalog tables and test page saves, import summaries, comments, video and speech')
     args = parser.parse_args()
 
     env = os.environ.copy()
@@ -57,6 +57,7 @@ def main():
             '-e', f'MW_SEARCH={int(args.search)}',
             '-v', f'{ROOT / "docker/tests" / fixture}:/opt/{fixture}:ro',
             'init', 'php', 'maintenance/run.php', f'/opt/{fixture}', '--wiki=testwiki',
+            *(['--install-tables'] if args.repairs else []),
             *['--extension=' + key for key in args.extension],
         ])
         if result.returncode or not args.repairs:

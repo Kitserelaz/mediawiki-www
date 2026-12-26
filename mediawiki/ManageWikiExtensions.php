@@ -142,7 +142,7 @@ $wgManageWikiExtensions = [
 		'requires' => [],
 		'install' => [
 			'sql' => [
-				'transcode' => "$IP/extensions/TimedMediaHandler/sql/tables-generated.sql"
+				'transcode' => "$IP/extensions/TimedMediaHandler/sql/mysql/tables-generated.sql",
 			],
 			'permissions' => [
 				'sysop' => [
@@ -1397,7 +1397,7 @@ $wgManageWikiExtensions = [
 		'requires' => [],
 		'install' => [
 			'sql' => [
-				'flaggedpages' => "$IP/extensions/FlaggedRevs/backend/schema/mysql/tables-generated.sql",
+				'flaggedpages' => "$IP/extensions/FlaggedRevs/includes/backend/schema/mysql/tables-generated.sql",
 			],
 			'permissions' => [
 				'editor' => [

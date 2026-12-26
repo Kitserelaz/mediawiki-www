@@ -1,5 +1,4 @@
 'use strict';
-const OgvJsSupport = require( 'ext.tmh.OgvJsSupport' );
 
 /**
  * All JS for loading an actual video.js player for MediaWiki
@@ -71,6 +70,8 @@ class InlinePlayer {
 		require( './mw-subtitles-button/mw-subtitles-create.js' );
 		require( './mw-subtitles-button/mw-subtitles-button.js' );
 		require( './mw-endcard/mw-endcard.js' );
+		require( './mw-notifications/mw-notifications.js' );
+		require( './mw-hotkeys/mw-hotkeys.js' );
 
 		// Add translations for the plugins
 		// video.js translations don't have region postfixes (yet)
@@ -105,39 +106,15 @@ class InlinePlayer {
 			this.playerConfig
 		);
 
-		if ( !OgvJsSupport.isMediaNativelySupported( this.videoplayer ) ) {
-			this.playerConfig.ogvjs = {
-				base: OgvJsSupport.basePath(),
-				audioContext: OgvJsSupport.initAudioContext()
-			};
-			this.playerConfig.techOrder.push( 'ogvjs' );
-			// ogvjs tech does not support picture in picture
-			this.playerConfig.controlBar.pictureInPictureToggle = false;
-		}
-
 		// Future interactions go faster if we've preloaded a little
 		this.$videoplayer.attr( {
 			preload: 'metadata'
 		} );
 
 		/** @type {HTMLSourceElement[]} */
-		const nonNativeSources = [];
 		let resolutions = [];
 		let defaultRes;
-		if ( this.isAudio ) {
-			// Audio: manipulate source elements to preferred order.
-			// This means preferring native-playback over ogv.js-playback
-			// so we don't go loading it when we don't need it.
-			this.$videoplayer.find( 'source' ).each( ( _index, source ) => {
-				if ( !this.videoplayer.canPlayType( source.type ) ) {
-					nonNativeSources.push( source );
-				}
-			} );
-
-			nonNativeSources.forEach( ( source ) => {
-				$( source ).detach().appendTo( this.$videoplayer );
-			} );
-		} else {
+		if ( !this.isAudio ) {
 			resolutions = this.extractResolutions();
 
 			// Do not autoselect above 1080p due to bandwidth requirements.
@@ -147,15 +124,11 @@ class InlinePlayer {
 
 			// Pick the first resolution at least the size of the player,
 			// unless they're all too small.
-			let playerHeight = Math.min(
+			const playerHeight = Math.min(
 				maxRes,
 				// Account for screen density
 				this.$videoplayer.height() * window.devicePixelRatio
 			);
-			if ( !OgvJsSupport.canPlayNatively() ) {
-				// Don't pick high-res versions on ogv.js which may be slow.
-				playerHeight = Math.min( playerHeight, 480 );
-			}
 			resolutions.sort( ( a, b ) => a - b );
 			for ( let i = 0, l = resolutions.length; i < l; i++ ) {
 				if ( resolutions[ i ] <= maxRes ) {
@@ -177,6 +150,16 @@ class InlinePlayer {
 		}
 		// We remove SRT subtitles tracks as we can't handle them
 		this.$videoplayer.find( 'track[type="text/x-srt"]' ).remove();
+		// A <track> fetch inherits its CORS mode from the parent media element, not from
+		// its own URL, so origin=* on the track URL alone is not enough (T434172).
+		const pageOrigin = window.location.origin;
+		const tracks = this.videoplayer.querySelectorAll( 'track' );
+		const isCrossOrigin = Array.from( tracks ).some(
+			( track ) => new URL( track.src, window.location.href ).origin !== pageOrigin
+		);
+		if ( isCrossOrigin ) {
+			this.videoplayer.crossOrigin = 'anonymous';
+		}
 		this.$videoplayer.addClass( 'video-js' ).removeClass( 'mw-file-element' );
 
 		if ( this.playerConfig.fill ) {
@@ -200,21 +183,19 @@ class InlinePlayer {
 		}
 
 		// Launch the player
-		return OgvJsSupport.loadIfNeeded( 'ext.tmh.videojs-ogvjs', this.videoplayer )
-			.then( () => {
-				const d = $.Deferred();
-				this.videojsPlayer = videojs( this.videoplayer, this.playerConfig );
-				// Do not use the ready callback of the videojs function
-				// The texttracks are not done initializing in that ready callback (T309414)
-				this.videojsPlayer.ready( () => {
-					InlinePlayer.activePlayers.push( this.videojsPlayer );
-					this.selectDefaultTrack();
-					/* More custom stuff goes here */
-					d.resolve( this.videojsPlayer );
-					mw.hook( 'tmh.player.loaded' ).fire( this.videojsPlayer );
-				} );
-				return d.promise();
-			} );
+		const d = $.Deferred();
+		this.videojsPlayer = videojs( this.videoplayer, this.playerConfig );
+		// Do not use the ready callback of the videojs function
+		// The texttracks are not done initializing in that ready callback (T309414)
+		this.videojsPlayer.ready( () => {
+			InlinePlayer.activePlayers.push( this.videojsPlayer );
+			this.selectDefaultTrack();
+			this.setupTouchEvents( this.videojsPlayer );
+			/* More custom stuff goes here */
+			d.resolve( this.videojsPlayer );
+			mw.hook( 'tmh.player.loaded' ).fire( this.videojsPlayer );
+		} );
+		return d.promise();
 	}
 
 	/**
@@ -249,6 +230,43 @@ class InlinePlayer {
 		} else if ( contentLanguageTrack ) {
 			contentLanguageTrack.mode = 'showing';
 		}
+	}
+
+	setupTouchEvents( player ) {
+		const doubleTapDelayMs = 200;
+		const skipTimeSec = 10;
+		let timeout = null;
+		player.el().addEventListener( 'touchstart', () => {
+			if ( timeout ) {
+				const touch = event.touches.item( 0 );
+				if ( !touch ) {
+					timeout = null;
+					return;
+				}
+				const x = touch.clientX - player.el().clientLeft;
+				const leftThreshold = player.el().clientWidth / 3;
+				const rightThreshold = player.el().clientWidth * 2 / 3;
+				if ( x <= leftThreshold ) {
+					player.currentTime(
+						Math.max( 0, player.currentTime() - skipTimeSec )
+					);
+					timeout = null;
+					event.preventDefault();
+					return;
+				} else if ( x >= rightThreshold ) {
+					player.currentTime(
+						Math.min( player.currentTime() + skipTimeSec ),
+						player.duration()
+					);
+					timeout = null;
+					event.preventDefault();
+					return;
+				}
+			}
+			timeout = setTimeout( () => {
+				timeout = null;
+			}, doubleTapDelayMs );
+		} );
 	}
 
 	/**
@@ -311,7 +329,8 @@ class InlinePlayer {
  * Text tracks are not preloaded because we may have a large number of subtitles
  * which never get used, and it's expensive to load them all.
  *
- * More consistent subtitle rendering is available due to disabling native text tracks.
+ * Native text tracks are used for video so subtitle rendering is handled by the
+ * browser's own VTT cue renderer instead of video.js's TextTrackDisplay.
  *
  * Disabling native audio tracks avoids accidentally exposing the Opus audio tracks
  * in HTTP Live Streaming playlists on Safari, which can't actually play them and
@@ -322,7 +341,7 @@ class InlinePlayer {
  */
 InlinePlayer.html5techOpt = {
 	preloadTextTracks: false,
-	nativeTextTracks: false,
+	nativeTextTracks: true,
 	nativeAudioTracks: false
 };
 
@@ -358,7 +377,9 @@ InlinePlayer.globalConfig = {
 	techOrder: [ 'html5' ],
 	plugins: {
 		infoButton: {},
-		endCard: {}
+		endCard: {},
+		mwPlayerNotifications: {},
+		mwHotkeys: {}
 	},
 	html5: InlinePlayer.html5techOpt
 };
@@ -375,6 +396,11 @@ InlinePlayer.audioConfig = {
 	controlBar: {
 		fullscreenToggle: false,
 		pictureInPictureToggle: false
+	},
+	// Audio elements have no native cue rendering surface, so fall back to
+	// video.js's TextTrackDisplay for subtitle rendering (T434172)
+	html5: {
+		nativeTextTracks: false
 	},
 	// Audio interface breakpoints
 	// play, volume, info and CC are most important here

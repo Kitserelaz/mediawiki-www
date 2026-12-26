@@ -6,4 +6,5 @@ $vendorDir = dirname(__DIR__);
 $baseDir = dirname($vendorDir);
 
 return array(
+    'WebVTT\\' => array($vendorDir . '/hartman/vtt-vivid/src'),
 );

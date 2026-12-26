@@ -1001,7 +1001,7 @@
       "name": "FlaggedRevs",
       "manifest": "mediawiki/extensions/FlaggedRevs/extension.json",
       "version": null,
-      "sha256": "ec6ba693f83104ad3286599984156481e0c214be2c12d60b0ed55bc544e1ba3a",
+      "sha256": "76bdab33805a4f989ad26d4b1c3237aac9734b42268a00e97d81f43d4fb87a95",
       "requires": {
         "MediaWiki": ">= 1.47.0"
       }
@@ -3081,9 +3081,9 @@
       "name": "TimedMediaHandler",
       "manifest": "mediawiki/extensions/TimedMediaHandler/extension.json",
       "version": "0.6.0",
-      "sha256": "2fd531fe79e2ee8b75ffe095369182075575f074915e09c7aeb38088287b19f0",
+      "sha256": "f315688a3665d5d82bf3ef8bc13691987f2fc80501ed9daa45cfa75eb47597f7",
       "requires": {
-        "MediaWiki": ">= 1.46"
+        "MediaWiki": ">= 1.47.0"
       }
     },
     {
@@ -4053,7 +4053,7 @@
     "mediawiki/extensions/SimpleTooltip/composer.lock": "154bd63c8d641a992394c93c81cba51a81c8ee392d90cd2ba85fe13a5243e5a5",
     "mediawiki/extensions/StructuredNavigation/composer.lock": "2f999d8f77705db56e052212d06641ca805a39a3e2ec8900210a0b82b150a78e",
     "mediawiki/extensions/TemplateStyles/composer.lock": "1015c937d1547066369b3a85098ed0b575b1147c72d064a94ac9717c09ddce29",
-    "mediawiki/extensions/TimedMediaHandler/composer.lock": "953f1de3e45d4691dfa2e71f73e7145beb07b9c13874fda1616a962b4595c4dc",
+    "mediawiki/extensions/TimedMediaHandler/composer.lock": "42393b4ea93afa971170fbdb35fbdac26e917159a2a91c5cdb2a6e6e7dc0638e",
     "mediawiki/extensions/Translate/composer.lock": "eb17d45ec27838e77589278fd7f8aaa3664b512c46be01081851680ddc11e481",
     "mediawiki/extensions/UrlShortener/composer.lock": "7120cff34f0c9a3a9e848e1d3a8bde39cb720dcb979924b85d4ffc1d73e89492",
     "mediawiki/extensions/Wikibase/lib/resources/packages/wikibase-api/composer.lock": "db3bc4043a00a5d640fb03682a8cdd76a01846fac35159535c10ab9c425d4936",
@@ -4832,9 +4832,14 @@
     ],
     "mediawiki/extensions/TimedMediaHandler/vendor/composer/installed.json": [
       {
+        "name": "hartman/vtt-vivid",
+        "version": "v1.0.3",
+        "reference": "81f6ebac2e34425909a3c047bb9b43bbefb136e3"
+      },
+      {
         "name": "james-heinrich/getid3",
-        "version": "v1.9.23",
-        "reference": "06c7482532ff2b3f9111b011d880ca6699c8542b"
+        "version": "v1.9.29",
+        "reference": "a5c1e57a944d670043be4374796aba2563274615"
       }
     ],
     "mediawiki/extensions/Translate/vendor/composer/installed.json": [
@@ -5950,8 +5955,8 @@
       "FlaggedRevs": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-FlaggedRevs",
         "branch": "REL1_47",
-        "commit": "517385cc58769af86664d72261c29a0fd198a284",
-        "source_port_report": "docs/upgrade-beta-extension-ports.json"
+        "commit": "4ca9be6addff85461727f8b73e42ddc3c455d5c0",
+        "source_port_report": "docs/upgrade-installer-ports.json"
       },
       "Flow": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-Flow",
@@ -6286,15 +6291,21 @@
       },
       "Wikibase": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-Wikibase",
-        "branch": "REL1_46",
-        "commit": "16ea701573d61f91ecd8cd8db654570d21e0c1c5",
-        "source_port_report": "docs/upgrade-wikibase-source.json"
+        "branch": "REL1_47",
+        "commit": "e89844ee1dc9fc56d00aa59e47e8ac09777d090f",
+        "source_port_report": "docs/upgrade-wikibase-source.json",
+        "local_changes": [
+          "Preserve the pinned Termbox sources as ordinary files. Use the bundled 1.47 frontend packages and the root GraphQL PHP dependency."
+        ]
       },
       "WikibaseLexeme": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseLexeme",
-        "branch": "REL1_46",
-        "commit": "67702cb9b27264fc90b73ae216d20d549a1632fb",
-        "source_port_report": "docs/upgrade-wikibaselexeme-source.json"
+        "branch": "REL1_47",
+        "commit": "55174ab46228a7d5ef71a9f5df30e6112d06b1c7",
+        "source_port_report": "docs/upgrade-wikibaselexeme-source.json",
+        "local_changes": [
+          "Vendor the new-lexeme frontend at a43988afe596547ecdf4673225b77f2fcd4ceccb."
+        ]
       },
       "Arrays": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-Arrays",
@@ -6895,7 +6906,7 @@
       },
       "StandardDialogs": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-StandardDialogs",
-        "commit": "a13143151cc0cc2147643246121b0fa15c0fdea4",
+        "commit": "a52490aa2cae28428c91c21aef117462b80cacbf",
         "batch_port_report": "docs/upgrade-batch-2-ports.json",
         "branch": "REL1_47",
         "source_port_report": "docs/upgrade-beta-extension-ports.json"
@@ -7202,7 +7213,7 @@
       "WikibaseCirrusSearch": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseCirrusSearch",
         "branch": "REL1_47",
-        "commit": "753e081e26dee3d9a77b99b5bdb265488ec133f2",
+        "commit": "4e7afd7f3f5511da08133c571ebd175467086bda",
         "source_port_report": "docs/upgrade-beta-extension-ports.json"
       },
       "WikimediaIncubator": {
@@ -7258,7 +7269,7 @@
         "branch": "REL1_47",
         "commit": "44b85c5bdbac3b9e25cdbec5913a0a7eb3d25a28",
         "local_changes": [
-          "Preserve farm error counters and the locked Composer environment."
+          "Preserve farm error counters and the locked Composer environment. Use a fresh Shellbox command for each eSpeak invocation."
         ]
       },
       "SocialProfile": {
@@ -7278,6 +7289,57 @@
         "repository": "https://gitlab.com/telepedia/extensions/userprofilev2",
         "branch": "main",
         "commit": "4adea98d48ed52c0340252e5df7d7aee60ae0328"
+      },
+      "WikibaseQualityConstraints": {
+        "repository": "https://github.com/wikimedia/mediawiki-extensions-WikibaseQualityConstraints",
+        "branch": "REL1_47",
+        "commit": "9b73a8498efb8dd30dcda7623506ebed4e9545df",
+        "local_changes": [
+          "Keep the pinned development tools and the supplied Composer tree."
+        ]
+      },
+      "SimpleBlogPage": {
+        "repository": "https://github.com/wikimedia/mediawiki-extensions-SimpleBlogPage",
+        "branch": "REL1_47",
+        "commit": "9b654596c0b5f955e7d3212c9529570faf43e357",
+        "local_changes": [
+          "Load the locked MWStake runtime after core and match the OOJSPlus component versions."
+        ]
+      },
+      "OOJSPlus": {
+        "repository": "https://github.com/wikimedia/mediawiki-extensions-OOJSPlus",
+        "branch": "REL1_47",
+        "commit": "1c06f5fac75cdf05da56d77a3054e7dcebf56f20",
+        "local_changes": [
+          "Load the locked MWStake runtime after the farm autoloader. Use the MySQL index schemas for both ManageWiki consumers."
+        ]
+      },
+      "DataMaps": {
+        "repository": "https://github.com/wikimedia/mediawiki-extensions-DataMaps",
+        "branch": "REL1_47",
+        "commit": "cd3e1be6be0c110f48e7574d57e597656993ce49",
+        "local_changes": [
+          "Keep the Composer development tools. Derive the Fandom handler from the foreign map class and use the 1.47 JSON content constructor."
+        ]
+      },
+      "Popups": {
+        "repository": "https://github.com/wikimedia/mediawiki-extensions-Popups",
+        "branch": "REL1_47",
+        "commit": "ed0141c209ef01e6ea5721692beccb60fb90cb27"
+      },
+      "LinkCards": {
+        "repository": "https://github.com/Wikimedia-AU/MediaWiki-extension-LinkCards",
+        "tag": "0.4.0",
+        "commit": "698191a569eab18923a08ca65ea9bdbe09421f8d",
+        "local_changes": [
+          "Use namespaced HTML helpers and the mobile Codex breakpoint. Check image titles and row counts."
+        ]
+      },
+      "TimedMediaHandler": {
+        "repository": "https://github.com/wikimedia/mediawiki-extensions-TimedMediaHandler",
+        "branch": "REL1_47",
+        "commit": "a3a7b8a7cfa4fabac1a0cf00e3ead0a7ab30dda7",
+        "source_port_report": "docs/upgrade-installer-ports.json"
       }
     },
     "rollback_images": [
@@ -7305,6 +7367,86 @@
           "Resolve missing declared production dependencies",
           "Use Psalm 6 and MediaWiki codesniffer 51.0.1 for PHP 8.4 compatibility and patched tooling",
           "Append component autoloader after core"
+        ]
+      }
+    },
+    "skins": {
+      "CologneBlue": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-CologneBlue",
+        "branch": "REL1_47",
+        "commit": "3288cdd28713e0c8d7fe2f59066968d65bf7353e"
+      },
+      "DuskToDawn": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-DuskToDawn",
+        "branch": "REL1_47",
+        "commit": "93f24d5a80e3a234b65ba4caa031df6eeedf83cb"
+      },
+      "Gamepress": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-Gamepress",
+        "branch": "REL1_47",
+        "commit": "17a3985212023e4243783945aa04a44572a2bdce"
+      },
+      "HasSomeColours": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-HasSomeColours",
+        "branch": "REL1_47",
+        "commit": "d03ee89f0a11f882753c5852370e3e87a5c654b8"
+      },
+      "Mask": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-Mask",
+        "branch": "REL1_47",
+        "commit": "0105c3fb690ff84800293b52dd69de25cfbcede7"
+      },
+      "Metrolook": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-Metrolook",
+        "branch": "REL1_47",
+        "commit": "22abe75fb4606433a9912f2df723b316f89c1b3d"
+      },
+      "Mirage": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-Mirage",
+        "branch": "REL1_47",
+        "commit": "c6944f6783bbac6aafc4bd416f367d1e7b10adb5"
+      },
+      "Nostalgia": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-Nostalgia",
+        "branch": "REL1_47",
+        "commit": "dc9348dbdb8f6dc5f3bfb9dd49480cd93cd27d0e"
+      },
+      "Splash": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-Splash",
+        "branch": "REL1_47",
+        "commit": "ebf39ba45cbf0fa16cc8b2e426b902526d9f59df"
+      },
+      "Truglass": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-Truglass",
+        "branch": "REL1_47",
+        "commit": "241601c8dc663fe419775f8058a364ab30bddeba"
+      },
+      "WMAU": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-WMAU",
+        "branch": "REL1_47",
+        "commit": "239d2301b4e815167d7f9a1090f1f48befa764c4",
+        "local_changes": [
+          "Use getPageLanguage for variant logos."
+        ]
+      },
+      "apex": {
+        "repository": "https://github.com/wikimedia/mediawiki-skins-apex",
+        "branch": "REL1_47",
+        "commit": "f6578b648d0f989f8b72294c34440df0f43a18ee"
+      },
+      "Eveskin": {
+        "repository": "https://github.com/cforcomputer/eveskin",
+        "commit": "22f1c8e629a19ecb45245121ad91be74d2a8a427",
+        "local_changes": [
+          "Use getPageLanguage, fix the resource path case and drop the missing a11y.less file."
+        ]
+      },
+      "Tweeki": {
+        "repository": "https://github.com/thaider/Tweeki",
+        "tag": "v5.43.2",
+        "commit": "dffabde72c58f6dd14ee8b4051a5d2ed28ccdcaa",
+        "local_changes": [
+          "Retain farm template callbacks, namespaced imports and public/custom assets."
         ]
       }
     }
@@ -13081,6 +13223,28 @@
         "baseline_proof": {
           "matched_runtime_and_manifest_files": 3,
           "method": "Exact Git blobs for all installed non-test, non-vendor PHP and extension.json"
+        }
+      }
+    },
+    "docs/upgrade-installer-ports.json": {
+      "sha256": "26fe7baa009c79520cd33d4cbaf919203c16d0d3b6ddf8706c1e4236b8210d0e",
+      "report": {
+        "mediawiki": "1.47.1",
+        "extensions": {
+          "FlaggedRevs": {
+            "component": "mediawiki/extensions/FlaggedRevs",
+            "baseline": "517385cc58769af86664d72261c29a0fd198a284",
+            "target": "4ca9be6addff85461727f8b73e42ddc3c455d5c0",
+            "preserved_changes": [],
+            "dependency_status": "Runtime dependencies are unchanged."
+          },
+          "TimedMediaHandler": {
+            "component": "mediawiki/extensions/TimedMediaHandler",
+            "baseline": "33a23aa1a005b48c14b22c65ee5f661d5982965b",
+            "target": "a3a7b8a7cfa4fabac1a0cf00e3ead0a7ab30dda7",
+            "preserved_changes": [],
+            "dependency_status": "Regenerated the Composer lock and production vendor tree for getID3 1.9.29 and vtt-vivid 1.0.3."
+          }
         }
       }
     },

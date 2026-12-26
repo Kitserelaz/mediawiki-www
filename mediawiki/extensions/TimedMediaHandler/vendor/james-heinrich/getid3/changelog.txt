@@ -18,6 +18,89 @@
 Version History
 ===============
 
+1.9.29: [2026-12-05] James Heinrich :: 1.9.29-202612051655
+	» removed support for PHP older than 7.1
+	* GHSA-f9hw-4r89-94r6 Matroska attachment filename sanitize
+	* GHSA-mqwq-425j-c28x ReDoS in ID3v2 CHAP/APIC
+	* GHSA-hvx6-hv4g-2fwr tags_html for ASF/WMA/WMV not HTML-encoded
+	* GHSA-f3rf-5wmq-2q9p memory exhaustion in the ASF/FLV
+	* GHSA-x8vm-gp4w-v29r memory exhaustion in Quicktime
+	* #526: MIDI variable-length fields
+	* #525: cap gzuncompress() output in PNG/SWF/QuickTime
+	* #524: ALAC detected as video not audio
+	* #523: default image_mime for Quicktime.covr
+	* #520: ID3v2 falsey comments not copied
+	* #517: Quicktime: read version 1 (64-bit) mvhd/mdhd/tkhd atoms
+	* PHP8.6 compatibility: remove list()
+
+1.9.28: [2026-10-30] James Heinrich :: 1.9.28-202610301738
+	* GHSA-4pp3-6hmx-mfmg memory exhaustion in Quicktime
+	* #515 DTS typo
+	* #514 keep composer.json in dist archives
+	* #512 copy replaygain_album_peak
+	* #510 TIPL/TMCL/IPL/IPLS ID3v2 consistency
+
+1.9.27: [2026-09-22] James Heinrich :: 1.9.27-202609221015
+	* GHSA-c2xw-vp6w-gpph compressed ID3v2 frames max length
+	* GHSA-j649-xr34-mmmh remove LIBXML_NOENT
+	* #508 embedded picture in WMA files is corrupt
+	* #505 silent failure of @libxml_disable_entity_loader() enables XXE
+
+1.9.26: [2026-09-06] James Heinrich :: 1.9.26-202609042051
+	» #499 add JPEG XL ISO BMFF container support
+	» #497 add generic ISO Base Media File Format box walker (getid3_isobmff)
+	» #496 add JPEG XL (bare codestream) support
+	* #503 unescaped command paths (Windows)
+	* #502 clamp ID3v2 read to filesize
+	* #498 prevent APE/Lyrics3 negative seeks on small files
+	* #494 map RIFF INFO ITRK to track_number
+	* #491 use is_int() insead of is_integer()
+	* PHP8.5 warnings
+
+1.9.25: [2026-03-10] James Heinrich :: 1.9.25-202603060942
+	* #452 better handle some Quicktime metadata
+	* #452 handle ISO639-2/T Quicktime language code
+	* #452 Quicktime incorrect "keys" mapping
+	* #474 WriteMetaFLAC fails on new files on Windows
+	* #476 ID3v2 errors with ord()
+	* #477 int conversion warning in PHP8.5
+	* #477 QT skip comment copy on empty data
+	* #480 allow metadata extraction from streamable FLAC files
+	* #481 ID3v1 should not parse files shorter than 128 bytes
+	* #482 MIDI: Fix duration for files without tempo events
+	* #483 MIDI: Check for minimum filessize of a valid MIDI header
+	* #484 stop calling imagedestroy in PHP8+
+	* #485 Matroska: scan for duration when not provided by metadata
+	* #486 null coalescing operator not available in PHP5
+	* #486 WAV.PCM detected as WAV.MP3
+	* #487 Matroska: Handle missing TrackUID
+	* #488 GPS computed timestamp ignoring date
+	* XML XXE
+	* add PHP_INT_MIN for PHP older than 5.6
+	* IVF fix warnings, improve framerate
+	* xml_parser_free deprecated in PHP8.5
+
+1.9.24: [2025-10-09] James Heinrich :: 1.9.24-202509040923
+	» #462 add HEIF image support
+	» #438 add detection support .gpx files
+	* #470 PHP8.5 compatibility
+	* #468 WAV files with RIFF and data chunk sizes of zero
+	* #463 warning on null description
+	* #460 DSS division by zero
+	* #458 errors with MP3 free-format
+	* #452 incorrect parsing of Quicktime files
+	* #450 ogg file formats wrong duration
+	* #449 Lyrics3 did not respect option_tag_apetag
+	* #444 ID3v2 ininitialized string offset 0
+	* #442 PrintHexBytes warning when $string is not a string
+	* #440 MPEG duration error due to error in GOP parsing
+	* #435 compatibility fix for PHP 5.3
+	* #434 do not crash on empty seconds in DSS module
+	* #430 garbage extracted from a RIFF tag in an AIFF file
+	* #429 libxml_disable_entity_loader is deprecated
+	* quicktime parse com.android.capture.fps
+	* tar allow duplicate filenames
+
 1.9.23: [2023-10-19] James Heinrich :: 1.9.23-202310190849
 	» add detection support for 7-zip archives
 	* #424 RIFF Undefined index "data"

@@ -87,7 +87,7 @@
 	"timedmedia-resolution-180": "Niska 180p",
 	"timedmedia-resolution-240": "Niska 240p",
 	"timedmedia-subtitle-new": "Započni novi prijevod ili uređuj postojeći",
-	"timedmedia-subtitle-new-desc": "Odaberite jezik i kliknite '''{{int:Timedmedia-subtitle-new-go}}'''",
+	"timedmedia-subtitle-new-desc": "Odaberite jezik i kliknite '''{{int:timedmedia-subtitle-new-go}}'''",
 	"timedmedia-subtitle-new-go": "Kreni",
 	"timedmedia-subtitle-no-video": "Nema video zapisa povezanog s trenutačnom stranicom titlova.",
 	"timedmedia-subtitle-no-subtitles": "Ne postoje titlovi u $1 za ovaj video zapis. Da biste ih dodali možete [{{fullurl:{{FULLPAGENAME}}|action=edit}} urediti ovu stranicu].",
@@ -125,5 +125,13 @@
 	"videojs-endcard-embed-title": "Ugradite ovu datoteku na svoje mrežno mjesto",
 	"videojs-endcard-embed-copy": "Kopiraj",
 	"videojs-endcard-copied": "Kopirano u međuspremnik!",
-	"videojs-endcard-copy-failed": "Neuspješno kopiranje u međuspremnik"
+	"videojs-endcard-copy-failed": "Neuspješno kopiranje u međuspremnik",
+	"videojs-a11y-rate-change": "Brzina reprodukcije $1",
+	"videojs-a11y-seek-forward": "Naprijed {{PLURAL:$1|sekundu|sekunde|sekundi}}",
+	"videojs-a11y-seek-backward": "Natrag {{PLURAL:$1|sekundu|sekunde|sekundi}}",
+	"videojs-a11y-step-forward": "Kadar naprijed",
+	"videojs-a11y-step-backward": "Kadar natrag",
+	"videojs-a11y-pause": "Pauzirano",
+	"videojs-a11y-ended": "Reprodukcija je završena",
+	"videojs-a11y-muted": "Utišano"
 }

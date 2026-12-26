@@ -93,14 +93,14 @@ class TimedMediaTransformOutput extends MediaTransformOutput {
 	private function getTextHandler(): TextHandler {
 		if ( !$this->textHandler ) {
 			// Init an associated textHandler
-			$this->textHandler = new TextHandler( $this->file, [ TimedTextPage::VTT_SUBTITLE_FORMAT ] );
+			$this->textHandler = new TextHandler( $this->file );
 		}
 		return $this->textHandler;
 	}
 
 	/**
 	 * Get the media transform thumbnail
-	 * @param false|array $sizeOverride
+	 * @param int[]|false $sizeOverride
 	 */
 	public function getUrl( $sizeOverride = false ): string {
 		$config = MediaWikiServices::getInstance()->getMainConfig();
@@ -122,6 +122,35 @@ class TimedMediaTransformOutput extends MediaTransformOutput {
 			}
 		}
 		return $url;
+	}
+
+	/** @inheritDoc */
+	public function getAttribs( array $options = [] ): array {
+		// Similar to ThumbnailImage::getAttribs(), but for the poster of the video
+		$mainConfig = MediaWikiServices::getInstance()->getMainConfig();
+		$nativeImageLazyLoading = $mainConfig->get( MainConfigNames::NativeImageLazyLoading );
+
+		$attribs = parent::getAttribs( $options );
+		$attribs += [
+			'src' => $this->getUrl(),
+			'decoding' => 'async',
+		];
+
+		if ( $options['loading'] ?? $nativeImageLazyLoading ) {
+			$attribs['loading'] = $options['loading'] ?? 'lazy';
+		}
+
+		if ( empty( $options['no-dimensions'] ) ) {
+			$attribs['width'] = $this->width;
+			$attribs['height'] = $this->height;
+		}
+
+		$responsiveUrls = array_diff( $this->responsiveUrls, [ $this->getUrl() ] );
+		if ( $responsiveUrls ) {
+			$attribs['srcset'] = Html::srcSet( $responsiveUrls );
+		}
+
+		return $attribs;
 	}
 
 	/**
@@ -241,6 +270,9 @@ class TimedMediaTransformOutput extends MediaTransformOutput {
 	 * The list should be in preferred source order, so we want the file
 	 * with the lowest bitrate (to save bandwidth) first, but we also want
 	 * appropriate resolution files before the 160p transcodes.
+	 *
+	 * @param array{width: int, bandwidth?: int} $a
+	 * @param array{width: int, bandwidth?: int} $b
 	 */
 	private function sortMediaByBandwidth( array $a, array $b ): int {
 		$width = $this->getPlayerWidth();
@@ -302,7 +334,7 @@ class TimedMediaTransformOutput extends MediaTransformOutput {
 
 		// Sort sources by bandwidth least to greatest (so that the default selection on resource
 		// constrained browsers (without js?) go with minimal source.)
-		usort( $mediaSources, [ $this, 'sortMediaByBandwidth' ] );
+		usort( $mediaSources, $this->sortMediaByBandwidth( ... ) );
 
 		// We prefix some source attributes with data- to pass along to the javascript player
 		$prefixedSourceAttr = [
@@ -376,7 +408,7 @@ class TimedMediaTransformOutput extends MediaTransformOutput {
 
 	/**
 	 * Get the media attributes
-	 * @param array|false $sizeOverride Array of width and height
+	 * @param int[]|false $sizeOverride Array of width and height
 	 * @param bool $autoPlay
 	 * @param string $classes
 	 * @return array

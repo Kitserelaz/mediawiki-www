@@ -6,9 +6,9 @@ use MediaWiki\Config\Config;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\FileRepo\File\UnregisteredLocalFile;
 use MediaWiki\FileRepo\RepoGroup;
-use MediaWiki\MainConfigNames;
 use MediaWiki\Media\MediaTransformError;
 use MediaWiki\PoolCounter\PoolCounterWorkViaCallback;
+use MediaWiki\Shell\Shell;
 
 class TimedMediaThumbnail {
 
@@ -44,13 +44,10 @@ class TimedMediaThumbnail {
 	 */
 	private function tryFfmpegThumb( $options ) {
 		$fFmpegLocation = $this->config->get( 'FFmpegLocation' );
-		$maxShellMemory = $this->config->get( MainConfigNames::MaxShellMemory );
 
 		if ( !$fFmpegLocation || !is_file( $fFmpegLocation ) ) {
 			return false;
 		}
-
-		$cmd = wfEscapeShellArg( $fFmpegLocation ) . ' -nostdin -threads 1 ';
 
 		$file = $options['file'];
 		$handler = $file->getHandler();
@@ -73,8 +70,11 @@ class TimedMediaThumbnail {
 			$seekoffset = 3;
 		}
 
+		$cmd = Shell::command( $fFmpegLocation )
+			->params( '-nostdin', '-threads', '1' );
+
 		if ( $offset > $seekoffset ) {
-			$cmd .= ' -ss ' . (float)( $offset - $seekoffset );
+			$cmd = $cmd->params( '-ss', (string)(float)( $offset - $seekoffset ) );
 			$offset = $seekoffset;
 		}
 
@@ -84,36 +84,54 @@ class TimedMediaThumbnail {
 		$src = $backend->getFileHttpUrl( [ 'src' => $file->getPath() ] ) ??
 			$file->getLocalRefPath();
 
-		$cmd .= ' -y -i ' . wfEscapeShellArg( $src );
-		$cmd .= ' -ss ' . $offset . ' ';
+		$cmd = $cmd->params( '-y', '-i', $src, '-ss', (string)$offset );
 
 		// Deinterlace MPEG-2 if necessary
 		if ( $handler->isInterlaced( $file ) ) {
 			// Send one frame only
-			$cmd .= ' -vf yadif=mode=0';
+			$cmd = $cmd->params( '-vf', 'yadif=mode=0' );
 		}
 
 		// Set the output size if set in options:
 		if ( isset( $options['width'] ) && isset( $options['height'] ) ) {
-			$cmd .= ' -s ' . (int)$options['width'] . 'x' . (int)$options['height'];
+			$cmd = $cmd->params( '-s', (int)$options['width'] . 'x' . (int)$options['height'] );
 		}
 
 		// MJPEG, that's the same as JPEG except it's supported by the windows build of ffmpeg
 		// No audio, one frame
-		$cmd .= ' -f mjpeg -an -vframes 1 ' .
-			wfEscapeShellArg( $options['dstPath'] ) . ' 2>&1';
+		$cmd = $cmd->params( '-f', 'mjpeg', '-an', '-vframes', '1', $options['dstPath'] );
 
-		$retval = 0;
-		$returnText = wfShellExec( $cmd, $retval );
+		$result = $cmd->includeStderr()->execute();
+		$retval = $result->getExitCode();
+
 		// Check if it was successful
 		if ( !$options['file']->getHandler()->removeBadFile( $options['dstPath'], $retval ) ) {
 			return true;
 		}
-		$returnText = $cmd . "\nwgMaxShellMemory: $maxShellMemory\n" . $returnText;
-		// Return error box
+
+		// Mirrors MediaHandler::logErrorForExternalProcess()
+		wfDebugLog( 'thumbnail', sprintf( 'thumbnail failed on %s: error %d "%s" from "%s"',
+			wfHostname(), $retval, trim( substr( $result->getStdout(), 0, 65535 ) ), $cmd->getCommandString() ) );
 		return new MediaTransformError(
-			'thumbnail_error', $options['width'], $options['height'], $returnText
+			'thumbnail_error', $options['width'], $options['height'],
+			wfMessage( $this->ffmpegExitCodeMessage( $retval ) )
 		);
+	}
+
+	private function ffmpegExitCodeMessage( int $retval ): string {
+		// 124 is set by /usr/bin/timeout (used by limit.sh) when the wall clock limit is exceeded
+		if ( $retval === 124 ) {
+			return 'timedmedia-thumbnail-error-timeout';
+		}
+		// 137 = SIGKILL (128+9), OOM or cgroup memory limit from limit.sh
+		if ( $retval === 137 ) {
+			return 'timedmedia-thumbnail-error-killed';
+		}
+		// 126 = not executable, 127 = not found
+		if ( $retval === 126 || $retval === 127 ) {
+			return 'timedmedia-thumbnail-error-exec';
+		}
+		return 'timedmedia-thumbnail-error-generic';
 	}
 
 	/**
@@ -143,6 +161,13 @@ class TimedMediaThumbnail {
 		$thumb = $work->execute();
 
 		if ( !$thumb || $thumb->isError() ) {
+			if ( $thumb instanceof MediaTransformError ) {
+				// The intermediate transform (a thumbnail at source size) is requested at source dimensions,
+				// so its error box would be source-sized. Re-wrap with the actual target dimensions.
+				return new MediaTransformError(
+					$thumb->getMsg(), $options['width'], $options['height']
+				);
+			}
 			return $thumb;
 		}
 		$src = $thumb->getStoragePath();

@@ -6,6 +6,7 @@ use MediaWiki\Context\RequestContext;
 use MediaWiki\Maintenance\Maintenance;
 use MediaWiki\Registration\ExtensionRegistry;
 use MediaWiki\Request\FauxRequest;
+use MediaWiki\TimedMediaHandler\TimedText\VttReader;
 
 class TestWikiExtensions extends Maintenance {
     private const SUCCESS = 'Test Wiki extension smoke check passed';
@@ -13,6 +14,7 @@ class TestWikiExtensions extends Maintenance {
     public function __construct() {
         parent::__construct();
         $this->addOption( 'extension', 'ManageWiki key to test', false, true, false, true );
+        $this->addOption( 'install-tables', 'Apply the ManageWiki SQL steps on the disposable test wiki' );
         $this->addOption( 'check', 'Component names to verify in a child process', false, true );
         $this->addOption( 'expect-absent', 'A component that must stay unloaded', false, true );
     }
@@ -63,6 +65,7 @@ class TestWikiExtensions extends Maintenance {
                 }
                 try {
                     $names = $this->resolve( $key, [], $index, $keys, $baseline['extensions'] );
+                    $this->checkInstaller( $key, $catalogue[$key] );
                     $cache = $baseline;
                     // Use the same extension list consumed by the farm loader. Start
                     // every case from the baseline, including when the previous boot failed.
@@ -145,6 +148,45 @@ class TestWikiExtensions extends Maintenance {
         return $selected;
     }
 
+    private function checkInstaller( string $key, array $entry ): void {
+        foreach ( [ 'install', 'remove' ] as $action ) {
+            foreach ( array_keys( $entry[$action]['mwscript'] ?? [] ) as $script ) {
+                if ( str_ends_with( $script, '.php' ) && !is_file( $script ) ) {
+                    throw new RuntimeException( "Missing maintenance script for $key: $script" );
+                }
+            }
+        }
+        $sql = $entry['install']['sql'] ?? [];
+        foreach ( $sql as $table => $definition ) {
+            $paths = is_array( $definition )
+                ? [ $definition['patch'] ?? null, ...array_values( $definition['indexes'] ?? [] ) ]
+                : [ $definition ];
+            foreach ( array_filter( $paths ) as $path ) {
+                $file = str_starts_with( $path, '/' ) ? $path : MW_INSTALL_PATH . '/' . $path;
+                if ( !is_file( $file ) || !is_readable( $file ) ) {
+                    throw new RuntimeException( "Missing SQL for $key.$table: $file" );
+                }
+            }
+        }
+        if ( !$sql || !$this->hasOption( 'install-tables' ) ) {
+            return;
+        }
+
+        // Run only the SQL action. Enabling every component together would
+        // persist conflicting settings and queue unrelated maintenance jobs.
+        $services = $this->getServiceContainer();
+        $installer = $services->get( 'ManageWikiInstallerFactory' )->getInstaller( 'testwiki' );
+        if ( !$installer->execute( [ 'sql' => $sql ], true ) ) {
+            throw new RuntimeException( "ManageWiki could not install tables for $key" );
+        }
+        $db = $services->getConnectionProvider()->getPrimaryDatabase();
+        foreach ( array_keys( $sql ) as $table ) {
+            if ( !$db->tableExists( $table, __METHOD__ ) ) {
+                throw new RuntimeException( "ManageWiki did not create $key.$table" );
+            }
+        }
+    }
+
     private function runCase( array $names, ?string $absent = null ): void {
         $output = tmpfile();
         if ( $output === false ) {
@@ -195,6 +237,17 @@ class TestWikiExtensions extends Maintenance {
         }
         if ( $absent !== null && isset( $registered[$absent] ) ) {
             $this->fatalError( 'Unexpected registered component: ' . $absent );
+        }
+        if ( in_array( 'TimedMediaHandler', $names, true ) ) {
+            $reader = new VttReader();
+            $reader->read( "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nTest subtitle\n" );
+            $cues = $reader->getCues();
+            if ( $reader->getErrors() || count( $cues ) !== 1 ||
+                $cues[0]->start !== 1.0 || $cues[0]->end !== 2.0 ||
+                !str_contains( $reader->toVtt(), 'Test subtitle' )
+            ) {
+                $this->fatalError( 'TimedMediaHandler could not round-trip a WebVTT cue.' );
+            }
         }
         if ( in_array( 'Phonos', $names, true ) && str_ends_with( $this->getConfig()->get( 'UploadPath' ), '/img_auth.php' ) ) {
             $services = $this->getServiceContainer();

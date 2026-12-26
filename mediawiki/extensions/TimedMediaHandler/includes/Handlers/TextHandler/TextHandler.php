@@ -18,9 +18,12 @@ use MediaWiki\FileRepo\IForeignRepoWithMWApi;
 use MediaWiki\FileRepo\LocalRepo;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\TimedMediaHandler\TimedText\ParseError;
+use MediaWiki\TimedMediaHandler\TimedText\Reader;
 use MediaWiki\TimedMediaHandler\TimedText\SrtReader;
 use MediaWiki\TimedMediaHandler\TimedText\SrtWriter;
+use MediaWiki\TimedMediaHandler\TimedText\VttReader;
 use MediaWiki\TimedMediaHandler\TimedText\VttWriter;
+use MediaWiki\TimedMediaHandler\TimedText\Writer;
 use MediaWiki\TimedMediaHandler\TimedTextPage;
 use MediaWiki\Title\Title;
 use RuntimeException;
@@ -36,7 +39,7 @@ class TextHandler {
 
 	/**
 	 * @param File $file
-	 * @param array $formats Array of string keys for subtitle formats
+	 * @param string[] $formats Array of string keys for subtitle formats
 	 */
 	public function __construct(
 		protected readonly File $file,
@@ -47,10 +50,10 @@ class TextHandler {
 	/**
 	 * Get the timed text tracks elements as an associative array
 	 */
-	public function getTracks(): array {
+	public function getTracks( bool $allSources = false ): array {
 		if ( $this->file->isLocal() || $this->file instanceof ForeignDBFile ) {
 			$data = $this->getTextPagesFromDb();
-			return $data ? $this->getTextTracksFromRows( $data ) : [];
+			return $data ? $this->getTextTracksFromRows( $data, $allSources ) : [];
 		} elseif ( $this->file->getRepo() instanceof IForeignRepoWithMWApi ) {
 			return $this->getRemoteTextSources( $this->file );
 		}
@@ -149,7 +152,7 @@ class TextHandler {
 		}
 		$canonicalTitle = Title::makeName(
 			$this->file->getTitle()->getNamespace(),
-			$this->file->getTitle()->getDbKey(),
+			$this->file->getTitle()->getDBkey(),
 			'',
 			'',
 			true
@@ -207,33 +210,90 @@ class TextHandler {
 	}
 
 	/**
+	 * List the existing TimedText source pages for this file, grouped by
+	 * language code.
+	 *
+	 * Only consults local and foreign-DB repos; remote (MWApi) repos are
+	 * not queried.
+	 *
+	 * @return array<string,string[]> Map of language code to the list of
+	 *  subtitle formats (e.g. 'srt', 'vtt') that currently exist for that
+	 *  language.
+	 */
+	public function getExistingSources(): array {
+		if ( !$this->file->isLocal() && !( $this->file instanceof ForeignDBFile ) ) {
+			return [];
+		}
+		$data = $this->getTextPagesFromDb();
+		if ( !$data ) {
+			return [];
+		}
+		return array_map( 'array_keys', $this->getSourceFormatsByRows( $data ) );
+	}
+
+	/**
+	 * Parse a page-table result of TimedText pages into the set of subtitle
+	 * formats that exist per language.
+	 *
+	 * Rows whose title does not parse into "<name>.<lang>.<format>", whose
+	 * language is unknown, or whose format is not in {@see self::$formats} are
+	 * skipped.
+	 *
+	 * @param IResultWrapper $data Database result with page titles
+	 * @return array<string,array<string,true>> Map of language code to a set of
+	 *  the formats (keyed by format name) that exist for that language.
+	 */
+	private function getSourceFormatsByRows( IResultWrapper $data ): array {
+		$langNames = MediaWikiServices::getInstance()->getLanguageNameUtils()->getLanguageNames();
+		$sourceFormatsByLang = [];
+		foreach ( $data as $row ) {
+			$titleParts = explode( '.', $row->page_title );
+			if ( count( $titleParts ) < 3 ) {
+				continue;
+			}
+			$format = array_pop( $titleParts );
+			$languageKey = array_pop( $titleParts );
+			// Skip pages with an unknown language or unrecognized format.
+			if ( !isset( $langNames[ $languageKey ] ) ) {
+				continue;
+			}
+			if ( !in_array( $format, $this->formats, true ) ) {
+				continue;
+			}
+			$sourceFormatsByLang[ $languageKey ][ $format ] = true;
+		}
+		return $sourceFormatsByLang;
+	}
+
+	/**
 	 * Build an array of track information using a Database result
 	 * Handles both local and foreign Db results
 	 *
 	 * @param IResultWrapper $data Database result with page titles
+	 * @param bool $allSources When false (default) return a single playable
+	 *  WebVTT track per language, preferring a WebVTT source. When true return
+	 *  one track for every existing source page in its own format, e.g. for a
+	 *  management or authoring UI that needs the full inventory.
+	 * @return array
 	 */
-	public function getTextTracksFromRows( IResultWrapper $data ): array {
-		$textTracks = [];
-
+	public function getTextTracksFromRows( IResultWrapper $data, bool $allSources = false ): array {
 		$services = MediaWikiServices::getInstance();
 		$langNames = $services->getLanguageNameUtils()->getLanguageNames();
 		$languageFactory = $services->getLanguageFactory();
 
-		foreach ( $data as $row ) {
-			$titleParts = explode( '.', $row->page_title );
-			if ( count( $titleParts ) >= 3 ) {
-				$timedTextExtension = array_pop( $titleParts );
-				$languageKey = array_pop( $titleParts );
-			} else {
-				continue;
-			}
-			// If there is no valid language continue:
-			if ( !isset( $langNames[ $languageKey ] ) ) {
-				continue;
-			}
+		$sourceFormatsByLang = $this->getSourceFormatsByRows( $data );
 
+		$textTracks = [];
+		foreach ( $sourceFormatsByLang as $languageKey => $sourceFormats ) {
 			$language = $languageFactory->getLanguage( $languageKey );
-			foreach ( $this->formats as $format ) {
+			// The player only consumes WebVTT tracks (SRT tracks are stripped
+			// client-side), so a single WebVTT track per language is served;
+			// srt-only sources are converted on the fly. The full per-format
+			// inventory is available via $allSources.
+			$formats = $allSources
+				? array_keys( $sourceFormats )
+				: [ TimedTextPage::VTT_SUBTITLE_FORMAT ];
+			foreach ( $formats as $format ) {
 				$textTracks[] = [
 					'src' => $this->getFullURL( $languageKey, $format ),
 					'kind' => 'subtitles',
@@ -291,7 +351,7 @@ class TextHandler {
 		// than the current site.
 		$canonicalTitle = Title::makeName(
 			$title->getNamespace(),
-			$title->getDbKey(),
+			$title->getDBkey(),
 			'',
 			'',
 			true
@@ -316,6 +376,34 @@ class TextHandler {
 	}
 
 	/**
+	 * Get a Reader for the given subtitle format
+	 */
+	public static function getReaderForFormat( ?string $format ): ?Reader {
+		switch ( $format ) {
+			case TimedTextPage::VTT_SUBTITLE_FORMAT:
+				return new VttReader();
+			case TimedTextPage::SRT_SUBTITLE_FORMAT:
+				return new SrtReader();
+			default:
+				return null;
+		}
+	}
+
+	/**
+	 * Get a Writer for the given subtitle format
+	 */
+	public static function getWriterForFormat( ?string $format ): ?Writer {
+		switch ( $format ) {
+			case TimedTextPage::VTT_SUBTITLE_FORMAT:
+				return new VttWriter();
+			case TimedTextPage::SRT_SUBTITLE_FORMAT:
+				return new SrtWriter();
+			default:
+				return null;
+		}
+	}
+
+	/**
 	 * Convert subtitles between SubRIP (SRT) and WebVTT, laxly.
 	 *
 	 * @param string $from source format, one of TimedTextPage::SRT_SUBTITLE_FORMAT
@@ -331,33 +419,26 @@ class TextHandler {
 		// data format integrity.
 		//
 		// @todo cache the conversion in memcached
-		switch ( $from ) {
-			case TimedTextPage::SRT_SUBTITLE_FORMAT:
-				$reader = new SrtReader();
-				break;
-			case TimedTextPage::VTT_SUBTITLE_FORMAT:
-				// @todo once VttReader is implemented, use it.
-				// For now throw an exception rather than a fatal error.
-				throw new RuntimeException( 'vtt source pages are not yet supported' );
-			default:
-				throw new RuntimeException( 'Unsupported timedtext filetype' );
+		$reader = self::getReaderForFormat( $from );
+		if ( !$reader ) {
+			throw new RuntimeException( 'Unsupported timedtext filetype' );
 		}
-		switch ( $to ) {
-			case TimedTextPage::SRT_SUBTITLE_FORMAT:
-				$writer = new SrtWriter();
-				break;
-			case TimedTextPage::VTT_SUBTITLE_FORMAT:
-				$writer = new VttWriter();
-				break;
-			default:
-				throw new RuntimeException( 'Unsupported timedtext filetype' );
+		$writer = self::getWriterForFormat( $to );
+		if ( !$writer ) {
+			throw new RuntimeException( 'Unsupported timedtext filetype' );
 		}
 		try {
 			$reader->read( $data );
-			$cues = $reader->getCues();
 			$errors = $reader->getErrors();
 
-			return $writer->write( $cues );
+			// WebVTT to WebVTT round-trips through vtt-vivid directly, which
+			// preserves regions, style blocks, notes and cue settings that the
+			// TimedText DOM and VttWriter do not model.
+			if ( $reader instanceof VttReader && $writer instanceof VttWriter ) {
+				return $reader->toVtt();
+			}
+
+			return $writer->write( $reader->getCues() );
 		} catch ( Exception $e ) {
 			throw new RuntimeException( 'Timed text track conversion failed: ' .
 				$e->getMessage() );

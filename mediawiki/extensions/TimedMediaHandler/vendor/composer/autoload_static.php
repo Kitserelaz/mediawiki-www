@@ -4,8 +4,22 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit24fd858d41eab839927471ea978cca72
+class ComposerStaticInit5f352ed48287a305a607cbf485acc63a
 {
+    public static $prefixLengthsPsr4 = array (
+        'W' =>
+        array (
+            'WebVTT\\' => 7,
+        ),
+    );
+
+    public static $prefixDirsPsr4 = array (
+        'WebVTT\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/hartman/vtt-vivid/src',
+        ),
+    );
+
     public static $classMap = array (
         'AMFReader' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.audio-video.flv.php',
         'AMFStream' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.audio-video.flv.php',
@@ -40,13 +54,16 @@ class ComposerStaticInit24fd858d41eab839927471ea978cca72
         'getid3_flac' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.audio.flac.php',
         'getid3_flv' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.audio-video.flv.php',
         'getid3_gif' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.graphic.gif.php',
+        'getid3_gpx' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.misc.gpx.php',
         'getid3_gzip' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.archive.gzip.php',
         'getid3_handler' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/getid3.php',
         'getid3_hpk' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.archive.hpk.php',
         'getid3_id3v1' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.tag.id3v1.php',
         'getid3_id3v2' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.tag.id3v2.php',
         'getid3_iso' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.misc.iso.php',
+        'getid3_isobmff' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.audio-video.isobmff.php',
         'getid3_ivf' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.audio-video.ivf.php',
+        'getid3_jpegxl' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.graphic.jpegxl.php',
         'getid3_jpg' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.graphic.jpg.php',
         'getid3_la' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/module.audio.la.php',
         'getid3_lib' => __DIR__ . '/..' . '/james-heinrich/getid3/getid3/getid3.lib.php',
@@ -102,7 +119,9 @@ class ComposerStaticInit24fd858d41eab839927471ea978cca72
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInit24fd858d41eab839927471ea978cca72::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit5f352ed48287a305a607cbf485acc63a::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit5f352ed48287a305a607cbf485acc63a::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit5f352ed48287a305a607cbf485acc63a::$classMap;
 
         }, null, ClassLoader::class);
     }

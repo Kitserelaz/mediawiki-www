@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"ArcaneIE",
 			"Borislav",
 			"DCLXVI",
 			"ShockD",
@@ -9,8 +10,7 @@
 			"Ted Masters",
 			"Termininja",
 			"Vlad5250",
-			"Лорд Бъмбъри",
-			"ArcaneIE"
+			"Лорд Бъмбъри"
 		]
 	},
 	"timedmediahandler-desc": "Приложение за аудио, видео и timed text, поддържащ форматите WebM, Ogg Theora, Vorbis, srt",
@@ -93,6 +93,10 @@
 	"timedmedia-resolution-2160": "UHD 2160p",
 	"timedmedia-subtitle-new": "Създаване на нов превод или промяна на съществуващ",
 	"timedmedia-file": "Файл",
+	"timedmedia-thumbnail-error-generic": "Неуспешно изпълнение на ffmpeg.",
+	"timedmedia-thumbnail-error-timeout": "Времето за изчакване на ffmpeg изтече.",
+	"timedmedia-thumbnail-error-killed": "Процесът на ffmpeg беше прекратен, вероятно поради превишаване на лимита за памет.",
+	"timedmedia-thumbnail-error-exec": "Изпълнението на ffmpeg не можа да бъде осъществено.",
 	"right-transcode-reset": "Зануляване на неработещи или прекодирани видеа, така че отново да бъдат добавени към работната опашка",
 	"right-transcode-status": "Преглеждане на [[Special:TimedMediaHandler|информация за текущите активности по прекодирането]]",
 	"action-transcode-reset": "зануляване на прекодиранията",

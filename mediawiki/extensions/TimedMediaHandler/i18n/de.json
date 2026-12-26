@@ -1,6 +1,7 @@
 {
 	"@metadata": {
 		"authors": [
+			"Brettchenweber",
 			"Debenben",
 			"Filzstift",
 			"G.Hagedorn",
@@ -15,8 +16,7 @@
 			"The Evil IP address",
 			"Umherirrender",
 			"Wikifan",
-			"XenonX3",
-			"Brettchenweber"
+			"XenonX3"
 		]
 	},
 	"timedmediahandler-extensionname": "TimedMediaHandler",
@@ -149,13 +149,24 @@
 	"timedmedia-resolution-1440": "UHD 1440p",
 	"timedmedia-resolution-2160": "UHD 2160p",
 	"timedmedia-subtitle-new": "Neue Übersetzung erstellen oder vorhandene bearbeiten",
-	"timedmedia-subtitle-new-desc": "Wähle eine Sprache aus und klicke auf '''{{int:Timedmedia-subtitle-new-go}}'''",
-	"timedmedia-subtitle-new-go": "Los",
+	"timedmedia-subtitle-new-desc": "Wähle eine Sprache aus und klicke auf '''{{int:timedmedia-subtitle-new-go}}'''",
+	"timedmedia-subtitle-new-go": "Erstellen",
+	"timedmedia-subtitle-new-legend": "Eine neue Übersetzung erstellen",
+	"timedmedia-subtitle-new-format": "Untertitelformat",
+	"timedmedia-subtitle-format-vtt": "WebVTT (VTT)",
+	"timedmedia-subtitle-format-srt": "SubRip (SRT)",
+	"timedmedia-subtitle-edit-legend": "Vorhandene Untertitel bearbeiten",
+	"timedmedia-subtitle-edit-desc": "Wähle vorhandene Untertitel aus und drücke die Schaltfläche '''{{int:timedmedia-subtitle-edit-go}}'''",
+	"timedmedia-subtitle-edit-go": "Bearbeiten",
 	"timedmedia-subtitle-no-video": "Der aktuellen Seite mit Untertiteln ist kein Video zugeordnet.",
 	"timedmedia-subtitle-no-subtitles": "Derzeit gibt es keine Untertitel auf $1 für dieses Video. Zum Hinzufügen von Untertiteln kann [{{fullurl:{{FULLPAGENAME}}|action=edit}} diese Seite] bearbeitet werden.",
 	"timedmedia-subtitle-remote": "timedText für diese Datei befindet sich auf $1",
 	"timedmedia-subtitle-remote-link": "Du kannst [$1 die Beschreibungsseite] für diese Datei auf $2 ansehen",
 	"timedmedia-subtitles-available": "Untertitel verfügbar.",
+	"timedmedia-subtitle-validation-item": "Linie $1: $2",
+	"timedmedia-subtitle-validation-more": "… und {{PLURAL:$1|ein weiteres Problem|$1 weitere Probleme}}",
+	"timedmedia-subtitle-validation-internal-error": "Die Untertiteldatei konnte aufgrund eines unerwarteten Fehlers nicht überprüft werden.",
+	"timedmedia-subtitle-validation-fatal": "Diese Untertiteldatei konnte aufgrund von Validierungsproblemen nicht gespeichert werden:\n$1",
 	"timedmedia-derivative-state-transcodes": "{{PLURAL:$1|Eine Umschlüsselung|$1 Umschlüsselungen}}",
 	"timedmedia-derivative-state-active": "{{PLURAL:$1|Eine laufende Umschlüsselung|$1 laufende Umschlüsselungen}}",
 	"timedmedia-derivative-state-queued": "{{PLURAL:$1|Eine Umschlüsselung|$1 Umschlüsselungen}} in der Warteschlange",
@@ -167,6 +178,10 @@
 	"timedmedia-duration-hms": "{{PLURAL:$1|$1 Stunde|$1 Stunden}}, {{PLURAL:$2|$2 Minute|$2 Minuten}} und {{PLURAL:$3|$3 Sekunde|$3 Sekunden}}",
 	"timedmedia-duration-ms": "{{PLURAL:$1|$1 Minute|$1 Minuten}} und {{PLURAL:$2|$2 Sekunde|$2 Sekunden}}",
 	"timedmedia-duration-s": "{{PLURAL:$1|$1 Sekunde|$1 Sekunden}}",
+	"timedmedia-thumbnail-error-generic": "ffmpeg ist fehlgeschlagen.",
+	"timedmedia-thumbnail-error-timeout": "ffmpeg Zeitüberschreitung",
+	"timedmedia-thumbnail-error-killed": "ffmpeg wurde beendet, möglicherweise wegen Überschreitung der Speichergrenze.",
+	"timedmedia-thumbnail-error-exec": "ffmpeg konnte nicht ausgeführt werden.",
 	"right-transcode-reset": "Fehlgeschlagene oder erfolgreiche Umschlüsselungen von Video-Dateien zurücksetzen, um sie erneut in die Auftragswarteschlange einzureihen",
 	"right-transcode-status": "[[Special:TimedMediaHandler|Informationen über aktuelle Medienumwandlungen]] betrachten",
 	"action-transcode-reset": "Transkodierungen zurückzusetzen",
@@ -194,5 +209,13 @@
 	"videojs-endcard-embed-title": "{{#FORMAL:Binde|Binden Sie}} diese Medien in {{#FORMAL:deine|Ihre}} Website ein.",
 	"videojs-endcard-embed-copy": "Kopieren",
 	"videojs-endcard-copied": "In die Zwischenablage kopiert!",
-	"videojs-endcard-copy-failed": "Kopieren in die Zwischenablage nicht möglich"
+	"videojs-endcard-copy-failed": "Kopieren in die Zwischenablage nicht möglich",
+	"videojs-a11y-rate-change": "Wiedergabegeschwindigkeit $1",
+	"videojs-a11y-seek-forward": "$1 Sekunden vorwärts",
+	"videojs-a11y-seek-backward": "$1 Sekunden rückwärts",
+	"videojs-a11y-step-forward": "Ein Frame vorwärts",
+	"videojs-a11y-step-backward": "Ein Frame zurück",
+	"videojs-a11y-pause": "Pausiert",
+	"videojs-a11y-ended": "Medienwiedergabe beendet",
+	"videojs-a11y-muted": "Stumm"
 }

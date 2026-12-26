@@ -34,6 +34,7 @@ use MediaWiki\Content\TextContent;
 use MediaWiki\FileRepo\File\File;
 use MediaWiki\FileRepo\RepoGroup;
 use MediaWiki\Language\LanguageNameUtils;
+use MediaWiki\Page\RedirectLookup;
 use MediaWiki\Page\WikiPage;
 use MediaWiki\Page\WikiPageFactory;
 use MediaWiki\TimedMediaHandler\Handlers\TextHandler\TextHandler;
@@ -58,6 +59,7 @@ class ApiTimedText extends ApiBase {
 		ApiMain $main,
 		string $action,
 		private readonly LanguageNameUtils $languageNameUtils,
+		private readonly RedirectLookup $redirectLookup,
 		private readonly RepoGroup $repoGroup,
 		private readonly WANObjectCache $cache,
 		private readonly WikiPageFactory $wikiPageFactory,
@@ -160,26 +162,25 @@ class ApiTimedText extends ApiBase {
 	 * @throws ApiUsageException
 	 */
 	protected function findTimedText( File $file, string $langCode, string $preferredFormat ): ?WikiPage {
-		// In future, add TimedTextPage::VTT_SUBTITLE_FORMAT as a supported input format as well.
-		$sourceFormats = [ TimedTextPage::SRT_SUBTITLE_FORMAT ];
-
-		$textHandler = new TextHandler( $file, $sourceFormats );
+		$textHandler = new TextHandler( $file );
 		$ns = $textHandler->getTimedTextNamespace();
 		if ( $ns === null ) {
 			$this->dieWithError( 'apierror-timedmedia-no-timedtext-support', 'invalidconfig' );
 		}
 
+		// Prefer a WebVTT source when one exists for this language, as it can
+		// express regions, styles, notes and cue settings that SRT cannot.
+		$sourceFormats = [
+			TimedTextPage::VTT_SUBTITLE_FORMAT,
+			TimedTextPage::SRT_SUBTITLE_FORMAT,
+		];
 		foreach ( $sourceFormats as $format ) {
-			$dbkey = "{$file->getTitle()->getDbKey()}.$langCode.$format";
+			$dbkey = "{$file->getTitle()->getDBkey()}.$langCode.$format";
 			$page = $this->wikiPageFactory->newFromTitle( Title::makeTitle( $ns, $dbkey ) );
 			if ( $page->exists() ) {
-				if ( $page->isRedirect() ) {
-					$title = $page->getRedirectTarget();
-					if ( $title ) {
-						$page = $this->wikiPageFactory->newFromTitle( $title );
-					} else {
-						return null;
-					}
+				$redirectTarget = $this->redirectLookup->getRedirectTarget( $page );
+				if ( $redirectTarget ) {
+					$page = $this->wikiPageFactory->newFromLinkTarget( $redirectTarget );
 				}
 				if ( $page->exists() ) {
 					return $page;
@@ -209,11 +210,12 @@ class ApiTimedText extends ApiBase {
 		$key = $this->cache->makeKey(
 			'apitimedtext',
 			self::CACHE_VERSION,
-			$page->getTitle()->getDbKey(),
+			$page->getTitle()->getDBkey(),
 			$revId,
 			$from,
 			$to
 		);
+
 		return $this->cache->getWithSetCallback(
 			$key,
 			self::CACHE_TTL,
@@ -258,10 +260,7 @@ class ApiTimedText extends ApiBase {
 		return $ret;
 	}
 
-	/**
-	 * @see ApiBase::getExamplesMessages()
-	 * @return array of examples
-	 */
+	/** @inheritDoc */
 	protected function getExamplesMessages(): array {
 		return [
 			'action=timedtext&title=File:Example.ogv&lang=de&trackformat=vtt'

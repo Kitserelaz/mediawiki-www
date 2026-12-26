@@ -62,6 +62,10 @@ def main():
             path = ROOT / patch['path']
             if hashlib.sha256(path.read_bytes()).hexdigest() != patch['patched_sha256']:
                 raise RuntimeError('Required vendor compatibility patch is missing: ' + patch['path'])
+    inventory = json.loads((ROOT / 'docs/dependency-inventory.json').read_text())
+    for name, digest in inventory['local_patches'].items():
+        if name not in indexed or hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest:
+            raise RuntimeError('Review the local extension patch and refresh the inventory: ' + name)
     supplied = json.loads((ROOT / 'docs/upgrade-vendored-build-inputs.json').read_text())
     for entry in supplied['files']:
         name = entry['path']

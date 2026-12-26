@@ -29,6 +29,7 @@ class BrowserSecretsTests(unittest.TestCase):
             data = json.loads((path / 'farm.json').read_text())
             self.assertNotIn('discord_client_id', data)
             self.assertNotIn('discord_client_secret', data)
+            self.assertNotIn('discord_browser_fixtures', data)
 
     def test_explicit_fixture_setup_is_enabled_and_idempotent(self):
         with tempfile.TemporaryDirectory() as directory:

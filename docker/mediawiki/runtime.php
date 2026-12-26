@@ -332,6 +332,12 @@ function farmRuntime(): void {
         // Local login/OAuth iteration must not lock out the developer after failed fixtures.
         $GLOBALS['wgPasswordAttemptThrottle'] = [];
         $domain = farmWikiDomain();
+        // Four independent Discord signup scenarios share one client IP in the CI browser farm.
+        if (getenv('MW_ENV') === 'development' && $domain === 'localhost'
+            && ($farmSecrets['discord_browser_fixtures'] ?? false) === true
+            && isset($GLOBALS['wgAccountCreationThrottle'][0]['count'])) {
+            $GLOBALS['wgAccountCreationThrottle'][0]['count'] = 4;
+        }
         // Retain deliberately configured local custom domains while translating
         // restored production hosts into the isolated development farm.
         $configuredHost = parse_url($wgServer, PHP_URL_HOST);

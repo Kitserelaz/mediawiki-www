@@ -3,6 +3,7 @@ import json, os, secrets, subprocess
 from pathlib import Path
 
 DISCORD_BROWSER_FIXTURES = {
+    'discord_browser_fixtures': True,
     'discord_client_id': '999999999999999999',
     'discord_client_secret': 'cloudwiki-browser-fixture-not-a-real-discord-secret',
 }

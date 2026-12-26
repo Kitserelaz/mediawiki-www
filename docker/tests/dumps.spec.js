@@ -40,12 +40,17 @@ test('DataDump jobs generate and serve XML and upload ZIP archives', async ({ pa
       const content = await download.body();
       if (type === 'xml') expect(zlib.gunzipSync(content).toString()).toContain('<mediawiki');
       else expect(content.subarray(0,2).toString()).toBe('PK');
+      // A second generation must respect the configured one-backup limit for this type.
+      const repeat = await page.request.post(api, {form:{action:'generatedumps',type,token,format:'json'}});
+      expect((await repeat.json()).error).toBeUndefined();
+      expect((await list()).map(row => row.filename)).toEqual([created.filename]);
     } finally {
       if (!created) created = (await list())[0];
-      if (created) {
+      if (created && ['completed', 'failed'].includes(created.status)) {
         const removed = await page.request.post(api, {form:{action:'deletedumps',type,filename:created.filename,token,format:'json'}});
         const data = await removed.json();
         expect(data.error, JSON.stringify(data)).toBeUndefined();
+        expect(await list()).toEqual([]);
       }
     }
   }

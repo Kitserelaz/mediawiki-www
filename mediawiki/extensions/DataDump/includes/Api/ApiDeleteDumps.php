@@ -46,29 +46,29 @@ class ApiDeleteDumps extends ApiBase {
 		}
 
 		$this->checkUserRightsAny( $perm );
-		$this->doDelete( $fileName );
+		$this->doDelete( $type, $fileName );
 
 		$this->getResult()->addValue( null, $this->getModuleName(), $params );
 	}
 
-	private function doDelete( string $fileName ): void {
+	private function doDelete( string $type, string $fileName ): void {
 		$dbw = $this->connectionProvider->getPrimaryDatabase();
 
 		$row = $dbw->newSelectQueryBuilder()
-			->select( 'dumps_filename' )
+			->select( 'dumps_status' )
 			->from( 'data_dump' )
-			->where( [ 'dumps_filename' => $fileName ] )
+			->where( [ 'dumps_type' => $type, 'dumps_filename' => $fileName ] )
 			->caller( __METHOD__ )
 			->fetchRow();
 
 		if ( !$row ) {
 			$this->dieWithError( [ 'datadump-dump-does-not-exist', $fileName ] );
-		} elseif ( $row->dumps_status !== 'completed' || $row->dumps_status !== 'failed' ) {
+		} elseif ( !in_array( $row->dumps_status, [ 'completed', 'failed' ], true ) ) {
 			$this->dieWithError( [ 'datadump-cannot-delete' ] );
 		}
 
 		$this->deleteFileChunks( $fileName );
-		$this->onDeleteDump( $fileName, $dbw );
+		$this->onDeleteDump( $type, $fileName, $dbw );
 	}
 
 	private function deleteFileChunks( string $fileName ): void {
@@ -93,10 +93,10 @@ class ApiDeleteDumps extends ApiBase {
 		}
 	}
 
-	private function onDeleteDump( string $fileName, IDatabase $dbw ): void {
+	private function onDeleteDump( string $type, string $fileName, IDatabase $dbw ): void {
 		$dbw->newDeleteQueryBuilder()
 			->deleteFrom( 'data_dump' )
-			->where( [ 'dumps_filename' => $fileName ] )
+			->where( [ 'dumps_type' => $type, 'dumps_filename' => $fileName ] )
 			->caller( __METHOD__ )
 			->execute();
 

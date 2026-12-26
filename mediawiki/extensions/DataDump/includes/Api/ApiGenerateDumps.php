@@ -103,21 +103,14 @@ class ApiGenerateDumps extends ApiBase {
 		$dataDumpConfig = $this->getConfig()->get( ConfigNames::DataDump );
 
 		if ( isset( $dataDumpConfig[$type]['limit'] ) && $dataDumpConfig[$type]['limit'] ) {
-			$dbr = $this->connectionProvider->getReplicaDatabase();
-			$row = $dbr->newSelectQueryBuilder()
-				->select( '*' )
+			$count = $this->connectionProvider->getPrimaryDatabase()->newSelectQueryBuilder()
+				->select( 'COUNT(*)' )
 				->from( 'data_dump' )
 				->where( [ 'dumps_type' => $type ] )
 				->caller( __METHOD__ )
-				->fetchRow();
+				->fetchField();
 
-			$limit = $dataDumpConfig[$type]['limit'];
-
-			if ( (int)$row < $limit ) {
-				return true;
-			} else {
-				return false;
-			}
+			return (int)$count < (int)$dataDumpConfig[$type]['limit'];
 		}
 
 		return true;

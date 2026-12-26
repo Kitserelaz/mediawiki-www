@@ -39,6 +39,10 @@ class ProvisioningProductionAcceptance extends MediaWiki\Maintenance\Maintenance
             $revision = $page->getRevisionRecord();
             $central = MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getPrimaryInstanceByName('Admin');
             $permissions = $services->getPermissionManager();
+            // Since 1.47 userHasRight() also requires a recent login for editing site CSS.
+            // Inspect the creator's grants and separately verify the sessionless CLI restriction.
+            $grants = $permissions->getUserPermissions($user);
+            $siteCss = $permissions->getUserRightStatus($user, 'editsitecss');
             echo json_encode([
                 'main_page' => $title->getPrefixedDBkey(),
                 'main_page_exists' => $page->exists(),
@@ -53,9 +57,13 @@ class ProvisioningProductionAcceptance extends MediaWiki\Maintenance\Maintenance
                 'creation_checkpoint' => (bool)$services->getConnectionProvider()->getPrimaryDatabase()
                     ->newSelectQueryBuilder()->select('1')->from('updatelog')
                     ->where(['ul_key'=>'farm-finalize-creation-v1'])->caller(__METHOD__)->fetchField(),
-                'requester_rights' => array_combine(['read','edit','userrights','editsitecss'],
-                    array_map(static fn($right) => $permissions->userHasRight($user, $right),
-                        ['read','edit','userrights','editsitecss'])),
+                'requester_rights' => [
+                    'read' => $permissions->userHasRight($user, 'read'),
+                    'edit' => $permissions->userHasRight($user, 'edit'),
+                    'userrights' => in_array('userrights', $grants, true),
+                    'editsitecss' => in_array('editsitecss', $grants, true),
+                ],
+                'site_css_requires_login' => !$siteCss->isOK() && $siteCss->getReauthOperation() === 'editsitejscss',
             ]), "\n";
             return;
         }

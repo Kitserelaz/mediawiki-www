@@ -147,6 +147,7 @@ def check_ready(wiki, private, expected_updates=1):
     assert creation['requester_id'] > 0 and creation['requester_attached'], creation
     assert {'bureaucrat','sysop','interface-admin'} <= set(creation['requester_groups']), creation
     assert all(creation['requester_rights'][right] for right in ['read','edit','editsitecss']), creation
+    assert not creation['requester_rights']['userrights'] and creation['site_css_requires_login'], creation
     return {'wiki': wiki, 'private': private, 'state': state,
             'http_statuses_after_provisioning': observed_statuses,
             'http_readiness_ms': http_readiness_ms,

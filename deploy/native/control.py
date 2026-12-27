@@ -28,11 +28,11 @@ WRITERS = ['worker', 'provisioner', 'jobchron', 'scheduler', 'creation-events', 
 APP_UNITS = ['php', 'counter', 'creation-events', 'worker', 'provisioner', 'jobchron', 'scheduler']
 
 
-def run(args, *, cwd=None, data=None, env=None, capture=True, timeout=1200):
+def run(args, *, cwd=None, data=None, env=None, capture=True, timeout=1200, umask=-1):
     result = subprocess.run([str(x) for x in args], cwd=cwd, input=data,
                             stdout=subprocess.PIPE if capture else None,
                             stderr=subprocess.PIPE if capture else None,
-                            env=env, timeout=timeout)
+                            env=env, timeout=timeout, umask=umask)
     if result.returncode:
         # Never echo subprocess environments, credential-bearing config, or SQL.
         raise RuntimeError(f'{Path(str(args[0])).name} failed (exit {result.returncode})')
@@ -80,7 +80,12 @@ def git(*args, token=None):
         import base64
         env.update(GIT_CONFIG_COUNT='1', GIT_CONFIG_KEY_0='http.https://github.com/.extraheader',
                    GIT_CONFIG_VALUE_0='AUTHORIZATION: basic ' + base64.b64encode(('x-access-token:'+token).encode()).decode())
-    return run(['git', '-c', 'safe.directory=/var/www', '-c', 'core.hooksPath=/dev/null', *args], cwd=ROOT, env=env)
+    # The web and audit users need to read public checkout files and the main
+    # ref after a fast-forward or recovery. Keep the controller's private mask
+    # for its state and every network operation.
+    mask = 0o022 if args[0] in ('merge', 'reset') and not token else -1
+    return run(['git', '-c', 'safe.directory=/var/www', '-c', 'core.hooksPath=/dev/null', *args],
+               cwd=ROOT, env=env, umask=mask)
 
 
 def lock():

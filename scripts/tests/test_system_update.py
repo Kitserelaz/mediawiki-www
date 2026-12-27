@@ -182,6 +182,46 @@ class NativePhpTest(unittest.TestCase):
                 native.probe()
 
 
+class NativeCheckoutTest(unittest.TestCase):
+    def test_update_and_recovery_keep_the_checkout_readable_and_state_private(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(native, 'ROOT', Path(folder)):
+            root = Path(folder)
+            target = root / 'docs/upgrade-targets.json'
+            ref = root / '.git/refs/heads/main'
+            target.parent.mkdir()
+            native.git('init', '-q', '--initial-branch=main')
+            def commit(message):
+                native.git('add', '--', 'docs/upgrade-targets.json')
+                native.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                           'commit', '-qm', message)
+                return native.git('rev-parse', 'HEAD').decode().strip()
+            target.write_text('old')
+            before = commit('Base')
+            native.git('switch', '-qc', 'update')
+            target.write_text('new')
+            after = commit('Candidate')
+            native.git('switch', '-q', 'main')
+            original = native.os.umask(0o077)
+            try:
+                for action, flag, commit_id, content in [('merge', '--ff-only', after, 'new'),
+                                                         ('reset', '--keep', before, 'old')]:
+                    native.git(action, flag, commit_id)
+                    self.assertEqual(target.read_text(), content)
+                    for path in [target, ref]:
+                        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+                    marker = root / ('private-' + action)
+                    marker.touch()
+                    self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+            finally:
+                native.os.umask(original)
+
+    def test_authenticated_git_operations_keep_the_private_mask(self):
+        with patch.object(native, 'run') as runner:
+            for cmd in ['fetch', 'push']:
+                native.git(cmd, '--no-tags', token='test-only')
+                self.assertEqual(runner.call_args.kwargs['umask'], -1)
+
+
 class NativeGateTest(unittest.TestCase):
     def setUp(self):
         self.commit, self.base = '1' * 40, '2' * 40

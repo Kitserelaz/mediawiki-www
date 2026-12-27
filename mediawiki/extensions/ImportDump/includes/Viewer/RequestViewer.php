@@ -40,6 +40,8 @@ class RequestViewer {
 	private readonly RequestFormBuilder $formBuilder;
 	private readonly RequestSubmitHandler $submitHandler;
 
+	private ?NoticeResult $noticeResult = null;
+
 	public function __construct(
 		private readonly Config $config,
 		private readonly IContextSource $context,
@@ -72,6 +74,7 @@ class RequestViewer {
 		$this->context->getOutput()->enableOOUI();
 
 		$noticeResult = $this->collectNotices();
+		$this->noticeResult = $noticeResult;
 
 		$requestStatus = $this->requestManager->getStatus();
 		if ( $requestStatus === RequestStatus::Verifying ) {
@@ -189,9 +192,9 @@ class RequestViewer {
 		);
 	}
 
-	/** Collected again every time, so that it shows the state after a submitted action. */
+	/** Collected again after a submitted action, so that it shows the state after it. */
 	private function renderTopNotices(): string {
-		$notices = $this->collectNotices()->topNotices;
+		$notices = ( $this->noticeResult ?? $this->collectNotices() )->topNotices;
 		if ( !$notices ) {
 			return '';
 		}
@@ -266,6 +269,7 @@ class RequestViewer {
 		$htmlForm->suppressDefaultSubmit();
 		$htmlForm->setSubmitCallback(
 			function ( array $formData, HTMLForm $form ) {
+				$this->noticeResult = null;
 				return $this->submitHandler->submit( $formData, $form );
 			}
 		);

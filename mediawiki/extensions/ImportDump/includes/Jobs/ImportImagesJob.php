@@ -162,7 +162,13 @@ class ImportImagesJob extends Job {
 			throw new RuntimeException( "Could not create $directory" );
 		}
 
-		$this->hookRunner->onRequestImportImagesGetFiles( $directory, $this->requestManager, $offset, $limit );
+		try {
+			$this->hookRunner->onRequestImportImagesGetFiles( $directory, $this->requestManager, $offset, $limit );
+		} catch ( Throwable $t ) {
+			$this->removeDirectory( $directory );
+			throw $t;
+		}
+
 		$this->beat();
 
 		if ( !$this->countFiles( $directory ) ) {

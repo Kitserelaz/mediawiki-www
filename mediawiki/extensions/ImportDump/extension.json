@@ -257,6 +257,7 @@
 				"requestimport-import-waiting",
 				"requestimport-stage-counts",
 				"requestimport-stage-download",
+				"requestimport-stage-images",
 				"requestimport-stage-import",
 				"requestimport-stage-recentchanges",
 				"requestimport-stage-refreshlinks",
@@ -300,6 +301,7 @@
 				"requestimport-verification-merging",
 				"requestimport-verification-rejected",
 				"requestimport-verification-reload",
+				"requestimport-verification-storing",
 				"requestimport-verification-waiting"
 			]
 		}

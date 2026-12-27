@@ -131,6 +131,57 @@ class RehearsalTest(unittest.TestCase):
             self.assertEqual(git('show', '-s', '--format=%P', 'FETCH_HEAD', cwd=clone), revision)
 
 
+class NativePhpTest(unittest.TestCase):
+    def test_preflight_uses_web_service_identity_without_worker_secrets(self):
+        with patch.object(native, 'active', return_value=Path('/var/www')), \
+             patch.dict(native.os.environ, {'CLOUDWIKI_GITHUB_TOKEN': 'private-test-value'}), \
+             patch.object(native, 'run') as runner:
+            native.php_manage('preflight')
+            with self.assertRaises(ValueError):
+                native.php_manage('other')
+        runner.assert_called_once()
+        args, options = runner.call_args
+        command = args[0]
+        self.assertEqual(command[0], '/usr/bin/systemd-run')
+        self.assertEqual(command[-4:], ['--', '/usr/bin/php8.5', '/var/www/docker/mediawiki/manage.php', 'preflight'])
+        for required in ['User=www-data', 'Group=www-data', 'NoNewPrivileges=yes',
+                         'ProtectSystem=strict', 'WorkingDirectory=/var/www/mediawiki',
+                         'EnvironmentFile=/etc/cloudwiki/production.env', 'RuntimeMaxSec=3600',
+                         'ReadWritePaths=/var/lib/cloudwiki-native /run/cloudwiki-native',
+                         '--wait', '--collect', '--pipe']:
+            self.assertIn(required, command)
+        self.assertNotIn('private-test-value', str(runner.call_args))
+        self.assertEqual(options['env'], {'PATH': '/usr/bin:/bin'})
+        self.assertEqual(options['data'], b'')
+        self.assertFalse(options['capture'])
+
+    def test_service_and_wiki_probes_use_same_web_identity(self):
+        with patch.object(native, 'active', return_value=Path('/var/www')), \
+             patch.object(native, 'environment', return_value={'MW_DOMAIN': 'example.test'}), \
+             patch.object(native, 'run'), patch.object(native, 'web_php') as php:
+            native.probe()
+            self.assertEqual([item.args for item in php.call_args_list], [
+                ('/var/www/docker/mediawiki/health.php',),
+                ('/var/www/docker/mediawiki/dispatch-health.php', 'jobs'),
+                ('/var/www/docker/mediawiki/dispatch-health.php', 'provision'),
+            ])
+            php.reset_mock()
+            php.return_value = b'firstwiki\nsecondwiki\n'
+            native.probe_update()
+            self.assertEqual([item.args for item in php.call_args_list], [
+                ('/var/www/docker/mediawiki/manage.php', 'list'),
+                ('maintenance/run.php', 'showSiteStats', '--wiki=firstwiki'),
+                ('maintenance/run.php', 'showSiteStats', '--wiki=secondwiki'),
+            ])
+            php.assert_called_with('maintenance/run.php', 'showSiteStats', '--wiki=secondwiki', timeout=60)
+            php.return_value = b'firstwiki\n--invalid argument\n'
+            with self.assertRaises(RuntimeError):
+                native.probe_update()
+            php.side_effect = RuntimeError('PHP failed')
+            with self.assertRaisesRegex(RuntimeError, 'PHP failed'):
+                native.probe()
+
+
 class NativeGateTest(unittest.TestCase):
     def setUp(self):
         self.commit, self.base = '1' * 40, '2' * 40

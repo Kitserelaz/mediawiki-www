@@ -18,6 +18,8 @@ Preparation produces a one-parent Git bundle. A second, read-only job checks its
 
 The worker rechecks the successful workflow, test job, plan digest, parent, live checkout, configuration and branch head. It requires the MariaDB backup service to upload and restore-verify both farm archives on AWS. Under the deployment lock, the native controller verifies the fresh backup marker and exact candidate, checks capacity, runs read-only preflight, then advances main with an exact lease and a single-parent fast-forward. The online release restarts the native services, runs the usual probes and boots every active wiki to read site statistics. No migration is allowed in this path.
 
+The controller starts PHP checks in transient systemd services as `www-data` with the native web service's environment file and write paths. The deployment worker keeps its existing sandbox and needs no permission to switch user IDs. When changing the controller, exercise preflight and the health probes from the worker's sandbox before retrying a failed operation.
+
 If activation fails, check the deployment output and compare main and the live checkout. The controller attempts to resume the previous code after an online failure. It never rewrites GitHub history or restores databases. A failed activation can leave main ahead. Inspect the cause and submit a forward correction or a reviewed revert before attempting another release. After a successful update, **Test rollback** prepares a new code-only inverse of the most recent updater commit if it is still live. The normal testing and deployment gates apply again.
 
 ## Rehearsal

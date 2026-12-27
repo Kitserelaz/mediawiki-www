@@ -349,24 +349,34 @@ def snapshot(label):
     return folder
 
 
-RUNUSER = shutil.which('runuser') or '/usr/sbin/runuser'
+def web_php(*args, capture=True, timeout=1200):
+    """Run PHP under the native web identity without giving the worker setuid."""
+    # Have the service manager read the farm environment. Never forward the
+    # deployment process's credentials or put configuration values in argv.
+    return run([
+        '/usr/bin/systemd-run', '--quiet', '--pipe', '--wait', '--collect',
+        '-p', 'User=www-data', '-p', 'Group=www-data', '-p', 'UMask=0027',
+        '-p', f'EnvironmentFile={CONFIG}/production.env',
+        '-p', f'WorkingDirectory={active()}/mediawiki',
+        '-p', 'NoNewPrivileges=yes', '-p', 'ProtectSystem=strict',
+        '-p', 'ProtectHome=yes', '-p', 'PrivateTmp=yes',
+        '-p', f'ReadWritePaths={DATA} {RUN}', '-p', 'MemoryMax=1G',
+        '-p', f'RuntimeMaxSec={timeout}', '--', '/usr/bin/php8.5', *args,
+    ], env={'PATH': '/usr/bin:/bin'}, data=b'', capture=capture, timeout=timeout + 15)
 
 
 def php_manage(action):
     if action not in ('preflight','update','refresh','list'): raise ValueError('Unsupported management action')
-    env = dict(os.environ, **environment())
-    env.pop('CLOUDWIKI_GITHUB_TOKEN', None)
-    command = [RUNUSER,'-u','www-data','--','php',str(active()/'docker/mediawiki/manage.php'),action]
-    return run(command, cwd=active()/'mediawiki', env=env, capture=False, timeout=3600)
+    return web_php(str(active()/'docker/mediawiki/manage.php'), action, capture=False, timeout=3600)
 
 
 def probe():
     for name in ['mariadb','redis','memcached',*APP_UNITS,'caddy']:
         run(['systemctl','is-active','--quiet','cloudwiki-'+name+'.service'])
-    for command in [['php',str(active()/'docker/mediawiki/health.php')],
-                    ['php',str(active()/'docker/mediawiki/dispatch-health.php'),'jobs'],
-                    ['php',str(active()/'docker/mediawiki/dispatch-health.php'),'provision']]:
-        run([RUNUSER,'-u','www-data','--',*command], env=dict(os.environ,**environment()))
+    helpers = active() / 'docker/mediawiki'
+    web_php(str(helpers / 'health.php'))
+    for role in ('jobs', 'provision'):
+        web_php(str(helpers / 'dispatch-health.php'), role)
     # Probe through the actual HAProxy TLS entry point with verified public certificates.
     settings = environment()
     infrastructure_domain = settings['MW_DOMAIN']
@@ -444,15 +454,11 @@ def promote_update(commit, update, token):
 
 
 def probe_update():
-    env = dict(os.environ, **environment())
-    env.pop('CLOUDWIKI_GITHUB_TOKEN', None)
-    prefix = [RUNUSER, '-u', 'www-data', '--', 'php']
-    cwd = active() / 'mediawiki'
-    wikis = run([*prefix, str(active() / 'docker/mediawiki/manage.php'), 'list'], cwd=cwd, env=env).decode().splitlines()
+    wikis = web_php(str(active() / 'docker/mediawiki/manage.php'), 'list').decode().splitlines()
     if not wikis or not all(re.fullmatch(r'[A-Za-z0-9_-]+', wiki) for wiki in wikis):
         raise RuntimeError('Unexpected active wiki list')
     for wiki in wikis:
-        run([*prefix, 'maintenance/run.php', 'showSiteStats', '--wiki=' + wiki], cwd=cwd, env=env, timeout=60)
+        web_php('maintenance/run.php', 'showSiteStats', '--wiki=' + wiki, timeout=60)
     print(f'Checked site statistics on {len(wikis)} wikis', flush=True)
 
 

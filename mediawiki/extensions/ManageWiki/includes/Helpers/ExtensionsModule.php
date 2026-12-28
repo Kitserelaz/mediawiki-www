@@ -362,6 +362,10 @@ class ExtensionsModule implements IModule {
 
 		$dataStore = $this->dataStoreFactory->newInstance( $this->dbname );
 		$dataStore->resetWikiData( isNewChanges: true );
+		// Queue behind the deferred wiki configuration refresh so cache fills see the new list.
+		if ( $this->hasChanges() && function_exists( 'farmQueueExtensionPurge' ) ) {
+			farmQueueExtensionPurge( $dbw, $this->dbname );
+		}
 
 		// We need to run mwscript steps after the extension is already loaded
 		if ( $this->scripts ) {

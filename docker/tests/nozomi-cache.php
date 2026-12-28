@@ -1,5 +1,15 @@
 <?php
 // Standalone test. Never opens a network connection or reads a real purge credential.
+namespace MediaWiki\Deferred {
+    class DeferredUpdates {
+        const POSTSEND = 2;
+        public static $pending;
+        public static function addCallableUpdate($callback, $stage, $db) {
+            check($stage === self::POSTSEND && $db === \MediaWiki\MediaWikiServices::$db);
+            self::$pending = $callback;
+        }
+    }
+}
 namespace MediaWiki\Extension\CFCachePurge {
     class CachePurger {
         public static array $hosts = [];
@@ -13,6 +23,7 @@ namespace MediaWiki {
     }
 }
 namespace {
+    use MediaWiki\Deferred\DeferredUpdates;
     use MediaWiki\Extension\CFCachePurge\CachePurger;
     use MediaWiki\MediaWikiServices;
     require __DIR__ . '/../mediawiki/wiki-identity.php';
@@ -36,7 +47,8 @@ namespace {
             public $url = 'https://a-b.nozomi.wiki';
             public function __call($method, $args) { return $this; }
             public function where($filter) {
-                check($filter === ['wiki_dbname'=>'abwiki','wiki_private'=>0,'wiki_deleted'=>0]);
+                check($filter === ['wiki_dbname'=>'abwiki','wiki_private'=>0,'wiki_deleted'=>0]
+                    || $filter === ['wiki_dbname'=>'abwiki','wiki_deleted'=>0]);
                 return $this;
             }
             public function fetchField() { return $this->url; }
@@ -56,6 +68,21 @@ namespace {
         check(!CachePurger::$hosts);
         ($db->callback)();
         check(CachePurger::$hosts === ['a-b.nozomi.wiki', 'second.nozomi.wiki']);
+        $db->url = 'https://a-b.nozomi.wiki';
+        $db->callback = null;
+        CachePurger::$hosts = [];
+        farmQueueExtensionPurge($db, 'abwiki');
+        check(!$db->callback && !CachePurger::$hosts);
+        (DeferredUpdates::$pending)();
+        ($db->callback)();
+        check(CachePurger::$hosts === ['a-b.nozomi.wiki']);
+        DeferredUpdates::$pending = null;
+        putenv('MW_CACHE_PURGE=0');
+        farmQueueExtensionPurge($db, 'abwiki');
+        check(DeferredUpdates::$pending === null);
+        $key = farmStartupKey(['jquery']);
+        check($key === farmStartupKey(['jquery']));
+        check($key !== farmStartupKey(['jquery', 'ext.visualEditor.desktopArticleTarget.init']));
         echo "Nozomi cache checks passed\n";
     } finally {
         if (is_file($file)) { unlink($file); }

@@ -1,7 +1,31 @@
 <?php
 
 use MediaWiki\Extension\CFCachePurge\CachePurger;
+use MediaWiki\Deferred\DeferredUpdates;
 use MediaWiki\MediaWikiServices;
+
+function farmStartupKey(array $modules): string {
+    return substr(hash('sha256', implode('|', $modules)), 0, 16);
+}
+
+function farmQueueExtensionPurge($dbw, string $database): void {
+    if (getenv('MW_FARM_RUNTIME') !== 'native' || getenv('MW_CACHE_PURGE') !== '1') {
+        return;
+    }
+    DeferredUpdates::addCallableUpdate(static function () use ($database): void {
+        try {
+            $db = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase('virtual-createwiki');
+            $url = $db->newSelectQueryBuilder()->select('wiki_url')->from('cw_wikis')
+                ->where(['wiki_dbname' => $database, 'wiki_deleted' => 0])
+                ->caller(__METHOD__)->fetchField();
+            if (is_string($url)) {
+                farmNozomiInvalidateRegistryChange($db, $url);
+            }
+        } catch (Throwable $e) {
+            error_log("Nozomi extension cache purge failed for $database");
+        }
+    }, DeferredUpdates::POSTSEND, $dbw);
+}
 
 function farmNozomiArticleHost(string $host): bool {
     return preg_match('/^[a-z0-9][a-z0-9-]{0,62}\.nozomi\.wiki$/D', $host) === 1

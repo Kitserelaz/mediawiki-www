@@ -361,6 +361,10 @@ RLPAGEMODULES = {$pageModulesJson};
 			// instead of an inline `mw.loader.load()` call.
 			[
 				'raw' => '1',
+				// CloudWiki: browser caches survive a CDN purge after ManageWiki changes.
+				'registry' => function_exists( 'farmStartupKey' )
+					? farmStartupKey( $this->resourceLoader->getModuleNames() )
+					: null,
 				'safemode' => ( $this->options['safemode'] !== null )
 					? (string)$this->options['safemode']
 					: null,

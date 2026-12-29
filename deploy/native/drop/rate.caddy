@@ -9,6 +9,21 @@ reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8926 {
     header_down Cache-Control "private, no-store"
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
+@anonymousRecentChanges {
+    method GET HEAD
+    not header Cookie *
+    not header Authorization *
+    # Nozomi rewrites /w/ article URLs before entering the shared handler.
+    expression `{http.request.orig_uri.path}.matches('(?i)^/(w|wiki|index[.]php)/special:recentchanges/?$') || (path('/index.php', '/w/index.php') && query({'title': ['Special:RecentChanges']}))`
+}
+forward_auth @anonymousRecentChanges 127.0.0.1:8926 {
+    uri /check-recent-changes?
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up User-Agent {http.request.header.User-Agent}
+    header_down Cache-Control "private, no-store"
+}
 @ratePage {
     path / /wiki/* /index.php /index.php/*
     not host auth.nozomi.wiki auth.cloudwiki.us

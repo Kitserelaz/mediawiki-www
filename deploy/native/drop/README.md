@@ -79,6 +79,11 @@ host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
+RecentChanges page reads reaching the rate handler receive a difficulty-2
+challenge when both Cookie and Authorization are absent. The challenge uses
+the same Anubis endpoint and resources as the hourly limiter. Verified crawler
+exemptions apply only to the hourly check.
+
 ## Verified crawlers
 
 Run `sudo bash deploy/native/drop/install-crawlers.sh` after installing the rate

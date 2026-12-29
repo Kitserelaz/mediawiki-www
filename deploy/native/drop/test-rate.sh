@@ -22,6 +22,7 @@ cat >Caddyfile <<'EOF'
 http://:18925 {
  bind 127.0.0.1
  route {
+  rewrite /w/Special:RecentChanges /index.php
   import check.caddy
   @submission method POST
   respond @submission "{http.request.body}" 200
@@ -47,15 +48,23 @@ sleep 2
  python3 - <<'PY'
 import hashlib,http.client,json,re,urllib.parse,http.cookies
 cookies={}
-def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None):
+def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_headers=None):
  c=http.client.HTTPConnection("127.0.0.1",18925,timeout=5)
- c.request(method,path,body=body,headers={"Host":host,"X-CW-Retry":"99999","X-CW-Over":"yes","CF-Connecting-IP":ip,"User-Agent":"TestBrowser","Cookie":"; ".join(f"{k}={v}" for k,v in cookies.items())})
+ headers={"Host":host,"X-CW-Retry":"99999","X-CW-Over":"yes","CF-Connecting-IP":ip,"User-Agent":"TestBrowser"}
+ if cookies:
+  headers["Cookie"]="; ".join(f"{k}={v}" for k,v in cookies.items())
+ headers.update(extra_headers or {})
+ c.request(method,path,body=body,headers=headers)
  r=c.getresponse()
  if r.status==429:
   assert r.getheader("Cache-Control")=="private, no-store"
-  assert 1 <= int(r.getheader("Retry-After")) <= 3600
-  assert expected-3 <= int(r.getheader("Retry-After")) <= expected
-  print("Retry-After",r.getheader("Retry-After"))
+  retry=r.getheader("Retry-After")
+  if "RecentChanges" in path:
+   assert retry is None
+  else:
+   assert 1 <= int(retry) <= 3600
+   assert expected-3 <= int(retry) <= expected
+   print("Retry-After",retry)
  else:
   assert r.getheader("Retry-After") is None
  for key,v in r.getheaders():
@@ -67,6 +76,15 @@ def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None):
 import redis,rate
 db=redis.Redis(port=16382)
 k=rate.client_key("192.0.2.10")
+for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges']:
+ cookies.clear()
+ code,body,_=get(url,ip="192.0.2.20")
+ assert code==429
+ assert json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]["difficulty"]==2
+ cookies.clear()
+ for header in ({"Cookie":"session=test"}, {"Authorization":"Bearer test"}):
+  assert get(url,ip="192.0.2.20",extra_headers=header)[0]==204
+assert get('/w/Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
 for url in ['/api.php','/rest.php/a','/load.php','/images/example.jpg','/skins/a.js']:
  assert get(url)[0]==204
 assert not db.exists(k)

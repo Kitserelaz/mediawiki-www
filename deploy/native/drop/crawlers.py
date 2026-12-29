@@ -69,11 +69,12 @@ def render(networks, base):
             raise ValueError('Refusing user-agent-only exemption')
         pattern = r'(?i)(^|[ (;])(' + AGENTS.get(name, name) + r')($|[/ ;)])'
         rules.append({'name': name.lower().replace('/', '-').replace('.', '-'),
-                      'remote_addresses': ranges, 'user_agent_regex': pattern,
-                      'path_regex': '^/check$', 'action': 'ALLOW'})
-    if not base.startswith('bots:\n'):
+                      'remote_addresses': ranges, 'user_agent_regex': pattern, 'action': 'ALLOW'})
+    before_hourly, hourly, after_hourly = base.partition('  - name: hourly-limit')
+    if not base.startswith('bots:\n') or not hourly:
         raise ValueError('Unknown hourly policy format')
-    return 'bots:\n' + ''.join('  - ' + json.dumps(rule) + '\n' for rule in rules) + base[6:]
+    return (before_hourly + ''.join('  - ' + json.dumps(rule) + '\n' for rule in rules)
+            + hourly + after_hourly)
 
 
 def probe(port, networks):

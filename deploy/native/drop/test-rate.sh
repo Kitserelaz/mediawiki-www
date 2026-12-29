@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
-cp rate.caddy rate.yaml rate.py refresh.py "$stage/"
+cp rate.caddy rate.yaml rate.py refresh.py crawlers.py "$stage/"
 cd "$stage"
 for port in 16382 18923 18924 18925 18926 18927 18928; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
@@ -35,6 +35,7 @@ a=$!
 sed -i s/:8923/:18923/ check.caddy
 sed -i "s|/var/lib/cloudwiki-drop/|$PWD/|g" check.caddy
 sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy
+python3 -B -c 'from pathlib import Path; import crawlers; p=Path("rate.yaml"); p.write_text(crawlers.render({"Googlebot": ["8.8.8.0/24"]}, p.read_text()))'
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
 python3 -c 'import rate; rate.web.run_app(rate.application(16382),host="127.0.0.1",port=18928,access_log=None)' >pylog 2>&1 &
@@ -85,6 +86,10 @@ for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges',
  for header in ({"Cookie":"session=test"}, {"Authorization":"Bearer test"}):
   assert get(url,ip="192.0.2.20",extra_headers=header)[0]==204
 assert get('/w/Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
+code,body,_=get('/w/Special:RecentChanges',ip="8.8.8.8",extra_headers={"User-Agent":"Googlebot/1.0"})
+assert code==429
+assert json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]["difficulty"]==2
+cookies.clear()
 for url in ['/api.php','/rest.php/a','/load.php','/images/example.jpg','/skins/a.js']:
  assert get(url)[0]==204
 assert not db.exists(k)

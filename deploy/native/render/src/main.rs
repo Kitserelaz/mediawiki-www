@@ -1917,6 +1917,18 @@ fn serve_unix(
         let stat = cache.lock().unwrap().format_stat(skins.total_len());
         return s.write_all(stat.as_bytes());
     }
+    if &tag == b"HAS " {
+        let host = read_short(&mut s, MAX_HOST_LEN)?.to_ascii_lowercase();
+        let uri = read_short(&mut s, MAX_URI_LEN)?;
+        let fresh = bundle_path(dir, &host, &uri)
+            .and_then(|p| fs::metadata(p).ok())
+            .and_then(|m| {
+                let age = m.modified().ok()?.elapsed().ok()?;
+                Some(age < PAGE_TTL && m.len() > 0 && m.len() <= BUNDLE_LIMIT as u64)
+            })
+            .unwrap_or(false);
+        return s.write_all(if fresh { b"1" } else { b"0" });
+    }
     if &tag == b"CWM1" {
         let mut mode = [0u8; 1];
         s.read_exact(&mut mode)?;

@@ -61,9 +61,27 @@ function cwRenderPageStem( string $uri ): string {
     return sprintf( '%016x%016x', $h1, $h2 );
 }
 
-function cwRenderBundleExists( string $cacheDir, string $host, string $uri ): bool {
+function cwRenderBundleExists( string $cacheDir, string $host, string $uri, string $renderSocket = '/run/cloudwiki-render/assemble.sock' ): bool {
+    if ( $renderSocket !== '' && file_exists( $renderSocket ) ) {
+        $sock = @stream_socket_client( 'unix://' . $renderSocket, $errno, $errstr, 0.25 );
+        if ( is_resource( $sock ) ) {
+            try {
+                stream_set_timeout( $sock, 0, 250000 );
+                $host = strtolower( $host );
+                $payload = 'HAS ' . pack( 'n', strlen( $host ) ) . $host . pack( 'n', strlen( $uri ) ) . $uri;
+                if ( @fwrite( $sock, $payload ) === strlen( $payload ) ) {
+                    $reply = @fread( $sock, 1 );
+                    if ( $reply === '1' || $reply === '0' ) {
+                        return $reply === '1';
+                    }
+                }
+            } finally {
+                fclose( $sock );
+            }
+        }
+    }
     if ( $cacheDir === '' || !is_dir( $cacheDir ) ) {
-        return true; // Do not force re-warm when running in tests without cache dir.
+        return true; // Do not force re-warm when running in tests without cache dir or socket.
     }
     $path = rtrim( $cacheDir, '/' ) . '/pages/' . $host . '/' . cwRenderPageStem( $uri ) . '.cwmb';
     return is_file( $path ) && filesize( $path ) > 0;

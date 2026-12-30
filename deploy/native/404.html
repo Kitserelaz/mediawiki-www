@@ -22,11 +22,15 @@ code{padding:.1em .35em;background:var(--background-color-neutral);border:1px so
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.25rem}
 a{color:var(--color-progressive);text-decoration:none}
 a:hover,a:focus-visible{color:var(--color-progressive--hover);text-decoration:underline}
-a.btn{display:inline-block;padding:.45rem .9rem;border:1px solid var(--border-color-subtle);border-radius:2px;background:var(--background-color-neutral-subtle);color:var(--color-base);font-weight:500;text-decoration:none}
-a.btn:hover{background:var(--background-color-neutral);text-decoration:none}
-a.btn-primary{background:var(--color-progressive);border-color:var(--color-progressive);color:#fff}
-a.btn-primary:hover{background:var(--color-progressive--hover);border-color:var(--color-progressive--hover)}
-@media (prefers-color-scheme:dark){a.btn-primary{color:#101418}}
+.oo-ui-buttonElement-framed{display:inline-block;vertical-align:middle}
+.oo-ui-buttonElement-framed>.oo-ui-buttonElement-button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:5px 12px;border:1px solid var(--border-color-base);border-radius:2px;background-color:var(--background-color-neutral-subtle);color:var(--color-base);font-family:inherit;font-size:1em;font-weight:700;line-height:1.28571429em;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background-color 100ms,color 100ms,border-color 100ms,box-shadow 100ms}
+.oo-ui-buttonElement-framed>.oo-ui-buttonElement-button:hover{background-color:var(--background-color-base);border-color:var(--border-color-base);text-decoration:none}
+.oo-ui-buttonElement-framed>.oo-ui-buttonElement-button:active{background-color:var(--background-color-neutral);border-color:#72777d}
+.oo-ui-buttonElement-framed>.oo-ui-buttonElement-button:focus-visible{border-color:var(--color-progressive);box-shadow:inset 0 0 0 1px var(--color-progressive);outline:none}
+.oo-ui-buttonElement-framed.oo-ui-flaggedElement-primary.oo-ui-flaggedElement-progressive>.oo-ui-buttonElement-button{background-color:var(--color-progressive);border-color:var(--color-progressive);color:#fff}
+.oo-ui-buttonElement-framed.oo-ui-flaggedElement-primary.oo-ui-flaggedElement-progressive>.oo-ui-buttonElement-button:hover{background-color:var(--color-progressive--hover);border-color:var(--color-progressive--hover);color:#fff}
+.oo-ui-buttonElement-framed.oo-ui-flaggedElement-primary.oo-ui-flaggedElement-progressive>.oo-ui-buttonElement-button:active{background-color:#233566;border-color:#233566;color:#fff}
+@media (prefers-color-scheme:dark){.oo-ui-buttonElement-framed.oo-ui-flaggedElement-primary.oo-ui-flaggedElement-progressive>.oo-ui-buttonElement-button{color:#101418}}
 .mw-footer-container{max-width:44rem;margin:0 auto;padding-top:1rem;border-top:1px solid var(--border-color-base)}
 .mw-footer ul{list-style:none;margin:0;padding:0;font-size:.75rem;line-height:1.6;color:var(--color-subtle)}
 @media (max-width:600px){.mw-page-container{padding:0 1rem 1.5rem}.vector-header-container{height:2rem;margin-bottom:1rem}}
@@ -49,8 +53,8 @@ a.btn-primary:hover{background:var(--color-progressive--hover);border-color:var(
 <p>The address you requested doesn't exist on this wiki.</p>
 <p class="subtle">Wiki articles live under <code>/w/Page_Title</code>. Check the URL spelling, or return to the main page.</p>
 <div class="actions">
-<a class="btn btn-primary" href="/">Go to Main Page</a>
-<a class="btn" href="/w/Special:Search">Search this wiki</a>
+<span class="oo-ui-widget oo-ui-widget-enabled oo-ui-buttonElement oo-ui-buttonElement-framed oo-ui-labelElement oo-ui-flaggedElement-primary oo-ui-flaggedElement-progressive oo-ui-buttonWidget"><a class="oo-ui-buttonElement-button" role="button" tabindex="0" href="/"><span class="oo-ui-labelElement-label">Go to Main Page</span></a></span>
+<span class="oo-ui-widget oo-ui-widget-enabled oo-ui-buttonElement oo-ui-buttonElement-framed oo-ui-labelElement oo-ui-buttonWidget"><a class="oo-ui-buttonElement-button" role="button" tabindex="0" href="/w/Special:Search"><span class="oo-ui-labelElement-label">Search this wiki</span></a></span>
 </div>
 </div>
 </div>

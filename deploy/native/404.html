@@ -1,38 +1,69 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="client-nojs vector-feature-limited-width-clientpref-1">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <title>404 Not Found</title>
 <style>
-:root{--bg:#f8f9fa;--surface:#fff;--text:#202122;--subtle:#54595d;--border:#c8ccd1;--rule:#a2a9b1;--accent:#3366cc;--accent-hover:#2a4b8d;--btn-bg:#f8f9fa;--btn-hover:#eaecf0}
-@media (prefers-color-scheme:dark){:root{--bg:#101418;--surface:#202122;--text:#eaecf0;--subtle:#a2a9b1;--border:#3b4046;--rule:#54595d;--accent:#88a3e8;--accent-hover:#a6bcf0;--btn-bg:#27292d;--btn-hover:#32353b}}
-*{box-sizing:border-box}
-html,body{margin:0;padding:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Lato,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6}
-body{display:flex;align-items:center;justify-content:center;padding:2rem 1rem}
-main{width:100%;max-width:34rem;background:var(--surface);border:1px solid var(--border);border-radius:2px;padding:2rem}
-h1{margin:0 0 1rem;padding-bottom:.35rem;border-bottom:1px solid var(--rule);font-family:"Linux Libertine",Georgia,Times,"Source Serif 4",serif;font-size:1.8em;font-weight:400;line-height:1.35}
-p{margin:0 0 1rem;color:var(--text)}
-.subtle{color:var(--subtle);font-size:.9rem}
-code{padding:.1em .35em;background:var(--btn-bg);border:1px solid var(--border);border-radius:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.85em}
+:root{--background-color-base:#fff;--background-color-neutral-subtle:#f8f9fa;--background-color-neutral:#eaecf0;--color-base:#202122;--color-subtle:#54595d;--border-color-base:#a2a9b1;--border-color-subtle:#c8ccd1;--color-progressive:#3366cc;--color-progressive--hover:#2a4b8d}
+@media (prefers-color-scheme:dark){:root{--background-color-base:#101418;--background-color-neutral-subtle:#202122;--background-color-neutral:#27292d;--color-base:#eaecf0;--color-subtle:#a2a9b1;--border-color-base:#54595d;--border-color-subtle:#3b4046;--color-progressive:#88a3e8;--color-progressive--hover:#a6bcf0}}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--background-color-base);color:var(--color-base);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Lato,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6}
+.mw-page-container{position:relative;z-index:0;min-height:100vh;padding:0 1.5rem 2rem;background:var(--background-color-base)}
+.mw-page-container-inner{max-width:60rem;margin:0 auto}
+.vector-header-container{height:3.125rem;border-bottom:1px solid var(--border-color-subtle);margin-bottom:1.5rem}
+.mw-body{max-width:44rem;margin:0 auto;padding:1.25rem 0 2rem}
+.vector-page-titlebar{box-shadow:inset 0 -1px 0 0 var(--border-color-base);padding-bottom:.35rem;margin-bottom:1.25rem}
+.mw-first-heading{margin:0;font-family:"Linux Libertine","Georgia","Times","Source Serif 4",serif;font-size:1.8em;font-weight:400;line-height:1.375;color:var(--color-base)}
+p{margin:0 0 1rem;color:var(--color-base)}
+.subtle{color:var(--color-subtle);font-size:.9rem}
+code{padding:.1em .35em;background:var(--background-color-neutral);border:1px solid var(--border-color-subtle);border-radius:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.85em}
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.25rem}
-a.btn{display:inline-block;padding:.45rem .9rem;border:1px solid var(--border);border-radius:2px;background:var(--btn-bg);color:var(--text);font-weight:500;text-decoration:none}
-a.btn:hover{background:var(--btn-hover)}
-a.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
-a.btn-primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+a{color:var(--color-progressive);text-decoration:none}
+a:hover,a:focus-visible{color:var(--color-progressive--hover);text-decoration:underline}
+a.btn{display:inline-block;padding:.45rem .9rem;border:1px solid var(--border-color-subtle);border-radius:2px;background:var(--background-color-neutral-subtle);color:var(--color-base);font-weight:500;text-decoration:none}
+a.btn:hover{background:var(--background-color-neutral);text-decoration:none}
+a.btn-primary{background:var(--color-progressive);border-color:var(--color-progressive);color:#fff}
+a.btn-primary:hover{background:var(--color-progressive--hover);border-color:var(--color-progressive--hover)}
 @media (prefers-color-scheme:dark){a.btn-primary{color:#101418}}
+.mw-footer-container{max-width:44rem;margin:0 auto;padding-top:1rem;border-top:1px solid var(--border-color-base)}
+.mw-footer ul{list-style:none;margin:0;padding:0;font-size:.75rem;line-height:1.6;color:var(--color-subtle)}
+@media (max-width:600px){.mw-page-container{padding:0 1rem 1.5rem}.vector-header-container{height:2rem;margin-bottom:1rem}}
 </style>
+<link rel="stylesheet" href="/.cw-wiki-css.css">
 </head>
-<body>
-<main>
-<h1>Page not found</h1>
+<body id="top" class="skin-vector skin-vector-search-vue mediawiki skin--responsive vector-sticky-header-disabled">
+<div class="mw-page-container">
+<div class="mw-page-container-inner">
+<div class="vector-header-container">
+<header class="vector-header mw-header"><div class="vector-header-start"></div><div class="vector-header-end"></div></header>
+</div>
+<div class="mw-content-container">
+<main id="content" class="mw-body">
+<header class="mw-body-header vector-page-titlebar">
+<h1 id="firstHeading" class="firstHeading mw-first-heading"><span id="title">Page not found</span></h1>
+</header>
+<div id="bodyContent" class="vector-body">
+<div id="mw-content-text" class="mw-body-content">
 <p>The address you requested doesn't exist on this wiki.</p>
 <p class="subtle">Wiki articles live under <code>/w/Page_Title</code>. Check the URL spelling, or return to the main page.</p>
 <div class="actions">
 <a class="btn btn-primary" href="/">Go to Main Page</a>
 <a class="btn" href="/w/Special:Search">Search this wiki</a>
 </div>
+</div>
+</div>
 </main>
+</div>
+<div class="mw-footer-container">
+<footer id="footer" class="mw-footer">
+<ul id="footer-info">
+<li>HTTP 404 Not Found</li>
+</ul>
+</footer>
+</div>
+</div>
+</div>
 </body>
 </html>

@@ -85,6 +85,18 @@ https://*.nozomi.wiki {
                         defer
                         Location ^(https://auth\.(?:nozomi\.wiki|cloudwiki\.us)/(?:[a-z0-9_]+wiki|[1-9][0-9]*))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
                     }
+                    @cwWikiCss path /.cw-wiki-css.css
+                    handle @cwWikiCss {
+                        root * /var/lib/cloudwiki-drop/wiki-css
+                        @hasCwWikiCss file {
+                            try_files /{http.request.host}.css
+                        }
+                        header Content-Type "text/css; charset=utf-8"
+                        header Cache-Control "public, max-age=300"
+                        rewrite @hasCwWikiCss /{http.request.host}.css
+                        file_server @hasCwWikiCss
+                        respond "" 200
+                    }
                     @publicRoot {
                         host meta.nozomi.wiki
                         method GET

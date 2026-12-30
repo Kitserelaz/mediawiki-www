@@ -103,6 +103,20 @@ final class CloudWikiCitizenAssembly {
             return null;
         }
         $skinMarker = '<!--cw-skin-' . bin2hex( random_bytes( 16 ) ) . '-->';
+        $title = $out->getTitle();
+        $restrictionStore = \MediaWiki\MediaWikiServices::getInstance()->getRestrictionStore();
+        $nsProtection = $out->getConfig()->get( 'NamespaceProtection' )[$title->getNamespace()] ?? [];
+        if ( is_string( $nsProtection ) ) {
+            $nsProtection = [ $nsProtection ];
+        }
+        $data['cw-meta'] = [
+            'no_edit_section' => (bool)$out->getOutputFlag( \MediaWiki\Parser\ParserOutputFlags::NO_SECTION_EDIT_LINKS ),
+            'is_wikitext' => $title->getContentModel() === CONTENT_MODEL_WIKITEXT,
+            'is_talk' => $title->isTalkPage(),
+            'cascade_protected' => (bool)$restrictionStore->isCascadeProtected( $title ),
+            'restriction_move' => array_values( $restrictionStore->getRestrictions( $title, 'move' ) ),
+            'ns_protection' => array_values( array_filter( (array)$nsProtection, 'is_string' ) ),
+        ];
         self::$pending->skinMarker = $skinMarker;
         self::$pending->templateData = $data;
         self::$pending->skinFallback = $fallback;

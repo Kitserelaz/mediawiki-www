@@ -135,9 +135,28 @@ final class FarmRecentGrant {
                     ),
                 ];
             }
+            $hasNewTalk = false;
+            try {
+                $hasNewTalk = (bool)$services->getTalkPageNotificationManager()->userHasNewMessages( $user );
+            } catch ( Throwable $e ) {
+                $hasNewTalk = false;
+            }
+            $hasCustomAssets = false;
+            try {
+                $uPage = $user->getName();
+                foreach ( [ 'common.css', 'common.js', 'citizen.css', 'citizen.js' ] as $subpage ) {
+                    $subTitle = \MediaWiki\Title\Title::makeTitleSafe( NS_USER, "$uPage/$subpage" );
+                    if ( $subTitle && $subTitle->exists() ) {
+                        $hasCustomAssets = true;
+                        break;
+                    }
+                }
+            } catch ( Throwable $e ) {
+                $hasCustomAssets = false;
+            }
             $perm = $services->getPermissionManager();
             $rights = [];
-            foreach ( [ 'edit', 'editsemiprotected', 'editprotected', 'move', 'protect', 'delete' ] as $right ) {
+            foreach ( [ 'edit', 'editsemiprotected', 'editprotected', 'move', 'protect', 'delete', 'purge' ] as $right ) {
                 if ( $perm->userHasRight( $user, $right ) ) {
                     $rights[] = $right;
                 }
@@ -177,6 +196,10 @@ final class FarmRecentGrant {
                 'id' => (int)$user->getId(),
                 'u' => (string)$user->getName(),
                 'realname' => (string)$user->getRealName(),
+                'edit_count' => $editCount !== null ? (int)$editCount : 0,
+                'registration' => is_string( $regTs ) ? $regTs : '',
+                'new_talk' => $hasNewTalk,
+                'custom_assets' => $hasCustomAssets,
                 'groups' => $groups,
                 'group_badges' => $groupBadges,
                 'stats' => $stats,

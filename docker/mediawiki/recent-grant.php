@@ -54,7 +54,7 @@ final class FarmRecentGrant {
             if ( $logout ) {
                 // Prevent an overlapping page render from reactivating this session.
                 $redis->setex( $marker, self::TTL, 'revoked' );
-                $redis->del( $profileKey, $menuKey, "cwrender:sidebar:$id", $watchKey );
+                $redis->del( $profileKey, $menuKey, "cwrender:sidebar:$id", "cwrender:vec:$id", $watchKey );
                 return;
             }
             $active = $redis->eval(
@@ -185,6 +185,49 @@ final class FarmRecentGrant {
         }
     }
 
+    /**
+     * Capture Vector 2022's signed-in user-links and main menu chrome verbatim so Rust
+     * renders Echo, AdminLinks, ULS, ManageWiki, and Upload links without hardcoding.
+     */
+    public static function captureVectorChrome( $skin, array $data ): void {
+        try {
+            $user = $skin->getUser();
+            $request = $skin->getRequest();
+            if ( !$user->isNamed() || $user->isTemp() ) {
+                return;
+            }
+            $session = $request->getSession();
+            if ( !$session->isPersistent() || !$session->getUser()->equals( $user ) ) {
+                return;
+            }
+            $host = strtolower( explode( ':', $_SERVER['HTTP_HOST'] ?? '' )[0] );
+            $key = @file_get_contents( '/etc/cloudwiki/secrets/recent-key' );
+            if ( $host === '' || $key === false || strlen( $key ) !== 32 ) {
+                return;
+            }
+            $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
+            $snapshot = [];
+            foreach ( [ 'data-vector-user-links', 'data-main-menu' ] as $k ) {
+                if ( isset( $data[$k] ) ) {
+                    $snapshot[$k] = $data[$k];
+                }
+            }
+            if ( !$snapshot ) {
+                return;
+            }
+            $redis = new Redis();
+            if ( !@$redis->connect( '127.0.0.1', 16381, 0.1, null, 0, 0.1 ) ) {
+                return;
+            }
+            $payload = json_encode( $snapshot, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+            if ( strlen( $payload ) <= 131072 ) {
+                $redis->setex( "cwrender:vec:$id", self::TTL, $payload );
+            }
+        } catch ( Throwable $e ) {
+            // Never break page rendering.
+        }
+    }
+
     private static function syncRenderProfile( Redis $redis, string $profileKey, string $watchKey, $user ): void {
         try {
             if ( !$user->isNamed() || $user->getBlock() !== null ) {
@@ -198,7 +241,8 @@ final class FarmRecentGrant {
             $defaultSkin = (string)$config->get( 'DefaultSkin' );
             $lang = (string)$options->getOption( $user, 'language' );
             $defaultLang = (string)$config->get( 'LanguageCode' );
-            if ( $skin !== 'citizen' || $defaultSkin !== 'citizen' || $lang !== $defaultLang ) {
+            $allowedSkins = [ 'citizen', 'vector-2022' ];
+            if ( !in_array( $skin, $allowedSkins, true ) || $skin !== $defaultSkin || $lang !== $defaultLang ) {
                 $redis->del( $profileKey, $watchKey );
                 return;
             }
@@ -311,11 +355,19 @@ final class FarmRecentGrant {
             }
             $hasCentralAuth = class_exists( \MediaWiki\Extension\CentralAuth\User\CentralAuthUser::class );
             $globalGroups = [];
+            $firstRegMs = $regMs;
             if ( $hasCentralAuth ) {
                 try {
                     $caUser = \MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $user );
                     if ( $caUser->exists() && $caUser->isAttached() ) {
                         $globalGroups = array_values( $caUser->getGlobalGroups() );
+                        $caReg = $caUser->getRegistration();
+                        if ( is_string( $caReg ) && $caReg !== '' ) {
+                            $caUnix = wfTimestamp( TS_UNIX, $caReg );
+                            if ( is_numeric( $caUnix ) && (int)$caUnix > 0 ) {
+                                $firstRegMs = (int)$caUnix * 1000;
+                            }
+                        }
                     }
                 } catch ( Throwable $e ) {
                     $globalGroups = [];
@@ -347,7 +399,7 @@ final class FarmRecentGrant {
                 'edit_count' => $editCount !== null ? (int)$editCount : 0,
                 'registration' => is_string( $regTs ) ? $regTs : '',
                 'registration_ms' => $regMs,
-                'first_registration_ms' => $regMs,
+                'first_registration_ms' => $firstRegMs,
                 'has_centralauth' => $hasCentralAuth,
                 'global_groups' => $globalGroups,
                 'has_echo' => $hasEcho,

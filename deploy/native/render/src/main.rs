@@ -226,22 +226,24 @@ fn verify_recent_grant(cookie_val: &str, host: &str, key: &[u8], now_secs: u64) 
     ct_eq(sig.as_bytes(), expected.as_bytes()).then(|| id.to_string())
 }
 
-fn redis_get_quad(
+fn redis_get_quint(
     addr: &str,
     key1: &str,
     key2: &str,
     key3: &str,
     key4: &str,
-) -> Option<(String, String, Option<String>, Option<String>)> {
+    key5: &str,
+) -> Option<(String, String, Option<String>, Option<String>, Option<String>)> {
     let mut s = TcpStream::connect_timeout(&addr.parse().ok()?, Duration::from_millis(100)).ok()?;
     s.set_read_timeout(Some(Duration::from_millis(150))).ok()?;
     s.set_write_timeout(Some(Duration::from_millis(100))).ok()?;
     let cmd = format!(
-        "*5\r\n$4\r\nMGET\r\n${}\r\n{key1}\r\n${}\r\n{key2}\r\n${}\r\n{key3}\r\n${}\r\n{key4}\r\n",
+        "*6\r\n$4\r\nMGET\r\n${}\r\n{key1}\r\n${}\r\n{key2}\r\n${}\r\n{key3}\r\n${}\r\n{key4}\r\n${}\r\n{key5}\r\n",
         key1.len(),
         key2.len(),
         key3.len(),
-        key4.len()
+        key4.len(),
+        key5.len()
     );
     s.write_all(cmd.as_bytes()).ok()?;
     let mut buf = Vec::with_capacity(8192);
@@ -252,23 +254,25 @@ fn redis_get_quad(
             break;
         }
         buf.extend_from_slice(&tmp[..n]);
-        if let Some(quad) = parse_resp_mget4(&buf) {
-            return Some(quad);
+        if let Some(quint) = parse_resp_mget5(&buf) {
+            return Some(quint);
         }
-        if buf.len() > 131072 {
+        if buf.len() > 262144 {
             return None;
         }
     }
     None
 }
 
-fn parse_resp_mget4(data: &[u8]) -> Option<(String, String, Option<String>, Option<String>)> {
-    if !data.starts_with(b"*4\r\n") {
+fn parse_resp_mget5(
+    data: &[u8],
+) -> Option<(String, String, Option<String>, Option<String>, Option<String>)> {
+    if !data.starts_with(b"*5\r\n") {
         return None;
     }
     let mut pos = 4usize;
-    let mut out: Vec<Option<String>> = Vec::with_capacity(4);
-    for idx in 0..4 {
+    let mut out: Vec<Option<String>> = Vec::with_capacity(5);
+    for idx in 0..5 {
         if pos >= data.len() || data[pos] != b'$' {
             return None;
         }
@@ -291,7 +295,13 @@ fn parse_resp_mget4(data: &[u8]) -> Option<(String, String, Option<String>, Opti
         out.push(Some(String::from_utf8(data[start..finish].to_vec()).ok()?));
         pos = finish + 2;
     }
-    Some((out[0].clone()?, out[1].clone()?, out[2].clone(), out[3].clone()))
+    Some((
+        out[0].clone()?,
+        out[1].clone()?,
+        out[2].clone(),
+        out[3].clone(),
+        out[4].clone(),
+    ))
 }
 
 fn parse_user_menu(raw: &str) -> Vec<UserMenuItem> {
@@ -345,7 +355,8 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
     if val.get("blocked")?.as_bool()? {
         return None;
     }
-    if val.get("skin")?.as_str()? != "citizen" {
+    let skin = val.get("skin")?.as_str()?;
+    if skin != "citizen" && skin != "vector-2022" {
         return None;
     }
     let id = val.get("id")?.as_u64()?;
@@ -1251,6 +1262,100 @@ fn personalize_template_data(
     }
 }
 
+fn personalize_vector22_template_data(
+    data: &mut JsonValue,
+    vec_snapshot: &JsonValue,
+    uri: &str,
+    rev_id: Option<&str>,
+    user: &RenderUser,
+    can_edit: bool,
+    can_move: bool,
+    is_protected: bool,
+    hide_cookie_warning: bool,
+) {
+    if hide_cookie_warning {
+        if let Some(after) = data.get("html-after-content").and_then(|v| v.as_str()) {
+            data.set("html-after-content", JsonValue::Str(strip_cookie_warning(after)));
+        }
+    }
+    // Restore captured post-hook user links and drawer menu verbatim (zero hardcoding).
+    for key in ["data-vector-user-links", "data-main-menu"] {
+        if let Some(val) = vec_snapshot.get(key) {
+            data.set(key, val.clone());
+        }
+    }
+    // Update per-page views (`Edit`, `View source`, `Watch`/`Unwatch`).
+    let page_title = uri.strip_prefix("/w/").unwrap_or("");
+    let is_watched = user.watched.iter().any(|w| w == uri);
+    if let Some(portlets) = data.get_mut("data-portlets") {
+        if let Some(views) = portlets.get_mut("data-views") {
+            if let Some(html_items) = views.get("html-items").and_then(|v| v.as_str()) {
+                let mut updated = html_items.to_string();
+                if can_edit {
+                    if let Some(vs_start) = updated.find("<li id=\"ca-viewsource\"") {
+                        if let Some(vs_end_rel) = updated[vs_start..].find("</li>") {
+                            let vs_end = vs_start + vs_end_rel + "</li>".len();
+                            let edit_li = format!(
+                                "<li id=\"ca-edit\" class=\"mw-list-item\"><a href=\"{uri}?action=edit\" title=\"Edit this page [e]\" accesskey=\"e\"><span>Edit</span></a></li>"
+                            );
+                            updated.replace_range(vs_start..vs_end, &edit_li);
+                        }
+                    }
+                }
+                if !updated.contains("id=\"ca-watch\"") && !updated.contains("id=\"ca-unwatch\"") {
+                    let (wid, wact, wlabel, wtitle) = if is_watched {
+                        ("ca-unwatch", "unwatch", "Unwatch", "Remove this page from your watchlist [w]")
+                    } else {
+                        ("ca-watch", "watch", "Watch", "Add this page to your watchlist [w]")
+                    };
+                    let watch_li = format!(
+                        "<li id=\"{wid}\" class=\"mw-watchlink icon mw-list-item\"><a href=\"{uri}?action={wact}\" data-mw-interface=\"1\" title=\"{wtitle}\" accesskey=\"w\"><span>{wlabel}</span></a></li>"
+                    );
+                    if let Some(hist_pos) = updated.find("<li id=\"ca-history\"") {
+                        updated.insert_str(hist_pos, &watch_li);
+                    } else {
+                        updated.push_str(&watch_li);
+                    }
+                }
+                views.set("html-items", JsonValue::Str(updated));
+            }
+        }
+        // Update per-page actions (`Move`, `Protect`/`Unprotect`, `Delete`).
+        let mut actions_html = String::new();
+        if can_move {
+            actions_html.push_str(&format!(
+                "<li id=\"ca-move\" class=\"mw-list-item\"><a href=\"/w/Special:MovePage/{page_title}\" title=\"Move this page [m]\" accesskey=\"m\"><span>Move</span></a></li>"
+            ));
+        }
+        if user.rights.iter().any(|r| r == "protect") {
+            let (pid, pact, plabel, ptitle) = if is_protected {
+                ("ca-unprotect", "unprotect", "Change protection", "Change protection of this page [=]")
+            } else {
+                ("ca-protect", "protect", "Protect", "Protect this page [=]")
+            };
+            actions_html.push_str(&format!(
+                "<li id=\"{pid}\" class=\"mw-list-item\"><a href=\"{uri}?action={pact}\" title=\"{ptitle}\" accesskey=\"=\"><span>{plabel}</span></a></li>"
+            ));
+        }
+        if user.rights.iter().any(|r| r == "delete") {
+            let del_href = match rev_id {
+                Some(r) => format!("{uri}?action=delete&oldid={r}"),
+                None => format!("{uri}?action=delete"),
+            };
+            actions_html.push_str(&format!(
+                "<li id=\"ca-delete\" class=\"mw-list-item\"><a href=\"{del_href}\" title=\"Delete this page [d]\" accesskey=\"d\"><span>Delete</span></a></li>"
+            ));
+        }
+        if !actions_html.is_empty() {
+            if let Some(actions) = portlets.get_mut("data-actions") {
+                actions.set("is-empty", JsonValue::Bool(false));
+                actions.set("html-items", JsonValue::Str(actions_html));
+                actions.set("array-list-items", JsonValue::Array(Vec::new()));
+            }
+        }
+    }
+}
+
 fn personalize_head_rlconf(
     head: &str,
     uri: &str,
@@ -2032,12 +2137,13 @@ fn serve_http(
             cache.lock().unwrap().page_misses += 1;
             return write_http_miss(&mut s, "miss");
         };
-        let Some((status, profile_json, menu_json, sidebar_json)) = redis_get_quad(
+        let Some((status, profile_json, menu_json, sidebar_json, vec_json)) = redis_get_quint(
             REDIS_ADDR,
             &format!("recent:{id}"),
             &format!("cwrender:user:{id}"),
             &format!("cwrender:menu:{id}"),
             &format!("cwrender:sidebar:{id}"),
+            &format!("cwrender:vec:{id}"),
         ) else {
             return write_http_miss(&mut s, "skip");
         };
@@ -2056,10 +2162,7 @@ fn serve_http(
         let Some(mut bundle) = decode_mustache_bundle(&raw_bundle) else {
             return write_http_miss(&mut s, "skip");
         };
-        // Personalization is Citizen-only for now; fall back to PHP for signed-in Vector 2022.
-        if bundle_skin(&bundle.data) != "citizen" {
-            return write_http_miss(&mut s, "skip");
-        }
+        let skin_name = bundle_skin(&bundle.data).to_string();
         let can_edit = user_can_edit_page(&bundle.head, &bundle.data, &user);
         let can_move = user_can_move_page(&bundle.data, &user);
         let is_protected = is_page_edit_protected(&bundle.head);
@@ -2069,20 +2172,49 @@ fn serve_http(
         };
         let hide_cookie_warning = user.cookie_dismissed
             || cookie_hdr.contains("cookiewarning_dismissed=");
-        personalize_template_data(
-            &mut bundle.data,
-            uri,
-            rev_id.as_deref(),
-            &user,
-            can_edit,
-            can_move,
-            is_protected,
-            hide_cookie_warning,
-            &skins.citizen,
-        );
-        let Ok(skin_html) = skins.citizen.render("skin", &bundle.data) else {
-            cache.lock().unwrap().errors += 1;
-            return write_http_miss(&mut s, "skip");
+        let skin_html = if skin_name == "vector-2022" {
+            let Some(vj) = vec_json else {
+                return write_http_miss(&mut s, "skip");
+            };
+            let Ok(vec_snapshot) = parse_json(&vj) else {
+                return write_http_miss(&mut s, "skip");
+            };
+            let Some(vec_tpl) = skins.vector22.as_ref() else {
+                return write_http_miss(&mut s, "skip");
+            };
+            personalize_vector22_template_data(
+                &mut bundle.data,
+                &vec_snapshot,
+                uri,
+                rev_id.as_deref(),
+                &user,
+                can_edit,
+                can_move,
+                is_protected,
+                hide_cookie_warning,
+            );
+            let Ok(rendered) = vec_tpl.render("skin", &bundle.data) else {
+                cache.lock().unwrap().errors += 1;
+                return write_http_miss(&mut s, "skip");
+            };
+            rendered
+        } else {
+            personalize_template_data(
+                &mut bundle.data,
+                uri,
+                rev_id.as_deref(),
+                &user,
+                can_edit,
+                can_move,
+                is_protected,
+                hide_cookie_warning,
+                &skins.citizen,
+            );
+            let Ok(rendered) = skins.citizen.render("skin", &bundle.data) else {
+                cache.lock().unwrap().errors += 1;
+                return write_http_miss(&mut s, "skip");
+            };
+            rendered
         };
         {
             let mut c = cache.lock().unwrap();

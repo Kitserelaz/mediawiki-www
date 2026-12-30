@@ -32,6 +32,24 @@ final class FarmCheckUserPrompt {
             if ( $special->getName() !== 'CheckUser' ) {
                 return true;
             }
+            $user = $special->getUser();
+            if ( !$user->isAllowed( 'checkuser' ) && $user->isAllowed( 'checkuser-hashed' ) ) {
+                $target = ( $subPage !== null && $subPage !== '' )
+                    ? trim( (string)$subPage )
+                    : trim( (string)$special->getRequest()->getVal( 'user', '' ) );
+                if ( $target !== '' && (
+                    \Wikimedia\IPUtils::isIPAddress( $target )
+                    || \Wikimedia\IPUtils::isValidRange( $target )
+                ) ) {
+                    $target = '';
+                }
+                $dest = \MediaWiki\SpecialPage\SpecialPage::getTitleFor(
+                    'CheckUserHashed',
+                    $target !== '' ? $target : null
+                );
+                $special->getOutput()->redirect( $dest->getFullURL() );
+                return false;
+            }
             $request = $special->getRequest();
             if ( !$request->wasPosted() ) {
                 return true;

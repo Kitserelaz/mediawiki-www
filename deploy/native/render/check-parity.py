@@ -230,10 +230,59 @@ def make_grant_cookie(key: bytes, host: str, tid: str, ttl: int = 60) -> str:
     return f"__Host-cw-verified={payload}.{sig}"
 
 
+def mint_ephemeral_session(wiki: str, username: str) -> tuple[str, str]:
+    """Mint a temporary MediaWiki session via CLI; returns (cookie_header, session_id)."""
+    php_code = (
+        "$u = \\MediaWiki\\MediaWikiServices::getInstance()->getUserFactory()->newFromName("
+        + json.dumps(username)
+        + ");"
+        "if (!$u || !$u->isNamed()) { fwrite(STDERR, 'Invalid user'); exit(1); }"
+        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();"
+        "$sess = $sm->getEmptySession();"
+        "$sess->setUser($u);"
+        "$sess->setRememberUser(false);"
+        "$sess->persist();"
+        "$sess->save();"
+        "$prefix = $GLOBALS['wgCookiePrefix'] ?: $GLOBALS['wgDBname'];"
+        "echo json_encode(['id' => $sess->getId(), 'cookie' => $prefix . '_session=' . $sess->getId()]);"
+    )
+    env = os.environ.copy()
+    env["MW_SECRETS_FILE"] = "/etc/cloudwiki/secrets/farm.json"
+    out = subprocess.check_output(
+        ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", php_code, f"--wiki={wiki}"],
+        env=env,
+        timeout=30,
+    ).decode("utf-8", errors="replace").strip()
+    data = json.loads(out.splitlines()[-1])
+    return str(data["cookie"]), str(data["id"])
+
+
+def destroy_ephemeral_session(wiki: str, session_id: str) -> None:
+    """Immediately invalidate the temporary session."""
+    php_code = (
+        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();"
+        "$s = $sm->getSessionById(" + json.dumps(session_id) + ");"
+        "if ($s) { $s->clear(); $s->unpersist(); }"
+    )
+    env = os.environ.copy()
+    env["MW_SECRETS_FILE"] = "/etc/cloudwiki/secrets/farm.json"
+    try:
+        subprocess.run(
+            ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", php_code, f"--wiki={wiki}"],
+            env=env,
+            timeout=20,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        pass
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Verify cloudwiki-render parity against native PHP.")
     ap.add_argument("--host", default="meta.nozomi.wiki")
     ap.add_argument("--uri", default="/w/Terms_of_Use")
+    ap.add_argument("--wiki", default="metawiki")
     ap.add_argument("--resolve", default="127.0.0.1")
     ap.add_argument("--redis-host", default="127.0.0.1")
     ap.add_argument("--redis-port", type=int, default=16381)
@@ -241,6 +290,11 @@ def main() -> int:
     ap.add_argument("--render-sock", default="/run/cloudwiki-render/assemble.sock")
     ap.add_argument("--purge-first", action="store_true")
     ap.add_argument("--quick", action="store_true", help="Skip deep DOM and full RLCONF/RLSTATE diff")
+    ap.add_argument(
+        "--admin-user",
+        default="Admin",
+        help="Account to mint a temporary ephemeral session for real PHP-vs-Rust deep diff (empty to skip)",
+    )
     ap.add_argument(
         "--admin-cookie-file",
         default="/etc/cloudwiki/secrets/parity-admin-cookie",
@@ -444,9 +498,19 @@ def main() -> int:
     h_rr, st_rr, _, _ = fetch(args.host, args.uri, args.resolve, (f"Cookie: {cookie}",))
     check("revoked.fallback_to_php", st_rr == 200 and "x-cw-render" not in h_rr)
 
-    # 6. Optional real signed-in Admin PHP vs Rust deep DOM diff (Option 1).
+    # 6. Real signed-in Admin PHP vs Rust deep DOM diff (cookie file or ephemeral session).
+    real_cookie = ""
+    ephemeral_session_id = ""
     if args.admin_cookie_file and os.path.isfile(args.admin_cookie_file):
         real_cookie = open(args.admin_cookie_file, "r", encoding="utf-8").read().strip()
+    elif args.admin_user:
+        try:
+            real_cookie, ephemeral_session_id = mint_ephemeral_session(args.wiki, args.admin_user)
+            check("real_admin.ephemeral_session_minted", bool(real_cookie), f"user={args.admin_user}")
+        except Exception as exc:
+            check("real_admin.ephemeral_session_minted", False, str(exc)[:100])
+
+    try:
         if real_cookie:
             # Request 1 without __Host-cw-verified hits PHP-FPM, populates cwrender:user + cwrender:menu, and sets grant cookie.
             h_rp, st_rp, t_rp, b_rp = fetch(args.host, args.uri, args.resolve, (f"Cookie: {real_cookie}",))
@@ -487,6 +551,18 @@ def main() -> int:
                         mod_r == mod_p,
                         f"only_rust={sorted(mod_r - mod_p)} only_php={sorted(mod_p - mod_r)}",
                     )
+    finally:
+        if ephemeral_session_id:
+            destroy_ephemeral_session(args.wiki, ephemeral_session_id)
+            ephemeral_tid = hmac.new(key, f"session\n{args.host}\n{ephemeral_session_id}".encode(), hashlib.sha256).hexdigest()
+            redis_cmd(
+                args.redis_host,
+                args.redis_port,
+                "DEL",
+                f"recent:{ephemeral_tid}",
+                f"cwrender:user:{ephemeral_tid}",
+                f"cwrender:menu:{ephemeral_tid}",
+            )
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)

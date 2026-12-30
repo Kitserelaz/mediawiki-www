@@ -137,9 +137,11 @@ The cloudwiki-login-dronebl journal records provider availability warnings
 and hourly S5H-only request counts without IPs. DROP takes precedence.
 
 Listed clients receive one hour of clearance on the same host and IP.
-Other visitors get a separate difficulty-1 metarefresh challenge (HTTP 418,
-private, no-store) on the initial wiki before it redirects to CentralAuth.
-Each wiki has its own 24-hour clearance. Neither auth.nozomi.wiki nor
+Unlisted visitors without a Cookie header get a difficulty-1 metarefresh
+challenge (HTTP 418, private, no-store) on the initial wiki before CentralAuth.
+Any Cookie header skips this login refresh, even without a valid session.
+Authorization alone does not skip it. This is a first-visit check only.
+Each wiki issues a 24-hour cookie. Neither auth.nozomi.wiki nor
 auth.cloudwiki.us requires this cookie, including direct login and POST
 requests. The listed-IP challenge still applies on both auth hosts.
 Anubis uses the original URL including its query for the return trip.

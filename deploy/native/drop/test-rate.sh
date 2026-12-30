@@ -123,6 +123,16 @@ auth='auth.nozomi.wiki'
 ordinary='192.0.2.34'
 wiki='leetcraft.nozomi.wiki'
 path='/w/Special:UserLogin?returnto=Main%20Page&returntoquery=a%3Db%26c%3Dd'
+for value in ('theme=dark', 'cw-browser-auth=invalid', ''):
+ cookies.clear()
+ headers={'Cookie':value}
+ assert get(path,ip=ordinary,host=wiki,extra_headers=headers)[0]==204
+ assert get(path,ip=ordinary,host=wiki,method='HEAD',extra_headers=headers)[0]==204
+ assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test',extra_headers=headers)[:2]==(200,b'form=test')
+ assert get(path,ip=listed,host=wiki,extra_headers=headers)[0]==403
+cookies.clear()
+assert get(path,ip=ordinary,host=wiki,extra_headers={'Authorization':'Test placeholder'})[0]==418
+cookies.clear()
 code,body,_=get(path,ip=ordinary,host=wiki,extra_headers={'X-CW-Listed':'yes'})
 assert code==418,code
 refresh=get.refresh or html.unescape(re.search(r'<meta http-equiv="refresh" content="([^"]+)"',body.decode())[1])
@@ -136,10 +146,11 @@ claims=json.loads(base64.urlsafe_b64decode(cookies["cw-browser-auth"].split(".")
 assert 86390<claims['exp']-time.time()<=86400
 assert get(path,ip=ordinary,host=wiki)[0]==204
 assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test')[:2]==(200,b'form=test')
-assert get(path,ip='192.0.2.37',host=wiki)[0]==418
+assert get(path,ip='192.0.2.37',host=wiki)[0]==204
 assert b'anubis_challenge' in get(path,ip=listed,host=wiki)[1]
 cookies.clear()
 assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test')[0]==418
+cookies.clear()
 assert get('/w/index.php?title=Special%3AUserLogin',ip=ordinary,host=wiki)[0]==418
 cookies.clear()
 for shared in (auth, 'auth.cloudwiki.us'):

@@ -76,6 +76,8 @@ route @loginPage {
     # Challenge before the wiki redirects to CentralAuth. The clearance
     # cookie is host-only, so shared auth must not require it again.
     @browserLogin {
+        # This is a first-visit check only. Any Cookie header skips it.
+        header !Cookie
         not header X-CW-Listed yes
         expression `!host('auth.nozomi.wiki', 'auth.cloudwiki.us')`
     }
@@ -86,7 +88,6 @@ route @loginPage {
         header_up Host {host}
         header_up X-Real-IP {client_ip}
         header_up User-Agent {http.request.header.User-Agent}
-        header_up Cookie "cw-browser-auth={http.request.cookie.cw-browser-auth}"
         header_down Cache-Control "private, no-store"
         header_down Referrer-Policy "no-referrer"
     }

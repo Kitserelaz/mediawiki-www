@@ -48,6 +48,15 @@ if ( $path === '/robots.txt' ) {
 			if ( $current ) {
 				echo "Sitemap: https://$host/sitemap.xml\n";
 			}
+			echo "\nUser-agent: Claude-SearchBot\n";
+			echo "Disallow: /w/Special:\n";
+			echo "Disallow: /w/Special%3A\n";
+			echo "Disallow: /wiki/Special:\n";
+			echo "Disallow: /wiki/Special%3A\n";
+			echo "Disallow: /*index.php/Special:\n";
+			echo "Disallow: /*index.php/Special%3A\n";
+			echo "Disallow: /*index.php?*title=Special:\n";
+			echo "Disallow: /*index.php?*title=Special%3A\n";
 		}
 	}
 	return;

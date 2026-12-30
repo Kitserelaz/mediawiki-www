@@ -1,0 +1,198 @@
+/* Static Vector 2022-inspired theme for Anubis (no logo, light/dark).
+ * Served directly by Caddy at Anubis's xess.min.css paths — zero PHP,
+ * zero Anubis fork, and zero changes to Anubis HTML, JS, or CSP.
+ */
+
+:root {
+    --cw-bg-page: #f8f9fa;
+    --cw-bg-surface: #ffffff;
+    --cw-bg-subtle: #eaecf0;
+    --cw-color-base: #202122;
+    --cw-color-subtle: #54595d;
+    --cw-border-color: #a2a9b1;
+    --cw-border-subtle: #c8ccd1;
+    --cw-accent: #3366cc;
+    --cw-accent-hover: #2a4b8d;
+    --cw-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --cw-bg-page: #101418;
+        --cw-bg-surface: #202122;
+        --cw-bg-subtle: #27292d;
+        --cw-color-base: #eaecf0;
+        --cw-color-subtle: #a2a9b1;
+        --cw-border-color: #54595d;
+        --cw-border-subtle: #3b4046;
+        --cw-accent: #88a3e8;
+        --cw-accent-hover: #a6bcf0;
+        --cw-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0 !important;
+    padding: 0;
+    background-color: var(--cw-bg-page);
+    color: var(--cw-color-base);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Lato, Helvetica, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+}
+
+main {
+    width: 100%;
+    max-width: 36rem;
+    background-color: var(--cw-bg-surface);
+    border: 1px solid var(--cw-border-subtle);
+    border-radius: 2px;
+    padding: 2rem 2rem 1.5rem;
+    box-shadow: var(--cw-shadow);
+}
+
+/* Vector 2022 serif page heading with classic bottom rule */
+#title,
+main h1 {
+    margin: 0 0 1rem;
+    padding: 0 0 0.35rem;
+    border-bottom: 1px solid var(--cw-border-color);
+    font-family: "Linux Libertine", "Georgia", "Times", "Source Serif 4", serif;
+    font-size: 1.8em;
+    font-weight: 400;
+    line-height: 1.375;
+    color: var(--cw-color-base);
+    text-align: left;
+}
+
+.centered-div {
+    text-align: left;
+}
+
+/* No logo mode for this initial Vector 2022 theme */
+#image,
+main img {
+    display: none !important;
+}
+
+#status {
+    margin: 0.75rem 0 1rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--cw-color-base);
+    font-variant-numeric: tabular-nums;
+}
+
+#anubis-script-error {
+    margin: 0.75rem 0;
+    padding: 0.75rem 1rem;
+    background-color: var(--cw-bg-subtle);
+    border: 1px solid #d73333;
+    border-radius: 2px;
+    color: var(--cw-color-base);
+}
+
+/* Override Anubis inline purple progress bar with Wikimedia Codex progressive blue */
+#progress {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 0.625rem !important;
+    margin: 0.75rem 0 1.25rem !important;
+    background-color: var(--cw-bg-subtle);
+    border: 1px solid var(--cw-border-subtle);
+    border-radius: 9999px !important;
+    outline: none !important;
+    outline-offset: 0 !important;
+    overflow: hidden;
+}
+
+.bar-inner {
+    background-color: var(--cw-accent) !important;
+    height: 100%;
+    transition: width 0.25s ease-in;
+}
+
+details {
+    margin: 1rem 0 0;
+    padding: 0.625rem 0.875rem;
+    background-color: var(--cw-bg-page);
+    border: 1px solid var(--cw-border-subtle);
+    border-radius: 2px;
+    font-size: 0.875rem;
+    color: var(--cw-color-subtle);
+}
+
+details summary {
+    cursor: pointer;
+    font-weight: 500;
+    color: var(--cw-color-base);
+}
+
+details p {
+    margin: 0.5rem 0 0;
+}
+
+a {
+    color: var(--cw-accent);
+    text-decoration: none;
+}
+
+a:hover,
+a:focus-visible {
+    color: var(--cw-accent-hover);
+    text-decoration: underline;
+}
+
+code {
+    padding: 0.1em 0.35em;
+    background-color: var(--cw-bg-subtle);
+    border: 1px solid var(--cw-border-subtle);
+    border-radius: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85em;
+}
+
+footer {
+    margin-top: 1.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--cw-border-subtle);
+    font-size: 0.75rem;
+    color: var(--cw-color-subtle);
+}
+
+footer .centered-div {
+    text-align: left;
+}
+
+footer p {
+    margin: 0.25rem 0;
+}
+
+@media (max-width: 600px) {
+    body {
+        padding: 1rem 0.75rem;
+        justify-content: flex-start;
+    }
+
+    main {
+        padding: 1.25rem 1.25rem 1rem;
+    }
+}

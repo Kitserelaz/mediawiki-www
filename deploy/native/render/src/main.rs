@@ -2268,7 +2268,7 @@ fn serve_http(
                     1,
                 );
             }
-            if user.has_echo && !head.contains("ext.echo.styles.badge") {
+            if user.has_echo {
                 if let Some(ms) = head.find("modules=") {
                     let start = ms + "modules=".len();
                     if let Some(amp_rel) = head[start..].find('&') {
@@ -2277,11 +2277,15 @@ fn serve_http(
                             .split("%7C")
                             .map(str::to_string)
                             .collect();
-                        if !parts.iter().any(|p| p == "ext.echo.styles.badge") {
+                        if !parts.iter().any(|p| p.contains("ext.echo.styles.badge")) {
                             parts.push("ext.echo.styles.badge".to_string());
                         }
                         if !parts.iter().any(|p| p.contains("oojs-ui.styles.icons-alerts")) {
-                            parts.push("oojs-ui.styles.icons-alerts".to_string());
+                            if let Some(ind) = parts.iter_mut().find(|p| p == &"oojs-ui.styles.indicators") {
+                                *ind = "oojs-ui.styles.icons-alerts%2Cindicators".to_string();
+                            } else {
+                                parts.push("oojs-ui.styles.icons-alerts".to_string());
+                            }
                         }
                         parts.sort();
                         let updated = parts.join("%7C");

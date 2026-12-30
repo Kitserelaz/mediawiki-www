@@ -137,7 +137,7 @@ final class FarmRecentGrant {
             }
             $perm = $services->getPermissionManager();
             $rights = [];
-            foreach ( [ 'edit', 'move', 'protect', 'delete' ] as $right ) {
+            foreach ( [ 'edit', 'editsemiprotected', 'editprotected', 'move', 'protect', 'delete' ] as $right ) {
                 if ( $perm->userHasRight( $user, $right ) ) {
                     $rights[] = $right;
                 }

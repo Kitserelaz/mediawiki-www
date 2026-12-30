@@ -408,7 +408,45 @@ fn make_menu_item(item_id: &str, item_class: &str, link: Option<JsonValue>, plai
 /// Citizen partials (`Notifications.mustache`, `UserInfo.mustache`, `UserMenu.mustache`,
 /// `PageTools.mustache`, `PageTools__more.mustache`, `Menu.mustache`, `Link.mustache`,
 /// `Icon.mustache`) render personalized UI natively in Rust.
-fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser) {
+fn user_can_edit_page(head: &str, user: &RenderUser) -> bool {
+    if !user.rights.iter().any(|r| r == "edit") {
+        return false;
+    }
+    let needle = "\"wgRestrictionEdit\":[";
+    let Some(start) = head.find(needle).map(|i| i + needle.len()) else {
+        return true;
+    };
+    let Some(end) = head[start..].find(']') else {
+        return false;
+    };
+    let slice = &head[start..start + end];
+    if slice.trim().is_empty() {
+        return true;
+    }
+    for raw in slice.split(',') {
+        let lvl = raw.trim().trim_matches('"');
+        if lvl.is_empty() {
+            continue;
+        }
+        let ok = match lvl {
+            "sysop" | "editprotected" => user.rights.iter().any(|r| r == "editprotected"),
+            "autoconfirmed" | "editsemiprotected" => user
+                .rights
+                .iter()
+                .any(|r| r == "editsemiprotected" || r == "editprotected"),
+            other => {
+                user.rights.iter().any(|r| r == "editprotected")
+                    || user.groups.iter().any(|g| g == other)
+            }
+        };
+        if !ok {
+            return false;
+        }
+    }
+    true
+}
+
+fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser, can_edit: bool) {
     let user_url = mw_title_url(&user.name);
     let user_href = format!("/w/User:{user_url}");
 
@@ -583,6 +621,23 @@ fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser)
         );
         if let Some(views) = portlets.get_mut("data-views") {
             views.set("array-list-items", JsonValue::Array(vec![watch_item]));
+            if can_edit {
+                if let Some(html_items) = views.get("html-items").and_then(|v| v.as_str()) {
+                    if let Some(vs_start) = html_items.find("<li id=\"ca-viewsource\"") {
+                        if let Some(vs_end_rel) = html_items[vs_start..].find("</li>") {
+                            let vs_end = vs_start + vs_end_rel + "</li>".len();
+                            let edit_btn = format!(
+                                "<li id=\"ca-edit\" class=\"mw-list-item\"><a href=\"{uri}?action=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit this page [e]\" accesskey=\"e\"><span class=\"citizen-ui-icon mw-ui-icon-edit mw-ui-icon-wikimedia-edit\"></span> <span>Edit</span></a></li>"
+                            );
+                            let mut updated = String::with_capacity(html_items.len() + edit_btn.len());
+                            updated.push_str(&html_items[..vs_start]);
+                            updated.push_str(&edit_btn);
+                            updated.push_str(&html_items[vs_end..]);
+                            views.set("html-items", JsonValue::Str(updated));
+                        }
+                    }
+                }
+            }
         }
 
         // 3c. Permitted actions inside `data-actions` (`#p-cactions` via PageTools__more.mustache -> Menu.mustache).
@@ -1265,7 +1320,8 @@ fn serve_http(
         let Some(head) = personalize_head_rlconf(&bundle.head, &user) else {
             return write_http_miss(&mut s, "skip");
         };
-        personalize_template_data(&mut bundle.data, uri, &user);
+        let can_edit = user_can_edit_page(&bundle.head, &user);
+        personalize_template_data(&mut bundle.data, uri, &user, can_edit);
         let Ok(skin_html) = templates.render("skin", &bundle.data) else {
             cache.lock().unwrap().errors += 1;
             return write_http_miss(&mut s, "skip");
@@ -1476,7 +1532,7 @@ mod tests {
                     ("id".into(), JsonValue::Str("p-views".into())),
                     ("class".into(), JsonValue::Str("mw-portlet mw-portlet-views".into())),
                     ("label".into(), JsonValue::Str("Views".into())),
-                    ("html-items".into(), JsonValue::Str("<li id=\"ca-view\"><a href=\"/w/Terms_of_Use\">Read</a></li>".into())),
+                    ("html-items".into(), JsonValue::Str("<li id=\"ca-view\"><a href=\"/w/Terms_of_Use\">Read</a></li><li id=\"ca-viewsource\" class=\"mw-list-item\"><a href=\"/w/Terms_of_Use?action=edit\">View source</a></li>".into())),
                 ])),
                 ("data-actions".into(), JsonValue::Object(vec![
                     ("id".into(), JsonValue::Str("p-cactions".into())),
@@ -1504,7 +1560,7 @@ mod tests {
         let dir = temp_dir("cwm1");
         let cache = Mutex::new(Cache::default());
         let key = [9u8; 32];
-        let head = b"<!DOCTYPE html><html><head><script>RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"]};</script></head><body>";
+        let head = b"<!DOCTYPE html><html><head><script>RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"],\"wgRestrictionEdit\":[\"sysop\"]};</script></head><body>";
         let tail = b"</body></html>";
         let body = b"<section class=\"citizen-section\"><p>Hello Mustache from Rust!</p></section>";
         let data_json = sample_citizen_data_json();
@@ -1570,16 +1626,22 @@ mod tests {
 
         // 3. Mutate data tree for a signed-in user and execute Citizen's real Notifications.mustache,
         //    UserInfo.mustache, Menu.mustache, MenuListItem.mustache, Link.mustache, and Icon.mustache!
-        let profile = "{\"id\":42,\"u\":\"Alice\",\"realname\":\"Alice Liddell\",\"groups\":[\"*\",\"user\",\"sysop\"],\"group_badges\":[{\"group\":\"sysop\",\"label\":\"Administrator\",\"href\":\"/w/Project:Administrators\"}],\"stats\":[{\"label\":\"Edits\",\"value\":\"128\"}],\"rights\":[\"edit\",\"move\",\"protect\",\"delete\"],\"unread\":3,\"watched\":[\"/w/Terms_of_Use\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
+        let profile = "{\"id\":42,\"u\":\"Alice\",\"realname\":\"Alice Liddell\",\"groups\":[\"*\",\"user\",\"sysop\"],\"group_badges\":[{\"group\":\"sysop\",\"label\":\"Administrator\",\"href\":\"/w/Project:Administrators\"}],\"stats\":[{\"label\":\"Edits\",\"value\":\"128\"}],\"rights\":[\"edit\",\"editprotected\",\"move\",\"protect\",\"delete\"],\"unread\":3,\"watched\":[\"/w/Terms_of_Use\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
         let user = parse_render_user(profile).unwrap();
         let raw_bundle = fs::read(bundle_path(&dir, "meta.nozomi.wiki", "/w/Terms_of_Use").unwrap()).unwrap();
         let mut bundle = decode_mustache_bundle(&raw_bundle).unwrap();
         let p_head = personalize_head_rlconf(&bundle.head, &user).unwrap();
-        personalize_template_data(&mut bundle.data, "/w/Terms_of_Use", &user);
+        assert!(user_can_edit_page(&bundle.head, &user));
+        personalize_template_data(&mut bundle.data, "/w/Terms_of_Use", &user, true);
         let p_skin = templates.render("skin", &bundle.data).unwrap();
         let p_full = format!("{p_head}{p_skin}{}", bundle.tail);
 
         assert!(p_full.contains("\"wgUserName\":\"Alice\",\"wgUserId\":42"));
+        assert!(p_full.contains("id=\"ca-edit\""));
+        assert!(!p_full.contains("id=\"ca-viewsource\""));
+        // Non-admin on sysop-protected page must stay on View source.
+        let basic_user = parse_render_user("{\"id\":43,\"u\":\"Bob\",\"groups\":[\"*\",\"user\"],\"rights\":[\"edit\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}").unwrap();
+        assert!(!user_can_edit_page(&bundle.head, &basic_user));
         // Real Notifications.mustache output!
         assert!(p_full.contains("id=\"citizen-notifications-dropdown__card\""));
         assert!(p_full.contains("data-counter-text=\"3\""));

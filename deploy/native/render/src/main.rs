@@ -1275,7 +1275,18 @@ fn personalize_vector22_template_data(
 ) {
     if hide_cookie_warning {
         if let Some(after) = data.get("html-after-content").and_then(|v| v.as_str()) {
-            data.set("html-after-content", JsonValue::Str(strip_cookie_warning(after)));
+            let mut cleaned = strip_cookie_warning(after);
+            if cleaned.trim() == "<div id=\"mw-data-after-content\"></div>"
+                || cleaned.trim() == "<div id=\"mw-data-after-content\">\n</div>"
+            {
+                cleaned.clear();
+            }
+            let final_after = if cleaned.trim().is_empty() {
+                String::new()
+            } else {
+                cleaned
+            };
+            data.set("html-after-content", JsonValue::Str(final_after));
         }
     }
     // Restore captured post-hook user links, drawer menu, and pinned panel states verbatim.
@@ -2189,7 +2200,22 @@ fn serve_http(
                 if let Some(hstart) = head.find("<html class=\"") {
                     let cstart = hstart + "<html class=\"".len();
                     if let Some(cend_rel) = head[cstart..].find('"') {
-                        head.replace_range(cstart..cstart + cend_rel, hcls);
+                        let existing_cls = head[cstart..cstart + cend_rel].to_string();
+                        let mut merged: Vec<String> = hcls
+                            .split_whitespace()
+                            .map(str::to_string)
+                            .collect();
+                        for cls in existing_cls.split_whitespace() {
+                            if cls.starts_with("skin-")
+                                && cls.contains("-clientpref-")
+                                && !merged.iter().any(|c| c == cls)
+                            {
+                                merged.push(cls.to_string());
+                            }
+                        }
+                        merged.sort();
+                        merged.dedup();
+                        head.replace_range(cstart..cstart + cend_rel, &merged.join(" "));
                     }
                 }
             }

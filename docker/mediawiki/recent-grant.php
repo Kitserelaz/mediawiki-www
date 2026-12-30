@@ -185,6 +185,26 @@ final class FarmRecentGrant {
         }
     }
 
+    private static function normalizeJson( mixed $value ): mixed {
+        if ( is_array( $value ) ) {
+            $out = [];
+            foreach ( $value as $k => $v ) {
+                $out[$k] = self::normalizeJson( $v );
+            }
+            return $out;
+        }
+        if ( is_object( $value ) ) {
+            if ( $value instanceof \Stringable || method_exists( $value, '__toString' ) ) {
+                return (string)$value;
+            }
+            if ( $value instanceof \JsonSerializable ) {
+                return self::normalizeJson( $value->jsonSerialize() );
+            }
+            return self::normalizeJson( get_object_vars( $value ) );
+        }
+        return $value;
+    }
+
     /**
      * Capture Vector 2022's signed-in user-links and main menu chrome verbatim so Rust
      * renders Echo, AdminLinks, ULS, ManageWiki, and Upload links without hardcoding.
@@ -209,7 +229,7 @@ final class FarmRecentGrant {
             $snapshot = [];
             foreach ( [ 'data-vector-user-links', 'data-main-menu', 'data-main-menu-dropdown', 'data-page-tools', 'data-page-tools-dropdown' ] as $k ) {
                 if ( isset( $data[$k] ) ) {
-                    $snapshot[$k] = $data[$k];
+                    $snapshot[$k] = self::normalizeJson( $data[$k] );
                 }
             }
             $htmlAttrs = $skin->getHtmlElementAttributes();

@@ -40,7 +40,13 @@ sed -i s/:8923/:18923/ check.caddy
 sed -i "s|/var/lib/cloudwiki-drop/|$PWD/|g" check.caddy
 sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy
 sed -i 's/:8928/:18929/g;s/:8932/:18931/g;s/:8934/:18933/g;s/:8935/:18934/g' rate.caddy
-python3 -B -c 'from pathlib import Path; import crawlers; p=Path("rate.yaml"); p.write_text(crawlers.render({"Googlebot": ["8.8.8.0/24"]}, p.read_text()))'
+python3 -B - <<'PY'
+from pathlib import Path
+import crawlers
+for policy in ('rate.yaml', 'recent-changes.yaml'):
+    p = Path(policy)
+    p.write_text(crawlers.render({'Googlebot': ['8.8.8.0/24']}, p.read_text()))
+PY
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
 CREDENTIALS_DIRECTORY=$PWD CW_RATE_REDIS_PORT=16382 CW_RATE_PORT=18928 ./cloudwiki-rate >counter.log 2>&1 &
@@ -245,9 +251,17 @@ assert check_grant(token)==418
 assert grant()==''
 cookies.clear()
 assert get('/w/Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
-code,body,_=get('/w/Special:RecentChanges',ip="8.8.8.8",extra_headers={"User-Agent":"Googlebot/1.0"})
-assert code==418
-assert json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]["difficulty"]==2
+bot={"User-Agent":"Googlebot/1.0"}
+for path in ['/w/Special:RecentChanges', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges']:
+ for method in ('GET','HEAD'):
+  assert get(path,ip='8.8.8.8',extra_headers=bot,method=method)[0]==204
+assert get('/w/Special:RecentChanges',ip='192.0.2.20',extra_headers=bot)[0]==418
+cookies.clear()
+assert get('/w/Special:RecentChanges',ip='8.8.8.8')[0]==418
+cookies.clear()
+assert get('/w/Special:UserLogin',ip='8.8.8.8',extra_headers=bot)[0]==418
+cookies.clear()
+assert get('/w/Special:RecentChanges',ip='1.10.16.0',extra_headers=bot)[0]==401
 cookies.clear()
 for url in ['/api.php','/rest.php/a','/load.php','/images/example.jpg','/skins/a.js']:
  assert get(url)[0]==204

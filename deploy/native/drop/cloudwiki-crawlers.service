@@ -1,6 +1,6 @@
 [Unit]
-Description=Refresh verified Anubis crawler networks for the hourly challenge
-After=network-online.target cloudwiki-rate-anubis.service
+Description=Refresh verified Anubis crawler networks for hourly and RecentChanges challenges
+After=network-online.target cloudwiki-rate-anubis.service cloudwiki-rate-recent-changes.service
 
 [Service]
 Type=oneshot

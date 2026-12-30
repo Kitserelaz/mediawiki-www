@@ -87,7 +87,7 @@ host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
-RecentChanges page reads require a verified login grant or difficulty-2
+Except for verified crawlers, RecentChanges page reads require a verified login grant or difficulty-2
 Anubis clearance. The RecentChanges challenge returns HTTP 418 without a
 Retry-After header. MediaWiki issues the host-only `__Host-cw-verified` cookie
 on named login and authenticated page views. It expires after five minutes.
@@ -99,12 +99,12 @@ The installer creates a 32-byte key at `/etc/cloudwiki/secrets/recent-key`
 (root:www-data, 0640). Systemd supplies it to the counter via LoadCredential.
 Restart the counter after rotating the key. A dedicated Anubis
 service issues and verifies these challenges under a separate URL and cookie
-prefix. Verified crawler exemptions apply only to the hourly check.
+prefix. Crawler exemptions do not apply to login challenges.
 
 ## Verified crawlers
 
 Run `sudo bash deploy/native/drop/install-crawlers.sh` after installing the rate
-services. The timer rebuilds the hourly Anubis policy at 00:30 and 12:30 UTC.
+services. The timer rebuilds the hourly and RecentChanges policies at 00:30 and 12:30 UTC.
 Every exemption requires both the crawler token and a matching network. The
 counter continues to measure requests. No exemption applies to Spamhaus.
 The provider feeds and current Meta AS32934 announcements are in crawlers.py.
@@ -112,11 +112,12 @@ Internet Archive and Wikimedia use the pinned Anubis ranges, which should
 be reviewed on upgrades. User-agent matching cannot distinguish different
 downstream uses of data collected by the same verified crawler.
 
-On feed errors the previous policy stays installed. Check
-`journalctl -u cloudwiki-crawlers`. A changed policy restarts rate Anubis
-and invalidates its ephemeral clearances. Failed probes restore the previous
-policy. To revert, stop and disable cloudwiki-crawlers.timer, restore rate.yaml
-from rate-base.yaml and restart cloudwiki-rate-anubis.
+On feed errors both previous policies stay installed. Check
+`journalctl -u cloudwiki-crawlers`. Only the Anubis instances whose policies
+change restart and invalidate their ephemeral clearances. Failed probes restore
+all policies changed in that run. To revert, disable and stop the timer,
+restore rate.yaml and recent-changes.yaml from the corresponding -base.yaml
+files and restart cloudwiki-rate-anubis and cloudwiki-rate-recent-changes.
 
 ## Login challenges
 

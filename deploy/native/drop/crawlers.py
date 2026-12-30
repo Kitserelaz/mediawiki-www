@@ -1,4 +1,4 @@
-"""Generate hourly Anubis exemptions from validated ranges and crawler identities."""
+"""Generate hourly and RecentChanges Anubis exemptions from validated ranges and crawler identities."""
 import concurrent.futures
 import http.client
 import ipaddress
@@ -70,14 +70,14 @@ def render(networks, base):
         pattern = r'(?i)(^|[ (;])(' + AGENTS.get(name, name) + r')($|[/ ;)])'
         rules.append({'name': name.lower().replace('/', '-').replace('.', '-'),
                       'remote_addresses': ranges, 'user_agent_regex': pattern, 'action': 'ALLOW'})
-    before_hourly, hourly, after_hourly = base.partition('  - name: hourly-limit')
-    if not base.startswith('bots:\n') or not hourly:
-        raise ValueError('Unknown hourly policy format')
-    return (before_hourly + ''.join('  - ' + json.dumps(rule) + '\n' for rule in rules)
-            + hourly + after_hourly)
+    header = 'bots:\n'
+    if not base.startswith((header + '  - name: hourly-limit',
+                            header + '  - name: anonymous-recent-changes')):
+        raise ValueError('Unknown base policy format')
+    return header + ''.join('  - ' + json.dumps(rule) + '\n' for rule in rules) + base[len(header):]
 
 
-def probe(port, networks):
+def probe(port, networks, challenge_status):
     def status(ip, ua):
         conn = http.client.HTTPConnection('127.0.0.1', port, timeout=3)
         try:
@@ -98,11 +98,11 @@ def probe(port, networks):
     for name, ranges in networks.items():
         ip = str(ipaddress.ip_network(ranges[0]).network_address)
         agent = 'Mozilla/5.0 (compatible; ' + name + '/1.0; +https://example.org)'
-        if status(ip, agent) != 200 or status('192.0.2.1', agent) != 429:
+        if status(ip, agent) != 200 or status('192.0.2.1', agent) != challenge_status:
             raise RuntimeError('Crawler verification failed for ' + name)
         excluded = {'OAI-SearchBot': 'GPTBot', 'Claude-SearchBot': 'ClaudeBot',
                     'meta-webindexer': 'meta-externalagent'}.get(name, 'Browser')
-        if status(ip, excluded + '/1.0') != 429:
+        if status(ip, excluded + '/1.0') != challenge_status:
             raise RuntimeError('Wrong agent allowed for ' + name)
 
 
@@ -111,27 +111,40 @@ def update(root=ROOT):
         networks = dict(zip(FEEDS, pool.map(fetch, FEEDS)))
     networks.update(FIXED)
     print('Crawler ranges:', {k: len(v) for k, v in networks.items()})
-    candidate = render(networks, (root / 'rate-base.yaml').read_text())
-    path = root / 'rate.yaml'
-    old = path.read_text()
-    if old == candidate:
-        print('Crawler policy unchanged')
-        return
+    policies = [
+        ('rate', 'cloudwiki-rate-anubis', 8926, 429),
+        ('recent-changes', 'cloudwiki-rate-recent-changes', 8928, 418),
+    ]
+    changes = []
+    for stem, service, port, status in policies:
+        candidate = render(networks, (root / f'{stem}-base.yaml').read_text())
+        path = root / f'{stem}.yaml'
+        old = path.read_text()
+        if old != candidate:
+            changes.append((path, service, port, status, candidate, old))
 
-    def publish(text):
+    def publish(path, text):
         with tempfile.NamedTemporaryFile('w', dir=root, delete=False) as f:
             f.write(text)
             os.fchmod(f.fileno(), 0o644)
         os.replace(f.name, path)
-        subprocess.run(['systemctl', 'restart', 'cloudwiki-rate-anubis'], check=True)
 
+    applied = []
     try:
-        publish(candidate)
-        probe(8926, networks)
+        for path, service, port, status, candidate, old in changes:
+            publish(path, candidate)
+            applied.append((path, service, old))
+            subprocess.run(['systemctl', 'restart', service], check=True)
+            probe(port, networks, status)
+            print('Verified crawler exemptions and negative controls for', service)
     except BaseException:
-        publish(old)
+        for path, service, old in applied:
+            publish(path, old)
+        if applied:
+            subprocess.run(['systemctl', 'restart', *(service for _, service, _ in applied)], check=True)
         raise
-    print('Verified crawler exemptions and negative controls')
+    if not changes:
+        print('Crawler policies unchanged')
 
 
 if __name__ == '__main__':

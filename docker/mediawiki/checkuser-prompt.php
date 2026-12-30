@@ -171,8 +171,15 @@ final class FarmCheckUserPrompt {
             + '<span>5. I will not disclose raw IPs, User-Agents, or private data outside authorized channels.</span>';
         box.appendChild(c2);
 
-        var anchor = submitWrap.closest('.oo-ui-fieldLayout') || submitWrap.closest('p') || submitWrap;
-        anchor.parentNode.insertBefore(box, anchor);
+        var reasonRow = reasonInput.closest('.oo-ui-fieldLayout') || reasonInput.closest('p') || reasonInput.parentNode;
+        reasonInput.removeAttribute('required');
+        if (reasonRow && reasonRow.parentNode) {
+            reasonRow.parentNode.insertBefore(box, reasonRow);
+            reasonRow.style.display = 'none';
+        } else {
+            var anchor = submitWrap.closest('.oo-ui-fieldLayout') || submitWrap.closest('p') || submitWrap;
+            anchor.parentNode.insertBefore(box, anchor);
+        }
 
         form.addEventListener('submit', function () {
             var cat = catSel.value.trim();
@@ -181,13 +188,7 @@ final class FarmCheckUserPrompt {
             var nec = document.getElementById('cw_cu_necessary').checked;
             var conf = document.getElementById('cw_cu_confidential').checked;
             if (!cat || !ev || !sc || !nec || !conf) return;
-            var extra = reasonInput.value.trim();
-            var prefix = '[' + cat + '] Evidence: ' + ev + ' | Scope: ' + sc + ' | Confirmed: necessary, confidential';
-            if (extra && extra.indexOf('Confirmed: necessary, confidential') === -1) {
-                reasonInput.value = prefix + ' | Note: ' + extra;
-            } else if (!extra) {
-                reasonInput.value = prefix;
-            }
+            reasonInput.value = '[' + cat + '] Evidence: ' + ev + ' | Scope: ' + sc + ' | Confirmed: necessary, confidential';
         });
     }
     if (document.readyState === 'loading') {

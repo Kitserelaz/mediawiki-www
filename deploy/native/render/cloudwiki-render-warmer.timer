@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically warm public Citizen articles under low load
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=2min
+RandomizedDelaySec=20s
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

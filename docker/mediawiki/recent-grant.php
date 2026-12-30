@@ -93,10 +93,48 @@ final class FarmRecentGrant {
                 $redis->del( $profileKey, $watchKey );
                 return;
             }
+            $contLang = $services->getContentLanguage();
+            $groupMgr = $services->getUserGroupManager();
             $groups = array_values( array_unique( array_merge(
                 [ '*', 'user' ],
-                $services->getUserGroupManager()->getUserEffectiveGroups( $user )
+                $groupMgr->getUserEffectiveGroups( $user )
             ) ) );
+            $groupBadges = [];
+            foreach ( $groupMgr->getUserGroups( $user ) as $explicitGroup ) {
+                $memberLabel = $contLang->ucfirst( $contLang->getGroupMemberName( $explicitGroup, $user ) );
+                if ( $memberLabel === '' ) {
+                    continue;
+                }
+                $groupTitle = \MediaWiki\User\UserGroupMembership::getGroupPage( $explicitGroup );
+                $groupBadges[] = [
+                    'group' => (string)$explicitGroup,
+                    'label' => $memberLabel,
+                    'href' => $groupTitle ? $groupTitle->getLinkURL() : '',
+                ];
+            }
+            $stats = [];
+            $editCount = $user->getEditCount();
+            if ( $editCount !== null ) {
+                $stats[] = [
+                    'label' => wfMessage( 'citizen-user-info-edits-label' )->inContentLanguage()->text(),
+                    'value' => $contLang->formatNum( $editCount ),
+                ];
+            }
+            $regTs = $user->getRegistration();
+            if ( is_string( $regTs ) && $regTs !== '' ) {
+                $dateText = $contLang->date( $regTs, true );
+                $stats[] = [
+                    'label' => wfMessage( 'citizen-user-info-joined-label' )->inContentLanguage()->text(),
+                    'value' => \MediaWiki\Html\Html::element(
+                        'time',
+                        [
+                            'class' => 'citizen-user-regdate',
+                            'datetime' => wfTimestamp( TS_ISO_8601, $regTs ),
+                        ],
+                        $dateText
+                    ),
+                ];
+            }
             $perm = $services->getPermissionManager();
             $rights = [];
             foreach ( [ 'edit', 'move', 'protect', 'delete' ] as $right ) {
@@ -117,7 +155,6 @@ final class FarmRecentGrant {
             try {
                 $dbr = $services->getConnectionProvider()->getReplicaDatabase();
                 $nsInfo = $services->getNamespaceInfo();
-                $contLang = $services->getContentLanguage();
                 $rows = $dbr->newSelectQueryBuilder()
                     ->select( [ 'wl_namespace', 'wl_title' ] )
                     ->from( 'watchlist' )
@@ -139,7 +176,10 @@ final class FarmRecentGrant {
             $payload = json_encode( [
                 'id' => (int)$user->getId(),
                 'u' => (string)$user->getName(),
+                'realname' => (string)$user->getRealName(),
                 'groups' => $groups,
+                'group_badges' => $groupBadges,
+                'stats' => $stats,
                 'rights' => $rights,
                 'unread' => $unread,
                 'watched' => $watched,

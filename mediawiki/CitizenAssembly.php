@@ -4,17 +4,28 @@ declare( strict_types=1 );
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Skins\Citizen\Components\CitizenComponentBodyContent;
 
-/** Only the deterministic Citizen section transform is reusable. Never store the shell. */
+/**
+ * Delegates Citizen's complete `skin.mustache` + partial tree (and cached body
+ * transformation) to `cloudwiki-render` over `/run/cloudwiki-render/assemble.sock`,
+ * falling back cleanly to MediaWiki's `TemplateParser` if unavailable.
+ */
 final class CloudWikiCitizenAssembly {
     public const SOCKET = '/run/cloudwiki-render/assemble.sock';
     private const LIMIT = 2097152;
+    private const BUNDLE_LIMIT = 6291456;
     private static ?OutputPage $target = null;
     private static ?self $pending = null;
     private static ?OutputPage $public = null;
 
+    private ?string $skinMarker = null;
+    private ?array $templateData = null;
+    /** @var (callable(array): string)|null */
+    private $skinFallback = null;
+
     private function __construct(
-        private readonly string $marker,
-        private readonly string $lookup,
+        private readonly string $bodyMarker,
+        private readonly bool $isPublic,
+        private readonly string $bodyKey,
         private readonly CitizenComponentBodyContent $component,
         private readonly ?string $pageHost = null,
         private readonly ?string $pageUri = null
@@ -68,12 +79,54 @@ final class CloudWikiCitizenAssembly {
         }
         self::$pending = new self(
             $marker,
-            ( $public ? 'CWP1' : 'CWS1' ) . $key,
+            $public,
+            $key,
             $component,
             $pageHost,
             $pageUri
         );
         return [ 'html-body-content' => $marker ];
+    }
+
+    /**
+     * Capture the complete `SkinCitizen::getTemplateData()` tree so Rust renders
+     * `skin.mustache` + all 43 partials instead of PHP's LightnCandy evaluator.
+     *
+     * @param callable(array): string $fallback
+     */
+    public static function deferSkin( OutputPage $out, array $data, callable $fallback ): ?string {
+        if ( $out !== self::$target || self::$pending === null ) {
+            return null;
+        }
+        $bodySlot = $data['data-body-content']['html-body-content'] ?? null;
+        if ( $bodySlot !== self::$pending->bodyMarker ) {
+            return null;
+        }
+        $skinMarker = '<!--cw-skin-' . bin2hex( random_bytes( 16 ) ) . '-->';
+        self::$pending->skinMarker = $skinMarker;
+        self::$pending->templateData = $data;
+        self::$pending->skinFallback = $fallback;
+        return $skinMarker;
+    }
+
+    private static function normalizeValue( mixed $value ): mixed {
+        if ( is_array( $value ) ) {
+            $out = [];
+            foreach ( $value as $k => $v ) {
+                $out[$k] = self::normalizeValue( $v );
+            }
+            return $out;
+        }
+        if ( is_object( $value ) ) {
+            if ( $value instanceof \Stringable || method_exists( $value, '__toString' ) ) {
+                return (string)$value;
+            }
+            if ( $value instanceof \JsonSerializable ) {
+                return self::normalizeValue( $value->jsonSerialize() );
+            }
+            return self::normalizeValue( get_object_vars( $value ) );
+        }
+        return $value;
     }
 
     private static function write( $stream, string $bytes ): void {
@@ -97,7 +150,77 @@ final class CloudWikiCitizenAssembly {
         return $data;
     }
 
-    private function assemble( string $before, string $after ): string {
+    private function renderMustacheInRust( string $head, string $tail ): string {
+        $socket = null;
+        $body = null;
+        try {
+            if ( max( strlen( $head ), strlen( $tail ) ) > self::LIMIT ) {
+                throw new RuntimeException( 'Large head/tail wrapper' );
+            }
+            $cleanData = self::normalizeValue( $this->templateData ?? [] );
+            $cleanData['data-body-content'] = [ 'html-body-content' => '' ];
+            $dataJson = json_encode(
+                $cleanData,
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            );
+            if ( strlen( $dataJson ) > self::BUNDLE_LIMIT ) {
+                throw new RuntimeException( 'Large Mustache context' );
+            }
+
+            $socket = @stream_socket_client( 'unix://' . self::SOCKET, $errno, $error, 0.025 );
+            if ( !$socket ) {
+                throw new RuntimeException( 'Renderer offline' );
+            }
+            stream_set_timeout( $socket, 0, 300000 );
+            $mode = $this->isPublic ? 'P' : 'S';
+            self::write( $socket, 'CWM1' . $mode . $this->bodyKey );
+            $status = self::read( $socket, 1 );
+            if ( $status === 'M' ) {
+                $body = $this->component->getTemplateData()['html-body-content'];
+                if ( strlen( $body ) > self::LIMIT ) {
+                    throw new RuntimeException( 'Large body' );
+                }
+                self::write( $socket, pack( 'N', strlen( $body ) ) . $body );
+            } elseif ( $status !== 'H' ) {
+                throw new RuntimeException( 'Unknown renderer status' );
+            }
+
+            $storeHost = $this->pageHost ?? '';
+            $storeUri = $this->pageUri ?? '';
+            self::write(
+                $socket,
+                pack( 'n', strlen( $storeHost ) ) . $storeHost
+                    . pack( 'n', strlen( $storeUri ) ) . $storeUri
+                    . pack( 'N', strlen( $head ) ) . $head
+                    . pack( 'N', strlen( $tail ) ) . $tail
+                    . pack( 'N', strlen( $dataJson ) ) . $dataJson
+            );
+
+            $size = unpack( 'N', self::read( $socket, 4 ) )[1];
+            if ( $size <= strlen( $head ) + strlen( $tail ) || $size > self::BUNDLE_LIMIT ) {
+                throw new RuntimeException( 'Invalid rendered document length' );
+            }
+            $result = self::read( $socket, $size );
+            if ( !str_starts_with( $result, $head ) || !str_ends_with( $result, $tail ) ) {
+                throw new RuntimeException( 'Mismatched head/tail wrapper' );
+            }
+            return $result;
+        } catch ( Throwable $error ) {
+            $fallbackData = $this->templateData ?? [];
+            $fallbackData['data-body-content'] = [
+                'html-body-content' => $body ?? $this->component->getTemplateData()['html-body-content'],
+            ];
+            $fallbackFn = $this->skinFallback;
+            $skinHtml = $fallbackFn ? $fallbackFn( $fallbackData ) : '';
+            return $head . $skinHtml . $tail;
+        } finally {
+            if ( is_resource( $socket ) ) {
+                fclose( $socket );
+            }
+        }
+    }
+
+    private function assembleBodyOnly( string $before, string $after ): string {
         $socket = null;
         $body = null;
         try {
@@ -109,7 +232,7 @@ final class CloudWikiCitizenAssembly {
                 throw new RuntimeException( 'Renderer offline' );
             }
             stream_set_timeout( $socket, 0, 200000 );
-            self::write( $socket, $this->lookup );
+            self::write( $socket, ( $this->isPublic ? 'CWP1' : 'CWS1' ) . $this->bodyKey );
             $status = self::read( $socket, 1 );
             if ( $status === 'M' ) {
                 $body = $this->component->getTemplateData()['html-body-content'];
@@ -140,17 +263,6 @@ final class CloudWikiCitizenAssembly {
                 fclose( $socket );
             }
         }
-    }
-
-    private static function storePublicPage( string $host, string $uri, string $html ): void {
-        if ( strlen( $html ) === 0 || strlen( $html ) > self::LIMIT ) {
-            return;
-        }
-        self::sendCommand(
-            'CWF1' . pack( 'n', strlen( $host ) ) . $host
-                . pack( 'n', strlen( $uri ) ) . $uri
-                . pack( 'N', strlen( $html ) ) . $html
-        );
     }
 
     public static function purgeUrl( string $host, string $uri ): void {
@@ -204,17 +316,24 @@ final class CloudWikiCitizenAssembly {
             return;
         }
         $html = ob_get_contents();
-        if ( !is_string( $html ) || !str_contains( $html, $pending->marker ) ) {
+        if ( !is_string( $html ) ) {
             return;
         }
-        $parts = explode( $pending->marker, $html, 3 );
-        $result = count( $parts ) === 2 ? $pending->assemble( ...$parts )
-            : str_replace( $pending->marker, $pending->component->getTemplateData()['html-body-content'], $html );
-        if ( $pending->pageHost !== null && $pending->pageUri !== null
-            && !str_contains( $result, '<!--cw-body-' )
-        ) {
-            self::storePublicPage( $pending->pageHost, $pending->pageUri, $result );
+        if ( $pending->skinMarker !== null && str_contains( $html, $pending->skinMarker ) ) {
+            $parts = explode( $pending->skinMarker, $html, 3 );
+            if ( count( $parts ) === 2 ) {
+                $result = $pending->renderMustacheInRust( $parts[0], $parts[1] );
+                ob_clean();
+                echo $result;
+                return;
+            }
         }
+        if ( !str_contains( $html, $pending->bodyMarker ) ) {
+            return;
+        }
+        $parts = explode( $pending->bodyMarker, $html, 3 );
+        $result = count( $parts ) === 2 ? $pending->assembleBodyOnly( ...$parts )
+            : str_replace( $pending->bodyMarker, $pending->component->getTemplateData()['html-body-content'], $html );
         ob_clean();
         echo $result;
     }

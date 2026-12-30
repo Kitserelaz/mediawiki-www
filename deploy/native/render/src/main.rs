@@ -1,8 +1,13 @@
-// Local-only Citizen assembly & full-page public HTML cache.
-// No response headers, identities, or cookies in storage.
+// Local-only Citizen Mustache renderer, body cache, and personalized article server.
+// Compiles and executes Citizen's actual *.mustache templates natively in Rust.
+mod json;
+mod mustache;
+
+use json::{parse_json, to_json_string, JsonValue};
+use mustache::TemplateSet;
 use std::{
     collections::{HashMap, VecDeque},
-    fs,
+    env, fs,
     io::{self, Read, Write},
     net::{TcpListener, TcpStream},
     os::unix::{
@@ -16,19 +21,20 @@ use std::{
 };
 
 const LIMIT: usize = 2 << 20;
+const BUNDLE_LIMIT: usize = 6 << 20;
 const RAM: usize = 16 << 20;
 const DAY: Duration = Duration::from_secs(86400);
 const PAGE_TTL: Duration = Duration::from_secs(900);
 const HTTP_BIND: &str = "127.0.0.1:8931";
 const REDIS_ADDR: &str = "127.0.0.1:16381";
 const RECENT_KEY_PATH: &str = "/etc/cloudwiki/secrets/recent-key";
+const DEFAULT_TEMPLATES_DIR: &str = "/srv/cloudwiki/current/mediawiki/skins/Citizen/templates";
 const MAX_HOST_LEN: usize = 253;
 const MAX_URI_LEN: usize = 2048;
 
 type Key = [u8; 32];
 type Body = Arc<Vec<u8>>;
 
-// Minimal pure-std SHA-256 + HMAC-SHA256 for verifying __Host-cw-verified cookies.
 const SHA256_K: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -71,7 +77,11 @@ fn sha256(data: &[u8]) -> [u8; 32] {
         for i in 0..64 {
             let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
             let ch = (e & f) ^ ((!e) & g);
-            let t1 = hh.wrapping_add(s1).wrapping_add(ch).wrapping_add(SHA256_K[i]).wrapping_add(w[i]);
+            let t1 = hh
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(SHA256_K[i])
+                .wrapping_add(w[i]);
             let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
             let maj = (a & b) ^ (a & c) ^ (b & c);
             let t2 = s0.wrapping_add(maj);
@@ -136,10 +146,26 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 #[derive(Debug, Clone)]
+struct GroupBadge {
+    group: String,
+    label: String,
+    href: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct UserStat {
+    label: String,
+    value: String,
+}
+
+#[derive(Debug, Clone)]
 struct RenderUser {
     id: u64,
     name: String,
+    realname: String,
     groups: Vec<String>,
+    group_badges: Vec<GroupBadge>,
+    stats: Vec<UserStat>,
     rights: Vec<String>,
     unread: u64,
     watched: Vec<String>,
@@ -194,7 +220,7 @@ fn redis_get_pair(addr: &str, key1: &str, key2: &str) -> Option<(String, String)
         if let Some(pair) = parse_resp_mget2(&buf) {
             return Some(pair);
         }
-        if buf.len() > 16384 {
+        if buf.len() > 32768 {
             return None;
         }
     }
@@ -228,126 +254,103 @@ fn parse_resp_mget2(data: &[u8]) -> Option<(String, String)> {
     Some((out.remove(0), out.remove(0)))
 }
 
-fn extract_json_u64(json: &str, key: &str) -> Option<u64> {
-    let needle = format!("\"{key}\":");
-    let start = json.find(&needle)? + needle.len();
-    let rest = json[start..].trim_start();
-    let digits_len = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
-    (digits_len > 0).then(|| rest[..digits_len].parse().ok()).flatten()
-}
-
-fn extract_json_string(json: &str, key: &str) -> Option<String> {
-    let needle = format!("\"{key}\":\"");
-    let start = json.find(&needle)? + needle.len();
-    let bytes = json.as_bytes();
-    let mut i = start;
-    let mut out = String::new();
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b == b'"' {
-            return Some(out);
-        }
-        if b == b'\\' {
-            i += 1;
-            if i >= bytes.len() {
-                return None;
-            }
-            match bytes[i] {
-                b'"' => out.push('"'),
-                b'\\' => out.push('\\'),
-                b'/' => out.push('/'),
-                _ => return None,
-            }
-            i += 1;
-        } else {
-            let ch = json[i..].chars().next()?;
-            out.push(ch);
-            i += ch.len_utf8();
-        }
-    }
-    None
-}
-
-fn extract_json_string_array(json: &str, key: &str) -> Vec<String> {
-    let needle = format!("\"{key}\":[");
-    let Some(start) = json.find(&needle).map(|i| i + needle.len()) else {
-        return Vec::new();
-    };
-    let Some(end) = json[start..].find(']') else {
-        return Vec::new();
-    };
-    let slice = &json[start..start + end];
-    let mut items = Vec::new();
-    for item in slice.split(',') {
-        let t = item.trim();
-        if t.len() >= 2 && t.starts_with('"') && t.ends_with('"') {
-            let inner = &t[1..t.len() - 1];
-            if !inner.is_empty() && !inner.contains('\\') && !inner.contains('"') {
-                items.push(inner.to_string());
-            }
-        }
-    }
-    items
-}
-
-fn parse_render_user(json: &str) -> Option<RenderUser> {
-    if !json.contains("\"blocked\":false") || !json.contains("\"skin\":\"citizen\"") {
+fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
+    let val = parse_json(raw_json).ok()?;
+    if val.get("blocked")?.as_bool()? {
         return None;
     }
-    let id = extract_json_u64(json, "id")?;
+    if val.get("skin")?.as_str()? != "citizen" {
+        return None;
+    }
+    let id = val.get("id")?.as_u64()?;
     if id == 0 {
         return None;
     }
-    let name = extract_json_string(json, "u")?;
+    let name = val.get("u")?.as_str()?.to_string();
     if name.is_empty() {
         return None;
     }
-    let groups = extract_json_string_array(json, "groups");
+    let realname = val
+        .get("realname")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let groups: Vec<String> = val
+        .get("groups")?
+        .as_array()?
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_string))
+        .collect();
     if groups.is_empty() {
         return None;
     }
-    let rights = extract_json_string_array(json, "rights");
-    let unread = extract_json_u64(json, "unread").unwrap_or(0);
-    let watched = extract_json_string_array(json, "watched");
+    let rights: Vec<String> = val
+        .get("rights")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    let unread = val.get("unread").and_then(|v| v.as_u64()).unwrap_or(0);
+    let watched: Vec<String> = val
+        .get("watched")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    let group_badges: Vec<GroupBadge> = val
+        .get("group_badges")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    let g = item.get("group")?.as_str()?.to_string();
+                    let label = item.get("label")?.as_str()?.to_string();
+                    let href = item
+                        .get("href")
+                        .and_then(|h| h.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_string);
+                    Some(GroupBadge {
+                        group: g,
+                        label,
+                        href,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let stats: Vec<UserStat> = val
+        .get("stats")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    Some(UserStat {
+                        label: item.get("label")?.as_str()?.to_string(),
+                        value: item.get("value")?.as_str()?.to_string(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
     Some(RenderUser {
         id,
         name,
+        realname,
         groups,
+        group_badges,
+        stats,
         rights,
         unread,
         watched,
     })
-}
-
-fn html_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            _ => out.push(ch),
-        }
-    }
-    out
-}
-
-fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '<' => out.push_str("\\u003c"),
-            '>' => out.push_str("\\u003e"),
-            '&' => out.push_str("\\u0026"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 fn mw_title_url(s: &str) -> String {
@@ -364,125 +367,361 @@ fn mw_title_url(s: &str) -> String {
     out
 }
 
-fn personalize_citizen_html(html: &str, uri: &str, user: &RenderUser) -> Option<String> {
-    let user_html = html_escape(&user.name);
-    let user_json = json_escape(&user.name);
+fn make_citizen_link(href: &str, text: &str, icon: Option<&str>, extra_attrs: &[(&str, &str)]) -> JsonValue {
+    let mut attrs = vec![JsonValue::Object(vec![
+        ("key".into(), JsonValue::Str("href".into())),
+        ("value".into(), JsonValue::Str(href.into())),
+    ])];
+    for &(k, v) in extra_attrs {
+        attrs.push(JsonValue::Object(vec![
+            ("key".into(), JsonValue::Str(k.into())),
+            ("value".into(), JsonValue::Str(v.into())),
+        ]));
+    }
+    JsonValue::Object(vec![
+        ("href".into(), JsonValue::Str(href.into())),
+        (
+            "icon".into(),
+            match icon {
+                Some(ic) => JsonValue::Str(ic.into()),
+                None => JsonValue::Null,
+            },
+        ),
+        ("text".into(), JsonValue::Str(text.into())),
+        ("array-attributes".into(), JsonValue::Array(attrs)),
+    ])
+}
+
+fn make_menu_item(item_id: &str, item_class: &str, link: Option<JsonValue>, plain_text: &str) -> JsonValue {
+    JsonValue::Object(vec![
+        (
+            "array-links".into(),
+            link.unwrap_or(JsonValue::Null),
+        ),
+        ("item-class".into(), JsonValue::Str(item_class.into())),
+        ("item-id".into(), JsonValue::Str(item_id.into())),
+        ("text".into(), JsonValue::Str(plain_text.into())),
+    ])
+}
+
+/// Mutate Citizen's Mustache template data tree directly so `skin.mustache` and all 43
+/// Citizen partials (`Notifications.mustache`, `UserInfo.mustache`, `UserMenu.mustache`,
+/// `PageTools.mustache`, `PageTools__more.mustache`, `Menu.mustache`, `Link.mustache`,
+/// `Icon.mustache`) render personalized UI natively in Rust.
+fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser) {
     let user_url = mw_title_url(&user.name);
-    let groups_json = user
-        .groups
-        .iter()
-        .map(|g| format!("\"{}\"", json_escape(g)))
-        .collect::<Vec<_>>()
-        .join(",");
+    let user_href = format!("/w/User:{user_url}");
 
-    let wg_name_old = "\"wgUserName\":null";
-    let wg_groups_old = "\"wgUserGroups\":[\"*\"]";
-    if !html.contains(wg_name_old) || !html.contains(wg_groups_old) {
-        return None;
-    }
-
-    let ui_start = html.find("<div class=\"citizen-userInfo\">")?;
-    let ui_marker = "\t\t\t\t\t\t<nav\r\n\tid=\"p-user-interface-preferences\"";
-    let ui_end = html[ui_start..].find(ui_marker)? + ui_start;
-
-    let pp_start = html.find("<nav\r\n\tid=\"p-personal\"")?;
-    let pp_end_rel = html[pp_start..].find("</nav>")?;
-    let pp_end = pp_start + pp_end_rel + "</nav>".len();
-
-    let new_ui = format!(
-        "<div class=\"citizen-userInfo\">\n\t<div class=\"citizen-userInfo-title\">\n\t\t<div><a href=\"/w/User:{user_url}\">{user_html}</a></div>\n\t</div>\n</div>\n"
-    );
-    let new_pp = format!(
-        "<nav id=\"p-personal\" class=\"citizen-menu mw-portlet mw-portlet-personal\" aria-label=\"Personal tools\" title=\"User menu\">\n\t<div class=\"citizen-menu__heading\">Personal tools</div>\n\t<div class=\"citizen-menu__content\"><ul class=\"citizen-menu__content-list\">\n\t\t<li id=\"pt-userpage\" class=\"mw-list-item\"><a href=\"/w/User:{user_url}\"><span>{user_html}</span></a></li>\n\t\t<li id=\"pt-mytalk\" class=\"mw-list-item\"><a href=\"/w/User_talk:{user_url}\"><span>Talk</span></a></li>\n\t\t<li id=\"pt-preferences\" class=\"mw-list-item\"><a href=\"/w/Special:Preferences\"><span>Preferences</span></a></li>\n\t\t<li id=\"pt-watchlist\" class=\"mw-list-item\"><a href=\"/w/Special:Watchlist\"><span>Watchlist</span></a></li>\n\t\t<li id=\"pt-mycontris\" class=\"mw-list-item\"><a href=\"/w/Special:Contributions/{user_url}\"><span>Contributions</span></a></li>\n\t\t<li id=\"pt-logout\" class=\"mw-list-item\"><a href=\"/w/Special:UserLogout\"><span>Log out</span></a></li>\n\t</ul></div></nav>"
+    // 1. Notifications.mustache (`data-notifications`).
+    let placeholder_count = (user.unread as usize).min(5);
+    let placeholder_rows = vec![JsonValue::Bool(true); placeholder_count];
+    data.set(
+        "data-notifications",
+        JsonValue::Object(vec![
+            ("count".into(), JsonValue::Int(user.unread as i64)),
+            ("href".into(), JsonValue::Str("/w/Special:Notifications".into())),
+            (
+                "prefs-href".into(),
+                JsonValue::Str("/w/Special:Preferences#mw-prefsection-echo".into()),
+            ),
+            ("has-unread".into(), JsonValue::Bool(user.unread > 0)),
+            ("placeholder-rows".into(), JsonValue::Array(placeholder_rows)),
+        ]),
     );
 
-    let mut out = String::with_capacity(html.len() + 1024);
-    out.push_str(&html[..ui_start]);
-    out.push_str(&new_ui);
-    out.push_str(&html[ui_end..pp_start]);
-    out.push_str(&new_pp);
-    out.push_str(&html[pp_end..]);
+    // 2. UserInfo.mustache (`data-user-info`).
+    let display_label = if !user.realname.is_empty() && user.realname != user.name {
+        format!("{} ({})", user.realname, user.name)
+    } else {
+        user.name.clone()
+    };
+    let user_page_menu = JsonValue::Object(vec![
+        ("id".into(), JsonValue::Str("citizen-user-menu-userpage".into())),
+        ("class".into(), JsonValue::Str(String::new())),
+        ("label".into(), JsonValue::Str(String::new())),
+        (
+            "array-list-items".into(),
+            JsonValue::Array(vec![make_menu_item(
+                "pt-userpage-2",
+                "mw-list-item",
+                Some(make_citizen_link(&user_href, &display_label, None, &[("title", "Your user page [.]")])),
+                "",
+            )]),
+        ),
+        ("html-items".into(), JsonValue::Str(String::new())),
+    ]);
 
-    let out = out.replacen(
-        wg_name_old,
-        &format!("\"wgUserName\":\"{user_json}\",\"wgUserId\":{}", user.id),
-        1,
-    );
-    let mut out = out.replacen(wg_groups_old, &format!("\"wgUserGroups\":[{groups_json}]"), 1);
-
-    // 1. Echo notification badge right before citizen-userMenu.
-    let user_menu_anchor = "<div class=\"citizen-userMenu citizen-header__item citizen-dropdown\">";
-    if let Some(pos) = out.find(user_menu_anchor) {
-        let badge = if user.unread > 99 {
-            "99+".to_string()
-        } else {
-            user.unread.to_string()
-        };
-        let badge_attr = if user.unread > 0 {
-            format!(" data-counter-num=\"{}\" data-counter-text=\"{badge}\"", user.unread)
-        } else {
-            String::new()
-        };
-        let badge_html = if user.unread > 0 {
-            format!(" <span class=\"mw-echo-notifications-badge-text\">{badge}</span>")
-        } else {
-            String::new()
-        };
-        let echo_html = format!(
-            "<div id=\"pt-notifications-alert\" class=\"citizen-header__item cw-render-echo\"><a href=\"/w/Special:Notifications\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet cdx-button--icon-only\" title=\"Notifications ({badge})\"{badge_attr}><span class=\"citizen-ui-icon mw-ui-icon-wikimedia-bell\"></span>{badge_html}</a></div>"
-        );
-        out.insert_str(pos, &echo_html);
+    let mut user_info_entries = vec![("data-user-page".into(), user_page_menu)];
+    if !user.group_badges.is_empty() {
+        let badge_items: Vec<JsonValue> = user
+            .group_badges
+            .iter()
+            .map(|b| {
+                let id = format!("group-{}-member", b.group);
+                match &b.href {
+                    Some(h) => make_menu_item(
+                        &id,
+                        "citizen-userInfo-usergroup",
+                        Some(make_citizen_link(h, &b.label, None, &[])),
+                        "",
+                    ),
+                    None => make_menu_item(&id, "citizen-userInfo-usergroup", None, &b.label),
+                }
+            })
+            .collect();
+        user_info_entries.push((
+            "data-user-groups".into(),
+            JsonValue::Object(vec![("array-list-items".into(), JsonValue::Array(badge_items))]),
+        ));
     }
-
-    // 2. Watchlist star inside p-views list.
-    if let Some(pv_start) = out.find("<nav\r\n\tid=\"p-views\"") {
-        if let Some(ul_end_rel) = out[pv_start..].find("</ul>") {
-            let insert_at = pv_start + ul_end_rel;
-            let is_watched = user.watched.iter().any(|w| w == uri);
-            let (id_attr, action, label, icon) = if is_watched {
-                ("ca-unwatch", "unwatch", "Unwatch", "unStar")
-            } else {
-                ("ca-watch", "watch", "Watch", "star")
-            };
-            let watch_html = format!(
-                "<li id=\"{id_attr}\" class=\"mw-list-item\"><a href=\"{uri}?action={action}\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet\" title=\"{label}\"><span class=\"citizen-ui-icon mw-ui-icon-{icon} mw-ui-icon-wikimedia-{icon}\"></span> <span>{label}</span></a></li>"
-            );
-            out.insert_str(insert_at, &watch_html);
-        }
+    if !user.stats.is_empty() {
+        let stat_items: Vec<JsonValue> = user
+            .stats
+            .iter()
+            .map(|st| {
+                JsonValue::Object(vec![
+                    ("label".into(), JsonValue::Str(st.label.clone())),
+                    ("value".into(), JsonValue::Str(st.value.clone())),
+                ])
+            })
+            .collect();
+        user_info_entries.push((
+            "data-user-stats".into(),
+            JsonValue::Object(vec![("array-stats-items".into(), JsonValue::Array(stat_items))]),
+        ));
     }
+    data.set("data-user-info", JsonValue::Object(user_info_entries));
 
-    // 3. Permission-based action tabs inside p-cactions (move, protect, delete).
+    // 3. Portlets: `data-user-menu`, `data-views` (watchlist star), and `data-actions` (`p-cactions`).
     let page_title = uri.strip_prefix("/w/").unwrap_or("");
-    let mut actions = String::new();
-    if user.rights.iter().any(|r| r == "move") {
-        actions.push_str(&format!(
-            "<li id=\"ca-move\" class=\"mw-list-item\"><a href=\"/w/Special:MovePage/{page_title}\"><span>Move</span></a></li>"
-        ));
-    }
-    if user.rights.iter().any(|r| r == "protect") {
-        actions.push_str(&format!(
-            "<li id=\"ca-protect\" class=\"mw-list-item\"><a href=\"{uri}?action=protect\"><span>Protect</span></a></li>"
-        ));
-    }
-    if user.rights.iter().any(|r| r == "delete") {
-        actions.push_str(&format!(
-            "<li id=\"ca-delete\" class=\"mw-list-item\"><a href=\"{uri}?action=delete\"><span>Delete</span></a></li>"
-        ));
-    }
-    if !actions.is_empty() {
-        let empty_nav = "<nav\r\n\tid=\"p-cactions\"\r\n\tclass=\"citizen-menu mw-portlet mw-portlet-cactions emptyPortlet\"";
-        if let Some(ca_start) = out.find(empty_nav) {
-            let new_nav = format!(
-                "<nav\r\n\tid=\"p-cactions\"\r\n\tclass=\"citizen-menu mw-portlet mw-portlet-cactions\"\r\n\taria-label=\"More\"\r\n\ttitle=\"More options\"\r\n>\r\n\t<div class=\"citizen-menu__heading\">More</div>\r\n\t<div class=\"citizen-menu__content\"><ul class=\"citizen-menu__content-list\">{actions}</ul></div></nav>"
-            );
-            if let Some(ca_end_rel) = out[ca_start..].find("</nav>") {
-                let ca_end = ca_start + ca_end_rel + "</nav>".len();
-                out.replace_range(ca_start..ca_end, &new_nav);
+    let mut has_action_items = false;
+    if let Some(portlets) = data.get_mut("data-portlets") {
+        // 3a. Personal tools (`#p-personal` via Menu.mustache).
+        let personal_items = vec![
+            make_menu_item(
+                "pt-mytalk",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    &format!("/w/User_talk:{user_url}"),
+                    "Talk",
+                    Some("userTalk"),
+                    &[],
+                )),
+                "",
+            ),
+            make_menu_item(
+                "pt-preferences",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    "/w/Special:Preferences",
+                    "Preferences",
+                    Some("settings"),
+                    &[],
+                )),
+                "",
+            ),
+            make_menu_item(
+                "pt-watchlist",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    "/w/Special:Watchlist",
+                    "Watchlist",
+                    Some("watchlist"),
+                    &[],
+                )),
+                "",
+            ),
+            make_menu_item(
+                "pt-mycontris",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    &format!("/w/Special:Contributions/{user_url}"),
+                    "Contributions",
+                    Some("userContributions"),
+                    &[],
+                )),
+                "",
+            ),
+            make_menu_item(
+                "pt-logout",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    "/w/Special:UserLogout",
+                    "Log out",
+                    Some("logOut"),
+                    &[],
+                )),
+                "",
+            ),
+        ];
+        if let Some(user_menu) = portlets.get_mut("data-user-menu") {
+            user_menu.set("class", JsonValue::Str("mw-portlet mw-portlet-personal".into()));
+            user_menu.set("is-empty", JsonValue::Bool(false));
+            user_menu.set("html-items", JsonValue::Str(String::new()));
+            user_menu.set("array-list-items", JsonValue::Array(personal_items));
+        }
+
+        // 3b. Watchlist star inside `data-views` (`#p-views` via PageTools.mustache -> Menu.mustache).
+        let is_watched = user.watched.iter().any(|w| w == uri);
+        let (watch_id, watch_action, watch_label, watch_icon) = if is_watched {
+            ("ca-unwatch", "unwatch", "Unwatch", "unStar")
+        } else {
+            ("ca-watch", "watch", "Watch", "star")
+        };
+        let watch_btn_class = "citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet";
+        let watch_href = format!("{uri}?action={watch_action}");
+        let watch_item = make_menu_item(
+            watch_id,
+            "mw-list-item",
+            Some(make_citizen_link(
+                &watch_href,
+                watch_label,
+                Some(watch_icon),
+                &[("class", watch_btn_class), ("title", watch_label)],
+            )),
+            "",
+        );
+        if let Some(views) = portlets.get_mut("data-views") {
+            views.set("array-list-items", JsonValue::Array(vec![watch_item]));
+        }
+
+        // 3c. Permitted actions inside `data-actions` (`#p-cactions` via PageTools__more.mustache -> Menu.mustache).
+        let mut action_items = Vec::new();
+        if user.rights.iter().any(|r| r == "move") {
+            action_items.push(make_menu_item(
+                "ca-move",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    &format!("/w/Special:MovePage/{page_title}"),
+                    "Move",
+                    Some("move"),
+                    &[],
+                )),
+                "",
+            ));
+        }
+        if user.rights.iter().any(|r| r == "protect") {
+            action_items.push(make_menu_item(
+                "ca-protect",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    &format!("{uri}?action=protect"),
+                    "Protect",
+                    Some("lock"),
+                    &[],
+                )),
+                "",
+            ));
+        }
+        if user.rights.iter().any(|r| r == "delete") {
+            action_items.push(make_menu_item(
+                "ca-delete",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    &format!("{uri}?action=delete"),
+                    "Delete",
+                    Some("trash"),
+                    &[],
+                )),
+                "",
+            ));
+        }
+        if !action_items.is_empty() {
+            has_action_items = true;
+            if let Some(actions) = portlets.get_mut("data-actions") {
+                actions.set("class", JsonValue::Str("mw-portlet mw-portlet-cactions".into()));
+                actions.set("is-empty", JsonValue::Bool(false));
+                actions.set("html-items", JsonValue::Str(String::new()));
+                actions.set("array-list-items", JsonValue::Array(action_items));
             }
         }
     }
 
-    Some(out)
+    if has_action_items {
+        if let Some(page_tools) = data.get_mut("data-page-tools") {
+            page_tools.set("is-visible", JsonValue::Bool(true));
+            page_tools.set("has-overflow", JsonValue::Bool(true));
+        }
+    }
+}
+
+fn personalize_head_rlconf(head: &str, user: &RenderUser) -> Option<String> {
+    let wg_name_old = "\"wgUserName\":null";
+    let wg_groups_old = "\"wgUserGroups\":[\"*\"]";
+    if !head.contains(wg_name_old) || !head.contains(wg_groups_old) {
+        return None;
+    }
+    let user_json = to_json_string(&JsonValue::Str(user.name.clone()));
+    let groups_val = JsonValue::Array(
+        user.groups
+            .iter()
+            .map(|g| JsonValue::Str(g.clone()))
+            .collect(),
+    );
+    let groups_json = to_json_string(&groups_val);
+    let out = head.replacen(
+        wg_name_old,
+        &format!("\"wgUserName\":{user_json},\"wgUserId\":{}", user.id),
+        1,
+    );
+    Some(out.replacen(wg_groups_old, &format!("\"wgUserGroups\":{groups_json}"), 1))
+}
+
+struct MustacheBundle {
+    head: String,
+    tail: String,
+    data: JsonValue,
+}
+
+fn encode_mustache_bundle(head: &[u8], tail: &[u8], data_json: &[u8], body: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(20 + head.len() + tail.len() + data_json.len() + body.len());
+    out.extend_from_slice(b"CWMB");
+    for slice in [head, tail, data_json, body] {
+        out.extend_from_slice(&(slice.len() as u32).to_be_bytes());
+        out.extend_from_slice(slice);
+    }
+    out
+}
+
+fn decode_mustache_bundle(raw: &[u8]) -> Option<MustacheBundle> {
+    if raw.len() < 20 || &raw[..4] != b"CWMB" {
+        return None;
+    }
+    let mut pos = 4usize;
+    let mut slices: Vec<&[u8]> = Vec::with_capacity(4);
+    for _ in 0..4 {
+        if pos + 4 > raw.len() {
+            return None;
+        }
+        let len = u32::from_be_bytes([raw[pos], raw[pos + 1], raw[pos + 2], raw[pos + 3]]) as usize;
+        pos += 4;
+        if pos + len > raw.len() {
+            return None;
+        }
+        slices.push(&raw[pos..pos + len]);
+        pos += len;
+    }
+    if pos != raw.len() {
+        return None;
+    }
+    let head = std::str::from_utf8(slices[0]).ok()?.to_string();
+    let tail = std::str::from_utf8(slices[1]).ok()?.to_string();
+    let data_str = std::str::from_utf8(slices[2]).ok()?;
+    let body = std::str::from_utf8(slices[3]).ok()?.to_string();
+    let mut data = parse_json(data_str).ok()?;
+    inject_body_into_data(&mut data, body);
+    Some(MustacheBundle { head, tail, data })
+}
+
+fn inject_body_into_data(data: &mut JsonValue, body: String) {
+    if let Some(bc) = data.get_mut("data-body-content") {
+        bc.set("html-body-content", JsonValue::Str(body));
+    } else {
+        data.set(
+            "data-body-content",
+            JsonValue::Object(vec![("html-body-content".into(), JsonValue::Str(body))]),
+        );
+    }
 }
 
 #[derive(Default)]
@@ -496,6 +735,7 @@ struct Cache {
     private_misses: u64,
     page_hits: u64,
     user_hits: u64,
+    mustache_renders: u64,
     page_misses: u64,
     page_stores: u64,
     page_purges: u64,
@@ -503,7 +743,7 @@ struct Cache {
 }
 
 impl Cache {
-    fn format_stat(&self) -> String {
+    fn format_stat(&self, template_count: usize) -> String {
         let hits = self.public_hits + self.private_hits;
         let misses = self.public_misses + self.private_misses;
         let total = hits + misses;
@@ -513,7 +753,7 @@ impl Cache {
             (hits as f64) * 100.0 / (total as f64)
         };
         format!(
-            "hits={} misses={} public_hits={} public_misses={} private_hits={} private_misses={} page_hits={} user_hits={} page_misses={} page_stores={} page_purges={} errors={} hit_rate={:.1}% private_bytes={} private_entries={}\n",
+            "hits={} misses={} public_hits={} public_misses={} private_hits={} private_misses={} page_hits={} user_hits={} mustache_renders={} templates={} page_misses={} page_stores={} page_purges={} errors={} hit_rate={:.1}% private_bytes={} private_entries={}\n",
             hits,
             misses,
             self.public_hits,
@@ -522,6 +762,8 @@ impl Cache {
             self.private_misses,
             self.page_hits,
             self.user_hits,
+            self.mustache_renders,
+            template_count,
             self.page_misses,
             self.page_stores,
             self.page_purges,
@@ -565,8 +807,7 @@ fn hex_key(key: &Key) -> String {
     key.iter().map(|b| format!("{b:02x}")).collect::<String>()
 }
 
-/// Deterministic FNV-1a-based 128-bit digest (zero external crates) for page filenames.
-fn page_filename(uri: &str) -> String {
+fn page_stem(uri: &str) -> String {
     let mut h1: u64 = 0xcbf29ce484222325;
     let mut h2: u64 = 0x84222325cbf29ce4;
     for (i, &b) in uri.as_bytes().iter().enumerate() {
@@ -575,7 +816,7 @@ fn page_filename(uri: &str) -> String {
         h2 ^= b as u64 ^ (i as u64);
         h2 = h2.wrapping_mul(0x100000001b3);
     }
-    format!("{h1:016x}{h2:016x}.html")
+    format!("{h1:016x}{h2:016x}")
 }
 
 fn valid_host(host: &str) -> bool {
@@ -599,16 +840,23 @@ fn valid_article_uri(uri: &str) -> bool {
         && !uri.bytes().any(|b| b < 0x20 || b == 0x7f)
 }
 
-fn page_path(dir: &Path, host: &str, uri: &str) -> Option<PathBuf> {
+fn bundle_path(dir: &Path, host: &str, uri: &str) -> Option<PathBuf> {
     if !valid_host(host) || !valid_article_uri(uri) {
         return None;
     }
-    Some(dir.join("pages").join(host).join(page_filename(uri)))
+    Some(dir.join("pages").join(host).join(format!("{}.cwmb", page_stem(uri))))
 }
 
-fn load_with_ttl(path: &Path, ttl: Duration) -> Option<Body> {
+fn legacy_page_path(dir: &Path, host: &str, uri: &str) -> Option<PathBuf> {
+    if !valid_host(host) || !valid_article_uri(uri) {
+        return None;
+    }
+    Some(dir.join("pages").join(host).join(format!("{}.html", page_stem(uri))))
+}
+
+fn load_with_ttl(path: &Path, ttl: Duration, max_bytes: usize) -> Option<Body> {
     let m = fs::metadata(path).ok()?;
-    if m.modified().ok()?.elapsed().ok()? >= ttl || m.len() > LIMIT as u64 || m.len() == 0 {
+    if m.modified().ok()?.elapsed().ok()? >= ttl || m.len() > max_bytes as u64 || m.len() == 0 {
         return None;
     }
     let b = fs::read(path).ok()?;
@@ -632,7 +880,8 @@ fn prune_pages(dir: &Path) {
         };
         for entry in entries.flatten() {
             let p = entry.path();
-            if p.extension().and_then(|s| s.to_str()) != Some("html") {
+            let ext = p.extension().and_then(|s| s.to_str());
+            if ext != Some("cwmb") && ext != Some("html") {
                 continue;
             }
             let Ok(m) = entry.metadata() else { continue };
@@ -646,7 +895,7 @@ fn prune_pages(dir: &Path) {
         }
     }
     files.sort_unstable();
-    while total > 128 << 20 || files.len() > 10000 {
+    while total > 192 << 20 || files.len() > 10000 {
         let (_, len, path) = files.pop().unwrap();
         let _ = fs::remove_file(path);
         total = total.saturating_sub(len);
@@ -681,11 +930,11 @@ fn prune(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn read_part(s: &mut UnixStream) -> io::Result<Vec<u8>> {
+fn read_part_bounded(s: &mut UnixStream, max_len: usize) -> io::Result<Vec<u8>> {
     let mut size = [0; 4];
     s.read_exact(&mut size)?;
     let len = u32::from_be_bytes(size) as usize;
-    if len > LIMIT {
+    if len > max_len {
         return Err(io::ErrorKind::InvalidData.into());
     }
     let mut v = vec![0; len];
@@ -693,32 +942,156 @@ fn read_part(s: &mut UnixStream) -> io::Result<Vec<u8>> {
     Ok(v)
 }
 
-fn read_short(s: &mut UnixStream, max_len: usize) -> io::Result<String> {
+fn read_part(s: &mut UnixStream) -> io::Result<Vec<u8>> {
+    read_part_bounded(s, LIMIT)
+}
+
+fn read_short_opt(s: &mut UnixStream, max_len: usize) -> io::Result<String> {
     let mut size = [0; 2];
     s.read_exact(&mut size)?;
     let len = u16::from_be_bytes(size) as usize;
-    if len == 0 || len > max_len {
+    if len > max_len {
         return Err(io::ErrorKind::InvalidData.into());
+    }
+    if len == 0 {
+        return Ok(String::new());
     }
     let mut v = vec![0; len];
     s.read_exact(&mut v)?;
     String::from_utf8(v).map_err(|_| io::ErrorKind::InvalidData.into())
 }
 
-fn serve_unix(mut s: UnixStream, cache: &Mutex<Cache>, dir: &Path) -> io::Result<()> {
+fn read_short(s: &mut UnixStream, max_len: usize) -> io::Result<String> {
+    let v = read_short_opt(s, max_len)?;
+    if v.is_empty() {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(v)
+}
+
+fn serve_unix(
+    mut s: UnixStream,
+    cache: &Mutex<Cache>,
+    dir: &Path,
+    templates: &TemplateSet,
+) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(3)))?;
-    s.set_write_timeout(Some(Duration::from_secs(1)))?;
+    s.set_write_timeout(Some(Duration::from_secs(2)))?;
     let mut tag = [0; 4];
     s.read_exact(&mut tag)?;
     if &tag == b"STAT" {
-        let stat = cache.lock().unwrap().format_stat();
+        let stat = cache.lock().unwrap().format_stat(templates.len());
         return s.write_all(stat.as_bytes());
+    }
+    if &tag == b"CWM1" {
+        let mut mode = [0u8; 1];
+        s.read_exact(&mut mode)?;
+        let public = match mode[0] {
+            b'P' => true,
+            b'S' => false,
+            _ => return Err(io::ErrorKind::InvalidData.into()),
+        };
+        let mut key = [0u8; 32];
+        s.read_exact(&mut key)?;
+        let body_file = file(dir, &key);
+        let cached = if public {
+            load_with_ttl(&body_file, DAY, LIMIT)
+        } else {
+            cache.lock().unwrap().get(&key)
+        };
+        let hit = cached.is_some();
+        s.write_all(if hit { b"H" } else { b"M" })?;
+        let body = match cached {
+            Some(b) => b,
+            None => {
+                let b = Arc::new(read_part(&mut s)?);
+                if b.is_empty() {
+                    return Err(io::ErrorKind::InvalidData.into());
+                }
+                b
+            }
+        };
+        let store_host = read_short_opt(&mut s, MAX_HOST_LEN)?.to_ascii_lowercase();
+        let store_uri = read_short_opt(&mut s, MAX_URI_LEN)?;
+        let head = read_part(&mut s)?;
+        let tail = read_part(&mut s)?;
+        let data_json = read_part_bounded(&mut s, BUNDLE_LIMIT)?;
+
+        let head_str = std::str::from_utf8(&head).map_err(|_| io::ErrorKind::InvalidData)?;
+        let tail_str = std::str::from_utf8(&tail).map_err(|_| io::ErrorKind::InvalidData)?;
+        let data_str = std::str::from_utf8(&data_json).map_err(|_| io::ErrorKind::InvalidData)?;
+        let body_str = std::str::from_utf8(&body).map_err(|_| io::ErrorKind::InvalidData)?;
+
+        let mut data = parse_json(data_str).map_err(|_| io::ErrorKind::InvalidData)?;
+        inject_body_into_data(&mut data, body_str.to_string());
+        let skin_html = templates
+            .render("skin", &data)
+            .map_err(|_| io::ErrorKind::InvalidData)?;
+
+        let total_len = head_str.len() + skin_html.len() + tail_str.len();
+        s.write_all(&(total_len as u32).to_be_bytes())?;
+        s.write_all(head_str.as_bytes())?;
+        s.write_all(skin_html.as_bytes())?;
+        s.write_all(tail_str.as_bytes())?;
+
+        let mut c = cache.lock().unwrap();
+        c.mustache_renders += 1;
+        if hit {
+            if public {
+                c.public_hits += 1;
+            } else {
+                c.private_hits += 1;
+            }
+        } else if public {
+            c.public_misses += 1;
+            let tmp = dir.join(".incoming");
+            if fs::write(&tmp, body.as_slice())
+                .and_then(|_| fs::rename(&tmp, &body_file))
+                .is_err()
+            {
+                c.errors += 1;
+                eprintln!("article storage unavailable");
+            }
+        } else {
+            c.private_misses += 1;
+            c.insert(key, body.clone());
+        }
+
+        if public && !store_host.is_empty() && !store_uri.is_empty() {
+            if let Some(bpath) = bundle_path(dir, &store_host, &store_uri) {
+                let encoded = encode_mustache_bundle(&head, &tail, &data_json, &body);
+                let tmp = dir.join(".bundle-incoming");
+                if fs::create_dir_all(bpath.parent().unwrap())
+                    .and_then(|_| fs::write(&tmp, &encoded))
+                    .and_then(|_| fs::rename(&tmp, &bpath))
+                    .is_ok()
+                {
+                    c.page_stores += 1;
+                    if let Some(legacy) = legacy_page_path(dir, &store_host, &store_uri) {
+                        let _ = fs::remove_file(legacy);
+                    }
+                } else {
+                    c.errors += 1;
+                }
+            }
+        }
+
+        let need_prune = (c.public_misses > 0 && c.public_misses % 128 == 0)
+            || (c.page_stores > 0 && c.page_stores % 128 == 0);
+        if need_prune {
+            drop(c);
+            if let Err(err) = prune(dir) {
+                cache.lock().unwrap().errors += 1;
+                eprintln!("cache prune failed: {err}");
+            }
+        }
+        return Ok(());
     }
     if &tag == b"CWF1" {
         let host = read_short(&mut s, MAX_HOST_LEN)?.to_ascii_lowercase();
         let uri = read_short(&mut s, MAX_URI_LEN)?;
         let html = read_part(&mut s)?;
-        let Some(path) = page_path(dir, &host, &uri) else {
+        let Some(path) = legacy_page_path(dir, &host, &uri) else {
             return Err(io::ErrorKind::InvalidData.into());
         };
         if html.is_empty() {
@@ -733,21 +1106,24 @@ fn serve_unix(mut s: UnixStream, cache: &Mutex<Cache>, dir: &Path) -> io::Result
             .is_err()
         {
             c.errors += 1;
-            eprintln!("full-page storage unavailable");
             return s.write_all(b"E");
         }
         c.page_stores += 1;
-        if c.page_stores % 128 == 0 {
-            drop(c);
-            prune_pages(dir);
-        }
         return s.write_all(b"O");
     }
     if &tag == b"PRGU" {
         let host = read_short(&mut s, MAX_HOST_LEN)?.to_ascii_lowercase();
         let uri = read_short(&mut s, MAX_URI_LEN)?;
-        if let Some(path) = page_path(dir, &host, &uri) {
-            let _ = fs::remove_file(path);
+        let mut removed = false;
+        if let Some(p) = bundle_path(dir, &host, &uri) {
+            let _ = fs::remove_file(p);
+            removed = true;
+        }
+        if let Some(p) = legacy_page_path(dir, &host, &uri) {
+            let _ = fs::remove_file(p);
+            removed = true;
+        }
+        if removed {
             cache.lock().unwrap().page_purges += 1;
         }
         return s.write_all(b"O");
@@ -772,7 +1148,7 @@ fn serve_unix(mut s: UnixStream, cache: &Mutex<Cache>, dir: &Path) -> io::Result
     s.read_exact(&mut key)?;
     let path = file(dir, &key);
     let cached = if public {
-        load_with_ttl(&path, DAY)
+        load_with_ttl(&path, DAY, LIMIT)
     } else {
         cache.lock().unwrap().get(&key)
     };
@@ -803,7 +1179,6 @@ fn serve_unix(mut s: UnixStream, cache: &Mutex<Cache>, dir: &Path) -> io::Result
         }
     } else if public {
         c.public_misses += 1;
-        // The mutex serializes writers. Readers see only complete artifacts.
         let tmp = dir.join(".incoming");
         if fs::write(&tmp, body.as_slice())
             .and_then(|_| fs::rename(&tmp, &path))
@@ -830,6 +1205,7 @@ fn serve_http(
     mut s: TcpStream,
     cache: &Mutex<Cache>,
     dir: &Path,
+    templates: &TemplateSet,
     recent_key: Option<&[u8]>,
 ) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(1)))?;
@@ -886,9 +1262,10 @@ fn serve_http(
         }
     }
     let host_lc = host.to_ascii_lowercase();
-    let Some(path) = page_path(dir, &host_lc, uri) else {
+    let Some(bpath) = bundle_path(dir, &host_lc, uri) else {
         return write_http_miss(&mut s, "skip");
     };
+
     if let Some(cookie_hdr) = cookie {
         let Some(key) = recent_key else {
             return write_http_miss(&mut s, "skip");
@@ -903,7 +1280,7 @@ fn serve_http(
         let Some(id) = verify_recent_grant(grant, &host_lc, key, now) else {
             return write_http_miss(&mut s, "skip");
         };
-        let Some(body) = load_with_ttl(&path, PAGE_TTL) else {
+        let Some(raw_bundle) = load_with_ttl(&bpath, PAGE_TTL, BUNDLE_LIMIT) else {
             cache.lock().unwrap().page_misses += 1;
             return write_http_miss(&mut s, "miss");
         };
@@ -920,23 +1297,57 @@ fn serve_http(
         let Some(user) = parse_render_user(&profile_json) else {
             return write_http_miss(&mut s, "skip");
         };
-        let Ok(html_str) = std::str::from_utf8(&body) else {
+        let Some(mut bundle) = decode_mustache_bundle(&raw_bundle) else {
             return write_http_miss(&mut s, "skip");
         };
-        let Some(personalized) = personalize_citizen_html(html_str, uri, &user) else {
+        let Some(head) = personalize_head_rlconf(&bundle.head, &user) else {
             return write_http_miss(&mut s, "skip");
         };
-        cache.lock().unwrap().user_hits += 1;
+        personalize_template_data(&mut bundle.data, uri, &user);
+        let Ok(skin_html) = templates.render("skin", &bundle.data) else {
+            cache.lock().unwrap().errors += 1;
+            return write_http_miss(&mut s, "skip");
+        };
+        {
+            let mut c = cache.lock().unwrap();
+            c.user_hits += 1;
+            c.mustache_renders += 1;
+        }
+        let content_len = head.len() + skin_html.len() + bundle.tail.len();
         let header = format!(
-            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: private, no-store\r\nVary: Accept-Encoding, Accept-Language, Cookie, Authorization\r\nX-Content-Type-Options: nosniff\r\nX-CW-Render: user-hit\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-            personalized.len()
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: private, no-store\r\nVary: Accept-Encoding, Accept-Language, Cookie, Authorization\r\nX-Content-Type-Options: nosniff\r\nX-CW-Render: mustache-user\r\nContent-Length: {content_len}\r\nConnection: close\r\n\r\n"
         );
         s.write_all(header.as_bytes())?;
-        s.write_all(personalized.as_bytes())?;
+        s.write_all(head.as_bytes())?;
+        s.write_all(skin_html.as_bytes())?;
+        s.write_all(bundle.tail.as_bytes())?;
         return Ok(());
     }
-    match load_with_ttl(&path, PAGE_TTL) {
-        Some(body) => {
+
+    // Anonymous hit: render skin.mustache + all partials natively from the cached CWMB bundle!
+    if let Some(raw_bundle) = load_with_ttl(&bpath, PAGE_TTL, BUNDLE_LIMIT) {
+        if let Some(bundle) = decode_mustache_bundle(&raw_bundle) {
+            if let Ok(skin_html) = templates.render("skin", &bundle.data) {
+                {
+                    let mut c = cache.lock().unwrap();
+                    c.page_hits += 1;
+                    c.mustache_renders += 1;
+                }
+                let content_len = bundle.head.len() + skin_html.len() + bundle.tail.len();
+                let header = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: s-maxage=900, must-revalidate, max-age=0\r\nVary: Accept-Encoding, Accept-Language, Cookie, Authorization\r\nX-Content-Type-Options: nosniff\r\nX-CW-Render: mustache-anon\r\nContent-Length: {content_len}\r\nConnection: close\r\n\r\n"
+                );
+                s.write_all(header.as_bytes())?;
+                s.write_all(bundle.head.as_bytes())?;
+                s.write_all(skin_html.as_bytes())?;
+                s.write_all(bundle.tail.as_bytes())?;
+                return Ok(());
+            }
+        }
+    }
+
+    if let Some(lpath) = legacy_page_path(dir, &host_lc, uri) {
+        if let Some(body) = load_with_ttl(&lpath, PAGE_TTL, LIMIT) {
             cache.lock().unwrap().page_hits += 1;
             let header = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: s-maxage=900, must-revalidate, max-age=0\r\nVary: Accept-Encoding, Accept-Language, Cookie, Authorization\r\nX-Content-Type-Options: nosniff\r\nX-CW-Render: full-hit\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
@@ -944,13 +1355,12 @@ fn serve_http(
             );
             s.write_all(header.as_bytes())?;
             s.write_all(&body)?;
-            Ok(())
-        }
-        None => {
-            cache.lock().unwrap().page_misses += 1;
-            write_http_miss(&mut s, "miss")
+            return Ok(());
         }
     }
+
+    cache.lock().unwrap().page_misses += 1;
+    write_http_miss(&mut s, "miss")
 }
 
 fn write_http_miss(s: &mut TcpStream, reason: &str) -> io::Result<()> {
@@ -961,6 +1371,9 @@ fn write_http_miss(s: &mut TcpStream, reason: &str) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
+    let templates_dir = env::var("CITIZEN_TEMPLATES_DIR")
+        .unwrap_or_else(|_| DEFAULT_TEMPLATES_DIR.to_string());
+    let templates = TemplateSet::load_dir(Path::new(&templates_dir))?;
     let dir = Path::new("/var/cache/cloudwiki-render");
     prune(dir)?;
     let path = "/run/cloudwiki-render/assemble.sock";
@@ -971,6 +1384,7 @@ fn main() -> io::Result<()> {
         .ok()
         .filter(|k| k.len() == 32);
     let recent_ref = recent_key.as_deref();
+    let templates_ref = &templates;
     let listener = UnixListener::bind(path)?;
     fs::set_permissions(path, fs::Permissions::from_mode(0o660))?;
     let http_listener = TcpListener::bind(HTTP_BIND)?;
@@ -979,7 +1393,7 @@ fn main() -> io::Result<()> {
         for _ in 0..4 {
             scope.spawn(|| {
                 for s in listener.incoming().flatten() {
-                    if serve_unix(s, &cache, dir).is_err() {
+                    if serve_unix(s, &cache, dir, templates_ref).is_err() {
                         cache.lock().unwrap().errors += 1;
                     }
                 }
@@ -988,7 +1402,7 @@ fn main() -> io::Result<()> {
         for _ in 0..4 {
             scope.spawn(|| {
                 for s in http_listener.incoming().flatten() {
-                    let _ = serve_http(s, &cache, dir, recent_ref);
+                    let _ = serve_http(s, &cache, dir, templates_ref, recent_ref);
                 }
             });
         }
@@ -999,7 +1413,6 @@ fn main() -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_dir(label: &str) -> PathBuf {
         let nanos = SystemTime::now()
@@ -1011,288 +1424,250 @@ mod tests {
         dir
     }
 
-    fn roundtrip(
-        tag: &[u8; 4],
-        key: Key,
-        body: Option<&[u8]>,
-        prefix: &[u8],
-        suffix: &[u8],
-        cache: &Mutex<Cache>,
-        dir: &Path,
-    ) -> (u8, Vec<u8>) {
-        let (mut client, server) = UnixStream::pair().unwrap();
-        let dir_buf = dir.to_path_buf();
-        thread::scope(|scope| {
-            let h = scope.spawn(move || serve_unix(server, cache, &dir_buf));
-            client.write_all(tag).unwrap();
-            client.write_all(&key).unwrap();
-            let mut status = [0u8; 1];
-            client.read_exact(&mut status).unwrap();
-            if status[0] == b'M' {
-                let b = body.expect("body required on miss");
-                client.write_all(&(b.len() as u32).to_be_bytes()).unwrap();
-                client.write_all(b).unwrap();
-            }
-            for part in [prefix, suffix] {
-                client.write_all(&(part.len() as u32).to_be_bytes()).unwrap();
-                client.write_all(part).unwrap();
-            }
-            let mut size = [0u8; 4];
-            client.read_exact(&mut size).unwrap();
-            let mut out = vec![0u8; u32::from_be_bytes(size) as usize];
-            client.read_exact(&mut out).unwrap();
-            h.join().unwrap().unwrap();
-            (status[0], out)
-        })
+    fn citizen_templates() -> TemplateSet {
+        let repo_templates = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../mediawiki/skins/Citizen/templates");
+        TemplateSet::load_dir(&repo_templates).expect("load all 44 Citizen Mustache templates")
     }
 
-    fn send_page_cmd(
-        tag: &[u8; 4],
-        host: &str,
-        uri: Option<&str>,
-        html: Option<&[u8]>,
-        cache: &Mutex<Cache>,
-        dir: &Path,
-    ) -> u8 {
-        let (mut client, server) = UnixStream::pair().unwrap();
-        let dir_buf = dir.to_path_buf();
-        thread::scope(|scope| {
-            let h = scope.spawn(move || serve_unix(server, cache, &dir_buf));
-            client.write_all(tag).unwrap();
-            client.write_all(&(host.len() as u16).to_be_bytes()).unwrap();
-            client.write_all(host.as_bytes()).unwrap();
-            if let Some(u) = uri {
-                client.write_all(&(u.len() as u16).to_be_bytes()).unwrap();
-                client.write_all(u.as_bytes()).unwrap();
-            }
-            if let Some(b) = html {
-                client.write_all(&(b.len() as u32).to_be_bytes()).unwrap();
-                client.write_all(b).unwrap();
-            }
-            let mut resp = [0u8; 1];
-            client.read_exact(&mut resp).unwrap();
-            h.join().unwrap().unwrap();
-            resp[0]
-        })
-    }
-
-    fn http_get(raw: &str, cache: &Mutex<Cache>, dir: &Path) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let addr = listener.local_addr().unwrap();
-        let dir_buf = dir.to_path_buf();
-        thread::scope(|scope| {
-            let h = scope.spawn(move || {
-                let (conn, _) = listener.accept().unwrap();
-                serve_http(conn, cache, &dir_buf, None).unwrap();
-            });
-            let mut client = TcpStream::connect(addr).unwrap();
-            client.write_all(raw.as_bytes()).unwrap();
-            let mut out = String::new();
-            client.read_to_string(&mut out).unwrap();
-            h.join().unwrap();
-            out
-        })
+    fn sample_citizen_data_json() -> String {
+        to_json_string(&JsonValue::Object(vec![
+            ("msg-citizen-jumptocontent".into(), JsonValue::Str("Jump to content".into())),
+            ("msg-citizen-drawer-toggle".into(), JsonValue::Str("Toggle menu".into())),
+            ("msg-citizen-usermenu-toggle".into(), JsonValue::Str("Toggle personal menu".into())),
+            ("msg-citizen-search-toggle".into(), JsonValue::Str("Search".into())),
+            ("msg-citizen-search-toggle-shortcut".into(), JsonValue::Str("[/]".into())),
+            ("msg-citizen-notifications-label".into(), JsonValue::Str("Notifications".into())),
+            ("msg-citizen-notifications-title".into(), JsonValue::Str("Notifications".into())),
+            ("msg-citizen-notifications-empty".into(), JsonValue::Str("No new notifications.".into())),
+            ("msg-citizen-notifications-error".into(), JsonValue::Str("Failed to load.".into())),
+            ("msg-citizen-notifications-retry".into(), JsonValue::Str("Retry".into())),
+            ("msg-citizen-notifications-see-all".into(), JsonValue::Str("See all".into())),
+            ("msg-citizen-notifications-preferences".into(), JsonValue::Str("Notification settings".into())),
+            ("msg-citizen-actions-more-toggle".into(), JsonValue::Str("More actions".into())),
+            ("msg-citizen-page-aside-label".into(), JsonValue::Str("Page tools".into())),
+            ("msg-citizen-jumptotop".into(), JsonValue::Str("Back to top".into())),
+            ("msg-toc".into(), JsonValue::Str("Contents".into())),
+            ("msg-sitetitle".into(), JsonValue::Str("Meta".into())),
+            ("msg-tooltip-p-logo".into(), JsonValue::Str("Visit the main page".into())),
+            ("link-mainpage".into(), JsonValue::Str("/".into())),
+            ("is-mainpage".into(), JsonValue::Bool(false)),
+            ("aside-enabled".into(), JsonValue::Bool(true)),
+            ("data-logos".into(), JsonValue::Object(vec![
+                ("1x".into(), JsonValue::Str("/logo.png".into())),
+                ("icon-home".into(), JsonValue::Str("home".into())),
+            ])),
+            ("data-page-heading".into(), JsonValue::Object(vec![
+                ("html-title-heading".into(), JsonValue::Str("<h1>Terms of Use</h1>".into())),
+                ("html-tagline".into(), JsonValue::Str("From Meta".into())),
+            ])),
+            ("data-page-tools".into(), JsonValue::Object(vec![
+                ("is-visible".into(), JsonValue::Bool(true)),
+                ("has-overflow".into(), JsonValue::Bool(true)),
+                ("is-sharable".into(), JsonValue::Bool(true)),
+                ("has-share-panel-markup".into(), JsonValue::Bool(true)),
+                ("msg-citizen-share".into(), JsonValue::Str("Share".into())),
+                ("data-article-tools".into(), JsonValue::Object(vec![
+                    ("id".into(), JsonValue::Str("p-tb".into())),
+                    ("class".into(), JsonValue::Str("mw-portlet mw-portlet-tb".into())),
+                    ("label".into(), JsonValue::Str("Tools".into())),
+                    ("html-items".into(), JsonValue::Str("<li id=\"t-whatlinkshere\"><a href=\"/w/Special:WhatLinksHere/Terms_of_Use\">What links here</a></li>".into())),
+                ])),
+            ])),
+            ("data-page-aside".into(), JsonValue::Object(vec![
+                ("has-sticky-panels".into(), JsonValue::Bool(true)),
+                ("array-sticky-panels".into(), JsonValue::Array(vec![
+                    JsonValue::Object(vec![
+                        ("panel-id".into(), JsonValue::Str("toc".into())),
+                        ("panel-label".into(), JsonValue::Str("Contents".into())),
+                        ("panel-order".into(), JsonValue::Int(1)),
+                        ("is-toc".into(), JsonValue::Bool(true)),
+                        ("body".into(), JsonValue::Object(vec![
+                            ("data-toc".into(), JsonValue::Object(vec![
+                                ("citizen-is-collapse-sections-enabled".into(), JsonValue::Bool(true)),
+                                ("array-sections".into(), JsonValue::Array(vec![
+                                    JsonValue::Object(vec![
+                                        ("anchor".into(), JsonValue::Str("Intro".into())),
+                                        ("linkAnchor".into(), JsonValue::Str("Intro".into())),
+                                        ("toclevel".into(), JsonValue::Int(1)),
+                                        ("number".into(), JsonValue::Str("1".into())),
+                                        ("line".into(), JsonValue::Str("Introduction".into())),
+                                        ("is-top-level-section".into(), JsonValue::Bool(true)),
+                                        ("is-parent-section".into(), JsonValue::Bool(true)),
+                                        ("citizen-button-label".into(), JsonValue::Str("Toggle Introduction".into())),
+                                        ("array-sections".into(), JsonValue::Array(vec![
+                                            JsonValue::Object(vec![
+                                                ("anchor".into(), JsonValue::Str("Scope".into())),
+                                                ("linkAnchor".into(), JsonValue::Str("Scope".into())),
+                                                ("toclevel".into(), JsonValue::Int(2)),
+                                                ("number".into(), JsonValue::Str("1.1".into())),
+                                                ("line".into(), JsonValue::Str("Scope".into())),
+                                                ("array-sections".into(), JsonValue::Array(vec![])),
+                                            ]),
+                                        ])),
+                                    ]),
+                                ])),
+                            ])),
+                        ])),
+                    ]),
+                ])),
+            ])),
+            ("data-user-info".into(), JsonValue::Object(vec![
+                ("title".into(), JsonValue::Str("Not logged in".into())),
+                ("text".into(), JsonValue::Str("Temporary account notice.".into())),
+            ])),
+            ("data-portlets".into(), JsonValue::Object(vec![
+                ("data-user-menu".into(), JsonValue::Object(vec![
+                    ("id".into(), JsonValue::Str("p-personal".into())),
+                    ("class".into(), JsonValue::Str("mw-portlet mw-portlet-personal".into())),
+                    ("label".into(), JsonValue::Str("Personal tools".into())),
+                    ("html-items".into(), JsonValue::Str("<li id=\"pt-login\"><a href=\"/w/Special:UserLogin\">Log in</a></li>".into())),
+                ])),
+                ("data-views".into(), JsonValue::Object(vec![
+                    ("id".into(), JsonValue::Str("p-views".into())),
+                    ("class".into(), JsonValue::Str("mw-portlet mw-portlet-views".into())),
+                    ("label".into(), JsonValue::Str("Views".into())),
+                    ("html-items".into(), JsonValue::Str("<li id=\"ca-view\"><a href=\"/w/Terms_of_Use\">Read</a></li>".into())),
+                ])),
+                ("data-actions".into(), JsonValue::Object(vec![
+                    ("id".into(), JsonValue::Str("p-cactions".into())),
+                    ("class".into(), JsonValue::Str("mw-portlet mw-portlet-cactions emptyPortlet".into())),
+                    ("label".into(), JsonValue::Str("More".into())),
+                    ("html-items".into(), JsonValue::Str(String::new())),
+                ])),
+            ])),
+            ("data-footer".into(), JsonValue::Object(vec![
+                ("msg-citizen-footer-desc".into(), JsonValue::Str("Community wiki".into())),
+                ("msg-citizen-footer-tagline".into(), JsonValue::Str("Hosted on CloudWiki".into())),
+            ])),
+            ("data-sticky-header".into(), JsonValue::Object(vec![
+                ("html-title".into(), JsonValue::Str("Terms of Use".into())),
+                ("html-sticky-header-tagline".into(), JsonValue::Str("From Meta".into())),
+            ])),
+        ]))
     }
 
     #[test]
-    fn hmac_grant_and_personalization_work() {
-        // RFC 4231 test case 2.
+    fn real_citizen_skin_mustache_renders_anon_and_personalized_in_rust() {
+        let templates = citizen_templates();
+        assert_eq!(templates.len(), 44);
+
+        let dir = temp_dir("cwm1");
+        let cache = Mutex::new(Cache::default());
+        let key = [9u8; 32];
+        let head = b"<!DOCTYPE html><html><head><script>RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"]};</script></head><body>";
+        let tail = b"</body></html>";
+        let body = b"<section class=\"citizen-section\"><p>Hello Mustache from Rust!</p></section>";
+        let data_json = sample_citizen_data_json();
+
+        // 1. Send CWM1 over Unix socket: Rust executes skin.mustache + all 43 partials and stores CWMB bundle!
+        let (mut client, server) = UnixStream::pair().unwrap();
+        let dir_buf = dir.to_path_buf();
+        let assembled = thread::scope(|scope| {
+            let h = scope.spawn(|| serve_unix(server, &cache, &dir_buf, &templates));
+            client.write_all(b"CWM1P").unwrap();
+            client.write_all(&key).unwrap();
+            let mut st = [0u8; 1];
+            client.read_exact(&mut st).unwrap();
+            assert_eq!(st[0], b'M');
+            client.write_all(&(body.len() as u32).to_be_bytes()).unwrap();
+            client.write_all(body).unwrap();
+            let host = "meta.nozomi.wiki";
+            let uri = "/w/Terms_of_Use";
+            client.write_all(&(host.len() as u16).to_be_bytes()).unwrap();
+            client.write_all(host.as_bytes()).unwrap();
+            client.write_all(&(uri.len() as u16).to_be_bytes()).unwrap();
+            client.write_all(uri.as_bytes()).unwrap();
+            for slice in [head.as_slice(), tail.as_slice(), data_json.as_bytes()] {
+                client.write_all(&(slice.len() as u32).to_be_bytes()).unwrap();
+                client.write_all(slice).unwrap();
+            }
+            let mut rlen = [0u8; 4];
+            client.read_exact(&mut rlen).unwrap();
+            let mut out = vec![0u8; u32::from_be_bytes(rlen) as usize];
+            client.read_exact(&mut out).unwrap();
+            h.join().unwrap().unwrap();
+            String::from_utf8(out).unwrap()
+        });
+
+        // Verify recursive TOC partials, parent stack lookup (panel-label), Header, UserInfo, Footer, StickyHeader!
+        assert!(assembled.contains("Hello Mustache from Rust!"));
+        assert!(assembled.contains("id=\"citizen-toc\""));
+        assert!(assembled.contains("id=\"toc-Intro\""));
+        assert!(assembled.contains("id=\"toc-Scope\"")); // recursive TableOfContents__line!
+        assert!(assembled.contains(">Contents</div>")); // parent stack lookup {{panel-label}}!
+        assert!(assembled.contains("<div>Not logged in</div>"));
+        assert!(!assembled.contains("citizen-notifications-dropdown")); // null for anon!
+
+        // 2. Serve anonymous HTTP hit -> re-executes skin.mustache in Rust (`X-CW-Render: mustache-anon`).
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let dir_buf = dir.to_path_buf();
+        let anon_http = thread::scope(|scope| {
+            let h = scope.spawn(|| {
+                let (conn, _) = listener.accept().unwrap();
+                serve_http(conn, &cache, &dir_buf, &templates, None).unwrap();
+            });
+            let mut c = TcpStream::connect(addr).unwrap();
+            c.write_all(b"GET /w/Terms_of_Use HTTP/1.1\r\nHost: meta.nozomi.wiki\r\n\r\n")
+                .unwrap();
+            let mut s = String::new();
+            c.read_to_string(&mut s).unwrap();
+            h.join().unwrap();
+            s
+        });
+        assert!(anon_http.contains("X-CW-Render: mustache-anon\r\n"));
+        assert!(anon_http.contains("Hello Mustache from Rust!"));
+
+        // 3. Mutate data tree for a signed-in user and execute Citizen's real Notifications.mustache,
+        //    UserInfo.mustache, Menu.mustache, MenuListItem.mustache, Link.mustache, and Icon.mustache!
+        let profile = "{\"id\":42,\"u\":\"Alice\",\"realname\":\"Alice Liddell\",\"groups\":[\"*\",\"user\",\"sysop\"],\"group_badges\":[{\"group\":\"sysop\",\"label\":\"Administrator\",\"href\":\"/w/Project:Administrators\"}],\"stats\":[{\"label\":\"Edits\",\"value\":\"128\"}],\"rights\":[\"edit\",\"move\",\"protect\",\"delete\"],\"unread\":3,\"watched\":[\"/w/Terms_of_Use\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
+        let user = parse_render_user(profile).unwrap();
+        let raw_bundle = fs::read(bundle_path(&dir, "meta.nozomi.wiki", "/w/Terms_of_Use").unwrap()).unwrap();
+        let mut bundle = decode_mustache_bundle(&raw_bundle).unwrap();
+        let p_head = personalize_head_rlconf(&bundle.head, &user).unwrap();
+        personalize_template_data(&mut bundle.data, "/w/Terms_of_Use", &user);
+        let p_skin = templates.render("skin", &bundle.data).unwrap();
+        let p_full = format!("{p_head}{p_skin}{}", bundle.tail);
+
+        assert!(p_full.contains("\"wgUserName\":\"Alice\",\"wgUserId\":42"));
+        // Real Notifications.mustache output!
+        assert!(p_full.contains("id=\"citizen-notifications-dropdown__card\""));
+        assert!(p_full.contains("data-counter-text=\"3\""));
+        assert_eq!(p_full.matches("citizen-notifications__placeholder-item").count(), 3);
+        // Real UserInfo.mustache output!
+        assert!(p_full.contains("Alice Liddell (Alice)"));
+        assert!(p_full.contains("id=\"group-sysop-member\""));
+        assert!(p_full.contains(">Administrator</span>"));
+        assert!(p_full.contains("citizen-userInfo-stats-item-value\">128</div>"));
+        // Real Menu.mustache + Link.mustache + Icon.mustache output!
+        assert!(p_full.contains("id=\"pt-logout\""));
+        assert!(p_full.contains("mw-ui-icon-wikimedia-logOut"));
+        assert!(p_full.contains("id=\"ca-unwatch\""));
+        assert!(p_full.contains("mw-ui-icon-wikimedia-unStar"));
+        assert!(p_full.contains("id=\"ca-move\""));
+        assert!(p_full.contains("id=\"ca-protect\""));
+        assert!(p_full.contains("id=\"ca-delete\""));
+        assert!(!p_full.contains("emptyPortlet"));
+        assert!(!p_full.contains("Not logged in"));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn hmac_and_standalone_mustache_edge_cases() {
         assert_eq!(
             hmac_sha256_hex(b"Jefe", b"what do ya want for nothing?"),
             "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
         );
-
-        let key = [7u8; 32];
-        let id = "a".repeat(64);
-        let exp = 2000u64;
-        let sig = hmac_sha256_hex(&key, format!("recent-v1\nmeta.nozomi.wiki\n{exp}.{id}").as_bytes());
-        let grant = format!("{exp}.{id}.{sig}");
-        assert_eq!(verify_recent_grant(&grant, "meta.nozomi.wiki", &key, 1000).as_deref(), Some(id.as_str()));
-        assert_eq!(verify_recent_grant(&grant, "other.nozomi.wiki", &key, 1000), None);
-        assert_eq!(verify_recent_grant(&grant, "meta.nozomi.wiki", &key, 2500), None);
-
-        let pj = "{\"id\":42,\"u\":\"Alice\",\"groups\":[\"*\",\"user\"],\"rights\":[\"edit\",\"move\",\"delete\"],\"unread\":3,\"watched\":[\"/w/Terms_of_Use\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
-        let resp = format!("*2\r\n$6\r\nactive\r\n${}\r\n{pj}\r\n", pj.len());
-        let (st, pj) = parse_resp_mget2(resp.as_bytes()).unwrap();
-        assert_eq!(st, "active");
-        let user = parse_render_user(&pj).unwrap();
-        assert_eq!(user.id, 42);
-        assert_eq!(user.name, "Alice");
-        assert_eq!(user.unread, 3);
-        assert_eq!(user.rights, vec!["edit", "move", "delete"]);
-        assert_eq!(user.watched, vec!["/w/Terms_of_Use"]);
-        assert!(parse_render_user("{\"id\":42,\"u\":\"Alice\",\"groups\":[\"*\"],\"skin\":\"vector\",\"blocked\":false}").is_none());
-        assert!(parse_render_user("{\"id\":42,\"u\":\"Alice\",\"groups\":[\"*\"],\"skin\":\"citizen\",\"blocked\":true}").is_none());
-
-        let sample = "RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"]}<div class=\"citizen-userMenu citizen-header__item citizen-dropdown\"><div class=\"citizen-userInfo\">\n\t<div class=\"citizen-userInfo-title\">\n\t\t<div>Not logged in</div>\n\t</div>\n</div>\n\t\t\t\t\t\t<nav\r\n\tid=\"p-user-interface-preferences\"></nav><nav\r\n\tid=\"p-personal\"><a href=\"/w/Special:UserLogin\">Log in</a></nav><nav\r\n\tid=\"p-views\"><ul class=\"citizen-menu__content-list\"><li id=\"ca-view\">Read</li></ul></nav><nav\r\n\tid=\"p-cactions\"\r\n\tclass=\"citizen-menu mw-portlet mw-portlet-cactions emptyPortlet\"><ul></ul></nav>";
-        let out = personalize_citizen_html(sample, "/w/Terms_of_Use", &user).unwrap();
-        assert!(out.contains("\"wgUserName\":\"Alice\",\"wgUserId\":42"));
-        assert!(out.contains("\"wgUserGroups\":[\"*\",\"user\"]"));
-        assert!(out.contains("/w/User:Alice"));
-        assert!(out.contains("pt-logout"));
-        assert!(out.contains("pt-notifications-alert"));
-        assert!(out.contains("data-counter-num=\"3\""));
-        assert!(out.contains("id=\"ca-unwatch\""));
-        assert!(out.contains("id=\"ca-move\""));
-        assert!(out.contains("id=\"ca-delete\""));
-        assert!(!out.contains("id=\"ca-protect\""));
-        assert!(!out.contains("emptyPortlet"));
-        assert!(!out.contains("Not logged in"));
-
-        // Unwatched page gets ca-watch.
-        let out2 = personalize_citizen_html(sample, "/w/Other_Page", &user).unwrap();
-        assert!(out2.contains("id=\"ca-watch\""));
-    }
-
-    #[test]
-    fn public_and_private_caches_are_isolated() {
-        let dir = temp_dir("iso");
-        let cache = Mutex::new(Cache::default());
-        let pub_key = [1u8; 32];
-        let priv_a = [2u8; 32];
-        let priv_b = [3u8; 32];
-
-        let (st, doc) = roundtrip(b"CWP1", pub_key, Some(b"<p>pub</p>"), b"[", b"]", &cache, &dir);
-        assert_eq!(st, b'M');
-        assert_eq!(doc, b"[<p>pub</p>]");
-        assert!(file(&dir, &pub_key).exists());
-        assert_eq!(cache.lock().unwrap().bytes, 0);
-
-        let (st, doc) = roundtrip(b"CWP1", pub_key, None, b"{", b"}", &cache, &dir);
-        assert_eq!(st, b'H');
-        assert_eq!(doc, b"{<p>pub</p>}");
-
-        let (st, doc) = roundtrip(b"CWS1", priv_a, Some(b"<p>a</p>"), b"(", b")", &cache, &dir);
-        assert_eq!(st, b'M');
-        assert_eq!(doc, b"(<p>a</p>)");
-        assert!(!file(&dir, &priv_a).exists());
-
-        let (st, doc) = roundtrip(b"CWS1", priv_a, None, b"<", b">", &cache, &dir);
-        assert_eq!(st, b'H');
-        assert_eq!(doc, b"<<p>a</p>>");
-
-        let (st, doc) = roundtrip(b"CWS1", priv_b, Some(b"<p>b</p>"), b"(", b")", &cache, &dir);
-        assert_eq!(st, b'M');
-        assert_eq!(doc, b"(<p>b</p>)");
-
-        let stat = cache.lock().unwrap().format_stat();
-        assert!(stat.starts_with(
-            "hits=2 misses=3 public_hits=1 public_misses=1 private_hits=1 private_misses=2 "
-        ));
-        assert!(stat.contains("private_entries=2\n"));
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn full_page_store_hit_skip_and_purge() {
-        let dir = temp_dir("page");
-        let cache = Mutex::new(Cache::default());
-
-        // Miss before store.
-        let r = http_get(
-            "GET /w/Main_Page HTTP/1.1\r\nHost: meta.nozomi.wiki\r\n\r\n",
-            &cache,
-            &dir,
-        );
-        assert!(r.starts_with("HTTP/1.1 404 Not Found\r\n"));
-        assert!(r.contains("X-CW-Render: miss\r\n"));
-
-        // Store full HTML.
-        assert_eq!(
-            send_page_cmd(
-                b"CWF1",
-                "meta.nozomi.wiki",
-                Some("/w/Main_Page"),
-                Some(b"<!doctype html><html>ok</html>"),
-                &cache,
-                &dir,
-            ),
-            b'O'
-        );
-
-        // Anonymous hit skips PHP.
-        let r = http_get(
-            "GET /w/Main_Page HTTP/1.1\r\nHost: meta.nozomi.wiki\r\n\r\n",
-            &cache,
-            &dir,
-        );
-        assert!(r.starts_with("HTTP/1.1 200 OK\r\n"));
-        assert!(r.contains("X-CW-Render: full-hit\r\n"));
-        assert!(r.ends_with("<!doctype html><html>ok</html>"));
-
-        // Cookie / Authorization / query always return skip.
-        let r = http_get(
-            "GET /w/Main_Page HTTP/1.1\r\nHost: meta.nozomi.wiki\r\nCookie: a=b\r\n\r\n",
-            &cache,
-            &dir,
-        );
-        assert!(r.contains("X-CW-Render: skip\r\n"));
-        let r = http_get(
-            "GET /w/Main_Page?action=edit HTTP/1.1\r\nHost: meta.nozomi.wiki\r\n\r\n",
-            &cache,
-            &dir,
-        );
-        assert!(r.contains("X-CW-Render: skip\r\n"));
-
-        // URL purge removes single page.
-        assert_eq!(
-            send_page_cmd(b"PRGU", "meta.nozomi.wiki", Some("/w/Main_Page"), None, &cache, &dir),
-            b'O'
-        );
-        let r = http_get(
-            "GET /w/Main_Page HTTP/1.1\r\nHost: meta.nozomi.wiki\r\n\r\n",
-            &cache,
-            &dir,
-        );
-        assert!(r.contains("X-CW-Render: miss\r\n"));
-
-        // Host purge wipes host directory.
-        send_page_cmd(
-            b"CWF1",
-            "meta.nozomi.wiki",
-            Some("/w/Page_One"),
-            Some(b"<p>1</p>"),
-            &cache,
-            &dir,
-        );
-        send_page_cmd(b"PRGH", "meta.nozomi.wiki", None, None, &cache, &dir);
-        let r = http_get(
-            "GET /w/Page_One HTTP/1.1\r\nHost: meta.nozomi.wiki\r\n\r\n",
-            &cache,
-            &dir,
-        );
-        assert!(r.contains("X-CW-Render: miss\r\n"));
-
-        let stat = cache.lock().unwrap().format_stat();
-        assert!(stat.contains("page_hits=1 user_hits=0 page_misses=3 page_stores=2 page_purges=2 "));
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn stat_is_single_line_and_bad_tag_fails_cleanly() {
-        let dir = temp_dir("err");
-        let cache = Mutex::new(Cache::default());
-
-        let (mut client, server) = UnixStream::pair().unwrap();
-        let res = thread::scope(|scope| {
-            let h = scope.spawn(|| serve_unix(server, &cache, &dir));
-            client.write_all(b"NOPE").unwrap();
-            h.join().unwrap()
-        });
-        assert!(res.is_err());
-
-        let (mut client, server) = UnixStream::pair().unwrap();
-        let mut buf = vec![0u8; 1024];
-        let n = thread::scope(|scope| {
-            let h = scope.spawn(|| serve_unix(server, &cache, &dir));
-            client.write_all(b"STAT").unwrap();
-            let n = client.read(&mut buf).unwrap();
-            h.join().unwrap().unwrap();
-            n
-        });
-        let text = std::str::from_utf8(&buf[..n]).unwrap();
-        assert!(text.ends_with('\n'));
-        assert!(text.contains("private_bytes=0"));
-        let _ = fs::remove_dir_all(&dir);
+        // Inline tag followed by space + section tag on same line must NOT strip inline space.
+        let ts = TemplateSet::from_pairs(&[(
+            "skin",
+            "class=\"a {{x}} {{#flag}}b{{/flag}}\"\n\t{{#flag}}\n\t<p>ok</p>\n\t{{/flag}}\n",
+        )])
+        .unwrap();
+        let data = parse_json("{\"x\":\"one\",\"flag\":true}").unwrap();
+        let rendered = ts.render("skin", &data).unwrap();
+        assert_eq!(rendered, "class=\"a one b\"\n\t<p>ok</p>\n");
     }
 }

@@ -390,6 +390,34 @@ class SkinCitizen extends SkinMustache {
 	}
 
 	/**
+	 * Delegate Citizen's skin.mustache rendering to cloudwiki-render when active,
+	 * keeping stock MediaWiki TemplateParser as an automatic fallback.
+	 *
+	 * @inheritDoc
+	 */
+	public function generateHTML() {
+		$this->setupTemplateContext();
+		$data = $this->getTemplateData();
+		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
+			$skinMarker = \CloudWikiCitizenAssembly::deferSkin(
+				$this->getOutput(),
+				$data,
+				fn ( array $finalData ): string => $this->getTemplateParser()->processTemplate(
+					$this->options['template'] ?? 'skin',
+					$finalData
+				)
+			);
+			if ( $skinMarker !== null ) {
+				return $skinMarker;
+			}
+		}
+		return $this->getTemplateParser()->processTemplate(
+			$this->options['template'] ?? 'skin',
+			$data
+		);
+	}
+
+	/**
 	 * Extracts the page tools menu from the sidebar and returns both.
 	 * From Vector 2022
 	 *

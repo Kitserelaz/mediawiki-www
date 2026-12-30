@@ -87,16 +87,20 @@ https://*.nozomi.wiki {
                     }
                     @cwWikiCss path /.cw-wiki-css.css
                     handle @cwWikiCss {
-                        root * /var/lib/cloudwiki-drop/wiki-css
+                        header Content-Type "text/css; charset=utf-8"
+                        header Cache-Control "public, max-age=300"
                         @hasCwWikiCss file {
                             root /var/lib/cloudwiki-drop/wiki-css
                             try_files /{host}.css
                         }
-                        header Content-Type "text/css; charset=utf-8"
-                        header Cache-Control "public, max-age=300"
-                        rewrite @hasCwWikiCss /{host}.css
-                        file_server @hasCwWikiCss
-                        respond "" 200
+                        handle @hasCwWikiCss {
+                            root * /var/lib/cloudwiki-drop/wiki-css
+                            rewrite * /{host}.css
+                            file_server
+                        }
+                        handle {
+                            respond "" 200
+                        }
                     }
                     @publicRoot {
                         host meta.nozomi.wiki

@@ -1276,10 +1276,15 @@ fn personalize_vector22_template_data(
     if hide_cookie_warning {
         if let Some(after) = data.get("html-after-content").and_then(|v| v.as_str()) {
             let mut cleaned = strip_cookie_warning(after);
-            if cleaned.trim() == "<div id=\"mw-data-after-content\"></div>"
-                || cleaned.trim() == "<div id=\"mw-data-after-content\">\n</div>"
+            let trimmed = cleaned.trim();
+            if let Some(inner) = trimmed
+                .strip_prefix("<div id=\"mw-data-after-content\">")
+                .or_else(|| trimmed.strip_prefix("<div id='mw-data-after-content'>"))
+                .and_then(|s| s.strip_suffix("</div>"))
             {
-                cleaned.clear();
+                if inner.trim().is_empty() {
+                    cleaned.clear();
+                }
             }
             let final_after = if cleaned.trim().is_empty() {
                 String::new()
@@ -2206,8 +2211,11 @@ fn serve_http(
                             .map(str::to_string)
                             .collect();
                         for cls in existing_cls.split_whitespace() {
-                            if cls.starts_with("skin-")
-                                && cls.contains("-clientpref-")
+                            if cls.starts_with("skin-") && cls.contains("-clientpref-") {
+                                if !merged.iter().any(|c| c == cls) {
+                                    merged.push(cls.to_string());
+                                }
+                            } else if cls == "vector-toc-not-available"
                                 && !merged.iter().any(|c| c == cls)
                             {
                                 merged.push(cls.to_string());

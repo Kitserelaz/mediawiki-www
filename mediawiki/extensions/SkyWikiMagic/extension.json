@@ -67,6 +67,12 @@
 			"services": [
 				"RemoteWikiFactory"
 			]
+		},
+		"CheckUserHashed": {
+			"class": "WikiOasis\\WikiOasisMagic\\SpecialCheckUserHashed",
+			"services": [
+				"ConnectionProvider"
+			]
 		}
 	},
 	"ServiceWiringFiles": [
@@ -137,6 +143,7 @@
 		"remoteExtPath": "SkyWikiMagic"
 	},
 	"AvailableRights": [
+		"checkuser-hashed",
 		"createnewwiki",
 		"upgrade-mediawiki"
 	],
@@ -246,6 +253,12 @@
 	},
 	"ConfigRegistry": {
 		"WikiOasisMagic": "MediaWiki\\Config\\GlobalVarConfig::newInstance"
+	},
+	"LogTypes": [
+		"checkuser-hashed"
+	],
+	"LogRestrictions": {
+		"checkuser-hashed": "checkuser-hashed"
 	},
 	"RateLimits": {
 		"createnewwiki": {

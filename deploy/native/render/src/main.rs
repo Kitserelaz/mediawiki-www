@@ -1278,8 +1278,14 @@ fn personalize_vector22_template_data(
             data.set("html-after-content", JsonValue::Str(strip_cookie_warning(after)));
         }
     }
-    // Restore captured post-hook user links and drawer menu verbatim (zero hardcoding).
-    for key in ["data-vector-user-links", "data-main-menu"] {
+    // Restore captured post-hook user links, drawer menu, and pinned panel states verbatim.
+    for key in [
+        "data-vector-user-links",
+        "data-main-menu",
+        "data-main-menu-dropdown",
+        "data-page-tools",
+        "data-page-tools-dropdown",
+    ] {
         if let Some(val) = vec_snapshot.get(key) {
             data.set(key, val.clone());
         }
@@ -1303,19 +1309,15 @@ fn personalize_vector22_template_data(
                     }
                 }
                 if !updated.contains("id=\"ca-watch\"") && !updated.contains("id=\"ca-unwatch\"") {
-                    let (wid, wact, wlabel, wtitle) = if is_watched {
-                        ("ca-unwatch", "unwatch", "Unwatch", "Remove this page from your watchlist [w]")
+                    let (wid, wact, wlabel, wtitle, wicon) = if is_watched {
+                        ("ca-unwatch", "unwatch", "Unwatch", "Remove this page from your watchlist [w]", "unStar")
                     } else {
-                        ("ca-watch", "watch", "Watch", "Add this page to your watchlist [w]")
+                        ("ca-watch", "watch", "Watch", "Add this page to your watchlist [w]", "star")
                     };
                     let watch_li = format!(
-                        "<li id=\"{wid}\" class=\"mw-watchlink icon mw-list-item\"><a href=\"{uri}?action={wact}\" data-mw-interface=\"1\" title=\"{wtitle}\" accesskey=\"w\"><span>{wlabel}</span></a></li>"
+                        "<li id=\"{wid}\" class=\"mw-list-item mw-watchlink\"><a href=\"{uri}?action={wact}\" class=\"cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--icon-only cdx-button--weight-quiet\" data-mw-interface=\"1\" title=\"{wtitle}\" accesskey=\"w\"><span class=\"mw-ui-icon-{wicon} mw-ui-icon-wikimedia-{wicon} vector-icon\"></span><span>{wlabel}</span></a></li>"
                     );
-                    if let Some(hist_pos) = updated.find("<li id=\"ca-history\"") {
-                        updated.insert_str(hist_pos, &watch_li);
-                    } else {
-                        updated.push_str(&watch_li);
-                    }
+                    updated.push_str(&watch_li);
                 }
                 views.set("html-items", JsonValue::Str(updated));
             }
@@ -2172,6 +2174,7 @@ fn serve_http(
         };
         let hide_cookie_warning = user.cookie_dismissed
             || cookie_hdr.contains("cookiewarning_dismissed=");
+        let mut head = head;
         let skin_html = if skin_name == "vector-2022" {
             let Some(vj) = vec_json else {
                 return write_http_miss(&mut s, "skip");
@@ -2182,6 +2185,23 @@ fn serve_http(
             let Some(vec_tpl) = skins.vector22.as_ref() else {
                 return write_http_miss(&mut s, "skip");
             };
+            if let Some(hcls) = vec_snapshot.get("html_class").and_then(|v| v.as_str()) {
+                if let Some(hstart) = head.find("<html class=\"") {
+                    let cstart = hstart + "<html class=\"".len();
+                    if let Some(cend_rel) = head[cstart..].find('"') {
+                        head.replace_range(cstart..cstart + cend_rel, hcls);
+                    }
+                }
+            }
+            if hide_cookie_warning {
+                head = head.replacen("\"ext.CookieWarning\",", "", 1)
+                    .replacen(",\"ext.CookieWarning\"", "", 1);
+                head = head.replacen(
+                    "ext.CookieWarning.styles%7Cmediawiki.widgets.styles%7Coojs-ui-core.icons%2Cstyles%7Coojs-ui.styles.icons-alerts%2Cindicators",
+                    "ext.echo.styles.badge%7Coojs-ui.styles.icons-alerts",
+                    1,
+                );
+            }
             personalize_vector22_template_data(
                 &mut bundle.data,
                 &vec_snapshot,

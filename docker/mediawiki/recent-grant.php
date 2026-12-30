@@ -207,10 +207,14 @@ final class FarmRecentGrant {
             }
             $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
             $snapshot = [];
-            foreach ( [ 'data-vector-user-links', 'data-main-menu' ] as $k ) {
+            foreach ( [ 'data-vector-user-links', 'data-main-menu', 'data-main-menu-dropdown', 'data-page-tools', 'data-page-tools-dropdown' ] as $k ) {
                 if ( isset( $data[$k] ) ) {
                     $snapshot[$k] = $data[$k];
                 }
+            }
+            $htmlAttrs = $skin->getHtmlElementAttributes();
+            if ( isset( $htmlAttrs['class'] ) && is_string( $htmlAttrs['class'] ) && $htmlAttrs['class'] !== '' ) {
+                $snapshot['html_class'] = $htmlAttrs['class'];
             }
             if ( !$snapshot ) {
                 return;

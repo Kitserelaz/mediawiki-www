@@ -85,6 +85,15 @@ https://*.nozomi.wiki {
                         defer
                         Location ^(https://auth\.(?:nozomi\.wiki|cloudwiki\.us)/(?:[a-z0-9_]+wiki|[1-9][0-9]*))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
                     }
+                    @legacyIndexWithQuery {
+                        path /w/index.php
+                        expression `{http.request.uri.query} != ""`
+                    }
+                    redir @legacyIndexWithQuery /index.php?{query} 308
+                    @legacyIndex {
+                        path /w/index.php
+                    }
+                    redir @legacyIndex /index.php 308
                     @publicRoot {
                         host meta.nozomi.wiki
                         method GET

@@ -33,8 +33,20 @@ if ( $path === '/robots.txt' ) {
 		echo "User-agent: *\n";
 		if ( $directory === null ) {
 			echo "Disallow: /\n";
-		} elseif ( $current ) {
-			echo "Sitemap: https://$host/sitemap.xml\n";
+		} else {
+			// Robots paths are case-sensitive. Cover article and index.php URLs.
+			foreach ( [ 'UserLogin', 'Userlogin', 'Login' ] as $alias ) {
+				foreach ( [ ':', '%3A' ] as $separator ) {
+					$title = "Special$separator$alias";
+					echo "Disallow: /w/$title\n";
+					echo "Disallow: /wiki/$title\n";
+					echo "Disallow: /*index.php/$title\n";
+					echo "Disallow: /*index.php?*title=$title\n";
+				}
+			}
+			if ( $current ) {
+				echo "Sitemap: https://$host/sitemap.xml\n";
+			}
 		}
 	}
 	return;

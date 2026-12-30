@@ -44,6 +44,7 @@ final class FarmRecentGrant {
         $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
         $marker = "recent:$id";
         $profileKey = "cwrender:user:$id";
+        $menuKey = "cwrender:menu:$id";
         $watchKey = "cwrender:wl:$id:$host";
         try {
             $redis = new Redis();
@@ -53,7 +54,7 @@ final class FarmRecentGrant {
             if ( $logout ) {
                 // Prevent an overlapping page render from reactivating this session.
                 $redis->setex( $marker, self::TTL, 'revoked' );
-                $redis->del( $profileKey, $watchKey );
+                $redis->del( $profileKey, $menuKey, $watchKey );
                 return;
             }
             $active = $redis->eval(
@@ -74,6 +75,67 @@ final class FarmRecentGrant {
         $payload = "$expires.$id";
         $signature = hash_hmac( 'sha256', "recent-v1\n$host\n$payload", $key );
         $request->response()->setCookie( self::COOKIE, "$payload.$signature", $expires, self::OPTIONS );
+    }
+
+    /**
+     * Capture the exact post-hook, post-Citizen-decorator user-menu array so Rust
+     * renders every extension link (AdminLinks, etc.) in the exact real order and
+     * with the exact real icon without hardcoding any extension-specific entries.
+     */
+    public static function captureUserMenu( $skin, array $menuLinks ): void {
+        try {
+            $user = $skin->getUser();
+            $request = $skin->getRequest();
+            if ( !$user->isNamed() ) {
+                return;
+            }
+            $session = $request->getSession();
+            if ( !$session->isPersistent() || !$session->getUser()->equals( $user ) ) {
+                return;
+            }
+            $host = strtolower( explode( ':', $_SERVER['HTTP_HOST'] ?? '' )[0] );
+            $key = @file_get_contents( '/etc/cloudwiki/secrets/recent-key' );
+            if ( $host === '' || $key === false || strlen( $key ) !== 32 ) {
+                return;
+            }
+            $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
+            $items = [];
+            foreach ( $menuLinks as $k => $entry ) {
+                if ( !is_array( $entry ) || !isset( $entry['href'] ) ) {
+                    continue;
+                }
+                $text = (string)( $entry['text'] ?? '' );
+                if ( $text === '' && isset( $entry['msg'] ) ) {
+                    $text = $skin->msg( (string)$entry['msg'] )->text();
+                }
+                if ( $text === '' ) {
+                    $text = $skin->msg( (string)$k )->text();
+                }
+                $itemId = (string)( $entry['id'] ?? ( 'pt-' . $k ) );
+                $class = $entry['class'] ?? 'mw-list-item';
+                if ( is_array( $class ) ) {
+                    $class = implode( ' ', $class );
+                }
+                $items[] = [
+                    'id' => $itemId,
+                    'class' => trim( (string)$class ) ?: 'mw-list-item',
+                    'href' => (string)$entry['href'],
+                    'text' => $text,
+                    'icon' => isset( $entry['icon'] ) ? (string)$entry['icon'] : '',
+                ];
+            }
+            if ( !$items ) {
+                return;
+            }
+            $redis = new Redis();
+            if ( !@$redis->connect( '127.0.0.1', 16381, 0.1, null, 0, 0.1 ) ) {
+                return;
+            }
+            $payload = json_encode( $items, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+            $redis->setex( "cwrender:menu:$id", self::TTL, $payload );
+        } catch ( Throwable $e ) {
+            // Never break page rendering; Rust falls back to default items if missing.
+        }
     }
 
     private static function syncRenderProfile( Redis $redis, string $profileKey, string $watchKey, $user ): void {

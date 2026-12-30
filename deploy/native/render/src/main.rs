@@ -159,6 +159,15 @@ struct UserStat {
 }
 
 #[derive(Debug, Clone)]
+struct UserMenuItem {
+    id: String,
+    class: String,
+    href: String,
+    text: String,
+    icon: Option<String>,
+}
+
+#[derive(Debug, Clone)]
 struct RenderUser {
     id: u64,
     name: String,
@@ -166,13 +175,14 @@ struct RenderUser {
     edit_count: u64,
     registration: String,
     new_talk: bool,
-    cookie_dismissed: bool,
     groups: Vec<String>,
     group_badges: Vec<GroupBadge>,
     stats: Vec<UserStat>,
     rights: Vec<String>,
     unread: u64,
     watched: Vec<String>,
+    cookie_dismissed: bool,
+    user_menu: Vec<UserMenuItem>,
 }
 
 fn parse_cookie_value<'a>(cookie_header: &'a str, target: &str) -> Option<&'a str> {
@@ -203,41 +213,47 @@ fn verify_recent_grant(cookie_val: &str, host: &str, key: &[u8], now_secs: u64) 
     ct_eq(sig.as_bytes(), expected.as_bytes()).then(|| id.to_string())
 }
 
-fn redis_get_pair(addr: &str, key1: &str, key2: &str) -> Option<(String, String)> {
+fn redis_get_triple(
+    addr: &str,
+    key1: &str,
+    key2: &str,
+    key3: &str,
+) -> Option<(String, String, Option<String>)> {
     let mut s = TcpStream::connect_timeout(&addr.parse().ok()?, Duration::from_millis(100)).ok()?;
     s.set_read_timeout(Some(Duration::from_millis(150))).ok()?;
     s.set_write_timeout(Some(Duration::from_millis(100))).ok()?;
     let cmd = format!(
-        "*3\r\n$4\r\nMGET\r\n${}\r\n{key1}\r\n${}\r\n{key2}\r\n",
+        "*4\r\n$4\r\nMGET\r\n${}\r\n{key1}\r\n${}\r\n{key2}\r\n${}\r\n{key3}\r\n",
         key1.len(),
-        key2.len()
+        key2.len(),
+        key3.len()
     );
     s.write_all(cmd.as_bytes()).ok()?;
-    let mut buf = Vec::with_capacity(2048);
-    let mut tmp = [0u8; 1024];
+    let mut buf = Vec::with_capacity(4096);
+    let mut tmp = [0u8; 2048];
     loop {
         let n = s.read(&mut tmp).ok()?;
         if n == 0 {
             break;
         }
         buf.extend_from_slice(&tmp[..n]);
-        if let Some(pair) = parse_resp_mget2(&buf) {
-            return Some(pair);
+        if let Some(triple) = parse_resp_mget3(&buf) {
+            return Some(triple);
         }
-        if buf.len() > 32768 {
+        if buf.len() > 65536 {
             return None;
         }
     }
     None
 }
 
-fn parse_resp_mget2(data: &[u8]) -> Option<(String, String)> {
-    if !data.starts_with(b"*2\r\n") {
+fn parse_resp_mget3(data: &[u8]) -> Option<(String, String, Option<String>)> {
+    if !data.starts_with(b"*3\r\n") {
         return None;
     }
     let mut pos = 4usize;
-    let mut out = Vec::with_capacity(2);
-    for _ in 0..2 {
+    let mut out: Vec<Option<String>> = Vec::with_capacity(3);
+    for idx in 0..3 {
         if pos >= data.len() || data[pos] != b'$' {
             return None;
         }
@@ -245,17 +261,56 @@ fn parse_resp_mget2(data: &[u8]) -> Option<(String, String)> {
         let len_str = std::str::from_utf8(&data[pos + 1..pos + end]).ok()?;
         let len: isize = len_str.parse().ok()?;
         if len < 0 {
-            return None;
+            if idx < 2 {
+                return None;
+            }
+            out.push(None);
+            pos += end + 2;
+            continue;
         }
         let start = pos + end + 2;
         let finish = start + (len as usize);
         if finish + 2 > data.len() {
             return None;
         }
-        out.push(String::from_utf8(data[start..finish].to_vec()).ok()?);
+        out.push(Some(String::from_utf8(data[start..finish].to_vec()).ok()?));
         pos = finish + 2;
     }
-    Some((out.remove(0), out.remove(0)))
+    Some((out[0].clone()?, out[1].clone()?, out[2].clone()))
+}
+
+fn parse_user_menu(raw: &str) -> Vec<UserMenuItem> {
+    let Ok(JsonValue::Array(arr)) = parse_json(raw) else {
+        return Vec::new();
+    };
+    arr.iter()
+        .filter_map(|item| {
+            let id = item.get("id")?.as_str()?.to_string();
+            let href = item.get("href")?.as_str()?.to_string();
+            let text = item.get("text")?.as_str()?.to_string();
+            if id.is_empty() || href.is_empty() || text.is_empty() {
+                return None;
+            }
+            let class = item
+                .get("class")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("mw-list-item")
+                .to_string();
+            let icon = item
+                .get("icon")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            Some(UserMenuItem {
+                id,
+                class,
+                href,
+                text,
+                icon,
+            })
+        })
+        .collect()
 }
 
 fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
@@ -376,6 +431,7 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
         rights,
         unread,
         watched,
+        user_menu: Vec::new(),
     })
 }
 
@@ -755,76 +811,94 @@ fn personalize_template_data(
     let mut has_action_items = false;
     if let Some(portlets) = data.get_mut("data-portlets") {
         // 3a. Personal tools (`#p-personal` via Menu.mustache).
-        let mut personal_items = vec![
-            make_menu_item(
-                "pt-mytalk",
+        // When PHP captured the real post-hook, post-Citizen-decorator user-menu in Redis
+        // (`cwrender:menu:$id`), render those exact items verbatim (zero hardcoding of
+        // AdminLinks or any other extension's label, icon, or order).
+        let personal_items = if !user.user_menu.is_empty() {
+            user.user_menu
+                .iter()
+                .map(|m| {
+                    make_menu_item(
+                        &m.id,
+                        &m.class,
+                        Some(make_citizen_link(&m.href, &m.text, m.icon.as_deref(), &[])),
+                        "",
+                    )
+                })
+                .collect()
+        } else {
+            let mut fallback = vec![
+                make_menu_item(
+                    "pt-mytalk",
+                    "mw-list-item",
+                    Some(make_citizen_link(
+                        &format!("/w/User_talk:{user_url}"),
+                        "Talk",
+                        Some("userTalk"),
+                        &[],
+                    )),
+                    "",
+                ),
+                make_menu_item(
+                    "pt-preferences",
+                    "mw-list-item",
+                    Some(make_citizen_link(
+                        "/w/Special:Preferences",
+                        "Preferences",
+                        Some("settings"),
+                        &[],
+                    )),
+                    "",
+                ),
+                make_menu_item(
+                    "pt-watchlist",
+                    "mw-list-item",
+                    Some(make_citizen_link(
+                        "/w/Special:Watchlist",
+                        "Watchlist",
+                        Some("watchlist"),
+                        &[],
+                    )),
+                    "",
+                ),
+                make_menu_item(
+                    "pt-mycontris",
+                    "mw-list-item",
+                    Some(make_citizen_link(
+                        &format!("/w/Special:Contributions/{user_url}"),
+                        "Contributions",
+                        Some("userContributions"),
+                        &[],
+                    )),
+                    "",
+                ),
+            ];
+            if user.rights.iter().any(|r| r == "adminlinks") {
+                fallback.push(make_menu_item(
+                    "pt-adminlinks",
+                    "mw-list-item",
+                    Some(make_citizen_link(
+                        "/w/Special:AdminLinks",
+                        "Admin links",
+                        Some("link"),
+                        &[],
+                    )),
+                    "",
+                ));
+            }
+            fallback.push(make_menu_item(
+                "pt-logout",
                 "mw-list-item",
                 Some(make_citizen_link(
-                    &format!("/w/User_talk:{user_url}"),
-                    "Talk",
-                    Some("userTalk"),
-                    &[],
-                )),
-                "",
-            ),
-            make_menu_item(
-                "pt-preferences",
-                "mw-list-item",
-                Some(make_citizen_link(
-                    "/w/Special:Preferences",
-                    "Preferences",
-                    Some("settings"),
-                    &[],
-                )),
-                "",
-            ),
-            make_menu_item(
-                "pt-watchlist",
-                "mw-list-item",
-                Some(make_citizen_link(
-                    "/w/Special:Watchlist",
-                    "Watchlist",
-                    Some("watchlist"),
-                    &[],
-                )),
-                "",
-            ),
-            make_menu_item(
-                "pt-mycontris",
-                "mw-list-item",
-                Some(make_citizen_link(
-                    &format!("/w/Special:Contributions/{user_url}"),
-                    "Contributions",
-                    Some("userContributions"),
-                    &[],
-                )),
-                "",
-            ),
-        ];
-        if user.rights.iter().any(|r| r == "adminlinks") {
-            personal_items.push(make_menu_item(
-                "pt-adminlinks",
-                "mw-list-item",
-                Some(make_citizen_link(
-                    "/w/Special:AdminLinks",
-                    "Admin links",
-                    Some("settings"),
+                    "/w/Special:UserLogout",
+                    "Log out",
+                    Some("logOut"),
                     &[],
                 )),
                 "",
             ));
-        }
-        personal_items.push(make_menu_item(
-            "pt-logout",
-            "mw-list-item",
-            Some(make_citizen_link(
-                "/w/Special:UserLogout",
-                "Log out",
-                Some("logOut"),
-                &[],
-            )),
-            "",
-        ));
+            fallback
+        };
         if let Some(user_menu) = portlets.get_mut("data-user-menu") {
             user_menu.set("class", JsonValue::Str("mw-portlet mw-portlet-personal".into()));
             user_menu.set("is-empty", JsonValue::Bool(false));
@@ -1614,19 +1688,23 @@ fn serve_http(
             cache.lock().unwrap().page_misses += 1;
             return write_http_miss(&mut s, "miss");
         };
-        let Some((status, profile_json)) = redis_get_pair(
+        let Some((status, profile_json, menu_json)) = redis_get_triple(
             REDIS_ADDR,
             &format!("recent:{id}"),
             &format!("cwrender:user:{id}"),
+            &format!("cwrender:menu:{id}"),
         ) else {
             return write_http_miss(&mut s, "skip");
         };
         if status != "active" {
             return write_http_miss(&mut s, "skip");
         }
-        let Some(user) = parse_render_user(&profile_json) else {
+        let Some(mut user) = parse_render_user(&profile_json) else {
             return write_http_miss(&mut s, "skip");
         };
+        if let Some(mj) = menu_json {
+            user.user_menu = parse_user_menu(&mj);
+        }
         let Some(mut bundle) = decode_mustache_bundle(&raw_bundle) else {
             return write_http_miss(&mut s, "skip");
         };

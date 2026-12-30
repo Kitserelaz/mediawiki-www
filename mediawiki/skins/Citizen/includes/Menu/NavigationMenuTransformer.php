@@ -273,6 +273,9 @@ final class NavigationMenuTransformer {
 		}
 
 		MenuItemDecorator::addIconsToMenuItems( $links, 'user-menu' );
+		if ( $isRegistered && !$isTemp && class_exists( \FarmRecentGrant::class, false ) ) {
+			\FarmRecentGrant::captureUserMenu( $skin, $links['user-menu'] ?? [] );
+		}
 	}
 
 	/**

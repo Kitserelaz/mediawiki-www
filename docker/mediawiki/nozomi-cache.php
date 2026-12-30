@@ -62,6 +62,49 @@ function farmNozomiPublicArticle(string $host, string $database): bool {
     }
 }
 
+function farmRefreshAnubisVector22Hosts($db): void {
+    $target = '/var/lib/cloudwiki-drop/vector22-hosts.txt';
+    $dir = dirname($target);
+    if (!is_dir($dir) || (!is_writable($dir) && !is_writable($target))) {
+        return;
+    }
+    try {
+        $res = $db->newSelectQueryBuilder()
+            ->select(['wiki_url', 's_settings'])
+            ->from('cw_wikis')
+            ->leftJoin('mw_settings', null, 's_dbname = wiki_dbname')
+            ->where(['wiki_deleted' => 0, 'wiki_private' => 0])
+            ->caller(__FUNCTION__)
+            ->fetchResultSet();
+        $hosts = [];
+        foreach ($res as $row) {
+            $settings = is_string($row->s_settings) ? json_decode($row->s_settings, true) : [];
+            $skin = strtolower((string)($settings['wgDefaultSkin'] ?? 'vector-2022'));
+            if ($skin !== 'vector-2022') {
+                continue;
+            }
+            $host = parse_url((string)$row->wiki_url, PHP_URL_HOST);
+            if (is_string($host) && $host !== '') {
+                $hosts[] = strtolower($host);
+            }
+        }
+        $hosts = array_values(array_unique($hosts));
+        sort($hosts);
+        $content = $hosts ? (implode("\n", $hosts) . "\n") : '';
+        if (is_writable($dir)) {
+            $tmp = $target . '.tmp.' . getmypid();
+            if (@file_put_contents($tmp, $content) !== false) {
+                @chmod($tmp, 0644);
+                @rename($tmp, $target);
+            }
+        } else {
+            @file_put_contents($target, $content, LOCK_EX);
+        }
+    } catch (Throwable $e) {
+        error_log('Anubis vector22-hosts refresh failed');
+    }
+}
+
 // A change can originate on Meta or a customer domain. Always use the Nozomi
 // credential and the affected registry URL, never the operator's request host.
 function farmNozomiInvalidateRegistryChange($db, ?string ...$urls): void {
@@ -80,7 +123,8 @@ function farmNozomiInvalidateRegistryChange($db, ?string ...$urls): void {
     if (!$hosts) {
         return;
     }
-    $db->onTransactionCommitOrIdle(static function () use ($hosts): void {
+    $db->onTransactionCommitOrIdle(static function () use ($db, $hosts): void {
+        farmRefreshAnubisVector22Hosts($db);
         [$zone, $token] = farmNozomiPurgeCredentials();
         foreach (array_keys($hosts) as $host) {
             if (!class_exists(CloudWikiCitizenAssembly::class, false)) {

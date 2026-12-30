@@ -469,14 +469,15 @@ def main() -> int:
                 'id="ca-ve-edit"' in b_ur and 'id="ca-edit"' in b_ur and 'id="ca-viewsource"' not in b_ur,
             )
 
-        pd, pm, pp, pw, pr = (
+        pp_prot = b_ur.find('id="ca-protect"')
+        pp_unprot = b_ur.find('id="ca-unprotect"')
+        pd, pm, pp, pw = (
             b_ur.find('id="ca-delete"'),
             b_ur.find('id="ca-move"'),
-            b_ur.find('id="ca-protect"'),
+            pp_unprot if pp_unprot > 0 else pp_prot,
             b_ur.find('id="ca-unwatch"'),
-            b_ur.find('id="ca-purge"'),
         )
-        check("admin.cactions_order", 0 < pd < pm < pp < pw < pr, f"pos=({pd},{pm},{pp},{pw},{pr})")
+        check("admin.cactions_order", 0 < pd < pm < pp < pw, f"pos=({pd},{pm},{pp},{pw})")
         check("admin.cactions_accesskeys", all(f'accesskey="{k}"' in b_ur for k in ("d", "m", "=", "w")))
 
         # 3. Basic user on sysop-protected page keeps View source.

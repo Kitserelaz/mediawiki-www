@@ -176,6 +176,14 @@ struct RenderUser {
     realname: String,
     edit_count: u64,
     registration: String,
+    registration_ms: Option<u64>,
+    first_registration_ms: Option<u64>,
+    has_centralauth: bool,
+    global_groups: Vec<String>,
+    has_echo: bool,
+    echo_seen_time: Option<(String, String)>,
+    has_uls: bool,
+    uls_babel_languages: Vec<String>,
     new_talk: bool,
     groups: Vec<String>,
     group_badges: Vec<GroupBadge>,
@@ -185,6 +193,7 @@ struct RenderUser {
     watched: Vec<String>,
     cookie_dismissed: bool,
     user_menu: Vec<UserMenuItem>,
+    sidebar_data: Option<JsonValue>,
 }
 
 fn parse_cookie_value<'a>(cookie_header: &'a str, target: &str) -> Option<&'a str> {
@@ -215,47 +224,49 @@ fn verify_recent_grant(cookie_val: &str, host: &str, key: &[u8], now_secs: u64) 
     ct_eq(sig.as_bytes(), expected.as_bytes()).then(|| id.to_string())
 }
 
-fn redis_get_triple(
+fn redis_get_quad(
     addr: &str,
     key1: &str,
     key2: &str,
     key3: &str,
-) -> Option<(String, String, Option<String>)> {
+    key4: &str,
+) -> Option<(String, String, Option<String>, Option<String>)> {
     let mut s = TcpStream::connect_timeout(&addr.parse().ok()?, Duration::from_millis(100)).ok()?;
     s.set_read_timeout(Some(Duration::from_millis(150))).ok()?;
     s.set_write_timeout(Some(Duration::from_millis(100))).ok()?;
     let cmd = format!(
-        "*4\r\n$4\r\nMGET\r\n${}\r\n{key1}\r\n${}\r\n{key2}\r\n${}\r\n{key3}\r\n",
+        "*5\r\n$4\r\nMGET\r\n${}\r\n{key1}\r\n${}\r\n{key2}\r\n${}\r\n{key3}\r\n${}\r\n{key4}\r\n",
         key1.len(),
         key2.len(),
-        key3.len()
+        key3.len(),
+        key4.len()
     );
     s.write_all(cmd.as_bytes()).ok()?;
-    let mut buf = Vec::with_capacity(4096);
-    let mut tmp = [0u8; 2048];
+    let mut buf = Vec::with_capacity(8192);
+    let mut tmp = [0u8; 4096];
     loop {
         let n = s.read(&mut tmp).ok()?;
         if n == 0 {
             break;
         }
         buf.extend_from_slice(&tmp[..n]);
-        if let Some(triple) = parse_resp_mget3(&buf) {
-            return Some(triple);
+        if let Some(quad) = parse_resp_mget4(&buf) {
+            return Some(quad);
         }
-        if buf.len() > 65536 {
+        if buf.len() > 131072 {
             return None;
         }
     }
     None
 }
 
-fn parse_resp_mget3(data: &[u8]) -> Option<(String, String, Option<String>)> {
-    if !data.starts_with(b"*3\r\n") {
+fn parse_resp_mget4(data: &[u8]) -> Option<(String, String, Option<String>, Option<String>)> {
+    if !data.starts_with(b"*4\r\n") {
         return None;
     }
     let mut pos = 4usize;
-    let mut out: Vec<Option<String>> = Vec::with_capacity(3);
-    for idx in 0..3 {
+    let mut out: Vec<Option<String>> = Vec::with_capacity(4);
+    for idx in 0..4 {
         if pos >= data.len() || data[pos] != b'$' {
             return None;
         }
@@ -278,7 +289,7 @@ fn parse_resp_mget3(data: &[u8]) -> Option<(String, String, Option<String>)> {
         out.push(Some(String::from_utf8(data[start..finish].to_vec()).ok()?));
         pos = finish + 2;
     }
-    Some((out[0].clone()?, out[1].clone()?, out[2].clone()))
+    Some((out[0].clone()?, out[1].clone()?, out[2].clone(), out[3].clone()))
 }
 
 fn parse_user_menu(raw: &str) -> Vec<UserMenuItem> {
@@ -354,6 +365,43 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
+    let registration_ms = val.get("registration_ms").and_then(|v| v.as_u64());
+    let first_registration_ms = val.get("first_registration_ms").and_then(|v| v.as_u64());
+    let has_centralauth = val
+        .get("has_centralauth")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let global_groups: Vec<String> = val
+        .get("global_groups")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
+    let has_echo = val
+        .get("has_echo")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let echo_seen_time = val.get("echo_seen_time").and_then(|obj| {
+        let alert = obj.get("alert")?.as_str()?.to_string();
+        let message = obj.get("message")?.as_str()?.to_string();
+        Some((alert, message))
+    });
+    let has_uls = val
+        .get("has_uls")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let uls_babel_languages: Vec<String> = val
+        .get("uls_babel_languages")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default();
     let new_talk = val.get("new_talk").and_then(|v| v.as_bool()).unwrap_or(false);
     let cookie_dismissed = val
         .get("cookie_dismissed")
@@ -437,6 +485,14 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
         realname,
         edit_count,
         registration,
+        registration_ms,
+        first_registration_ms,
+        has_centralauth,
+        global_groups,
+        has_echo,
+        echo_seen_time,
+        has_uls,
+        uls_babel_languages,
         new_talk,
         cookie_dismissed,
         groups,
@@ -446,6 +502,7 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
         unread,
         watched,
         user_menu: Vec::new(),
+        sidebar_data: None,
     })
 }
 
@@ -597,6 +654,105 @@ fn is_page_edit_protected(head: &str) -> bool {
     !head[start..start + end].trim().is_empty()
 }
 
+fn html_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn extract_heading_text(div_slice: &str) -> String {
+    for tag in ["<h1", "<h2", "<h3", "<h4", "<h5", "<h6"] {
+        if let Some(h_start) = div_slice.find(tag) {
+            if let Some(open_end) = div_slice[h_start..].find('>') {
+                let inner_start = h_start + open_end + 1;
+                let close_tag = format!("</{}", &tag[1..]);
+                if let Some(close_rel) = div_slice[inner_start..].find(&close_tag) {
+                    let raw = &div_slice[inner_start..inner_start + close_rel];
+                    let mut text = String::with_capacity(raw.len());
+                    let mut in_tag = false;
+                    for ch in raw.chars() {
+                        match ch {
+                            '<' => in_tag = true,
+                            '>' => in_tag = false,
+                            _ if !in_tag => text.push(ch),
+                            _ => {}
+                        }
+                    }
+                    let decoded = text
+                        .replace("&amp;", "&")
+                        .replace("&lt;", "<")
+                        .replace("&gt;", ">")
+                        .replace("&quot;", "\"")
+                        .replace("&#039;", "'")
+                        .replace("&#39;", "'")
+                        .replace("&#160;", " ")
+                        .replace("&nbsp;", " ");
+                    return decoded.split_whitespace().collect::<Vec<_>>().join(" ");
+                }
+            }
+        }
+    }
+    String::new()
+}
+
+fn render_menu_html_item(
+    item_id: &str,
+    item_class: &str,
+    href: &str,
+    text: &str,
+    icon: Option<&str>,
+    extra_attrs: &[(&str, &str)],
+) -> String {
+    let mut out = String::with_capacity(256);
+    out.push_str("<li id=\"");
+    out.push_str(&html_escape(item_id));
+    out.push_str("\" class=\"");
+    out.push_str(&html_escape(item_class));
+    out.push_str("\"><a href=\"");
+    out.push_str(&html_escape(href));
+    out.push('"');
+    for &(k, v) in extra_attrs {
+        out.push(' ');
+        out.push_str(k);
+        out.push_str("=\"");
+        out.push_str(&html_escape(v));
+        out.push('"');
+    }
+    out.push('>');
+    if let Some(ic) = icon {
+        if !ic.is_empty() {
+            out.push_str("<span class=\"citizen-ui-icon mw-ui-icon-");
+            out.push_str(&html_escape(ic));
+            out.push_str(" mw-ui-icon-wikimedia-");
+            out.push_str(&html_escape(ic));
+            out.push_str("\"></span>");
+        }
+    }
+    out.push_str("<span>");
+    out.push_str(&html_escape(text));
+    out.push_str("</span></a></li>");
+    out
+}
+
+fn extract_rev_id(head: &str) -> Option<String> {
+    let needle = "\"wgRevisionId\":";
+    let start = head.find(needle)? + needle.len();
+    let digits: String = head[start..].chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() || digits == "0" {
+        None
+    } else {
+        Some(digits)
+    }
+}
+
 fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> String {
     if !body.contains("<div class=\"mw-heading") || body.contains("mw-editsection") {
         return body.to_string();
@@ -620,6 +776,17 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
             cursor = insert_at + "</div>".len();
             continue;
         }
+        let heading_text = extract_heading_text(div_slice);
+        let ve_title = if heading_text.is_empty() {
+            "Edit section".to_string()
+        } else {
+            format!("Edit section: {heading_text}")
+        };
+        let src_title = if heading_text.is_empty() {
+            "Edit source".to_string()
+        } else {
+            format!("Edit section's source code: {heading_text}")
+        };
         out.push_str(&body[cursor..insert_at]);
         let ve_href = format!("{uri}?veaction=edit&section={section_num}");
         let src_href = format!("{uri}?action=edit&section={section_num}");
@@ -641,7 +808,7 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
                                 ]),
                                 JsonValue::Object(vec![
                                     ("key".into(), JsonValue::Str("title".into())),
-                                    ("value".into(), JsonValue::Str("Edit section".into())),
+                                    ("value".into(), JsonValue::Str(ve_title)),
                                 ]),
                             ]),
                         ),
@@ -659,7 +826,7 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
                                 ]),
                                 JsonValue::Object(vec![
                                     ("key".into(), JsonValue::Str("title".into())),
-                                    ("value".into(), JsonValue::Str("Edit source".into())),
+                                    ("value".into(), JsonValue::Str(src_title)),
                                 ]),
                             ]),
                         ),
@@ -713,6 +880,7 @@ fn strip_cookie_warning(html: &str) -> String {
 fn personalize_template_data(
     data: &mut JsonValue,
     uri: &str,
+    rev_id: Option<&str>,
     user: &RenderUser,
     can_edit: bool,
     can_move: bool,
@@ -732,12 +900,18 @@ fn personalize_template_data(
     }
 
     // 0. New talk message banner (`html-user-message` in skin.mustache).
-    if user.new_talk {
+    // Echo suppresses the legacy banner when enabled.
+    if user.new_talk && !user.has_echo {
         let talk_url = format!("/w/User_talk:{user_url}");
         let msg_html = format!(
             "<div class=\"usermessage\">You have <a href=\"{talk_url}\">new messages</a> (<a href=\"{talk_url}?diff=cur\">last change</a>).</div>"
         );
         data.set("html-user-message", JsonValue::Str(msg_html));
+    }
+
+    // 0b. Replace sidebar portlets wholesale when PHP captured the signed-in sidebar.
+    if let Some(sb) = &user.sidebar_data {
+        data.set("data-portlets-sidebar", sb.clone());
     }
 
     // 1. Notifications.mustache (`data-notifications`).
@@ -763,20 +937,20 @@ fn personalize_template_data(
     } else {
         user.name.clone()
     };
+    let user_page_html = render_menu_html_item(
+        "pt-userpage-2",
+        "mw-list-item",
+        &user_href,
+        &display_label,
+        None,
+        &[("title", "Your user page [.]"), ("accesskey", ".")],
+    );
     let user_page_menu = JsonValue::Object(vec![
         ("id".into(), JsonValue::Str("citizen-user-menu-userpage".into())),
         ("class".into(), JsonValue::Str(String::new())),
         ("label".into(), JsonValue::Str(String::new())),
-        (
-            "array-list-items".into(),
-            JsonValue::Array(vec![make_menu_item(
-                "pt-userpage-2",
-                "mw-list-item",
-                Some(make_citizen_link(&user_href, &display_label, None, &[("title", "Your user page [.]")])),
-                "",
-            )]),
-        ),
-        ("html-items".into(), JsonValue::Str(String::new())),
+        ("array-list-items".into(), JsonValue::Array(Vec::new())),
+        ("html-items".into(), JsonValue::Str(user_page_html)),
     ]);
 
     let mut user_info_entries = vec![("data-user-page".into(), user_page_menu)];
@@ -828,103 +1002,88 @@ fn personalize_template_data(
         // When PHP captured the real post-hook, post-Citizen-decorator user-menu in Redis
         // (`cwrender:menu:$id`), render those exact items verbatim (zero hardcoding of
         // AdminLinks or any other extension's label, icon, or order).
-        let personal_items = if !user.user_menu.is_empty() {
-            user.user_menu
-                .iter()
-                .map(|m| {
-                    let mut extra: Vec<(&str, &str)> = Vec::new();
-                    if let Some(t) = m.title.as_deref() {
-                        extra.push(("title", t));
-                    }
-                    if let Some(ak) = m.accesskey.as_deref() {
-                        extra.push(("accesskey", ak));
-                    }
-                    make_menu_item(
-                        &m.id,
-                        &m.class,
-                        Some(make_citizen_link(&m.href, &m.text, m.icon.as_deref(), &extra)),
-                        "",
-                    )
-                })
-                .collect()
-        } else {
-            let mut fallback = vec![
-                make_menu_item(
-                    "pt-mytalk",
-                    "mw-list-item",
-                    Some(make_citizen_link(
-                        &format!("/w/User_talk:{user_url}"),
-                        "Talk",
-                        Some("userTalk"),
-                        &[],
-                    )),
-                    "",
-                ),
-                make_menu_item(
-                    "pt-preferences",
-                    "mw-list-item",
-                    Some(make_citizen_link(
-                        "/w/Special:Preferences",
-                        "Preferences",
-                        Some("settings"),
-                        &[],
-                    )),
-                    "",
-                ),
-                make_menu_item(
-                    "pt-watchlist",
-                    "mw-list-item",
-                    Some(make_citizen_link(
-                        "/w/Special:Watchlist",
-                        "Watchlist",
-                        Some("watchlist"),
-                        &[],
-                    )),
-                    "",
-                ),
-                make_menu_item(
-                    "pt-mycontris",
-                    "mw-list-item",
-                    Some(make_citizen_link(
-                        &format!("/w/Special:Contributions/{user_url}"),
-                        "Contributions",
-                        Some("userContributions"),
-                        &[],
-                    )),
-                    "",
-                ),
-            ];
-            if user.rights.iter().any(|r| r == "adminlinks") {
-                fallback.push(make_menu_item(
-                    "pt-adminlinks",
-                    "mw-list-item",
-                    Some(make_citizen_link(
-                        "/w/Special:AdminLinks",
-                        "Admin links",
-                        Some("link"),
-                        &[],
-                    )),
-                    "",
+        let personal_html = if !user.user_menu.is_empty() {
+            let mut h = String::with_capacity(1024);
+            for m in &user.user_menu {
+                let mut extra: Vec<(&str, &str)> = Vec::new();
+                if m.id == "pt-logout" {
+                    extra.push(("data-mw-interface", "1"));
+                }
+                if let Some(t) = m.title.as_deref() {
+                    extra.push(("title", t));
+                }
+                if let Some(ak) = m.accesskey.as_deref() {
+                    extra.push(("accesskey", ak));
+                }
+                h.push_str(&render_menu_html_item(
+                    &m.id,
+                    &m.class,
+                    &m.href,
+                    &m.text,
+                    m.icon.as_deref(),
+                    &extra,
                 ));
             }
-            fallback.push(make_menu_item(
+            h
+        } else {
+            let mut h = String::with_capacity(1024);
+            h.push_str(&render_menu_html_item(
+                "pt-mytalk",
+                "mw-list-item",
+                &format!("/w/User_talk:{user_url}"),
+                "Talk",
+                Some("userTalk"),
+                &[],
+            ));
+            h.push_str(&render_menu_html_item(
+                "pt-preferences",
+                "mw-list-item",
+                "/w/Special:Preferences",
+                "Preferences",
+                Some("settings"),
+                &[],
+            ));
+            h.push_str(&render_menu_html_item(
+                "pt-watchlist",
+                "mw-list-item",
+                "/w/Special:Watchlist",
+                "Watchlist",
+                Some("watchlist"),
+                &[],
+            ));
+            h.push_str(&render_menu_html_item(
+                "pt-mycontris",
+                "mw-list-item",
+                &format!("/w/Special:Contributions/{user_url}"),
+                "Contributions",
+                Some("userContributions"),
+                &[],
+            ));
+            if user.rights.iter().any(|r| r == "adminlinks") {
+                h.push_str(&render_menu_html_item(
+                    "pt-adminlinks",
+                    "mw-list-item",
+                    "/w/Special:AdminLinks",
+                    "Admin links",
+                    Some("link"),
+                    &[],
+                ));
+            }
+            h.push_str(&render_menu_html_item(
                 "pt-logout",
                 "mw-list-item",
-                Some(make_citizen_link(
-                    "/w/Special:UserLogout",
-                    "Log out",
-                    Some("logOut"),
-                    &[],
-                )),
-                "",
+                "/w/Special:UserLogout",
+                "Log out",
+                Some("logOut"),
+                &[("data-mw-interface", "1")],
             ));
-            fallback
+            h
         };
         if let Some(user_menu) = portlets.get_mut("data-user-menu") {
             user_menu.set("class", JsonValue::Str("mw-portlet mw-portlet-personal".into()));
             user_menu.set("is-empty", JsonValue::Bool(false));
-            user_menu.set("html-items", JsonValue::Str(String::new()));
-            user_menu.set("array-list-items", JsonValue::Array(personal_items));
+            user_menu.set("html-items", JsonValue::Str(personal_html));
+            user_menu.set("array-list-items", JsonValue::Array(Vec::new()));
         }
 
         // 3b. Merged VisualEditor + source-edit button inside `data-views` (`#p-views`).
@@ -935,7 +1094,7 @@ fn personalize_template_data(
                         if let Some(vs_end_rel) = html_items[vs_start..].find("</li>") {
                             let vs_end = vs_start + vs_end_rel + "</li>".len();
                             let edit_btns = format!(
-                                "<li id=\"ca-ve-edit\" class=\"mw-list-item citizen-ve-edit-merged\"><a href=\"{uri}?veaction=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit this page [v]\" accesskey=\"v\"><span class=\"citizen-ui-icon mw-ui-icon-edit mw-ui-icon-wikimedia-edit\"></span> <span>Edit</span></a></li><li id=\"ca-edit\" class=\"mw-list-item citizen-ve-edit-merged\"><a href=\"{uri}?action=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit the source code of this page [e]\" accesskey=\"e\"><span class=\"citizen-ui-icon mw-ui-icon-wikiText mw-ui-icon-wikimedia-wikiText\"></span> <span>Edit source</span></a></li>"
+                                "<li id=\"ca-ve-edit\" class=\"mw-list-item citizen-ve-edit-merged\"><a href=\"{uri}?veaction=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit this page [v]\" accesskey=\"v\"><span class=\"citizen-ui-icon mw-ui-icon-edit mw-ui-icon-wikimedia-edit\"></span> <span>Edit</span></a></li><li id=\"ca-edit\" class=\"mw-list-item citizen-ve-edit-merged collapsible\"><a href=\"{uri}?action=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit the source code of this page [e]\" accesskey=\"e\"><span class=\"citizen-ui-icon mw-ui-icon-wikiText mw-ui-icon-wikimedia-wikiText\"></span> <span>Edit source</span></a></li>"
                             );
                             let mut updated = String::with_capacity(html_items.len() + edit_btns.len());
                             updated.push_str(&html_items[..vs_start]);
@@ -949,92 +1108,115 @@ fn personalize_template_data(
         }
 
         // 3c. `More` dropdown (`#p-cactions`) matching native PHP order, labels & accesskeys:
-        //     Delete (^⌥D) -> Move (^⌥M) -> Protect/Change protection (^⌥=) -> Watch/Unwatch (^⌥W) -> Purge.
-        let mut action_items = Vec::new();
+        //     Delete (^⌥D) -> Move (^⌥M) -> Protect/Change protection (^⌥=) -> Watch/Unwatch (^⌥W).
+        let mut actions_html = String::with_capacity(1024);
         if user.rights.iter().any(|r| r == "delete") {
-            action_items.push(make_menu_item(
+            let delete_href = match rev_id {
+                Some(r) => format!("{uri}?action=delete&oldid={r}"),
+                None => format!("{uri}?action=delete"),
+            };
+            actions_html.push_str(&render_menu_html_item(
                 "ca-delete",
                 "mw-list-item",
-                Some(make_citizen_link(
-                    &format!("{uri}?action=delete"),
-                    "Delete",
-                    Some("trash"),
-                    &[("title", "Delete this page [d]"), ("accesskey", "d")],
-                )),
-                "",
+                &delete_href,
+                "Delete",
+                Some("trash"),
+                &[("title", "Delete this page [d]"), ("accesskey", "d")],
             ));
         }
         if can_move {
-            action_items.push(make_menu_item(
+            actions_html.push_str(&render_menu_html_item(
                 "ca-move",
                 "mw-list-item",
-                Some(make_citizen_link(
-                    &format!("/w/Special:MovePage/{page_title}"),
-                    "Move",
-                    Some("move"),
-                    &[("title", "Move this page [m]"), ("accesskey", "m")],
-                )),
-                "",
+                &format!("/w/Special:MovePage/{page_title}"),
+                "Move",
+                Some("move"),
+                &[("title", "Move this page [m]"), ("accesskey", "m")],
             ));
         }
         if user.rights.iter().any(|r| r == "protect") {
-            let (protect_label, protect_icon) = if is_protected {
-                ("Change protection", "lock")
+            let (prot_id, prot_action, prot_label, prot_icon, prot_title) = if is_protected {
+                (
+                    "ca-unprotect",
+                    "unprotect",
+                    "Change protection",
+                    "unLock",
+                    "Change protection of this page [=]",
+                )
             } else {
-                ("Protect", "unLock")
+                (
+                    "ca-protect",
+                    "protect",
+                    "Protect",
+                    "lock",
+                    "Protect this page [=]",
+                )
             };
-            action_items.push(make_menu_item(
-                "ca-protect",
+            actions_html.push_str(&render_menu_html_item(
+                prot_id,
                 "mw-list-item",
-                Some(make_citizen_link(
-                    &format!("{uri}?action=protect"),
-                    protect_label,
-                    Some(protect_icon),
-                    &[("title", "Change protection level for this page [=]"), ("accesskey", "=")],
-                )),
-                "",
+                &format!("{uri}?action={prot_action}"),
+                prot_label,
+                Some(prot_icon),
+                &[("title", prot_title), ("accesskey", "=")],
             ));
         }
         let is_watched = user.watched.iter().any(|w| w == uri);
-        let (watch_id, watch_action, watch_label, watch_icon) = if is_watched {
-            ("ca-unwatch", "unwatch", "Unwatch", "unStar")
+        let (watch_id, watch_action, watch_label, watch_icon, watch_title) = if is_watched {
+            (
+                "ca-unwatch",
+                "unwatch",
+                "Unwatch",
+                "unStar",
+                "Remove this page from your watchlist [w]",
+            )
         } else {
-            ("ca-watch", "watch", "Watch", "star")
+            (
+                "ca-watch",
+                "watch",
+                "Watch",
+                "star",
+                "Add this page to your watchlist [w]",
+            )
         };
-        action_items.push(make_menu_item(
+        actions_html.push_str(&render_menu_html_item(
             watch_id,
-            "mw-list-item",
-            Some(make_citizen_link(
-                &format!("{uri}?action={watch_action}"),
-                watch_label,
-                Some(watch_icon),
-                &[
-                    ("title", "Add this page to your watchlist [w]"),
-                    ("accesskey", "w"),
-                ],
-            )),
-            "",
+            "mw-list-item mw-watchlink",
+            &format!("{uri}?action={watch_action}"),
+            watch_label,
+            Some(watch_icon),
+            &[
+                ("data-mw-interface", "1"),
+                ("title", watch_title),
+                ("accesskey", "w"),
+            ],
         ));
-        if user.rights.iter().any(|r| r == "purge") {
-            action_items.push(make_menu_item(
-                "ca-purge",
-                "mw-list-item",
-                Some(make_citizen_link(
-                    &format!("{uri}?action=purge"),
-                    "Refresh",
-                    Some("reload"),
-                    &[("title", "Purge the cache for this page")],
-                )),
-                "",
-            ));
-        }
-        if !action_items.is_empty() {
+        if !actions_html.is_empty() {
             has_action_items = true;
             if let Some(actions) = portlets.get_mut("data-actions") {
                 actions.set("class", JsonValue::Str("mw-portlet mw-portlet-cactions".into()));
                 actions.set("is-empty", JsonValue::Bool(false));
-                actions.set("html-items", JsonValue::Str(String::new()));
-                actions.set("array-list-items", JsonValue::Array(action_items));
+                actions.set("html-items", JsonValue::Str(actions_html));
+                actions.set("array-list-items", JsonValue::Array(Vec::new()));
+            }
+        }
+    }
+
+    // 3d. Signed-in sticky header puts ca-ve-edit-sticky-header before ca-edit-sticky-header.
+    if can_edit {
+        if let Some(sh) = data.get_mut("data-sticky-header") {
+            if let Some(JsonValue::Array(btns)) = sh.get_mut("array-icon-buttons") {
+                let edit_pos = btns
+                    .iter()
+                    .position(|b| b.get("id").and_then(|v| v.as_str()) == Some("ca-edit-sticky-header"));
+                let ve_pos = btns
+                    .iter()
+                    .position(|b| b.get("id").and_then(|v| v.as_str()) == Some("ca-ve-edit-sticky-header"));
+                if let (Some(ep), Some(vp)) = (edit_pos, ve_pos) {
+                    if ep < vp {
+                        btns.swap(ep, vp);
+                    }
+                }
             }
         }
     }
@@ -1067,7 +1249,12 @@ fn personalize_template_data(
     }
 }
 
-fn personalize_head_rlconf(head: &str, user: &RenderUser, can_edit: bool) -> Option<String> {
+fn personalize_head_rlconf(
+    head: &str,
+    uri: &str,
+    user: &RenderUser,
+    can_edit: bool,
+) -> Option<String> {
     let wg_name_old = "\"wgUserName\":null";
     let wg_groups_old = "\"wgUserGroups\":[\"*\"]";
     if !head.contains(wg_name_old) || !head.contains(wg_groups_old) {
@@ -1081,20 +1268,61 @@ fn personalize_head_rlconf(head: &str, user: &RenderUser, can_edit: bool) -> Opt
             .collect(),
     );
     let groups_json = to_json_string(&groups_val);
-    let reg_json = if user.registration.is_empty() {
+    let reg_json = if let Some(ms) = user.registration_ms {
+        ms.to_string()
+    } else if user.registration.is_empty() {
         "null".to_string()
     } else {
         to_json_string(&JsonValue::Str(user.registration.clone()))
     };
+    let mut extra_rl = String::new();
+    if let Some(fms) = user.first_registration_ms {
+        extra_rl.push_str(&format!(",\"wgUserFirstRegistration\":{fms}"));
+    }
+    if user.has_centralauth {
+        let gg_val = JsonValue::Array(
+            user.global_groups
+                .iter()
+                .map(|g| JsonValue::Str(g.clone()))
+                .collect(),
+        );
+        extra_rl.push_str(&format!(",\"wgGlobalGroups\":{}", to_json_string(&gg_val)));
+        extra_rl.push_str(",\"wgUserIsTemp\":false");
+    }
+    if let Some((ref alert_ts, ref msg_ts)) = user.echo_seen_time {
+        extra_rl.push_str(&format!(
+            ",\"wgEchoSeenTime\":{{\"alert\":{},\"message\":{}}}",
+            to_json_string(&JsonValue::Str(alert_ts.clone())),
+            to_json_string(&JsonValue::Str(msg_ts.clone()))
+        ));
+    }
+    if user.has_uls {
+        let uls_val = JsonValue::Array(
+            user.uls_babel_languages
+                .iter()
+                .map(|l| JsonValue::Str(l.clone()))
+                .collect(),
+        );
+        extra_rl.push_str(&format!(
+            ",\"wgULSBabelLanguages\":{}",
+            to_json_string(&uls_val)
+        ));
+    }
     let editable = if can_edit { "true" } else { "false" };
     let out = head.replacen(
         wg_name_old,
         &format!(
-            "\"wgUserName\":{user_json},\"wgUserId\":{},\"wgUserEditCount\":{},\"wgUserRegistration\":{reg_json}",
+            "\"wgUserName\":{user_json},\"wgUserId\":{},\"wgUserEditCount\":{},\"wgUserRegistration\":{reg_json}{extra_rl}",
             user.id, user.edit_count
         ),
         1,
     );
+    let out = if user.has_centralauth {
+        out.replacen("\"wgTempUserName\":null,", "", 1)
+            .replacen(",\"wgTempUserName\":null", "", 1)
+    } else {
+        out
+    };
     let out = out.replacen(wg_groups_old, &format!("\"wgUserGroups\":{groups_json}"), 1);
     let out = out.replacen(
         "\"wgIsProbablyEditable\":false",
@@ -1106,25 +1334,84 @@ fn personalize_head_rlconf(head: &str, user: &RenderUser, can_edit: bool) -> Opt
         &format!("\"wgRelevantPageIsProbablyEditable\":{editable}"),
         1,
     );
-    // Inject signed-in ResourceLoader modules absent from the anonymous bundle.
+    // Add Echo style modules to <link rel="stylesheet"> and RLSTATE when Echo is active.
+    if user.has_echo {
+        out = out.replacen(
+            "ext.CookieWarning.styles%7Cext.uls.pt",
+            "ext.CookieWarning.styles%7Cext.echo.styles.alert%2Cbadge%7Cext.uls.pt",
+            1,
+        );
+        out = out.replacen(
+            "oojs-ui.styles.indicators",
+            "oojs-ui.styles.icons-alerts%2Cindicators",
+            1,
+        );
+        out = out.replacen(
+            "\"ext.CookieWarning.styles\":\"ready\"",
+            "\"ext.CookieWarning.styles\":\"ready\",\"ext.echo.styles.alert\":\"ready\",\"ext.echo.styles.badge\":\"ready\"",
+            1,
+        );
+        out = out.replacen(
+            "\"oojs-ui.styles.indicators\":\"ready\"",
+            "\"oojs-ui.styles.icons-alerts\":\"ready\",\"oojs-ui.styles.indicators\":\"ready\"",
+            1,
+        );
+    }
+    // Inject <link rel="alternate" type="application/x-wiki" title="Edit" ...> when editable.
+    if can_edit && !out.contains("type=\"application/x-wiki\"") {
+        let edit_link = format!(
+            "<link rel=\"alternate\" type=\"application/x-wiki\" title=\"Edit\" href=\"{uri}?action=edit\">\n"
+        );
+        if let Some(pos) = out.find("</head>") {
+            out.insert_str(pos, &edit_link);
+        }
+    }
+    // Add mw-editable class on <body> when editable.
+    if can_edit && !out.contains("mw-editable") {
+        if let Some(b_start) = out.find("<body class=\"") {
+            let cls_start = b_start + "<body class=\"".len();
+            if let Some(cls_end_rel) = out[cls_start..].find('"') {
+                out.insert_str(cls_start + cls_end_rel, " mw-editable");
+            }
+        }
+    }
+    // Update signed-in ResourceLoader modules (RLPAGEMODULES).
     if let Some(rl_start) = out.find("RLPAGEMODULES=[") {
         let arr_start = rl_start + "RLPAGEMODULES=[".len();
         if let Some(arr_end_rel) = out[arr_start..].find(']') {
             let existing = &out[arr_start..arr_start + arr_end_rel];
-            let mut extra = String::new();
-            for module in ["mediawiki.page.watch.ajax", "skins.citizen.notifications"] {
-                if !existing.contains(module) {
-                    if !existing.trim().is_empty() || !extra.is_empty() {
-                        extra.push(',');
+            let mut mods: Vec<String> = existing
+                .split(',')
+                .map(|s| s.trim().trim_matches('"').to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
+            if user.has_echo {
+                mods.retain(|m| m != "ext.echo.centralauth");
+                for m in ["ext.echo.init", "mediawiki.page.watch.ajax"] {
+                    if !mods.iter().any(|x| x == m) {
+                        mods.push(m.to_string());
                     }
-                    extra.push('"');
-                    extra.push_str(module);
-                    extra.push('"');
+                }
+            } else {
+                for m in ["mediawiki.page.watch.ajax", "skins.citizen.notifications"] {
+                    if !mods.iter().any(|x| x == m) {
+                        mods.push(m.to_string());
+                    }
                 }
             }
-            if !extra.is_empty() {
-                out.insert_str(arr_start + arr_end_rel, &extra);
+            if user.has_centralauth && !mods.iter().any(|x| x == "ext.centralauth.centralautologin.clearcookie") {
+                mods.push("ext.centralauth.centralautologin.clearcookie".to_string());
             }
+            if user.rights.iter().any(|r| r == "adminlinks") && !mods.iter().any(|x| x == "ext.adminlinks") {
+                mods.push("ext.adminlinks".to_string());
+            }
+            mods.sort();
+            let new_arr = mods
+                .iter()
+                .map(|m| format!("\"{m}\""))
+                .collect::<Vec<_>>()
+                .join(",");
+            out.replace_range(arr_start..arr_start + arr_end_rel, &new_arr);
         }
     }
     Some(out)
@@ -1709,11 +1996,12 @@ fn serve_http(
             cache.lock().unwrap().page_misses += 1;
             return write_http_miss(&mut s, "miss");
         };
-        let Some((status, profile_json, menu_json)) = redis_get_triple(
+        let Some((status, profile_json, menu_json, sidebar_json)) = redis_get_quad(
             REDIS_ADDR,
             &format!("recent:{id}"),
             &format!("cwrender:user:{id}"),
             &format!("cwrender:menu:{id}"),
+            &format!("cwrender:sidebar:{id}"),
         ) else {
             return write_http_miss(&mut s, "skip");
         };
@@ -1726,13 +2014,17 @@ fn serve_http(
         if let Some(mj) = menu_json {
             user.user_menu = parse_user_menu(&mj);
         }
+        if let Some(sj) = sidebar_json {
+            user.sidebar_data = parse_json(&sj).ok();
+        }
         let Some(mut bundle) = decode_mustache_bundle(&raw_bundle) else {
             return write_http_miss(&mut s, "skip");
         };
         let can_edit = user_can_edit_page(&bundle.head, &bundle.data, &user);
         let can_move = user_can_move_page(&bundle.data, &user);
         let is_protected = is_page_edit_protected(&bundle.head);
-        let Some(head) = personalize_head_rlconf(&bundle.head, &user, can_edit) else {
+        let rev_id = extract_rev_id(&bundle.head);
+        let Some(head) = personalize_head_rlconf(&bundle.head, uri, &user, can_edit) else {
             return write_http_miss(&mut s, "skip");
         };
         let hide_cookie_warning = user.cookie_dismissed
@@ -1740,6 +2032,7 @@ fn serve_http(
         personalize_template_data(
             &mut bundle.data,
             uri,
+            rev_id.as_deref(),
             &user,
             can_edit,
             can_move,

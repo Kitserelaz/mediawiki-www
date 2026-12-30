@@ -398,6 +398,14 @@ class SkinCitizen extends SkinMustache {
 	public function generateHTML() {
 		$this->setupTemplateContext();
 		$data = $this->getTemplateData();
+		$user = $this->getUser();
+		if (
+			$user->isNamed() &&
+			!$user->isTemp() &&
+			class_exists( \FarmRecentGrant::class, false )
+		) {
+			\FarmRecentGrant::captureSidebar( $this, $data['data-portlets-sidebar'] ?? [] );
+		}
 		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
 			$skinMarker = \CloudWikiCitizenAssembly::deferSkin(
 				$this->getOutput(),

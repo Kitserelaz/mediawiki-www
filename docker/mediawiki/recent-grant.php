@@ -54,7 +54,7 @@ final class FarmRecentGrant {
             if ( $logout ) {
                 // Prevent an overlapping page render from reactivating this session.
                 $redis->setex( $marker, self::TTL, 'revoked' );
-                $redis->del( $profileKey, $menuKey, $watchKey );
+                $redis->del( $profileKey, $menuKey, "cwrender:sidebar:$id", $watchKey );
                 return;
             }
             $active = $redis->eval(
@@ -150,6 +150,41 @@ final class FarmRecentGrant {
         }
     }
 
+    /**
+     * Capture the exact post-hook sidebar portlets (e.g. ManageWiki Administration
+     * portlet and Upload file link) so Rust renders identical signed-in sidebars
+     * with zero extension-specific hardcoding.
+     */
+    public static function captureSidebar( $skin, array $sidebarData ): void {
+        try {
+            $user = $skin->getUser();
+            $request = $skin->getRequest();
+            if ( !$user->isNamed() || $user->isTemp() ) {
+                return;
+            }
+            $session = $request->getSession();
+            if ( !$session->isPersistent() || !$session->getUser()->equals( $user ) ) {
+                return;
+            }
+            $host = strtolower( explode( ':', $_SERVER['HTTP_HOST'] ?? '' )[0] );
+            $key = @file_get_contents( '/etc/cloudwiki/secrets/recent-key' );
+            if ( $host === '' || $key === false || strlen( $key ) !== 32 ) {
+                return;
+            }
+            $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
+            $redis = new Redis();
+            if ( !@$redis->connect( '127.0.0.1', 16381, 0.1, null, 0, 0.1 ) ) {
+                return;
+            }
+            $payload = json_encode( $sidebarData, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+            if ( strlen( $payload ) <= 65536 ) {
+                $redis->setex( "cwrender:sidebar:$id", self::TTL, $payload );
+            }
+        } catch ( Throwable $e ) {
+            // Never break page rendering.
+        }
+    }
+
     private static function syncRenderProfile( Redis $redis, string $profileKey, string $watchKey, $user ): void {
         try {
             if ( !$user->isNamed() || $user->getBlock() !== null ) {
@@ -169,10 +204,7 @@ final class FarmRecentGrant {
             }
             $contLang = $services->getContentLanguage();
             $groupMgr = $services->getUserGroupManager();
-            $groups = array_values( array_unique( array_merge(
-                [ '*', 'user' ],
-                $groupMgr->getUserEffectiveGroups( $user )
-            ) ) );
+            $groups = array_values( array_unique( $groupMgr->getUserEffectiveGroups( $user ) ) );
             $groupBadges = [];
             foreach ( $groupMgr->getUserGroups( $user ) as $explicitGroup ) {
                 $memberLabel = $contLang->ucfirst( $contLang->getGroupMemberName( $explicitGroup, $user ) );
@@ -195,7 +227,12 @@ final class FarmRecentGrant {
                 ];
             }
             $regTs = $user->getRegistration();
+            $regMs = null;
             if ( is_string( $regTs ) && $regTs !== '' ) {
+                $regUnix = wfTimestamp( TS_UNIX, $regTs );
+                if ( is_numeric( $regUnix ) && (int)$regUnix > 0 ) {
+                    $regMs = (int)$regUnix * 1000;
+                }
                 $dateText = $contLang->date( $regTs, true );
                 $stats[] = [
                     'label' => wfMessage( 'citizen-user-info-joined-label' )->inContentLanguage()->text(),
@@ -272,12 +309,51 @@ final class FarmRecentGrant {
             } catch ( Throwable $e ) {
                 $cookieDismissed = false;
             }
+            $hasCentralAuth = class_exists( \MediaWiki\Extension\CentralAuth\User\CentralAuthUser::class );
+            $globalGroups = [];
+            if ( $hasCentralAuth ) {
+                try {
+                    $caUser = \MediaWiki\Extension\CentralAuth\User\CentralAuthUser::getInstance( $user );
+                    if ( $caUser->exists() && $caUser->isAttached() ) {
+                        $globalGroups = array_values( $caUser->getGlobalGroups() );
+                    }
+                } catch ( Throwable $e ) {
+                    $globalGroups = [];
+                }
+            }
+            $hasEcho = class_exists( \MediaWiki\Extension\Notifications\SeenTime::class );
+            $echoSeenTime = null;
+            if ( $hasEcho ) {
+                try {
+                    $st = \MediaWiki\Extension\Notifications\SeenTime::newFromUser( $user );
+                    $alertTs = $st->getTime( 'alert', TS_ISO_8601 );
+                    $msgTs = $st->getTime( 'message', TS_ISO_8601 );
+                    $echoSeenTime = [
+                        'alert' => $alertTs ?: '1970-01-01T00:00:01Z',
+                        'message' => $msgTs ?: '1970-01-01T00:00:01Z',
+                    ];
+                } catch ( Throwable $e ) {
+                    $echoSeenTime = [
+                        'alert' => '1970-01-01T00:00:01Z',
+                        'message' => '1970-01-01T00:00:01Z',
+                    ];
+                }
+            }
+            $hasUls = \MediaWiki\Registration\ExtensionRegistry::getInstance()->isLoaded( 'UniversalLanguageSelector' );
             $payload = json_encode( [
                 'id' => (int)$user->getId(),
                 'u' => (string)$user->getName(),
                 'realname' => (string)$user->getRealName(),
                 'edit_count' => $editCount !== null ? (int)$editCount : 0,
                 'registration' => is_string( $regTs ) ? $regTs : '',
+                'registration_ms' => $regMs,
+                'first_registration_ms' => $regMs,
+                'has_centralauth' => $hasCentralAuth,
+                'global_groups' => $globalGroups,
+                'has_echo' => $hasEcho,
+                'echo_seen_time' => $echoSeenTime,
+                'has_uls' => $hasUls,
+                'uls_babel_languages' => [],
                 'new_talk' => $hasNewTalk,
                 'custom_assets' => $hasCustomAssets,
                 'cookie_dismissed' => $cookieDismissed,

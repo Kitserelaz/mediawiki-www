@@ -847,13 +847,6 @@ fn bundle_path(dir: &Path, host: &str, uri: &str) -> Option<PathBuf> {
     Some(dir.join("pages").join(host).join(format!("{}.cwmb", page_stem(uri))))
 }
 
-fn legacy_page_path(dir: &Path, host: &str, uri: &str) -> Option<PathBuf> {
-    if !valid_host(host) || !valid_article_uri(uri) {
-        return None;
-    }
-    Some(dir.join("pages").join(host).join(format!("{}.html", page_stem(uri))))
-}
-
 fn load_with_ttl(path: &Path, ttl: Duration, max_bytes: usize) -> Option<Body> {
     let m = fs::metadata(path).ok()?;
     if m.modified().ok()?.elapsed().ok()? >= ttl || m.len() > max_bytes as u64 || m.len() == 0 {
@@ -881,7 +874,11 @@ fn prune_pages(dir: &Path) {
         for entry in entries.flatten() {
             let p = entry.path();
             let ext = p.extension().and_then(|s| s.to_str());
-            if ext != Some("cwmb") && ext != Some("html") {
+            if ext == Some("html") {
+                let _ = fs::remove_file(&p);
+                continue;
+            }
+            if ext != Some("cwmb") {
                 continue;
             }
             let Ok(m) = entry.metadata() else { continue };
@@ -1067,9 +1064,6 @@ fn serve_unix(
                     .is_ok()
                 {
                     c.page_stores += 1;
-                    if let Some(legacy) = legacy_page_path(dir, &store_host, &store_uri) {
-                        let _ = fs::remove_file(legacy);
-                    }
                 } else {
                     c.errors += 1;
                 }
@@ -1087,43 +1081,11 @@ fn serve_unix(
         }
         return Ok(());
     }
-    if &tag == b"CWF1" {
-        let host = read_short(&mut s, MAX_HOST_LEN)?.to_ascii_lowercase();
-        let uri = read_short(&mut s, MAX_URI_LEN)?;
-        let html = read_part(&mut s)?;
-        let Some(path) = legacy_page_path(dir, &host, &uri) else {
-            return Err(io::ErrorKind::InvalidData.into());
-        };
-        if html.is_empty() {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        let mut c = cache.lock().unwrap();
-        let parent = path.parent().unwrap();
-        let tmp = dir.join(".page-incoming");
-        if fs::create_dir_all(parent)
-            .and_then(|_| fs::write(&tmp, &html))
-            .and_then(|_| fs::rename(&tmp, &path))
-            .is_err()
-        {
-            c.errors += 1;
-            return s.write_all(b"E");
-        }
-        c.page_stores += 1;
-        return s.write_all(b"O");
-    }
     if &tag == b"PRGU" {
         let host = read_short(&mut s, MAX_HOST_LEN)?.to_ascii_lowercase();
         let uri = read_short(&mut s, MAX_URI_LEN)?;
-        let mut removed = false;
         if let Some(p) = bundle_path(dir, &host, &uri) {
             let _ = fs::remove_file(p);
-            removed = true;
-        }
-        if let Some(p) = legacy_page_path(dir, &host, &uri) {
-            let _ = fs::remove_file(p);
-            removed = true;
-        }
-        if removed {
             cache.lock().unwrap().page_purges += 1;
         }
         return s.write_all(b"O");
@@ -1343,19 +1305,6 @@ fn serve_http(
                 s.write_all(bundle.tail.as_bytes())?;
                 return Ok(());
             }
-        }
-    }
-
-    if let Some(lpath) = legacy_page_path(dir, &host_lc, uri) {
-        if let Some(body) = load_with_ttl(&lpath, PAGE_TTL, LIMIT) {
-            cache.lock().unwrap().page_hits += 1;
-            let header = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: s-maxage=900, must-revalidate, max-age=0\r\nVary: Accept-Encoding, Accept-Language, Cookie, Authorization\r\nX-Content-Type-Options: nosniff\r\nX-CW-Render: full-hit\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                body.len()
-            );
-            s.write_all(header.as_bytes())?;
-            s.write_all(&body)?;
-            return Ok(());
         }
     }
 

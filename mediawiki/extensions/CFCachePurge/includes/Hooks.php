@@ -131,7 +131,7 @@ final class Hooks {
 		self::queueUrls( $config, [ $title->getFullURL() ] );
 	}
 
-	private static function exportAnubisWikiCss( string $host ): void {
+	public static function exportAnubisWikiCss( string $host ): void {
 		$dir = '/var/lib/cloudwiki-drop/wiki-css';
 		$host = strtolower( trim( $host ) );
 		if ( !is_dir( $dir ) || !preg_match( '/^[a-z0-9.-]+$/D', $host ) || str_contains( $host, '..' ) ) {

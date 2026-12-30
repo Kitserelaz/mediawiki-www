@@ -88,6 +88,15 @@ function farmRefreshAnubisVector22Hosts($db): void {
                 $hosts[] = strtolower($host);
             }
         }
+        $oldHosts = [];
+        if (is_readable($target)) {
+            foreach (file($target, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+                $h = strtolower(trim($line));
+                if ($h !== '' && !str_starts_with($h, '#')) {
+                    $oldHosts[$h] = true;
+                }
+            }
+        }
         $hosts = array_values(array_unique($hosts));
         sort($hosts);
         $content = $hosts ? (implode("\n", $hosts) . "\n") : '';
@@ -99,6 +108,17 @@ function farmRefreshAnubisVector22Hosts($db): void {
             }
         } else {
             @file_put_contents($target, $content, LOCK_EX);
+        }
+        // If the current wiki just switched to vector-2022, export any existing Common.css/Vector.css now.
+        $currentHost = strtolower((string)parse_url((string)($GLOBALS['wgServer'] ?? ''), PHP_URL_HOST));
+        if (
+            $currentHost !== '' &&
+            in_array($currentHost, $hosts, true) &&
+            !isset($oldHosts[$currentHost]) &&
+            !is_file('/var/lib/cloudwiki-drop/wiki-css/' . $currentHost . '.css') &&
+            class_exists(\MediaWiki\Extension\CFCachePurge\Hooks::class)
+        ) {
+            \MediaWiki\Extension\CFCachePurge\Hooks::exportAnubisWikiCss($currentHost);
         }
     } catch (Throwable $e) {
         error_log('Anubis vector22-hosts refresh failed');

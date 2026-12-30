@@ -5,6 +5,27 @@ $wgMessageCacheType = CACHE_MEMCACHED;
 
 $wgParserCacheType = CACHE_MEMCACHED;
 
+// MediaWiki 1.47 uses the shared post-processing cache for Parsoid by default.
+// Allow all namespaces to store eligible output after the normal read check.
+$wgParserCacheFilterConfig['postproc-pcache']['default']['minCpuTime'] = 0;
+
+// Section-link hooks can vary by login state even with the same skin and language.
+$wgHooks['ParserOptionsDefaults'][] = static function (
+	&$defaults, &$inCacheKey, &$lazyLoad, &$postprocOpts
+): void {
+	$defaults['cwReaderType'] = null;
+	$inCacheKey['cwReaderType'] = true;
+	$postprocOpts[] = 'cwReaderType';
+	$lazyLoad['cwReaderType'] = static function ( $options ): string {
+		$user = $options->getUserIdentity();
+		if ( !$user->isRegistered() ) {
+			return 'anon';
+		}
+		$utils = \MediaWiki\MediaWikiServices::getInstance()->getUserIdentityUtils();
+		return $utils->isTemp( $user ) ? 'temp' : 'named';
+	};
+};
+
 $wgLanguageConverterCacheType = CACHE_ACCEL;
 
 $wgQueryCacheLimit = 5000;

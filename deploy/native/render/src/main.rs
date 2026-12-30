@@ -1272,6 +1272,7 @@ fn personalize_vector22_template_data(
     can_move: bool,
     is_protected: bool,
     hide_cookie_warning: bool,
+    is_legacy: bool,
 ) {
     if hide_cookie_warning {
         if let Some(after) = data.get("html-after-content").and_then(|v| v.as_str()) {
@@ -1338,9 +1339,15 @@ fn personalize_vector22_template_data(
                     } else {
                         ("ca-watch", "watch", "Watch", "Add this page to your watchlist [w]", "star")
                     };
-                    let watch_li = format!(
-                        "<li id=\"{wid}\" class=\"mw-list-item mw-watchlink\"><a href=\"{uri}?action={wact}\" class=\"cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--icon-only cdx-button--weight-quiet\" data-mw-interface=\"1\" title=\"{wtitle}\" accesskey=\"w\"><span class=\"mw-ui-icon-{wicon} mw-ui-icon-wikimedia-{wicon} vector-icon\"></span><span>{wlabel}</span></a></li>"
-                    );
+                    let watch_li = if is_legacy {
+                        format!(
+                            "<li id=\"{wid}\" class=\"icon mw-list-item mw-watchlink\"><a href=\"{uri}?action={wact}\" data-mw-interface=\"1\" title=\"{wtitle}\" accesskey=\"w\"><span>{wlabel}</span></a></li>"
+                        )
+                    } else {
+                        format!(
+                            "<li id=\"{wid}\" class=\"mw-list-item mw-watchlink\"><a href=\"{uri}?action={wact}\" class=\"cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--icon-only cdx-button--weight-quiet\" data-mw-interface=\"1\" title=\"{wtitle}\" accesskey=\"w\"><span class=\"mw-ui-icon-{wicon} mw-ui-icon-wikimedia-{wicon} vector-icon\"></span><span>{wlabel}</span></a></li>"
+                        )
+                    };
                     updated.push_str(&watch_li);
                 }
                 views.set("html-items", JsonValue::Str(updated));
@@ -1374,6 +1381,14 @@ fn personalize_vector22_template_data(
         }
         if !actions_html.is_empty() {
             if let Some(actions) = portlets.get_mut("data-actions") {
+                if let Some(cls) = actions.get("class").and_then(|v| v.as_str()) {
+                    let cleaned = cls
+                        .split_whitespace()
+                        .filter(|c| *c != "emptyPortlet")
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    actions.set("class", JsonValue::Str(cleaned));
+                }
                 actions.set("is-empty", JsonValue::Bool(false));
                 actions.set("html-items", JsonValue::Str(actions_html));
                 actions.set("array-list-items", JsonValue::Array(Vec::new()));
@@ -2253,6 +2268,27 @@ fn serve_http(
                     1,
                 );
             }
+            if user.has_echo && !head.contains("ext.echo.styles.badge") {
+                if let Some(ms) = head.find("modules=") {
+                    let start = ms + "modules=".len();
+                    if let Some(amp_rel) = head[start..].find('&') {
+                        let mods_str = &head[start..start + amp_rel];
+                        let mut parts: Vec<String> = mods_str
+                            .split("%7C")
+                            .map(str::to_string)
+                            .collect();
+                        if !parts.iter().any(|p| p == "ext.echo.styles.badge") {
+                            parts.push("ext.echo.styles.badge".to_string());
+                        }
+                        if !parts.iter().any(|p| p.contains("oojs-ui.styles.icons-alerts")) {
+                            parts.push("oojs-ui.styles.icons-alerts".to_string());
+                        }
+                        parts.sort();
+                        let updated = parts.join("%7C");
+                        head.replace_range(start..start + amp_rel, &updated);
+                    }
+                }
+            }
             personalize_vector22_template_data(
                 &mut bundle.data,
                 &vec_snapshot,
@@ -2263,6 +2299,7 @@ fn serve_http(
                 can_move,
                 is_protected,
                 hide_cookie_warning,
+                skin_name == "vector",
             );
             let Ok(rendered) = vec_tpl.render(SkinTemplates::root_template(&skin_name), &bundle.data) else {
                 cache.lock().unwrap().errors += 1;

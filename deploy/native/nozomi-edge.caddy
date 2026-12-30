@@ -131,6 +131,22 @@ https://*.nozomi.wiki {
             }
         }
     }
+    handle_errors {
+        @html404 {
+            expression `{err.status_code} == 404`
+            header Accept *text/html*
+            not path_regexp asset404 \.(js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|json|xml|txt)$
+            not path /api.php /load.php /rest.php /w/api.php /w/load.php /w/rest.php
+        }
+        handle @html404 {
+            root * /srv/cloudwiki/current/deploy/native
+            rewrite * /404.html
+            header Content-Type "text/html; charset=utf-8"
+            file_server {
+                status 404
+            }
+        }
+    }
 }
 
 (nozomi_legacy_http) {

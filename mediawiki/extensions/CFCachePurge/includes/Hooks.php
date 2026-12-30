@@ -41,8 +41,8 @@ final class Hooks {
 	public static function onArticlePurge( $wikiPage ): void {
 		// Public action=purge must never trigger a whole-host invalidation.
 		$title = $wikiPage->getTitle();
-		if ( $title->inNamespace( NS_MAIN ) && self::articleHost( $title ) !== null ) {
-			self::queue( $title );
+		if ( $title->isContentPage() && self::articleHost( $title ) !== null ) {
+			self::queue( $title, false );
 		}
 	}
 
@@ -71,7 +71,7 @@ final class Hooks {
 		self::queueUrls( $config, $purgeUrls );
 	}
 
-	private static function queue( ?Title $title ): void {
+	private static function queue( ?Title $title, bool $allowHostPurge = true ): void {
 		if ( !$title instanceof Title || !$title->canExist() ) {
 			return;
 		}
@@ -81,9 +81,9 @@ final class Hooks {
 		}
 
 		// Templates and Lua modules can affect many different article URLs.
-		if ( in_array( $title->getNamespace(), [ NS_MEDIAWIKI, NS_TEMPLATE ], true )
-			|| ( defined( 'NS_MODULE' ) && $title->inNamespace( NS_MODULE ) )
-		) {
+		$affectsHost = in_array( $title->getNamespace(), [ NS_MEDIAWIKI, NS_TEMPLATE ], true )
+			|| ( defined( 'NS_MODULE' ) && $title->inNamespace( NS_MODULE ) );
+		if ( $allowHostPurge && $affectsHost ) {
 			$host = self::hostOf( $title );
 			if ( $host === null ) {
 				return;
@@ -106,7 +106,7 @@ final class Hooks {
 		// URL purges left cached Vary variants on Meta. Target the /w/ prefix
 		// explicitly, including for the main page whose generated URL may be "/".
 		$articleHost = self::articleHost( $title );
-		if ( $title->inNamespace( NS_MAIN ) && $articleHost !== null ) {
+		if ( $title->isContentPage() && $articleHost !== null ) {
 			$prefix = $articleHost . '/w/' . $title->getPrefixedURL();
 			DeferredUpdates::addCallableUpdate( static function () use ( $config, $prefix ): void {
 				try {

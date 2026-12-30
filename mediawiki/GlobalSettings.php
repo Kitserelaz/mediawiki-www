@@ -86,7 +86,7 @@ if ( function_exists( 'farmNozomiArticleHost' ) && farmNozomiArticleHost( $_SERV
         $title = $out->getTitle();
         $request = $out->getRequest();
         $config = $out->getConfig();
-        if ( $cwPrivate || http_response_code() !== 200 || !$out->isArticle() || !$title->inNamespace( NS_MAIN )
+        if ( $cwPrivate || http_response_code() !== 200 || !$out->isArticle() || !$title->isContentPage()
             || !$out->getUser()->isAnon() || $request->getMethod() !== 'GET'
             || isset( $_SERVER['HTTP_COOKIE'] ) || isset( $_SERVER['HTTP_AUTHORIZATION'] )
             || ( $_SERVER['REQUEST_URI'] ?? '' ) !== '/w/' . $title->getPrefixedURL()
@@ -97,7 +97,7 @@ if ( function_exists( 'farmNozomiArticleHost' ) && farmNozomiArticleHost( $_SERV
             $out->lowerCdnMaxage( 0 );
             return;
         }
-        $out->lowerCdnMaxage( 60 );
+        $out->lowerCdnMaxage( 15 * 60 );
     };
 }
 

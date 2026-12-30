@@ -19,6 +19,8 @@ final class CloudWikiCitizenAssembly {
 
     private ?string $skinMarker = null;
     private ?array $templateData = null;
+    private string $skinName = 'citizen';
+    private ?string $rawBody = null;
     /** @var (callable(array): string)|null */
     private $skinFallback = null;
 
@@ -26,14 +28,17 @@ final class CloudWikiCitizenAssembly {
         private readonly string $bodyMarker,
         private readonly bool $isPublic,
         private readonly string $bodyKey,
-        private readonly CitizenComponentBodyContent $component,
+        private readonly ?CitizenComponentBodyContent $component,
         private readonly ?string $pageHost = null,
         private readonly ?string $pageUri = null
     ) {}
 
     public static function register( array &$hooks, bool $private ): void {
         $hooks['BeforePageDisplay'][] = static function ( $out, $skin ) use ( $private ): void {
-            if ( !$private && $skin->getSkinName() === 'citizen' && $out->isArticle()
+            $skinName = $skin->getSkinName();
+            $eligibleSkin = $skinName === 'citizen'
+                || ( $skinName === 'vector-2022' && $out->getUser()->isAnon() );
+            if ( !$private && $eligibleSkin && $out->isArticle()
                 && $out->getRevisionId() > 0 && $out->isRevisionCurrent()
                 && $out->getTitle()->isContentPage() && http_response_code() === 200
                 && $_SERVER['REQUEST_URI'] === '/w/' . $out->getTitle()->getPrefixedURL()
@@ -123,6 +128,46 @@ final class CloudWikiCitizenAssembly {
         return $skinMarker;
     }
 
+    /**
+     * Capture an anonymous public Vector 2022 template data tree so Rust renders
+     * Vector's `skin.mustache` + partial tree natively, keeping PHP as fallback.
+     *
+     * @param callable(array): string $fallback
+     */
+    public static function deferVectorSkin( OutputPage $out, array $data, callable $fallback ): ?string {
+        if ( $out !== self::$target || self::$pending !== null ) {
+            return null;
+        }
+        $user = $out->getUser();
+        $public = $out === self::$public && $user->isAnon();
+        if ( !$public || isset( $_SERVER['HTTP_COOKIE'] ) || isset( $_SERVER['HTTP_AUTHORIZATION'] ) ) {
+            return null;
+        }
+        $html = $data['html-body-content'] ?? null;
+        if ( !is_string( $html ) || $html === '' || strlen( $html ) > self::LIMIT ) {
+            return null;
+        }
+        $host = strtolower( (string)( $_SERVER['HTTP_HOST'] ?? '' ) );
+        $uri = (string)( $_SERVER['REQUEST_URI'] ?? '' );
+        if ( $host === '' || !str_starts_with( $uri, '/w/' ) || str_contains( $uri, '?' ) ) {
+            return null;
+        }
+        $key = hash( 'sha256', serialize( [
+            'vector22-body-v1', $GLOBALS['wgDBname'], $out->getRevisionId(), $html
+        ] ), true );
+        $skinMarker = '<!--cw-skin-' . bin2hex( random_bytes( 16 ) ) . '-->';
+        $data['html-body-content'] = '';
+        $data['cw-meta'] = [ 'skin' => 'vector-2022' ];
+        $instance = new self( $skinMarker, true, $key, null, $host, $uri );
+        $instance->skinMarker = $skinMarker;
+        $instance->skinName = 'vector-2022';
+        $instance->rawBody = $html;
+        $instance->templateData = $data;
+        $instance->skinFallback = $fallback;
+        self::$pending = $instance;
+        return $skinMarker;
+    }
+
     private static function normalizeValue( mixed $value ): mixed {
         if ( is_array( $value ) ) {
             $out = [];
@@ -172,7 +217,11 @@ final class CloudWikiCitizenAssembly {
                 throw new RuntimeException( 'Large head/tail wrapper' );
             }
             $cleanData = self::normalizeValue( $this->templateData ?? [] );
-            $cleanData['data-body-content'] = [ 'html-body-content' => '' ];
+            if ( $this->skinName === 'vector-2022' ) {
+                $cleanData['html-body-content'] = '';
+            } else {
+                $cleanData['data-body-content'] = [ 'html-body-content' => '' ];
+            }
             $dataJson = json_encode(
                 $cleanData,
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
@@ -190,7 +239,7 @@ final class CloudWikiCitizenAssembly {
             self::write( $socket, 'CWM1' . $mode . $this->bodyKey );
             $status = self::read( $socket, 1 );
             if ( $status === 'M' ) {
-                $body = $this->component->getTemplateData()['html-body-content'];
+                $body = $this->rawBody ?? $this->component?->getTemplateData()['html-body-content'] ?? '';
                 if ( strlen( $body ) > self::LIMIT ) {
                     throw new RuntimeException( 'Large body' );
                 }
@@ -221,9 +270,14 @@ final class CloudWikiCitizenAssembly {
             return $result;
         } catch ( Throwable $error ) {
             $fallbackData = $this->templateData ?? [];
-            $fallbackData['data-body-content'] = [
-                'html-body-content' => $body ?? $this->component->getTemplateData()['html-body-content'],
-            ];
+            $resolvedBody = $body ?? $this->rawBody ?? $this->component?->getTemplateData()['html-body-content'] ?? '';
+            if ( $this->skinName === 'vector-2022' ) {
+                $fallbackData['html-body-content'] = $resolvedBody;
+            } else {
+                $fallbackData['data-body-content'] = [
+                    'html-body-content' => $resolvedBody,
+                ];
+            }
             $fallbackFn = $this->skinFallback;
             $skinHtml = $fallbackFn ? $fallbackFn( $fallbackData ) : '';
             return $head . $skinHtml . $tail;

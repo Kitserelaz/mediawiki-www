@@ -29,6 +29,8 @@ const HTTP_BIND: &str = "127.0.0.1:8931";
 const REDIS_ADDR: &str = "127.0.0.1:16381";
 const RECENT_KEY_PATH: &str = "/etc/cloudwiki/secrets/recent-key";
 const DEFAULT_TEMPLATES_DIR: &str = "/srv/cloudwiki/current/mediawiki/skins/Citizen/templates";
+const DEFAULT_VECTOR_TEMPLATES_DIR: &str =
+    "/srv/cloudwiki/current/mediawiki/skins/Vector/includes/templates";
 const MAX_HOST_LEN: usize = 253;
 const MAX_URI_LEN: usize = 2048;
 
@@ -1465,7 +1467,36 @@ fn decode_mustache_bundle(raw: &[u8]) -> Option<MustacheBundle> {
     Some(MustacheBundle { head, tail, data })
 }
 
+struct SkinTemplates {
+    citizen: TemplateSet,
+    vector22: Option<TemplateSet>,
+}
+
+impl SkinTemplates {
+    fn for_skin(&self, skin: &str) -> Option<&TemplateSet> {
+        match skin {
+            "vector-2022" => self.vector22.as_ref(),
+            _ => Some(&self.citizen),
+        }
+    }
+
+    fn total_len(&self) -> usize {
+        self.citizen.len() + self.vector22.as_ref().map(|v| v.len()).unwrap_or(0)
+    }
+}
+
+fn bundle_skin(data: &JsonValue) -> &str {
+    data.get("cw-meta")
+        .and_then(|m| m.get("skin"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("citizen")
+}
+
 fn inject_body_into_data(data: &mut JsonValue, body: String) {
+    if bundle_skin(data) == "vector-2022" {
+        data.set("html-body-content", JsonValue::Str(body));
+        return;
+    }
     if let Some(bc) = data.get_mut("data-body-content") {
         bc.set("html-body-content", JsonValue::Str(body));
     } else {
@@ -1722,14 +1753,14 @@ fn serve_unix(
     mut s: UnixStream,
     cache: &Mutex<Cache>,
     dir: &Path,
-    templates: &TemplateSet,
+    skins: &SkinTemplates,
 ) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(3)))?;
     s.set_write_timeout(Some(Duration::from_secs(2)))?;
     let mut tag = [0; 4];
     s.read_exact(&mut tag)?;
     if &tag == b"STAT" {
-        let stat = cache.lock().unwrap().format_stat(templates.len());
+        let stat = cache.lock().unwrap().format_stat(skins.total_len());
         return s.write_all(stat.as_bytes());
     }
     if &tag == b"CWM1" {
@@ -1773,7 +1804,10 @@ fn serve_unix(
 
         let mut data = parse_json(data_str).map_err(|_| io::ErrorKind::InvalidData)?;
         inject_body_into_data(&mut data, body_str.to_string());
-        let skin_html = templates
+        let active_tpl = skins
+            .for_skin(bundle_skin(&data))
+            .ok_or(io::ErrorKind::InvalidData)?;
+        let skin_html = active_tpl
             .render("skin", &data)
             .map_err(|_| io::ErrorKind::InvalidData)?;
 
@@ -1919,7 +1953,7 @@ fn serve_http(
     mut s: TcpStream,
     cache: &Mutex<Cache>,
     dir: &Path,
-    templates: &TemplateSet,
+    skins: &SkinTemplates,
     recent_key: Option<&[u8]>,
 ) -> io::Result<()> {
     s.set_read_timeout(Some(Duration::from_secs(1)))?;
@@ -2022,6 +2056,10 @@ fn serve_http(
         let Some(mut bundle) = decode_mustache_bundle(&raw_bundle) else {
             return write_http_miss(&mut s, "skip");
         };
+        // Personalization is Citizen-only for now; fall back to PHP for signed-in Vector 2022.
+        if bundle_skin(&bundle.data) != "citizen" {
+            return write_http_miss(&mut s, "skip");
+        }
         let can_edit = user_can_edit_page(&bundle.head, &bundle.data, &user);
         let can_move = user_can_move_page(&bundle.data, &user);
         let is_protected = is_page_edit_protected(&bundle.head);
@@ -2040,9 +2078,9 @@ fn serve_http(
             can_move,
             is_protected,
             hide_cookie_warning,
-            templates,
+            &skins.citizen,
         );
-        let Ok(skin_html) = templates.render("skin", &bundle.data) else {
+        let Ok(skin_html) = skins.citizen.render("skin", &bundle.data) else {
             cache.lock().unwrap().errors += 1;
             return write_http_miss(&mut s, "skip");
         };
@@ -2065,21 +2103,23 @@ fn serve_http(
     // Anonymous hit: render skin.mustache + all partials natively from the cached CWMB bundle!
     if let Some(raw_bundle) = load_with_ttl(&bpath, PAGE_TTL, BUNDLE_LIMIT) {
         if let Some(bundle) = decode_mustache_bundle(&raw_bundle) {
-            if let Ok(skin_html) = templates.render("skin", &bundle.data) {
-                {
-                    let mut c = cache.lock().unwrap();
-                    c.page_hits += 1;
-                    c.mustache_renders += 1;
+            if let Some(active_tpl) = skins.for_skin(bundle_skin(&bundle.data)) {
+                if let Ok(skin_html) = active_tpl.render("skin", &bundle.data) {
+                    {
+                        let mut c = cache.lock().unwrap();
+                        c.page_hits += 1;
+                        c.mustache_renders += 1;
+                    }
+                    let content_len = bundle.head.len() + skin_html.len() + bundle.tail.len();
+                    let header = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: s-maxage=900, must-revalidate, max-age=0\r\nVary: Accept-Encoding, Accept-Language, Cookie, Authorization\r\nX-Content-Type-Options: nosniff\r\nX-CW-Render: mustache-anon\r\nContent-Length: {content_len}\r\nConnection: close\r\n\r\n"
+                    );
+                    s.write_all(header.as_bytes())?;
+                    s.write_all(bundle.head.as_bytes())?;
+                    s.write_all(skin_html.as_bytes())?;
+                    s.write_all(bundle.tail.as_bytes())?;
+                    return Ok(());
                 }
-                let content_len = bundle.head.len() + skin_html.len() + bundle.tail.len();
-                let header = format!(
-                    "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=UTF-8\r\nCache-Control: s-maxage=900, must-revalidate, max-age=0\r\nVary: Accept-Encoding, Accept-Language, Cookie, Authorization\r\nX-Content-Type-Options: nosniff\r\nX-CW-Render: mustache-anon\r\nContent-Length: {content_len}\r\nConnection: close\r\n\r\n"
-                );
-                s.write_all(header.as_bytes())?;
-                s.write_all(bundle.head.as_bytes())?;
-                s.write_all(skin_html.as_bytes())?;
-                s.write_all(bundle.tail.as_bytes())?;
-                return Ok(());
             }
         }
     }
@@ -2098,7 +2138,17 @@ fn write_http_miss(s: &mut TcpStream, reason: &str) -> io::Result<()> {
 fn main() -> io::Result<()> {
     let templates_dir = env::var("CITIZEN_TEMPLATES_DIR")
         .unwrap_or_else(|_| DEFAULT_TEMPLATES_DIR.to_string());
-    let templates = TemplateSet::load_dir(Path::new(&templates_dir))?;
+    let citizen = TemplateSet::load_dir(Path::new(&templates_dir))?;
+    let vector_dir = env::var("VECTOR_TEMPLATES_DIR")
+        .unwrap_or_else(|_| DEFAULT_VECTOR_TEMPLATES_DIR.to_string());
+    let vector22 = match TemplateSet::load_dir(Path::new(&vector_dir)) {
+        Ok(tpl) => Some(tpl),
+        Err(err) => {
+            eprintln!("vector-2022 templates unavailable ({vector_dir}): {err}");
+            None
+        }
+    };
+    let skins = SkinTemplates { citizen, vector22 };
     let dir = Path::new("/var/cache/cloudwiki-render");
     prune(dir)?;
     let path = "/run/cloudwiki-render/assemble.sock";
@@ -2109,7 +2159,7 @@ fn main() -> io::Result<()> {
         .ok()
         .filter(|k| k.len() == 32);
     let recent_ref = recent_key.as_deref();
-    let templates_ref = &templates;
+    let skins_ref = &skins;
     let listener = UnixListener::bind(path)?;
     fs::set_permissions(path, fs::Permissions::from_mode(0o660))?;
     let http_listener = TcpListener::bind(HTTP_BIND)?;
@@ -2118,7 +2168,7 @@ fn main() -> io::Result<()> {
         for _ in 0..4 {
             scope.spawn(|| {
                 for s in listener.incoming().flatten() {
-                    if serve_unix(s, &cache, dir, templates_ref).is_err() {
+                    if serve_unix(s, &cache, dir, skins_ref).is_err() {
                         cache.lock().unwrap().errors += 1;
                     }
                 }
@@ -2127,7 +2177,7 @@ fn main() -> io::Result<()> {
         for _ in 0..4 {
             scope.spawn(|| {
                 for s in http_listener.incoming().flatten() {
-                    let _ = serve_http(s, &cache, dir, templates_ref, recent_ref);
+                    let _ = serve_http(s, &cache, dir, skins_ref, recent_ref);
                 }
             });
         }

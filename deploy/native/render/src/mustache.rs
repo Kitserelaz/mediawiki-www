@@ -29,20 +29,7 @@ pub struct TemplateSet {
 impl TemplateSet {
     pub fn load_dir(dir: &Path) -> io::Result<Self> {
         let mut templates = HashMap::new();
-        for entry in fs::read_dir(dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.extension().and_then(|s| s.to_str()) != Some("mustache") {
-                continue;
-            }
-            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-                continue;
-            };
-            let src = fs::read_to_string(&path)?;
-            let ast = compile(&src)
-                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{stem}: {e}")))?;
-            templates.insert(stem.to_string(), ast);
-        }
+        Self::load_dir_recursive(dir, dir, &mut templates)?;
         if !templates.contains_key("skin") {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
@@ -50,6 +37,41 @@ impl TemplateSet {
             ));
         }
         Ok(Self { templates })
+    }
+
+    fn load_dir_recursive(
+        root: &Path,
+        dir: &Path,
+        templates: &mut HashMap<String, Vec<Node>>,
+    ) -> io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.is_dir() {
+                Self::load_dir_recursive(root, &path, templates)?;
+                continue;
+            }
+            if path.extension().and_then(|s| s.to_str()) != Some("mustache") {
+                continue;
+            }
+            let Ok(rel) = path.strip_prefix(root) else {
+                continue;
+            };
+            let rel_no_ext = rel.with_extension("");
+            let key = rel_no_ext
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join("/");
+            if key.is_empty() {
+                continue;
+            }
+            let src = fs::read_to_string(&path)?;
+            let ast = compile(&src)
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{key}: {e}")))?;
+            templates.insert(key, ast);
+        }
+        Ok(())
     }
 
     #[allow(dead_code)]

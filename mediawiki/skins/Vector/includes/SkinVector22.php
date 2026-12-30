@@ -298,6 +298,28 @@ class SkinVector22 extends SkinMustache {
 		}
 	}
 
+	public function generateHTML() {
+		$this->setupTemplateContext();
+		$data = $this->getTemplateData();
+		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
+			$skinMarker = \CloudWikiCitizenAssembly::deferVectorSkin(
+				$this->getOutput(),
+				$data,
+				fn ( array $finalData ): string => $this->getTemplateParser()->processTemplate(
+					$this->options['template'] ?? 'skin',
+					$finalData
+				)
+			);
+			if ( $skinMarker !== null ) {
+				return $skinMarker;
+			}
+		}
+		return $this->getTemplateParser()->processTemplate(
+			$this->options['template'] ?? 'skin',
+			$data
+		);
+	}
+
 	public function getTemplateData(): array {
 		$parentData = parent::getTemplateData();
 		$parentData = $this->mergeViewOverflowIntoActions( $parentData );

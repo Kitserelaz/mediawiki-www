@@ -254,7 +254,7 @@ html,body{margin:0;padding:0;background:var(--background-color-base);color:var(-
 .vector-page-titlebar{box-shadow:inset 0 -1px 0 0 var(--border-color-base);padding-bottom:.35rem;margin-bottom:1.25rem}
 .mw-first-heading{margin:0;font-family:"Linux Libertine","Georgia","Times","Source Serif 4",serif;font-size:1.8em;font-weight:400;line-height:1.375;color:var(--color-base)}
 .centered-div{text-align:left}
-#image,.mw-body-content img{display:none!important}
+#image{display:block;max-width:200px;height:auto;margin:0 auto 1rem}
 #status{margin:.5rem 0 1rem;font-weight:500;font-variant-numeric:tabular-nums}
 #progress{display:none;width:100%;max-width:24rem;height:.625rem;margin:.75rem 0 1.25rem;border-radius:9999px;background:var(--background-color-neutral);border:1px solid var(--border-color-subtle);overflow:hidden}
 .bar-inner{background:var(--color-progressive);height:100%;width:0;transition:width .25s ease-in}

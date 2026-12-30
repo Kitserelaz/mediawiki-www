@@ -28,6 +28,7 @@ $directory = count( $sites ) === 1 ? CLOUDWIKI_SITEMAPS . '/' . array_key_first(
 $manifest = $directory === null ? [] : sitemapManifest( $directory );
 $current = ( $manifest['canonical'] ?? null ) === "https://$host";
 if ( $path === '/robots.txt' ) {
+	header( 'Cloudflare-CDN-Cache-Control: public, max-age=3600, must-revalidate' );
 	header( 'Content-Type: text/plain; charset=UTF-8' );
 	if ( $method === 'GET' ) {
 		echo "User-agent: *\n";

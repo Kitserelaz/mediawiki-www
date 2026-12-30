@@ -23,7 +23,11 @@ class SpecialCheckUserHashed extends SpecialPage {
     public function __construct(
         private readonly IConnectionProvider $connectionProvider
     ) {
-        parent::__construct( 'CheckUserHashed', 'checkuser-hashed' );
+        parent::__construct( 'CheckUserHashed' );
+    }
+
+    public function getRestriction(): string {
+        return 'checkuser-hashed';
     }
 
     public function isListed(): bool {

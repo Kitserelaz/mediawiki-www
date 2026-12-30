@@ -3,12 +3,12 @@
 set -eu
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
-cp rate.caddy rate.yaml recent-changes.yaml refresh.py crawlers.py "$stage/"
+cp dronebl.py login.yaml rate.caddy rate.yaml recent-changes.yaml refresh.py crawlers.py "$stage/"
 cp "${1:-counter/target/release/cloudwiki-rate}" "$stage/cloudwiki-rate"
 sed "s|/etc/cloudwiki/secrets/recent-key|$stage/recent-key|;s/16381/16382/" ../../../docker/mediawiki/recent-grant.php > "$stage/grant.php"
 cd "$stage"
 head -c 32 /dev/urandom > recent-key
-for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930; do
+for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930 18931 18932 18933; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
 done
 python3 -B -c 'import refresh as r;r.ROOT=r.Path.cwd();p,c=r.render(["1.10.16.0/20","2001:678:254::/48"],["127.0.0.1/32"]);open("policy.yaml","w").write(p);open("check.caddy","w").write(c)'
@@ -38,7 +38,7 @@ a=$!
 sed -i s/:8923/:18923/ check.caddy
 sed -i "s|/var/lib/cloudwiki-drop/|$PWD/|g" check.caddy
 sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy
-sed -i 's/:8928/:18929/g' rate.caddy
+sed -i 's/:8928/:18929/g;s/:8932/:18931/g;s/:8934/:18933/g' rate.caddy
 python3 -B -c 'from pathlib import Path; import crawlers; p=Path("rate.yaml"); p.write_text(crawlers.render({"Googlebot": ["8.8.8.0/24"]}, p.read_text()))'
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
@@ -48,10 +48,22 @@ counter=$!
 ra=$!
 /usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18929 -metrics-bind 127.0.0.1:18930 -target= -base-prefix /.within.website/cw-recent -cookie-prefix cw-recent -dynamic-cookie-suffix=false -policy-fname "$PWD/recent-changes.yaml" -slog-level WARN >recentlog 2>&1 &
 rc=$!
+# Only documentation addresses and synthetic listings in the test farm.
+python3 -B - <<'PY' >dnslog 2>&1 &
+import dronebl
+from aiohttp import web
+async def lookup(ip):
+    return ip in ('192.0.2.33', '192.0.2.35')
+web.run_app(dronebl.app(lookup), host='127.0.0.1', port=18933)
+PY
+dns=$!
+/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18931 -metrics-bind 127.0.0.1:18932 -target= -base-prefix /.within.website/cw-login -cookie-prefix cw-login -cookie-expiration-time 1h -dynamic-cookie-suffix=false -policy-fname "$PWD/login.yaml" -slog-level WARN >loginlog 2>&1 &
+la=$!
 caddy run --config Caddyfile >clog 2>&1 &
 b=$!
-trap 'kill $a $b $rd $counter $ra $rc 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
+trap 'kill $a $b $rd $counter $ra $rc $dns $la 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
 sleep 2
+for pid in "$b" "$dns" "$la"; do kill -0 "$pid" || { cat clog dnslog loginlog; exit 1; }; done
  python3 - <<'PY'
 import hashlib,http.client,json,re,urllib.parse,http.cookies
 cookies={}
@@ -77,7 +89,7 @@ def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_he
  for key,v in r.getheaders():
   if key.lower()=="set-cookie":
    name,val=v.split(";")[0].split("=",1)
-   if name=="cw-recent-auth" and val:
+   if name in ("cw-recent-auth","cw-login-auth") and val:
     assert re.search(r"(?:^|; )Path=/;",v),v.split(";")[1:]
    cookies[name]=val
  if r.status!=204:print(path.split("?")[0],r.status,r.getheader("Location"),r.getheader("Cache-Control"),list(cookies))
@@ -94,6 +106,30 @@ def finish_challenge(body,path,prefix="",ip="192.0.2.10"):
  status,_,dest=get(prefix+'/.within.website/x/cmd/anubis/api/pass-challenge?'+urllib.parse.urlencode(params),ip=ip)
  assert status==302 and dest==target
  return data
+listed='192.0.2.33'
+login='/wiki/Special:UserLogin'
+prefix='/.within.website/cw-login'
+assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==204
+for path in ['/w/Special:Login','/wiki/Special%3AUserlogin','/index.php?title=Special%3AUserLogin',
+             '/w/index.php?title=Special:Userlogin','/index.php/Special:UserLogin',
+             '/123/wiki/Special:UserLogin','/metawiki/w/index.php?title=Special%3AUserLogin']:
+ cookies.clear()
+ assert get(path,ip=listed,host='auth.nozomi.wiki')[0]==403,path
+for path in ['/w/api.php?action=login','/api.php?title=Special:UserLogin','/wiki/Special:UserLoginHelp',
+             '/wiki/Special:CreateAccount','/wiki/Special:PasswordReset','/wiki/Special:CentralLogin/start']:
+ assert get(path,ip=listed)[0]==204,path
+cookies.clear()
+payload=b'form=test'
+assert get(login,ip=listed,method='POST',body=payload)[0]==403
+code,body,_=get(login,ip=listed)
+assert code==403
+assert get(prefix+'/.within.website/x/cmd/anubis/static/js/main.mjs',ip=listed)[0]==200
+assert finish_challenge(body,login,prefix,ip=listed)['difficulty']==2
+assert cookies.get('cw-login-auth')
+assert get(login,ip=listed)[0]==204
+assert get(login,ip=listed,method='POST',body=payload)[:2]==(200,payload)
+assert get(login,ip='192.0.2.35')[0]==403
+cookies.clear()
 import redis,ipaddress,subprocess
 db=redis.Redis(port=16382)
 k="hour:"+hashlib.sha256(ipaddress.ip_address("192.0.2.10").packed).hexdigest()
@@ -200,6 +236,8 @@ assert get('/wiki/Test',method='HEAD')[:2]==(429,b'')
 assert get('/wiki/Test')[0]==429
 print('over-limit POST counted and preserved; HEAD and GET challenged')
 PY
+kill "$dns"; wait "$dns" || true
+test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.33' http://127.0.0.1:18925/wiki/Special:UserLogin)" = 204
 kill "$counter"; wait "$counter" || true
 test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.2' http://127.0.0.1:18925/wiki/Failover)" = 204
 echo 'Fallback OK'

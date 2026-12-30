@@ -1,0 +1,10 @@
+bots:
+  - name: dronebl-login
+    path_regex: ^/
+    action: CHALLENGE
+    challenge:
+      algorithm: fast
+      difficulty: 2
+status_codes:
+  CHALLENGE: 403
+  DENY: 403

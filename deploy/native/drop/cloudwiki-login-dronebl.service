@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudWiki DroneBL login checks
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/cloudwiki-dronebl.py
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

@@ -117,3 +117,25 @@ On feed errors the previous policy stays installed. Check
 and invalidates its ephemeral clearances. Failed probes restore the previous
 policy. To revert, stop and disable cloudwiki-crawlers.timer, restore rate.yaml
 from rate-base.yaml and restart cloudwiki-rate-anubis.
+
+## DroneBL login challenge
+
+The native host needs python3-aiohttp and a loopback caching resolver
+(systemd-resolved). For an existing rate installation, run
+`sudo bash install-login.sh` from this directory, then install rate.caddy
+in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Restore the previous
+rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis}.
+
+On Special:UserLogin and Special:Login, including prefixed shared-auth paths,
+Caddy sends only the canonical client IP to the loopback checker. The public
+dnsbl.dronebl.org query discloses the reversed IP to DNS operators. System DNS
+caches answers by TTL. Only classes 3, 8, 9, 10, 11, 14 and 17 trigger a
+difficulty-2 challenge (HTTP 403, private, no-store). DNS errors, overload and
+lookups exceeding 600 ms allow login. Check the cloudwiki-login-dronebl journal
+for availability warnings. DROP handling takes precedence.
+
+Clearance lasts one hour on the same host and IP. A POST without clearance
+from a listed client requires a fresh form submission after solving. Credentials
+are never replayed by the challenge. API endpoints, CentralLogin callbacks,
+account creation and password resets are outside this rule. Matching is by
+URL and does not cover translated special-page names or titles in POST bodies.

@@ -250,7 +250,7 @@
 	"checkuserhashed-col-ip-hash": "IP / /64 hash",
 	"checkuserhashed-col-subnet-hash": "Subnet hash",
 	"checkuserhashed-col-ua-hash": "UA hash",
-	"checkuserhashed-footer-note": "Showing $1 matching hashed CheckUser {{PLURAL:$1|entry|entries}}. No plaintext IPs or User-Agents were displayed.",
+	"checkuserhashed-footer-note": "Showing $1 matching hashed CheckUser {{PLURAL:$1|entry|entries}}.",
 	"log-name-checkuser-hashed": "Hashed CheckUser log",
 	"logentry-checkuser-hashed-check": "$1 {{GENDER:$2|ran}} a hashed CheckUser lookup on $3"
 }

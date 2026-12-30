@@ -28,7 +28,7 @@ final class FarmPermissionPolicy {
 
 	// AbuseFilter treats modify as permission to read private filters and logs.
 	public const CENTRAL_ONLY = [
-		'lookupuser', 'massmessage', 'logentryimport',
+		'lookupuser', 'massmessage', 'logentryimport', 'checkuser-hashed',
 		'abusefilter-modify', 'abusefilter-modify-global', 'abusefilter-modify-restricted',
 		'abusefilter-view-private', 'abusefilter-log-private',
 	];

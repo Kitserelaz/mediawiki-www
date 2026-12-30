@@ -84,7 +84,8 @@ may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
 RecentChanges page reads require a verified login grant or difficulty-2
-Anubis clearance. MediaWiki issues the host-only `__Host-cw-verified` cookie
+Anubis clearance. The RecentChanges challenge returns HTTP 418 without a
+Retry-After header. MediaWiki issues the host-only `__Host-cw-verified` cookie
 on named login and authenticated page views. It expires after five minutes.
 The Rust service verifies the host-bound HMAC and an active session marker
 in rate Redis. Logout revokes the marker. Missing or evicted markers require

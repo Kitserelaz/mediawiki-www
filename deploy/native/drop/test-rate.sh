@@ -63,10 +63,10 @@ def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_he
  headers.update(extra_headers or {})
  c.request(method,path,body=body,headers=headers)
  r=c.getresponse()
- if r.status==429:
+ if r.status in (418,429):
   assert r.getheader("Cache-Control")=="private, no-store"
   retry=r.getheader("Retry-After")
-  if "RecentChanges" in path:
+  if r.status==418:
    assert retry is None
   else:
    assert 1 <= int(retry) <= 3600
@@ -100,7 +100,7 @@ k="hour:"+hashlib.sha256(ipaddress.ip_address("192.0.2.10").packed).hexdigest()
 for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges']:
  cookies.clear()
  code,body,_=get(url,ip="192.0.2.20")
- assert code==429
+ assert code==418
  assert json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]["difficulty"]==2
  if url.startswith('/w/'):
   prefix="/.within.website/cw-recent"
@@ -113,7 +113,7 @@ for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges',
                 {"Cookie":"__Host-cw-verified=invalid","X-CW-Verified":"yes"},
                 {"Cookie":"cw-recent-auth=invalid"}):
   cookies.clear()
-  assert get(url,ip="192.0.2.20",extra_headers=header)[0]==429
+  assert get(url,ip="192.0.2.20",extra_headers=header)[0]==418
 cookies.clear()
 # Exercise the actual PHP issuer and logout hook against the isolated store.
 def grant(logout=False):
@@ -146,16 +146,16 @@ grant_id=token.split('.')[1]
 payload=f"{int(time.time())-1}.{grant_id}"
 with open("recent-key","rb") as key:
  signature=hmac.digest(key.read(),f"recent-v1\nexample.test\n{payload}".encode(),"sha256").hex()
-assert check_grant(f"__Host-cw-verified={payload}.{signature}")==429
-assert check_grant(token,'other.test')==429
-assert check_grant(token[:-1]+('1' if token[-1]=='0' else '0'))==429
+assert check_grant(f"__Host-cw-verified={payload}.{signature}")==418
+assert check_grant(token,'other.test')==418
+assert check_grant(token[:-1]+('1' if token[-1]=='0' else '0'))==418
 grant(logout=True)
-assert check_grant(token)==429
+assert check_grant(token)==418
 assert grant()==''
 cookies.clear()
 assert get('/w/Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
 code,body,_=get('/w/Special:RecentChanges',ip="8.8.8.8",extra_headers={"User-Agent":"Googlebot/1.0"})
-assert code==429
+assert code==418
 assert json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]["difficulty"]==2
 cookies.clear()
 for url in ['/api.php','/rest.php/a','/load.php','/images/example.jpg','/skins/a.js']:

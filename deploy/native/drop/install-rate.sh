@@ -26,7 +26,7 @@ curl -fsS --retry 5 --retry-connrefused -o /dev/null -H 'X-Real-IP: 192.0.2.1' \
 test "$(curl --compressed --retry 5 --retry-connrefused -sS -o /dev/null -w '%{http_code}' \
     -H 'X-Real-IP: 192.0.2.1' http://127.0.0.1:8926/check)" = 429
 test "$(curl --compressed --retry 5 --retry-connrefused -sS -o /dev/null -w '%{http_code}' \
-    -H 'X-Real-IP: 192.0.2.1' http://127.0.0.1:8928/check)" = 429
+    -H 'X-Real-IP: 192.0.2.1' http://127.0.0.1:8928/check)" = 418
 install -m644 refresh.py /usr/local/libexec/cloudwiki-drop.py
 systemctl start cloudwiki-drop-refresh.service
 bash install-crawlers.sh

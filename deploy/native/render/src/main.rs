@@ -446,7 +446,102 @@ fn user_can_edit_page(head: &str, user: &RenderUser) -> bool {
     true
 }
 
-fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser, can_edit: bool) {
+fn is_page_edit_protected(head: &str) -> bool {
+    let needle = "\"wgRestrictionEdit\":[";
+    let Some(start) = head.find(needle).map(|i| i + needle.len()) else {
+        return false;
+    };
+    let Some(end) = head[start..].find(']') else {
+        return false;
+    };
+    !head[start..start + end].trim().is_empty()
+}
+
+fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> String {
+    if !body.contains("<div class=\"mw-heading") || body.contains("mw-editsection") {
+        return body.to_string();
+    }
+    let mut out = String::with_capacity(body.len() + 1024);
+    let mut cursor = 0usize;
+    let mut section_num = 1usize;
+    let marker = "<div class=\"mw-heading ";
+    while let Some(rel) = body[cursor..].find(marker) {
+        let div_start = cursor + rel;
+        let Some(div_end_rel) = body[div_start..].find("</div>") else {
+            break;
+        };
+        let insert_at = div_start + div_end_rel;
+        out.push_str(&body[cursor..insert_at]);
+        let ve_href = format!("{uri}?veaction=edit&section={section_num}");
+        let src_href = format!("{uri}?action=edit&section={section_num}");
+        let section_data = JsonValue::Object(vec![
+            ("class".into(), JsonValue::Str("mw-editsection".into())),
+            (
+                "array-links".into(),
+                JsonValue::Array(vec![
+                    JsonValue::Object(vec![
+                        ("icon".into(), JsonValue::Str("edit".into())),
+                        ("text".into(), JsonValue::Str("edit".into())),
+                        (
+                            "array-attributes".into(),
+                            JsonValue::Array(vec![
+                                JsonValue::Object(vec![
+                                    ("key".into(), JsonValue::Str("href".into())),
+                                    ("value".into(), JsonValue::Str(ve_href)),
+                                ]),
+                                JsonValue::Object(vec![
+                                    ("key".into(), JsonValue::Str("title".into())),
+                                    ("value".into(), JsonValue::Str("Edit section".into())),
+                                ]),
+                                JsonValue::Object(vec![
+                                    ("key".into(), JsonValue::Str("class".into())),
+                                    (
+                                        "value".into(),
+                                        JsonValue::Str("mw-editsection-visualeditor".into()),
+                                    ),
+                                ]),
+                            ]),
+                        ),
+                    ]),
+                    JsonValue::Object(vec![
+                        ("icon".into(), JsonValue::Str("wikiText".into())),
+                        ("text".into(), JsonValue::Str("edit source".into())),
+                        (
+                            "array-attributes".into(),
+                            JsonValue::Array(vec![
+                                JsonValue::Object(vec![
+                                    ("key".into(), JsonValue::Str("href".into())),
+                                    ("value".into(), JsonValue::Str(src_href)),
+                                ]),
+                                JsonValue::Object(vec![
+                                    ("key".into(), JsonValue::Str("title".into())),
+                                    ("value".into(), JsonValue::Str("Edit source".into())),
+                                ]),
+                            ]),
+                        ),
+                    ]),
+                ]),
+            ),
+        ]);
+        if let Ok(rendered) = templates.render("SectionLinks", &section_data) {
+            out.push_str(&rendered);
+        }
+        out.push_str("</div>");
+        cursor = insert_at + "</div>".len();
+        section_num += 1;
+    }
+    out.push_str(&body[cursor..]);
+    out
+}
+
+fn personalize_template_data(
+    data: &mut JsonValue,
+    uri: &str,
+    user: &RenderUser,
+    can_edit: bool,
+    is_protected: bool,
+    templates: &TemplateSet,
+) {
     let user_url = mw_title_url(&user.name);
     let user_href = format!("/w/User:{user_url}");
 
@@ -599,39 +694,19 @@ fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser,
             user_menu.set("array-list-items", JsonValue::Array(personal_items));
         }
 
-        // 3b. Watchlist star inside `data-views` (`#p-views` via PageTools.mustache -> Menu.mustache).
-        let is_watched = user.watched.iter().any(|w| w == uri);
-        let (watch_id, watch_action, watch_label, watch_icon) = if is_watched {
-            ("ca-unwatch", "unwatch", "Unwatch", "unStar")
-        } else {
-            ("ca-watch", "watch", "Watch", "star")
-        };
-        let watch_btn_class = "citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet";
-        let watch_href = format!("{uri}?action={watch_action}");
-        let watch_item = make_menu_item(
-            watch_id,
-            "mw-list-item",
-            Some(make_citizen_link(
-                &watch_href,
-                watch_label,
-                Some(watch_icon),
-                &[("class", watch_btn_class), ("title", watch_label)],
-            )),
-            "",
-        );
+        // 3b. Merged VisualEditor + source-edit button inside `data-views` (`#p-views`).
         if let Some(views) = portlets.get_mut("data-views") {
-            views.set("array-list-items", JsonValue::Array(vec![watch_item]));
             if can_edit {
                 if let Some(html_items) = views.get("html-items").and_then(|v| v.as_str()) {
                     if let Some(vs_start) = html_items.find("<li id=\"ca-viewsource\"") {
                         if let Some(vs_end_rel) = html_items[vs_start..].find("</li>") {
                             let vs_end = vs_start + vs_end_rel + "</li>".len();
-                            let edit_btn = format!(
-                                "<li id=\"ca-edit\" class=\"mw-list-item\"><a href=\"{uri}?action=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit this page [e]\" accesskey=\"e\"><span class=\"citizen-ui-icon mw-ui-icon-edit mw-ui-icon-wikimedia-edit\"></span> <span>Edit</span></a></li>"
+                            let edit_btns = format!(
+                                "<li id=\"ca-ve-edit\" class=\"mw-list-item citizen-ve-edit-merged\"><a href=\"{uri}?veaction=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit this page [v]\" accesskey=\"v\"><span class=\"citizen-ui-icon mw-ui-icon-edit mw-ui-icon-wikimedia-edit\"></span> <span>Edit</span></a></li><li id=\"ca-edit\" class=\"mw-list-item citizen-ve-edit-merged\"><a href=\"{uri}?action=edit\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-primary cdx-button--action-progressive\" title=\"Edit the source code of this page [e]\" accesskey=\"e\"><span class=\"citizen-ui-icon mw-ui-icon-wikiText mw-ui-icon-wikimedia-wikiText\"></span> <span>Edit source</span></a></li>"
                             );
-                            let mut updated = String::with_capacity(html_items.len() + edit_btn.len());
+                            let mut updated = String::with_capacity(html_items.len() + edit_btns.len());
                             updated.push_str(&html_items[..vs_start]);
-                            updated.push_str(&edit_btn);
+                            updated.push_str(&edit_btns);
                             updated.push_str(&html_items[vs_end..]);
                             views.set("html-items", JsonValue::Str(updated));
                         }
@@ -640,34 +715,9 @@ fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser,
             }
         }
 
-        // 3c. Permitted actions inside `data-actions` (`#p-cactions` via PageTools__more.mustache -> Menu.mustache).
+        // 3c. `More` dropdown (`#p-cactions`) matching native PHP order, labels & accesskeys:
+        //     Delete (^⌥D) -> Move (^⌥M) -> Protect/Change protection (^⌥=) -> Watch/Unwatch (^⌥W).
         let mut action_items = Vec::new();
-        if user.rights.iter().any(|r| r == "move") {
-            action_items.push(make_menu_item(
-                "ca-move",
-                "mw-list-item",
-                Some(make_citizen_link(
-                    &format!("/w/Special:MovePage/{page_title}"),
-                    "Move",
-                    Some("move"),
-                    &[],
-                )),
-                "",
-            ));
-        }
-        if user.rights.iter().any(|r| r == "protect") {
-            action_items.push(make_menu_item(
-                "ca-protect",
-                "mw-list-item",
-                Some(make_citizen_link(
-                    &format!("{uri}?action=protect"),
-                    "Protect",
-                    Some("lock"),
-                    &[],
-                )),
-                "",
-            ));
-        }
         if user.rights.iter().any(|r| r == "delete") {
             action_items.push(make_menu_item(
                 "ca-delete",
@@ -676,11 +726,62 @@ fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser,
                     &format!("{uri}?action=delete"),
                     "Delete",
                     Some("trash"),
-                    &[],
+                    &[("title", "Delete this page [d]"), ("accesskey", "d")],
                 )),
                 "",
             ));
         }
+        if user.rights.iter().any(|r| r == "move") {
+            action_items.push(make_menu_item(
+                "ca-move",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    &format!("/w/Special:MovePage/{page_title}"),
+                    "Move",
+                    Some("move"),
+                    &[("title", "Move this page [m]"), ("accesskey", "m")],
+                )),
+                "",
+            ));
+        }
+        if user.rights.iter().any(|r| r == "protect") {
+            let protect_label = if is_protected {
+                "Change protection"
+            } else {
+                "Protect"
+            };
+            action_items.push(make_menu_item(
+                "ca-protect",
+                "mw-list-item",
+                Some(make_citizen_link(
+                    &format!("{uri}?action=protect"),
+                    protect_label,
+                    Some("lock"),
+                    &[("title", "Change protection level for this page [=]"), ("accesskey", "=")],
+                )),
+                "",
+            ));
+        }
+        let is_watched = user.watched.iter().any(|w| w == uri);
+        let (watch_id, watch_action, watch_label, watch_icon) = if is_watched {
+            ("ca-unwatch", "unwatch", "Unwatch", "unStar")
+        } else {
+            ("ca-watch", "watch", "Watch", "star")
+        };
+        action_items.push(make_menu_item(
+            watch_id,
+            "mw-list-item",
+            Some(make_citizen_link(
+                &format!("{uri}?action={watch_action}"),
+                watch_label,
+                Some(watch_icon),
+                &[
+                    ("title", "Add this page to your watchlist [w]"),
+                    ("accesskey", "w"),
+                ],
+            )),
+            "",
+        ));
         if !action_items.is_empty() {
             has_action_items = true;
             if let Some(actions) = portlets.get_mut("data-actions") {
@@ -696,6 +797,16 @@ fn personalize_template_data(data: &mut JsonValue, uri: &str, user: &RenderUser,
         if let Some(page_tools) = data.get_mut("data-page-tools") {
             page_tools.set("is-visible", JsonValue::Bool(true));
             page_tools.set("has-overflow", JsonValue::Bool(true));
+        }
+    }
+
+    // 4. Section edit links rendered through Citizen's real SectionLinks.mustache when can_edit.
+    if can_edit {
+        if let Some(bc) = data.get_mut("data-body-content") {
+            if let Some(body) = bc.get("html-body-content").and_then(|v| v.as_str()) {
+                let with_links = inject_section_links(body, uri, templates);
+                bc.set("html-body-content", JsonValue::Str(with_links));
+            }
         }
     }
 }
@@ -1321,7 +1432,8 @@ fn serve_http(
             return write_http_miss(&mut s, "skip");
         };
         let can_edit = user_can_edit_page(&bundle.head, &user);
-        personalize_template_data(&mut bundle.data, uri, &user, can_edit);
+        let is_protected = is_page_edit_protected(&bundle.head);
+        personalize_template_data(&mut bundle.data, uri, &user, can_edit, is_protected, templates);
         let Ok(skin_html) = templates.render("skin", &bundle.data) else {
             cache.lock().unwrap().errors += 1;
             return write_http_miss(&mut s, "skip");
@@ -1562,7 +1674,7 @@ mod tests {
         let key = [9u8; 32];
         let head = b"<!DOCTYPE html><html><head><script>RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"],\"wgRestrictionEdit\":[\"sysop\"]};</script></head><body>";
         let tail = b"</body></html>";
-        let body = b"<section class=\"citizen-section\"><p>Hello Mustache from Rust!</p></section>";
+        let body = b"<section class=\"citizen-section\"><div class=\"mw-heading mw-heading2\"><h2 id=\"Intro\">Intro</h2></div><p>Hello Mustache from Rust!</p></section>";
         let data_json = sample_citizen_data_json();
 
         // 1. Send CWM1 over Unix socket: Rust executes skin.mustache + all 43 partials and stores CWMB bundle!
@@ -1632,13 +1744,32 @@ mod tests {
         let mut bundle = decode_mustache_bundle(&raw_bundle).unwrap();
         let p_head = personalize_head_rlconf(&bundle.head, &user).unwrap();
         assert!(user_can_edit_page(&bundle.head, &user));
-        personalize_template_data(&mut bundle.data, "/w/Terms_of_Use", &user, true);
+        let is_protected = is_page_edit_protected(&bundle.head);
+        assert!(is_protected);
+        personalize_template_data(&mut bundle.data, "/w/Terms_of_Use", &user, true, is_protected, &templates);
         let p_skin = templates.render("skin", &bundle.data).unwrap();
         let p_full = format!("{p_head}{p_skin}{}", bundle.tail);
 
         assert!(p_full.contains("\"wgUserName\":\"Alice\",\"wgUserId\":42"));
+        assert!(p_full.contains("id=\"ca-ve-edit\""));
+        assert!(p_full.contains("citizen-ve-edit-merged"));
         assert!(p_full.contains("id=\"ca-edit\""));
         assert!(!p_full.contains("id=\"ca-viewsource\""));
+        assert!(p_full.contains("Change protection"));
+        assert!(p_full.contains("accesskey=\"d\""));
+        assert!(p_full.contains("accesskey=\"m\""));
+        assert!(p_full.contains("accesskey=\"=\""));
+        assert!(p_full.contains("accesskey=\"w\""));
+        // Verify exact order in p-cactions: delete -> move -> protect -> unwatch!
+        let pos_del = p_full.find("id=\"ca-delete\"").unwrap();
+        let pos_mov = p_full.find("id=\"ca-move\"").unwrap();
+        let pos_pro = p_full.find("id=\"ca-protect\"").unwrap();
+        let pos_wat = p_full.find("id=\"ca-unwatch\"").unwrap();
+        assert!(pos_del < pos_mov && pos_mov < pos_pro && pos_pro < pos_wat);
+        // Verify SectionLinks.mustache rendered on heading!
+        assert!(p_full.contains("class=\"mw-editsection\""));
+        assert!(p_full.contains("veaction=edit&amp;section=1"));
+        assert!(p_full.contains("action=edit&amp;section=1"));
         // Non-admin on sysop-protected page must stay on View source.
         let basic_user = parse_render_user("{\"id\":43,\"u\":\"Bob\",\"groups\":[\"*\",\"user\"],\"rights\":[\"edit\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}").unwrap();
         assert!(!user_can_edit_page(&bundle.head, &basic_user));

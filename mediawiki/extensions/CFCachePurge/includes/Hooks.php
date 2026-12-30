@@ -21,34 +21,34 @@ use MediaWiki\Title\Title;
 final class Hooks {
 
 	public static function onPageSaveComplete( $wikiPage, ...$unused ): bool {
-		self::queue( $wikiPage->getTitle() );
+		self::queue( $wikiPage->getTitle(), true, true );
 		return true;
 	}
 
 	public static function onArticleDeleteComplete( $wikiPage, ...$unused ): bool {
-		self::queue( $wikiPage->getTitle() );
+		self::queue( $wikiPage->getTitle(), true, false );
 		return true;
 	}
 
 	public static function onArticleRevisionVisibilitySet( $title, ...$unused ): void {
-		self::queue( $title );
+		self::queue( $title, true, false );
 	}
 
 	public static function onPageUndeleteComplete( $page, ...$unused ): void {
-		self::queue( Title::newFromPageIdentity( $page ) );
+		self::queue( Title::newFromPageIdentity( $page ), true, true );
 	}
 
 	public static function onArticlePurge( $wikiPage ): void {
 		// Public action=purge must never trigger a whole-host invalidation.
 		$title = $wikiPage->getTitle();
 		if ( $title->isContentPage() && self::articleHost( $title ) !== null ) {
-			self::queue( $title, false );
+			self::queue( $title, false, true );
 		}
 	}
 
 	public static function onPageMoveComplete( $old, $new, ...$unused ): bool {
-		self::queue( Title::newFromLinkTarget( $old ) );
-		self::queue( Title::newFromLinkTarget( $new ) );
+		self::queue( Title::newFromLinkTarget( $old ), true, true );
+		self::queue( Title::newFromLinkTarget( $new ), true, true );
 		return true;
 	}
 
@@ -71,7 +71,7 @@ final class Hooks {
 		self::queueUrls( $config, $purgeUrls );
 	}
 
-	private static function queue( ?Title $title, bool $allowHostPurge = true ): void {
+	private static function queue( ?Title $title, bool $allowHostPurge = true, bool $rewarm = false ): void {
 		if ( !$title instanceof Title || !$title->canExist() ) {
 			return;
 		}
@@ -110,8 +110,11 @@ final class Hooks {
 		if ( $title->isContentPage() && $articleHost !== null ) {
 			$uri = '/w/' . $title->getPrefixedURL();
 			$prefix = $articleHost . $uri;
-			DeferredUpdates::addCallableUpdate( static function () use ( $config, $articleHost, $uri, $prefix ): void {
+			DeferredUpdates::addCallableUpdate( static function () use ( $config, $articleHost, $uri, $prefix, $rewarm ): void {
 				self::purgeLocalUrl( $articleHost, $uri );
+				if ( $rewarm ) {
+					self::queueRewarm( $articleHost, $uri );
+				}
 				try {
 					CachePurger::fromConfig( $config )?->purgePrefix( $prefix );
 				} catch ( \Throwable $e ) {
@@ -121,6 +124,21 @@ final class Hooks {
 			return;
 		}
 		self::queueUrls( $config, [ $title->getFullURL() ] );
+	}
+
+	private static function queueRewarm( string $host, string $uri ): void {
+		if ( !class_exists( \Redis::class ) ) {
+			return;
+		}
+		try {
+			$redis = new \Redis();
+			if ( !@$redis->connect( '127.0.0.1', 16381, 0.05, null, 0, 0.05 ) ) {
+				return;
+			}
+			$redis->sAdd( 'cwrender:rewarm', "$host\n$uri" );
+		} catch ( \Throwable $e ) {
+			// Best-effort only; warmer background pass catches any missed page.
+		}
 	}
 
 	private static function purgeLocalHost( string $host ): void {

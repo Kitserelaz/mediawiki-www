@@ -37,6 +37,70 @@ function cwRenderArticleUri( int $namespace, string $namespacePrefix, string $db
     return '/w/' . cwRenderMwUrlencode( $prefixed );
 }
 
+/** Exact unsigned 64-bit wrapping multiply by FNV-1a prime 0x100000001b3. */
+function cwRenderMulFnvPrime( int $h ): int {
+    // 0x100000001b3 = (1 << 40) + 0x1b3
+    $low = $h & 0xFFFFFFFF;
+    $high = ( $h >> 32 ) & 0xFFFFFFFF;
+    $pLow = $low * 0x1b3;
+    $pHigh = ( $high * 0x1b3 ) + ( ( $pLow >> 32 ) & 0xFFFFFFFF ) + ( ( $low << 8 ) & 0xFFFFFFFF );
+    return ( ( $pHigh & 0xFFFFFFFF ) << 32 ) | ( $pLow & 0xFFFFFFFF );
+}
+
+/** Match cloudwiki-render's page_stem() exactly (128-bit FNV-1a hex). */
+function cwRenderPageStem( string $uri ): string {
+    // 0xcbf29ce484222325 and 0x84222325cbf29ce4 as signed 64-bit ints
+    $h1 = -3750763034362895579;
+    $h2 = -8925533638834676508;
+    $len = strlen( $uri );
+    for ( $i = 0; $i < $len; $i++ ) {
+        $b = ord( $uri[$i] );
+        $h1 = cwRenderMulFnvPrime( $h1 ^ $b );
+        $h2 = cwRenderMulFnvPrime( $h2 ^ $b ^ $i );
+    }
+    return sprintf( '%016x%016x', $h1, $h2 );
+}
+
+function cwRenderBundleExists( string $cacheDir, string $host, string $uri ): bool {
+    if ( $cacheDir === '' || !is_dir( $cacheDir ) ) {
+        return true; // Do not force re-warm when running in tests without cache dir.
+    }
+    $path = rtrim( $cacheDir, '/' ) . '/pages/' . $host . '/' . cwRenderPageStem( $uri ) . '.cwmb';
+    return is_file( $path ) && filesize( $path ) > 0;
+}
+
+/** Drain up to $max entries from Redis cwrender:rewarm (queued by CFCachePurge on edit/move/etc). */
+function cwRenderDrainRewarmQueue( int $max = 25 ): array {
+    if ( !class_exists( Redis::class ) ) {
+        return [];
+    }
+    try {
+        $redis = new Redis();
+        if ( !@$redis->connect( '127.0.0.1', 16381, 0.1, null, 0, 0.1 ) ) {
+            return [];
+        }
+        $raw = $redis->sPop( 'cwrender:rewarm', $max );
+        if ( !is_array( $raw ) ) {
+            return [];
+        }
+        $out = [];
+        foreach ( $raw as $entry ) {
+            if ( !is_string( $entry ) || !str_contains( $entry, "\n" ) ) {
+                continue;
+            }
+            [ $host, $uri ] = explode( "\n", $entry, 2 );
+            $host = strtolower( trim( $host ) );
+            $uri = trim( $uri );
+            if ( cwRenderIsNozomiArticleHost( $host ) && str_starts_with( $uri, '/w/' ) ) {
+                $out[] = [ 'host' => $host, 'uri' => $uri ];
+            }
+        }
+        return $out;
+    } catch ( Throwable $e ) {
+        return [];
+    }
+}
+
 function cwRenderReadStat( string $renderSocket ): ?array {
     if ( !file_exists( $renderSocket ) ) {
         return null;
@@ -820,6 +884,37 @@ function cwRenderRunMain( array $argv ): int {
     $unsavedWarms = 0;
 
     $passes = $force ? [ 'changed' ] : [ 'changed', 'expiring' ];
+    $cacheDir = '/var/cache/private/cloudwiki-render';
+
+    // Drain immediate re-warm queue (populated by CFCachePurge on edit/move/undelete/purge).
+    $summary['rewarm_drained'] = 0;
+    if ( !$dryRun && $onlyWiki === null ) {
+        $queued = cwRenderDrainRewarmQueue( 25 );
+        foreach ( $queued as $item ) {
+            if ( $stop || microtime( true ) >= $deadline ) {
+                break;
+            }
+            $gateState = $gate->assess();
+            $summary['last_gate_reason'] = $gateState['reason'];
+            if ( !$gateState['ok'] ) {
+                $summary['gate_pauses']++;
+                break;
+            }
+            try {
+                $resp = $fcgi->getArticle( $item['host'], $item['uri'] );
+                $summary['rewarm_drained']++;
+                if ( $resp['status'] === 200 && !$resp['has_marker'] ) {
+                    $summary['warmed_ok']++;
+                } elseif ( $resp['has_marker'] ) {
+                    $summary['marker_fallbacks']++;
+                } else {
+                    $summary['warmed_non200']++;
+                }
+            } catch ( Throwable $err ) {
+                $summary['errors']++;
+            }
+        }
+    }
 
     foreach ( $passes as $passIndex => $pass ) {
         $order = CwWarmerCheckpoint::cyclicOrder( $wikis, $startCursorWiki );
@@ -866,7 +961,9 @@ function cwRenderRunMain( array $argv ): int {
 
                     $existing = $checkpoint['warmed'][$wiki][(string)$pageId] ?? null;
                     $now = time();
-                    if ( !CwWarmerCheckpoint::needsWarm( $existing, $rev, $now, $ttlSeconds, $force, $pass ) ) {
+                    $uri = cwRenderArticleUri( $ns, $nsMap[$ns] ?? '', $title );
+                    $bundleMissing = ( $passIndex === 0 && !cwRenderBundleExists( $cacheDir, $info['host'], $uri ) );
+                    if ( !$bundleMissing && !CwWarmerCheckpoint::needsWarm( $existing, $rev, $now, $ttlSeconds, $force, $pass ) ) {
                         if ( $passIndex === 0 && is_array( $existing ) && (int)( $existing['rev'] ?? 0 ) === $rev && ( $now - (int)( $existing['at'] ?? 0 ) ) < $ttlSeconds ) {
                             $summary['already_warm']++;
                         }
@@ -875,7 +972,6 @@ function cwRenderRunMain( array $argv ): int {
                     }
 
                     $summary['candidates']++;
-                    $uri = cwRenderArticleUri( $ns, $nsMap[$ns] ?? '', $title );
 
                     if ( $dryRun ) {
                         $gateNow = $gate->assess();
@@ -1019,7 +1115,9 @@ function cwRenderRunMain( array $argv ): int {
                         }
                         $existing = $checkpoint['warmed'][$wiki][(string)$pageId] ?? null;
                         $now = time();
-                        if ( !CwWarmerCheckpoint::needsWarm( $existing, $rev, $now, $ttlSeconds, $force, $pass ) ) {
+                        $uri = cwRenderArticleUri( $ns, $nsMap[$ns] ?? '', $title );
+                        $bundleMissing = ( $passIndex === 0 && !cwRenderBundleExists( $cacheDir, $info['host'], $uri ) );
+                        if ( !$bundleMissing && !CwWarmerCheckpoint::needsWarm( $existing, $rev, $now, $ttlSeconds, $force, $pass ) ) {
                             if ( $passIndex === 0 && is_array( $existing ) && (int)( $existing['rev'] ?? 0 ) === $rev && ( $now - (int)( $existing['at'] ?? 0 ) ) < $ttlSeconds ) {
                                 $summary['already_warm']++;
                             }
@@ -1027,7 +1125,6 @@ function cwRenderRunMain( array $argv ): int {
                             continue;
                         }
                         $summary['candidates']++;
-                        $uri = cwRenderArticleUri( $ns, $nsMap[$ns] ?? '', $title );
                         if ( $dryRun ) {
                             $wrapAfter = $pageId;
                             continue;

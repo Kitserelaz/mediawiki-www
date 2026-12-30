@@ -541,6 +541,15 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
             break;
         };
         let insert_at = div_start + div_end_rel;
+        let div_slice = &body[div_start..insert_at];
+        // Skip headings from transcluded templates (MediaWiki marks them with sectionnumber T-N).
+        if div_slice.contains("data-mw-sectionnumber=\"T-")
+            || div_slice.contains("data-mw-sectionnumber='T-")
+        {
+            out.push_str(&body[cursor..insert_at + "</div>".len()]);
+            cursor = insert_at + "</div>".len();
+            continue;
+        }
         out.push_str(&body[cursor..insert_at]);
         let ve_href = format!("{uri}?veaction=edit&section={section_num}");
         let src_href = format!("{uri}?action=edit&section={section_num}");
@@ -570,6 +579,7 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
                     JsonValue::Object(vec![
                         ("icon".into(), JsonValue::Str("wikiText".into())),
                         ("text".into(), JsonValue::Str("edit source".into())),
+                        ("class".into(), JsonValue::Str(String::new())),
                         (
                             "array-attributes".into(),
                             JsonValue::Array(vec![
@@ -745,7 +755,7 @@ fn personalize_template_data(
     let mut has_action_items = false;
     if let Some(portlets) = data.get_mut("data-portlets") {
         // 3a. Personal tools (`#p-personal` via Menu.mustache).
-        let personal_items = vec![
+        let mut personal_items = vec![
             make_menu_item(
                 "pt-mytalk",
                 "mw-list-item",
@@ -790,18 +800,31 @@ fn personalize_template_data(
                 )),
                 "",
             ),
-            make_menu_item(
-                "pt-logout",
+        ];
+        if user.rights.iter().any(|r| r == "adminlinks") {
+            personal_items.push(make_menu_item(
+                "pt-adminlinks",
                 "mw-list-item",
                 Some(make_citizen_link(
-                    "/w/Special:UserLogout",
-                    "Log out",
-                    Some("logOut"),
+                    "/w/Special:AdminLinks",
+                    "Admin links",
+                    Some("settings"),
                     &[],
                 )),
                 "",
-            ),
-        ];
+            ));
+        }
+        personal_items.push(make_menu_item(
+            "pt-logout",
+            "mw-list-item",
+            Some(make_citizen_link(
+                "/w/Special:UserLogout",
+                "Log out",
+                Some("logOut"),
+                &[],
+            )),
+            "",
+        ));
         if let Some(user_menu) = portlets.get_mut("data-user-menu") {
             user_menu.set("class", JsonValue::Str("mw-portlet mw-portlet-personal".into()));
             user_menu.set("is-empty", JsonValue::Bool(false));
@@ -983,11 +1006,33 @@ fn personalize_head_rlconf(head: &str, user: &RenderUser, can_edit: bool) -> Opt
         &format!("\"wgIsProbablyEditable\":{editable}"),
         1,
     );
-    Some(out.replacen(
+    let mut out = out.replacen(
         "\"wgRelevantPageIsProbablyEditable\":false",
         &format!("\"wgRelevantPageIsProbablyEditable\":{editable}"),
         1,
-    ))
+    );
+    // Inject signed-in ResourceLoader modules absent from the anonymous bundle.
+    if let Some(rl_start) = out.find("RLPAGEMODULES=[") {
+        let arr_start = rl_start + "RLPAGEMODULES=[".len();
+        if let Some(arr_end_rel) = out[arr_start..].find(']') {
+            let existing = &out[arr_start..arr_start + arr_end_rel];
+            let mut extra = String::new();
+            for module in ["mediawiki.page.watch.ajax", "skins.citizen.notifications"] {
+                if !existing.contains(module) {
+                    if !existing.trim().is_empty() || !extra.is_empty() {
+                        extra.push(',');
+                    }
+                    extra.push('"');
+                    extra.push_str(module);
+                    extra.push('"');
+                }
+            }
+            if !extra.is_empty() {
+                out.insert_str(arr_start + arr_end_rel, &extra);
+            }
+        }
+    }
+    Some(out)
 }
 
 struct MustacheBundle {
@@ -1841,9 +1886,9 @@ mod tests {
         let dir = temp_dir("cwm1");
         let cache = Mutex::new(Cache::default());
         let key = [9u8; 32];
-        let head = b"<!DOCTYPE html><html><head><script>RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"],\"wgRestrictionEdit\":[\"sysop\"]};</script></head><body>";
+        let head = b"<!DOCTYPE html><html><head><script>RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"],\"wgRestrictionEdit\":[\"sysop\"]};RLPAGEMODULES=[\"site\"];</script></head><body>";
         let tail = b"</body></html>";
-        let body = b"<section class=\"citizen-section\"><div class=\"mw-heading mw-heading2\"><h2 id=\"Intro\">Intro</h2></div><p>Hello Mustache from Rust!</p></section>";
+        let body = b"<section class=\"citizen-section\"><div class=\"mw-heading mw-heading2\"><h2 id=\"Intro\">Intro</h2></div><div class=\"mw-heading mw-heading2\" data-mw-sectionnumber=\"T-1\"><h2 id=\"Trans\">Trans</h2></div><p>Hello Mustache from Rust!</p></section>";
         let data_json = sample_citizen_data_json();
 
         // 1. Send CWM1 over Unix socket: Rust executes skin.mustache + all 43 partials and stores CWMB bundle!
@@ -1907,7 +1952,7 @@ mod tests {
 
         // 3. Mutate data tree for a signed-in user and execute Citizen's real Notifications.mustache,
         //    UserInfo.mustache, Menu.mustache, MenuListItem.mustache, Link.mustache, and Icon.mustache!
-        let profile = "{\"id\":42,\"u\":\"Alice\",\"realname\":\"Alice Liddell\",\"edit_count\":128,\"registration\":\"20260101000000\",\"new_talk\":true,\"custom_assets\":false,\"groups\":[\"*\",\"user\",\"sysop\"],\"group_badges\":[{\"group\":\"sysop\",\"label\":\"Administrator\",\"href\":\"/w/Project:Administrators\"}],\"stats\":[{\"label\":\"Edits\",\"value\":\"128\"}],\"rights\":[\"edit\",\"editprotected\",\"move\",\"protect\",\"delete\",\"purge\"],\"unread\":3,\"watched\":[\"/w/Terms_of_Use\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
+        let profile = "{\"id\":42,\"u\":\"Alice\",\"realname\":\"Alice Liddell\",\"edit_count\":128,\"registration\":\"20260101000000\",\"new_talk\":true,\"custom_assets\":false,\"groups\":[\"*\",\"user\",\"sysop\"],\"group_badges\":[{\"group\":\"sysop\",\"label\":\"Administrator\",\"href\":\"/w/Project:Administrators\"}],\"stats\":[{\"label\":\"Edits\",\"value\":\"128\"}],\"rights\":[\"edit\",\"editprotected\",\"move\",\"protect\",\"delete\",\"purge\",\"adminlinks\"],\"unread\":3,\"watched\":[\"/w/Terms_of_Use\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
         let user = parse_render_user(profile).unwrap();
         let raw_bundle = fs::read(bundle_path(&dir, "meta.nozomi.wiki", "/w/Terms_of_Use").unwrap()).unwrap();
         let mut bundle = decode_mustache_bundle(&raw_bundle).unwrap();
@@ -1941,10 +1986,14 @@ mod tests {
         let pos_pro = p_full.find("id=\"ca-protect\"").unwrap();
         let pos_wat = p_full.find("id=\"ca-unwatch\"").unwrap();
         assert!(pos_del < pos_mov && pos_mov < pos_pro && pos_pro < pos_wat);
-        // Verify SectionLinks.mustache rendered on heading!
-        assert!(p_full.contains("class=\"mw-editsection\""));
+        // Verify SectionLinks.mustache rendered on non-transcluded heading only, and no inherited mw-editsection on edit source <a>!
+        assert_eq!(p_full.matches("class=\"mw-editsection\"").count(), 1);
         assert!(p_full.contains("veaction=edit&amp;section=1"));
         assert!(p_full.contains("action=edit&amp;section=1"));
+        assert!(!p_full.contains("cdx-button--icon-only mw-editsection\""));
+        assert!(p_full.contains("id=\"pt-adminlinks\""));
+        assert!(p_full.contains("mediawiki.page.watch.ajax"));
+        assert!(p_full.contains("skins.citizen.notifications"));
         // Non-admin on sysop-protected page must stay on View source.
         let basic_user = parse_render_user("{\"id\":43,\"u\":\"Bob\",\"groups\":[\"*\",\"user\"],\"rights\":[\"edit\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}").unwrap();
         assert!(!user_can_edit_page(&bundle.head, &bundle.data, &basic_user));

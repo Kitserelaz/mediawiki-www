@@ -139,15 +139,12 @@ impl TemplateSet {
                         } else {
                             format!("{indent}{p_indent}")
                         };
-                        if combined.is_empty() {
-                            self.eval_nodes(partial_nodes, stack, "", depth + 1, out)?;
-                        } else {
+                        if !combined.is_empty() {
                             let mut sub = String::new();
                             self.eval_nodes(partial_nodes, stack, "", depth + 1, &mut sub)?;
-                            if !sub.is_empty() {
-                                out.push_str(&combined);
-                                push_indented(out, &sub, &combined);
-                            }
+                            out.push_str(&sub);
+                        } else {
+                            self.eval_nodes(partial_nodes, stack, "", depth + 1, out)?;
                         }
                     }
                 }

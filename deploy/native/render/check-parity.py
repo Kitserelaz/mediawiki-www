@@ -235,40 +235,42 @@ def mint_ephemeral_session(wiki: str, username: str) -> tuple[str, str]:
     php_code = (
         "$u = \\MediaWiki\\MediaWikiServices::getInstance()->getUserFactory()->newFromName("
         + json.dumps(username)
-        + ");"
-        "if (!$u || !$u->isNamed()) { fwrite(STDERR, 'Invalid user'); exit(1); }"
-        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();"
-        "$sess = $sm->getEmptySession();"
-        "$sess->setUser($u);"
-        "$sess->setRememberUser(false);"
-        "$sess->persist();"
-        "$sess->save();"
-        "$prefix = $GLOBALS['wgCookiePrefix'] ?: $GLOBALS['wgDBname'];"
-        "echo json_encode(['id' => $sess->getId(), 'cookie' => $prefix . '_session=' . $sess->getId()]);"
+        + ");\n"
+        "if (!$u || !$u->isNamed()) { fwrite(STDERR, 'Invalid user'); exit(1); }\n"
+        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();\n"
+        "$sess = $sm->getEmptySession();\n"
+        "$sess->setUser($u);\n"
+        "$sess->setRememberUser(false);\n"
+        "$sess->persist();\n"
+        "$sess->save();\n"
+        "$prefix = $GLOBALS['wgCookiePrefix'] ?: $GLOBALS['wgDBname'];\n"
+        "echo json_encode(['id' => $sess->getId(), 'cookie' => $prefix . '_session=' . $sess->getId()]) . \"\\n\";\n"
     )
     env = os.environ.copy()
     env["MW_SECRETS_FILE"] = "/etc/cloudwiki/secrets/farm.json"
     out = subprocess.check_output(
-        ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", php_code, f"--wiki={wiki}"],
+        ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", f"--wiki={wiki}"],
+        input=php_code.encode("utf-8"),
         env=env,
         timeout=30,
     ).decode("utf-8", errors="replace").strip()
-    data = json.loads(out.splitlines()[-1])
+    data = json.loads([line for line in out.splitlines() if line.strip()][-1])
     return str(data["cookie"]), str(data["id"])
 
 
 def destroy_ephemeral_session(wiki: str, session_id: str) -> None:
     """Immediately invalidate the temporary session."""
     php_code = (
-        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();"
-        "$s = $sm->getSessionById(" + json.dumps(session_id) + ");"
-        "if ($s) { $s->clear(); $s->unpersist(); }"
+        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();\n"
+        "$s = $sm->getSessionById(" + json.dumps(session_id) + ");\n"
+        "if ($s) { $s->clear(); $s->unpersist(); }\n"
     )
     env = os.environ.copy()
     env["MW_SECRETS_FILE"] = "/etc/cloudwiki/secrets/farm.json"
     try:
         subprocess.run(
-            ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", php_code, f"--wiki={wiki}"],
+            ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", f"--wiki={wiki}"],
+            input=php_code.encode("utf-8"),
             env=env,
             timeout=20,
             stdout=subprocess.DEVNULL,

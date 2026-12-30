@@ -7,8 +7,10 @@ Usage on production:
 """
 
 import argparse
+import difflib
 import hashlib
 import hmac
+from html.parser import HTMLParser
 import json
 import os
 import re
@@ -100,6 +102,120 @@ def dup_class_attrs(html: str) -> list[str]:
     return re.findall(r'<a[^>]*class="[^"]*"[^>]*class="', html)
 
 
+class InvariantScanner(HTMLParser):
+    """Generic HTML invariant checker: duplicate attrs on any tag and raw Mustache tags."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.dup_attrs: list[str] = []
+        self.raw_mustache: list[str] = []
+        self._skip_depth = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        seen: set[str] = set()
+        for k, _ in attrs:
+            kl = k.lower()
+            if kl in seen:
+                self.dup_attrs.append(f"<{tag} {kl}=...>")
+            seen.add(kl)
+        if tag.lower() in ("script", "style", "code", "pre"):
+            self._skip_depth += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() in ("script", "style", "code", "pre") and self._skip_depth > 0:
+            self._skip_depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth == 0 and ("{{" in data or "}}" in data):
+            snippet = data.strip()[:60]
+            if snippet:
+                self.raw_mustache.append(snippet)
+
+
+class DomSignatureParser(HTMLParser):
+    """Flattens HTML into comparable structural nodes (ignoring script/style bodies)."""
+
+    VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.nodes: list[str] = []
+        self._in_raw = 0
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        norm_attrs: list[str] = []
+        for k, v in attrs:
+            kl = k.lower()
+            if v is None:
+                norm_attrs.append(kl)
+                continue
+            vv = re.sub(r"\s+", " ", v).strip()
+            if kl == "class":
+                vv = " ".join(sorted(set(vv.split())))
+            norm_attrs.append(f'{kl}="{vv}"')
+        norm_attrs.sort()
+        self.nodes.append(f"<{t} {' '.join(norm_attrs)}>".replace(" >", ">"))
+        if t in ("script", "style"):
+            self._in_raw += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in ("script", "style") and self._in_raw > 0:
+            self._in_raw -= 1
+        if t not in self.VOID_TAGS:
+            self.nodes.append(f"</{t}>")
+
+    def handle_data(self, data: str) -> None:
+        if self._in_raw > 0:
+            return
+        txt = re.sub(r"\s+", " ", data).strip()
+        if txt:
+            self.nodes.append(f"TEXT:{txt}")
+
+
+def scan_invariants(html: str) -> tuple[list[str], list[str]]:
+    sc = InvariantScanner()
+    sc.feed(html)
+    return sc.dup_attrs, sc.raw_mustache
+
+
+def dom_signature(html: str) -> list[str]:
+    p = DomSignatureParser()
+    p.feed(html)
+    return p.nodes
+
+
+def extract_json_object(html: str, prefix: str) -> dict | None:
+    idx = html.find(prefix)
+    if idx < 0:
+        return None
+    start = idx + len(prefix)
+    if start >= len(html) or html[start] != "{":
+        return None
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(html, start)
+        return obj if isinstance(obj, dict) else None
+    except json.JSONDecodeError:
+        return None
+
+
+def diff_json_dict(rust_obj: dict | None, php_obj: dict | None, ignore_keys: set[str] = frozenset()) -> list[str]:
+    if rust_obj is None or php_obj is None:
+        return [f"missing JSON object (rust={rust_obj is not None}, php={php_obj is not None})"]
+    diffs: list[str] = []
+    for k in sorted(set(rust_obj) | set(php_obj)):
+        if k in ignore_keys:
+            continue
+        if k not in rust_obj:
+            diffs.append(f"-{k}: {json.dumps(php_obj[k])[:80]}")
+        elif k not in php_obj:
+            diffs.append(f"+{k}: {json.dumps(rust_obj[k])[:80]}")
+        elif rust_obj[k] != php_obj[k]:
+            diffs.append(f"~{k}: rust={json.dumps(rust_obj[k])[:40]} php={json.dumps(php_obj[k])[:40]}")
+    return diffs
+
+
 def make_grant_cookie(key: bytes, host: str, tid: str, ttl: int = 60) -> str:
     exp = int(time.time()) + ttl
     payload = f"{exp}.{tid}"
@@ -117,6 +233,7 @@ def main() -> int:
     ap.add_argument("--key-file", default="/etc/cloudwiki/secrets/recent-key")
     ap.add_argument("--render-sock", default="/run/cloudwiki-render/assemble.sock")
     ap.add_argument("--purge-first", action="store_true")
+    ap.add_argument("--quick", action="store_true", help="Skip deep DOM and full RLCONF/RLSTATE diff")
     args = ap.parse_args()
 
     results: list[tuple[str, bool, str]] = []
@@ -153,6 +270,35 @@ def main() -> int:
         extract_rl_modules(b_ar) == extract_rl_modules(b_ap),
         f"only_rust={sorted(extract_rl_modules(b_ar) - extract_rl_modules(b_ap))} only_php={sorted(extract_rl_modules(b_ap) - extract_rl_modules(b_ar))}",
     )
+
+    if not args.quick:
+        dup_ar, raw_m_ar = scan_invariants(b_ar)
+        check("deep.anon.no_dup_attrs_any_tag", len(dup_ar) == 0, ", ".join(dup_ar[:5]))
+        check("deep.anon.no_raw_mustache", len(raw_m_ar) == 0, ", ".join(raw_m_ar[:3]))
+
+        rlconf_diffs = diff_json_dict(
+            extract_json_object(b_ar, "RLCONF="),
+            extract_json_object(b_ap, "RLCONF="),
+            ignore_keys={"wgRequestId"},
+        )
+        check("deep.anon.full_rlconf_parity", len(rlconf_diffs) == 0, "; ".join(rlconf_diffs[:5]))
+
+        rlstate_diffs = diff_json_dict(
+            extract_json_object(b_ar, "RLSTATE="),
+            extract_json_object(b_ap, "RLSTATE="),
+        )
+        check("deep.anon.full_rlstate_parity", len(rlstate_diffs) == 0, "; ".join(rlstate_diffs[:5]))
+
+        dom_r = dom_signature(b_ar)
+        dom_p = dom_signature(b_ap)
+        if dom_r != dom_p:
+            diff_lines = [
+                l for l in difflib.unified_diff(dom_p, dom_r, fromfile="php", tofile="rust", lineterm="", n=0)
+                if l.startswith(("+", "-")) and not l.startswith(("+++", "---"))
+            ]
+            check("deep.anon.dom_structural_parity", False, f"{len(diff_lines)} diffs; first: " + " | ".join(diff_lines[:4]))
+        else:
+            check("deep.anon.dom_structural_parity", True, f"{len(dom_r)} identical DOM tokens")
 
     # 2. Signed-in tests using a temporary Redis grant.
     key = open(args.key_file, "rb").read()
@@ -217,6 +363,11 @@ def main() -> int:
         check("admin.pt_adminlinks", 'id="pt-adminlinks"' in b_ur)
         check("admin.pt_logout", 'id="pt-logout"' in b_ur)
         check("admin.no_inherited_mw_editsection", 'cdx-button--icon-only mw-editsection"' not in b_ur)
+        if not args.quick:
+            dup_ur, raw_m_ur = scan_invariants(b_ur)
+            check("deep.admin.no_dup_attrs_any_tag", len(dup_ur) == 0, ", ".join(dup_ur[:5]))
+            check("deep.admin.no_raw_mustache", len(raw_m_ur) == 0, ", ".join(raw_m_ur[:3]))
+            check("deep.admin.no_s_maxage_leak", "s-maxage" not in h_ur.get("cache-control", ""))
 
         if 'id="ca-viewsource"' in b_ap:
             check(

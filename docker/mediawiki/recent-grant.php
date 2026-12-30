@@ -44,6 +44,7 @@ final class FarmRecentGrant {
         $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
         $marker = "recent:$id";
         $profileKey = "cwrender:user:$id";
+        $watchKey = "cwrender:wl:$id:$host";
         try {
             $redis = new Redis();
             if ( !@$redis->connect( '127.0.0.1', 16381, 0.1, null, 0, 0.1 ) ) {
@@ -52,7 +53,7 @@ final class FarmRecentGrant {
             if ( $logout ) {
                 // Prevent an overlapping page render from reactivating this session.
                 $redis->setex( $marker, self::TTL, 'revoked' );
-                $redis->del( $profileKey );
+                $redis->del( $profileKey, $watchKey );
                 return;
             }
             $active = $redis->eval(
@@ -64,7 +65,7 @@ final class FarmRecentGrant {
             if ( $active !== 1 ) {
                 return;
             }
-            self::syncRenderProfile( $redis, $profileKey, $user );
+            self::syncRenderProfile( $redis, $profileKey, $watchKey, $user );
         } catch ( RedisException $e ) {
             return;
         }
@@ -75,10 +76,10 @@ final class FarmRecentGrant {
         $request->response()->setCookie( self::COOKIE, "$payload.$signature", $expires, self::OPTIONS );
     }
 
-    private static function syncRenderProfile( Redis $redis, string $profileKey, $user ): void {
+    private static function syncRenderProfile( Redis $redis, string $profileKey, string $watchKey, $user ): void {
         try {
             if ( !$user->isNamed() || $user->getBlock() !== null ) {
-                $redis->del( $profileKey );
+                $redis->del( $profileKey, $watchKey );
                 return;
             }
             $services = \MediaWiki\MediaWikiServices::getInstance();
@@ -89,17 +90,59 @@ final class FarmRecentGrant {
             $lang = (string)$options->getOption( $user, 'language' );
             $defaultLang = (string)$config->get( 'LanguageCode' );
             if ( $skin !== 'citizen' || $defaultSkin !== 'citizen' || $lang !== $defaultLang ) {
-                $redis->del( $profileKey );
+                $redis->del( $profileKey, $watchKey );
                 return;
             }
             $groups = array_values( array_unique( array_merge(
                 [ '*', 'user' ],
                 $services->getUserGroupManager()->getUserEffectiveGroups( $user )
             ) ) );
+            $perm = $services->getPermissionManager();
+            $rights = [];
+            foreach ( [ 'edit', 'move', 'protect', 'delete' ] as $right ) {
+                if ( $perm->userHasRight( $user, $right ) ) {
+                    $rights[] = $right;
+                }
+            }
+            $unread = 0;
+            if ( class_exists( \MediaWiki\Extension\Notifications\NotifUser::class ) ) {
+                try {
+                    $notifUser = \MediaWiki\Extension\Notifications\NotifUser::newFromUser( $user );
+                    $unread = max( 0, (int)$notifUser->getNotificationCount() );
+                } catch ( Throwable $e ) {
+                    $unread = 0;
+                }
+            }
+            $watched = [];
+            try {
+                $dbr = $services->getConnectionProvider()->getReplicaDatabase();
+                $nsInfo = $services->getNamespaceInfo();
+                $contLang = $services->getContentLanguage();
+                $rows = $dbr->newSelectQueryBuilder()
+                    ->select( [ 'wl_namespace', 'wl_title' ] )
+                    ->from( 'watchlist' )
+                    ->where( [ 'wl_user' => $user->getId() ] )
+                    ->limit( 200 )
+                    ->caller( __METHOD__ )
+                    ->fetchResultSet();
+                foreach ( $rows as $row ) {
+                    $ns = (int)$row->wl_namespace;
+                    if ( !$nsInfo->isContent( $ns ) ) {
+                        continue;
+                    }
+                    $prefix = $ns === 0 ? '' : ( $contLang->getNsText( $ns ) . ':' );
+                    $watched[] = '/w/' . wfUrlencode( $prefix . (string)$row->wl_title );
+                }
+            } catch ( Throwable $e ) {
+                $watched = [];
+            }
             $payload = json_encode( [
                 'id' => (int)$user->getId(),
                 'u' => (string)$user->getName(),
                 'groups' => $groups,
+                'rights' => $rights,
+                'unread' => $unread,
+                'watched' => $watched,
                 'skin' => $skin,
                 'lang' => $lang,
                 'blocked' => false,
@@ -107,7 +150,7 @@ final class FarmRecentGrant {
             $redis->setex( $profileKey, self::TTL, $payload );
         } catch ( Throwable $e ) {
             // Never break login or page rendering; Rust will simply fall back to PHP.
-            @$redis->del( $profileKey );
+            @$redis->del( $profileKey, $watchKey );
         }
     }
 }

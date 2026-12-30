@@ -140,6 +140,9 @@ struct RenderUser {
     id: u64,
     name: String,
     groups: Vec<String>,
+    rights: Vec<String>,
+    unread: u64,
+    watched: Vec<String>,
 }
 
 fn parse_cookie_value<'a>(cookie_header: &'a str, target: &str) -> Option<&'a str> {
@@ -265,22 +268,26 @@ fn extract_json_string(json: &str, key: &str) -> Option<String> {
     None
 }
 
-fn extract_json_groups(json: &str) -> Option<Vec<String>> {
-    let needle = "\"groups\":[";
-    let start = json.find(needle)? + needle.len();
-    let end = json[start..].find(']')?;
+fn extract_json_string_array(json: &str, key: &str) -> Vec<String> {
+    let needle = format!("\"{key}\":[");
+    let Some(start) = json.find(&needle).map(|i| i + needle.len()) else {
+        return Vec::new();
+    };
+    let Some(end) = json[start..].find(']') else {
+        return Vec::new();
+    };
     let slice = &json[start..start + end];
-    let mut groups = Vec::new();
+    let mut items = Vec::new();
     for item in slice.split(',') {
         let t = item.trim();
         if t.len() >= 2 && t.starts_with('"') && t.ends_with('"') {
             let inner = &t[1..t.len() - 1];
             if !inner.is_empty() && !inner.contains('\\') && !inner.contains('"') {
-                groups.push(inner.to_string());
+                items.push(inner.to_string());
             }
         }
     }
-    (!groups.is_empty()).then_some(groups)
+    items
 }
 
 fn parse_render_user(json: &str) -> Option<RenderUser> {
@@ -295,8 +302,21 @@ fn parse_render_user(json: &str) -> Option<RenderUser> {
     if name.is_empty() {
         return None;
     }
-    let groups = extract_json_groups(json)?;
-    Some(RenderUser { id, name, groups })
+    let groups = extract_json_string_array(json, "groups");
+    if groups.is_empty() {
+        return None;
+    }
+    let rights = extract_json_string_array(json, "rights");
+    let unread = extract_json_u64(json, "unread").unwrap_or(0);
+    let watched = extract_json_string_array(json, "watched");
+    Some(RenderUser {
+        id,
+        name,
+        groups,
+        rights,
+        unread,
+        watched,
+    })
 }
 
 fn html_escape(s: &str) -> String {
@@ -344,7 +364,7 @@ fn mw_title_url(s: &str) -> String {
     out
 }
 
-fn personalize_citizen_html(html: &str, user: &RenderUser) -> Option<String> {
+fn personalize_citizen_html(html: &str, uri: &str, user: &RenderUser) -> Option<String> {
     let user_html = html_escape(&user.name);
     let user_json = json_escape(&user.name);
     let user_url = mw_title_url(&user.name);
@@ -376,7 +396,7 @@ fn personalize_citizen_html(html: &str, user: &RenderUser) -> Option<String> {
         "<nav id=\"p-personal\" class=\"citizen-menu mw-portlet mw-portlet-personal\" aria-label=\"Personal tools\" title=\"User menu\">\n\t<div class=\"citizen-menu__heading\">Personal tools</div>\n\t<div class=\"citizen-menu__content\"><ul class=\"citizen-menu__content-list\">\n\t\t<li id=\"pt-userpage\" class=\"mw-list-item\"><a href=\"/w/User:{user_url}\"><span>{user_html}</span></a></li>\n\t\t<li id=\"pt-mytalk\" class=\"mw-list-item\"><a href=\"/w/User_talk:{user_url}\"><span>Talk</span></a></li>\n\t\t<li id=\"pt-preferences\" class=\"mw-list-item\"><a href=\"/w/Special:Preferences\"><span>Preferences</span></a></li>\n\t\t<li id=\"pt-watchlist\" class=\"mw-list-item\"><a href=\"/w/Special:Watchlist\"><span>Watchlist</span></a></li>\n\t\t<li id=\"pt-mycontris\" class=\"mw-list-item\"><a href=\"/w/Special:Contributions/{user_url}\"><span>Contributions</span></a></li>\n\t\t<li id=\"pt-logout\" class=\"mw-list-item\"><a href=\"/w/Special:UserLogout\"><span>Log out</span></a></li>\n\t</ul></div></nav>"
     );
 
-    let mut out = String::with_capacity(html.len() + 512);
+    let mut out = String::with_capacity(html.len() + 1024);
     out.push_str(&html[..ui_start]);
     out.push_str(&new_ui);
     out.push_str(&html[ui_end..pp_start]);
@@ -388,7 +408,80 @@ fn personalize_citizen_html(html: &str, user: &RenderUser) -> Option<String> {
         &format!("\"wgUserName\":\"{user_json}\",\"wgUserId\":{}", user.id),
         1,
     );
-    let out = out.replacen(wg_groups_old, &format!("\"wgUserGroups\":[{groups_json}]"), 1);
+    let mut out = out.replacen(wg_groups_old, &format!("\"wgUserGroups\":[{groups_json}]"), 1);
+
+    // 1. Echo notification badge right before citizen-userMenu.
+    let user_menu_anchor = "<div class=\"citizen-userMenu citizen-header__item citizen-dropdown\">";
+    if let Some(pos) = out.find(user_menu_anchor) {
+        let badge = if user.unread > 99 {
+            "99+".to_string()
+        } else {
+            user.unread.to_string()
+        };
+        let badge_attr = if user.unread > 0 {
+            format!(" data-counter-num=\"{}\" data-counter-text=\"{badge}\"", user.unread)
+        } else {
+            String::new()
+        };
+        let badge_html = if user.unread > 0 {
+            format!(" <span class=\"mw-echo-notifications-badge-text\">{badge}</span>")
+        } else {
+            String::new()
+        };
+        let echo_html = format!(
+            "<div id=\"pt-notifications-alert\" class=\"citizen-header__item cw-render-echo\"><a href=\"/w/Special:Notifications\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet cdx-button--icon-only\" title=\"Notifications ({badge})\"{badge_attr}><span class=\"citizen-ui-icon mw-ui-icon-wikimedia-bell\"></span>{badge_html}</a></div>"
+        );
+        out.insert_str(pos, &echo_html);
+    }
+
+    // 2. Watchlist star inside p-views list.
+    if let Some(pv_start) = out.find("<nav\r\n\tid=\"p-views\"") {
+        if let Some(ul_end_rel) = out[pv_start..].find("</ul>") {
+            let insert_at = pv_start + ul_end_rel;
+            let is_watched = user.watched.iter().any(|w| w == uri);
+            let (id_attr, action, label, icon) = if is_watched {
+                ("ca-unwatch", "unwatch", "Unwatch", "unStar")
+            } else {
+                ("ca-watch", "watch", "Watch", "star")
+            };
+            let watch_html = format!(
+                "<li id=\"{id_attr}\" class=\"mw-list-item\"><a href=\"{uri}?action={action}\" class=\"citizen-cdx-button--size-large cdx-button cdx-button--fake-button cdx-button--fake-button--enabled cdx-button--weight-quiet\" title=\"{label}\"><span class=\"citizen-ui-icon mw-ui-icon-{icon} mw-ui-icon-wikimedia-{icon}\"></span> <span>{label}</span></a></li>"
+            );
+            out.insert_str(insert_at, &watch_html);
+        }
+    }
+
+    // 3. Permission-based action tabs inside p-cactions (move, protect, delete).
+    let page_title = uri.strip_prefix("/w/").unwrap_or("");
+    let mut actions = String::new();
+    if user.rights.iter().any(|r| r == "move") {
+        actions.push_str(&format!(
+            "<li id=\"ca-move\" class=\"mw-list-item\"><a href=\"/w/Special:MovePage/{page_title}\"><span>Move</span></a></li>"
+        ));
+    }
+    if user.rights.iter().any(|r| r == "protect") {
+        actions.push_str(&format!(
+            "<li id=\"ca-protect\" class=\"mw-list-item\"><a href=\"{uri}?action=protect\"><span>Protect</span></a></li>"
+        ));
+    }
+    if user.rights.iter().any(|r| r == "delete") {
+        actions.push_str(&format!(
+            "<li id=\"ca-delete\" class=\"mw-list-item\"><a href=\"{uri}?action=delete\"><span>Delete</span></a></li>"
+        ));
+    }
+    if !actions.is_empty() {
+        let empty_nav = "<nav\r\n\tid=\"p-cactions\"\r\n\tclass=\"citizen-menu mw-portlet mw-portlet-cactions emptyPortlet\"";
+        if let Some(ca_start) = out.find(empty_nav) {
+            let new_nav = format!(
+                "<nav\r\n\tid=\"p-cactions\"\r\n\tclass=\"citizen-menu mw-portlet mw-portlet-cactions\"\r\n\taria-label=\"More\"\r\n\ttitle=\"More options\"\r\n>\r\n\t<div class=\"citizen-menu__heading\">More</div>\r\n\t<div class=\"citizen-menu__content\"><ul class=\"citizen-menu__content-list\">{actions}</ul></div></nav>"
+            );
+            if let Some(ca_end_rel) = out[ca_start..].find("</nav>") {
+                let ca_end = ca_start + ca_end_rel + "</nav>".len();
+                out.replace_range(ca_start..ca_end, &new_nav);
+            }
+        }
+    }
+
     Some(out)
 }
 
@@ -830,7 +923,7 @@ fn serve_http(
         let Ok(html_str) = std::str::from_utf8(&body) else {
             return write_http_miss(&mut s, "skip");
         };
-        let Some(personalized) = personalize_citizen_html(html_str, &user) else {
+        let Some(personalized) = personalize_citizen_html(html_str, uri, &user) else {
             return write_http_miss(&mut s, "skip");
         };
         cache.lock().unwrap().user_hits += 1;
@@ -1018,23 +1111,37 @@ mod tests {
         assert_eq!(verify_recent_grant(&grant, "other.nozomi.wiki", &key, 1000), None);
         assert_eq!(verify_recent_grant(&grant, "meta.nozomi.wiki", &key, 2500), None);
 
-        let pj = "{\"id\":42,\"u\":\"Alice\",\"groups\":[\"*\",\"user\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
+        let pj = "{\"id\":42,\"u\":\"Alice\",\"groups\":[\"*\",\"user\"],\"rights\":[\"edit\",\"move\",\"delete\"],\"unread\":3,\"watched\":[\"/w/Terms_of_Use\"],\"skin\":\"citizen\",\"lang\":\"en\",\"blocked\":false}";
         let resp = format!("*2\r\n$6\r\nactive\r\n${}\r\n{pj}\r\n", pj.len());
         let (st, pj) = parse_resp_mget2(resp.as_bytes()).unwrap();
         assert_eq!(st, "active");
         let user = parse_render_user(&pj).unwrap();
         assert_eq!(user.id, 42);
         assert_eq!(user.name, "Alice");
+        assert_eq!(user.unread, 3);
+        assert_eq!(user.rights, vec!["edit", "move", "delete"]);
+        assert_eq!(user.watched, vec!["/w/Terms_of_Use"]);
         assert!(parse_render_user("{\"id\":42,\"u\":\"Alice\",\"groups\":[\"*\"],\"skin\":\"vector\",\"blocked\":false}").is_none());
         assert!(parse_render_user("{\"id\":42,\"u\":\"Alice\",\"groups\":[\"*\"],\"skin\":\"citizen\",\"blocked\":true}").is_none());
 
-        let sample = "RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"]}<div class=\"citizen-userInfo\">\n\t<div class=\"citizen-userInfo-title\">\n\t\t<div>Not logged in</div>\n\t</div>\n</div>\n\t\t\t\t\t\t<nav\r\n\tid=\"p-user-interface-preferences\"></nav><nav\r\n\tid=\"p-personal\"><a href=\"/w/Special:UserLogin\">Log in</a></nav>";
-        let out = personalize_citizen_html(sample, &user).unwrap();
+        let sample = "RLCONF={\"wgUserName\":null,\"wgUserGroups\":[\"*\"]}<div class=\"citizen-userMenu citizen-header__item citizen-dropdown\"><div class=\"citizen-userInfo\">\n\t<div class=\"citizen-userInfo-title\">\n\t\t<div>Not logged in</div>\n\t</div>\n</div>\n\t\t\t\t\t\t<nav\r\n\tid=\"p-user-interface-preferences\"></nav><nav\r\n\tid=\"p-personal\"><a href=\"/w/Special:UserLogin\">Log in</a></nav><nav\r\n\tid=\"p-views\"><ul class=\"citizen-menu__content-list\"><li id=\"ca-view\">Read</li></ul></nav><nav\r\n\tid=\"p-cactions\"\r\n\tclass=\"citizen-menu mw-portlet mw-portlet-cactions emptyPortlet\"><ul></ul></nav>";
+        let out = personalize_citizen_html(sample, "/w/Terms_of_Use", &user).unwrap();
         assert!(out.contains("\"wgUserName\":\"Alice\",\"wgUserId\":42"));
         assert!(out.contains("\"wgUserGroups\":[\"*\",\"user\"]"));
         assert!(out.contains("/w/User:Alice"));
         assert!(out.contains("pt-logout"));
+        assert!(out.contains("pt-notifications-alert"));
+        assert!(out.contains("data-counter-num=\"3\""));
+        assert!(out.contains("id=\"ca-unwatch\""));
+        assert!(out.contains("id=\"ca-move\""));
+        assert!(out.contains("id=\"ca-delete\""));
+        assert!(!out.contains("id=\"ca-protect\""));
+        assert!(!out.contains("emptyPortlet"));
         assert!(!out.contains("Not logged in"));
+
+        // Unwatched page gets ca-watch.
+        let out2 = personalize_citizen_html(sample, "/w/Other_Page", &user).unwrap();
+        assert!(out2.contains("id=\"ca-watch\""));
     }
 
     #[test]

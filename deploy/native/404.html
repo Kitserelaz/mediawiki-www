@@ -20,6 +20,7 @@ p{margin:0 0 1rem;color:var(--color-base)}
 .subtle{color:var(--color-subtle);font-size:.9rem}
 code{padding:.1em .35em;background:var(--background-color-neutral);border:1px solid var(--border-color-subtle);border-radius:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.85em}
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.25rem}
+.actions form{display:inline-block;margin:0}
 a{color:var(--color-progressive);text-decoration:none}
 a:hover,a:focus-visible{color:var(--color-progressive--hover);text-decoration:underline}
 .oo-ui-buttonElement-framed{display:inline-block;vertical-align:middle}
@@ -52,8 +53,8 @@ a:hover,a:focus-visible{color:var(--color-progressive--hover);text-decoration:un
 <p>The address you requested doesn't exist on this wiki.</p>
 <p class="subtle">Wiki articles live under <code>/w/Page_Title</code>. Check the URL spelling, or return to the main page.</p>
 <div class="actions">
-<span class="oo-ui-widget oo-ui-widget-enabled oo-ui-buttonElement oo-ui-buttonElement-framed oo-ui-labelElement oo-ui-flaggedElement-primary oo-ui-flaggedElement-progressive oo-ui-buttonWidget"><a class="oo-ui-buttonElement-button" role="button" tabindex="0" href="/"><span class="oo-ui-labelElement-label">Go to Main Page</span></a></span>
-<span class="oo-ui-widget oo-ui-widget-enabled oo-ui-buttonElement oo-ui-buttonElement-framed oo-ui-labelElement oo-ui-buttonWidget"><a class="oo-ui-buttonElement-button" role="button" tabindex="0" href="/w/Special:Search"><span class="oo-ui-labelElement-label">Search this wiki</span></a></span>
+<form action="/" method="get"><span class="oo-ui-widget oo-ui-widget-enabled oo-ui-inputWidget oo-ui-buttonElement oo-ui-buttonElement-framed oo-ui-labelElement oo-ui-flaggedElement-primary oo-ui-flaggedElement-progressive oo-ui-buttonInputWidget"><button type="submit" class="oo-ui-inputWidget-input oo-ui-buttonElement-button"><span class="oo-ui-labelElement-label">Go to Main Page</span></button></span></form>
+<form action="/w/Special:Search" method="get"><span class="oo-ui-widget oo-ui-widget-enabled oo-ui-inputWidget oo-ui-buttonElement oo-ui-buttonElement-framed oo-ui-labelElement oo-ui-buttonInputWidget"><button type="submit" class="oo-ui-inputWidget-input oo-ui-buttonElement-button"><span class="oo-ui-labelElement-label">Search this wiki</span></button></span></form>
 </div>
 </div>
 </div>

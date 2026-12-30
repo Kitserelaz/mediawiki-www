@@ -4,10 +4,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-version=1.29.0
+version=1.29.1
 name=anubis-$version-linux-amd64
 curl --proto '=https' --proto-redir '=https' -fsSL "https://github.com/TecharoHQ/anubis/releases/download/v$version/$name.tar.gz" -o "$work/archive"
-echo "c61c51446172c246a561f454be393c5652097151162fe7a383db9ce66ab2f205  $work/archive" | sha256sum -c -
+echo "14ee37ef62cba426539ee8560d5a9f1bbf3a7e5b756f4ad49151982df06d29c7  $work/archive" | sha256sum -c -
 tar -xOf "$work/archive" "$name/bin/anubis" > "$work/anubis"
 install -m755 "$work/anubis" /usr/local/libexec/cloudwiki-anubis
 install -m644 refresh.py /usr/local/libexec/cloudwiki-drop.py

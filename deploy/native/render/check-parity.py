@@ -76,6 +76,7 @@ def fetch(host: str, uri: str, resolve_ip: str, headers: tuple[str, ...] = ()) -
     status = 0
     ttfb = 0.0
     hdrs: dict[str, str] = {}
+    set_cookies: list[str] = []
     for line in raw.splitlines():
         if line.startswith("__CURL__ "):
             parts = line.split()
@@ -83,7 +84,13 @@ def fetch(host: str, uri: str, resolve_ip: str, headers: tuple[str, ...] = ()) -
             ttfb = float(parts[2])
         elif ":" in line and not line.startswith("HTTP/"):
             k, v = line.split(":", 1)
-            hdrs[k.strip().lower()] = v.strip()
+            kl = k.strip().lower()
+            vv = v.strip()
+            if kl == "set-cookie":
+                set_cookies.append(vv)
+            hdrs[kl] = vv
+    if set_cookies:
+        hdrs["__set_cookies__"] = "\n".join(set_cookies)
     return hdrs, status, ttfb, body
 
 
@@ -234,6 +241,11 @@ def main() -> int:
     ap.add_argument("--render-sock", default="/run/cloudwiki-render/assemble.sock")
     ap.add_argument("--purge-first", action="store_true")
     ap.add_argument("--quick", action="store_true", help="Skip deep DOM and full RLCONF/RLSTATE diff")
+    ap.add_argument(
+        "--admin-cookie-file",
+        default="/etc/cloudwiki/secrets/parity-admin-cookie",
+        help="Optional root-only 0600 file containing real Admin session Cookie header value",
+    )
     args = ap.parse_args()
 
     results: list[tuple[str, bool, str]] = []
@@ -431,6 +443,50 @@ def main() -> int:
     # 5. Revoked / deleted grant falls back to PHP.
     h_rr, st_rr, _, _ = fetch(args.host, args.uri, args.resolve, (f"Cookie: {cookie}",))
     check("revoked.fallback_to_php", st_rr == 200 and "x-cw-render" not in h_rr)
+
+    # 6. Optional real signed-in Admin PHP vs Rust deep DOM diff (Option 1).
+    if args.admin_cookie_file and os.path.isfile(args.admin_cookie_file):
+        real_cookie = open(args.admin_cookie_file, "r", encoding="utf-8").read().strip()
+        if real_cookie:
+            # Request 1 without __Host-cw-verified hits PHP-FPM, populates cwrender:user + cwrender:menu, and sets grant cookie.
+            h_rp, st_rp, t_rp, b_rp = fetch(args.host, args.uri, args.resolve, (f"Cookie: {real_cookie}",))
+            grant_pair = ""
+            for sc in h_rp.get("__set_cookies__", "").splitlines():
+                if sc.startswith("__Host-cw-verified="):
+                    grant_pair = sc.split(";", 1)[0].strip()
+                    break
+            check("real_admin.php_status_200", st_rp == 200 and "x-cw-render" not in h_rp, f"status={st_rp} ttfb={t_rp*1000:.1f}ms")
+            check("real_admin.php_issued_grant", bool(grant_pair))
+            if grant_pair:
+                h_rr2, st_rr2, t_rr2, b_rr2 = fetch(
+                    args.host, args.uri, args.resolve, (f"Cookie: {real_cookie}; {grant_pair}",)
+                )
+                check("real_admin.rust_header", st_rr2 == 200 and h_rr2.get("x-cw-render") == "mustache-user", f"got={h_rr2.get('x-cw-render')} ttfb={t_rr2*1000:.1f}ms")
+                check("real_admin.private_no_store", "private, no-store" in h_rr2.get("cache-control", ""))
+                if not args.quick:
+                    dom_rp = dom_signature(b_rp)
+                    dom_rr = dom_signature(b_rr2)
+                    if dom_rp != dom_rr:
+                        diff_lines = [
+                            l for l in difflib.unified_diff(dom_rp, dom_rr, fromfile="admin-php", tofile="admin-rust", lineterm="", n=0)
+                            if l.startswith(("+", "-")) and not l.startswith(("+++", "---"))
+                        ]
+                        check("deep.real_admin.dom_structural_parity", False, f"{len(diff_lines)} diffs; first: " + " | ".join(diff_lines[:6]))
+                    else:
+                        check("deep.real_admin.dom_structural_parity", True, f"{len(dom_rr)} identical DOM tokens")
+                    rl_diffs = diff_json_dict(
+                        extract_json_object(b_rr2, "RLCONF="),
+                        extract_json_object(b_rp, "RLCONF="),
+                        ignore_keys={"wgRequestId", "wgCSRFToken"},
+                    )
+                    check("deep.real_admin.full_rlconf_parity", len(rl_diffs) == 0, "; ".join(rl_diffs[:6]))
+                    mod_r = extract_rl_modules(b_rr2)
+                    mod_p = extract_rl_modules(b_rp)
+                    check(
+                        "deep.real_admin.rlpagemodules_parity",
+                        mod_r == mod_p,
+                        f"only_rust={sorted(mod_r - mod_p)} only_php={sorted(mod_p - mod_r)}",
+                    )
 
     passed = sum(1 for _, ok, _ in results if ok)
     total = len(results)

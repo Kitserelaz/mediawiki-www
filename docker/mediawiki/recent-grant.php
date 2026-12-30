@@ -116,12 +116,24 @@ final class FarmRecentGrant {
                 if ( is_array( $class ) ) {
                     $class = implode( ' ', $class );
                 }
+                $attrs = [];
+                if ( isset( $entry['single-id'] ) || $itemId !== '' ) {
+                    $singleId = (string)( $entry['single-id'] ?? $itemId );
+                    $attrs = \MediaWiki\Linker\Linker::tooltipAndAccesskeyAttribs(
+                        $singleId,
+                        [],
+                        [],
+                        $skin
+                    );
+                }
                 $items[] = [
                     'id' => $itemId,
                     'class' => trim( (string)$class ) ?: 'mw-list-item',
                     'href' => (string)$entry['href'],
                     'text' => $text,
                     'icon' => isset( $entry['icon'] ) ? (string)$entry['icon'] : '',
+                    'title' => (string)( $entry['title'] ?? ( $attrs['title'] ?? '' ) ),
+                    'accesskey' => (string)( $entry['accesskey'] ?? ( $attrs['accesskey'] ?? '' ) ),
                 ];
             }
             if ( !$items ) {

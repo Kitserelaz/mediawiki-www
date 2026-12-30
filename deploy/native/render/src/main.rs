@@ -165,6 +165,8 @@ struct UserMenuItem {
     href: String,
     text: String,
     icon: Option<String>,
+    title: Option<String>,
+    accesskey: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -302,12 +304,24 @@ fn parse_user_menu(raw: &str) -> Vec<UserMenuItem> {
                 .and_then(|v| v.as_str())
                 .filter(|s| !s.is_empty())
                 .map(str::to_string);
+            let title = item
+                .get("title")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            let accesskey = item
+                .get("accesskey")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
             Some(UserMenuItem {
                 id,
                 class,
                 href,
                 text,
                 icon,
+                title,
+                accesskey,
             })
         })
         .collect()
@@ -818,10 +832,17 @@ fn personalize_template_data(
             user.user_menu
                 .iter()
                 .map(|m| {
+                    let mut extra: Vec<(&str, &str)> = Vec::new();
+                    if let Some(t) = m.title.as_deref() {
+                        extra.push(("title", t));
+                    }
+                    if let Some(ak) = m.accesskey.as_deref() {
+                        extra.push(("accesskey", ak));
+                    }
                     make_menu_item(
                         &m.id,
                         &m.class,
-                        Some(make_citizen_link(&m.href, &m.text, m.icon.as_deref(), &[])),
+                        Some(make_citizen_link(&m.href, &m.text, m.icon.as_deref(), &extra)),
                         "",
                     )
                 })

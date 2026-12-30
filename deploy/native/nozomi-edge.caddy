@@ -85,6 +85,24 @@ https://*.nozomi.wiki {
                         defer
                         Location ^(https://auth\.(?:nozomi\.wiki|cloudwiki\.us)/(?:[a-z0-9_]+wiki|[1-9][0-9]*))/w/([^/?]+(?::|%3[Aa]).*)$ $1/wiki/$2
                     }
+                    @publicArticle {
+                        method GET
+                        path /w/*
+                        not query *
+                        not header Cookie *
+                        not header Authorization *
+                        not path_regexp blockedEncoded %[0-7]
+                    }
+                    handle @publicArticle {
+                        reverse_proxy 127.0.0.1:8931 {
+                            header_up Host {host}
+                            @miss status 404
+                            handle_response @miss {
+                                rewrite * /index.php
+                                import wiki
+                            }
+                        }
+                    }
                     @article path /w/*
                     rewrite @article /index.php
                     import wiki

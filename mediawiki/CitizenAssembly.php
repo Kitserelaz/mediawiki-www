@@ -15,7 +15,9 @@ final class CloudWikiCitizenAssembly {
     private function __construct(
         private readonly string $marker,
         private readonly string $lookup,
-        private readonly CitizenComponentBodyContent $component
+        private readonly CitizenComponentBodyContent $component,
+        private readonly ?string $pageHost = null,
+        private readonly ?string $pageUri = null
     ) {}
 
     public static function register( array &$hooks, bool $private ): void {
@@ -54,7 +56,23 @@ final class CloudWikiCitizenAssembly {
             $user->getId(), $scope, $sections, $html
         ] ), true );
         $marker = '<!--cw-body-' . bin2hex( random_bytes( 16 ) ) . '-->';
-        self::$pending = new self( $marker, ( $public ? 'CWP1' : 'CWS1' ) . $key, $component );
+        $pageHost = null;
+        $pageUri = null;
+        if ( $public && !isset( $_SERVER['HTTP_COOKIE'] ) && !isset( $_SERVER['HTTP_AUTHORIZATION'] ) ) {
+            $host = strtolower( (string)( $_SERVER['HTTP_HOST'] ?? '' ) );
+            $uri = (string)( $_SERVER['REQUEST_URI'] ?? '' );
+            if ( $host !== '' && str_starts_with( $uri, '/w/' ) && !str_contains( $uri, '?' ) ) {
+                $pageHost = $host;
+                $pageUri = $uri;
+            }
+        }
+        self::$pending = new self(
+            $marker,
+            ( $public ? 'CWP1' : 'CWS1' ) . $key,
+            $component,
+            $pageHost,
+            $pageUri
+        );
         return [ 'html-body-content' => $marker ];
     }
 
@@ -124,6 +142,58 @@ final class CloudWikiCitizenAssembly {
         }
     }
 
+    private static function storePublicPage( string $host, string $uri, string $html ): void {
+        if ( strlen( $html ) === 0 || strlen( $html ) > self::LIMIT ) {
+            return;
+        }
+        self::sendCommand(
+            'CWF1' . pack( 'n', strlen( $host ) ) . $host
+                . pack( 'n', strlen( $uri ) ) . $uri
+                . pack( 'N', strlen( $html ) ) . $html
+        );
+    }
+
+    public static function purgeUrl( string $host, string $uri ): void {
+        $host = strtolower( trim( $host ) );
+        if ( $host === '' || !str_starts_with( $uri, '/w/' ) || str_contains( $uri, '?' ) ) {
+            return;
+        }
+        self::sendCommand(
+            'PRGU' . pack( 'n', strlen( $host ) ) . $host
+                . pack( 'n', strlen( $uri ) ) . $uri
+        );
+    }
+
+    public static function purgeHost( string $host ): void {
+        $host = strtolower( trim( $host ) );
+        if ( $host === '' ) {
+            return;
+        }
+        self::sendCommand( 'PRGH' . pack( 'n', strlen( $host ) ) . $host );
+    }
+
+    private static function sendCommand( string $payload ): void {
+        if ( !file_exists( self::SOCKET ) ) {
+            return;
+        }
+        $socket = null;
+        try {
+            $socket = @stream_socket_client( 'unix://' . self::SOCKET, $errno, $error, 0.025 );
+            if ( !$socket ) {
+                return;
+            }
+            stream_set_timeout( $socket, 0, 200000 );
+            self::write( $socket, $payload );
+            @fread( $socket, 1 );
+        } catch ( Throwable $error ) {
+            // Best effort only; never fail the page response or edit purge.
+        } finally {
+            if ( is_resource( $socket ) ) {
+                fclose( $socket );
+            }
+        }
+    }
+
     public static function finish( OutputPage $out ): void {
         if ( $out !== self::$target ) {
             return;
@@ -140,6 +210,11 @@ final class CloudWikiCitizenAssembly {
         $parts = explode( $pending->marker, $html, 3 );
         $result = count( $parts ) === 2 ? $pending->assemble( ...$parts )
             : str_replace( $pending->marker, $pending->component->getTemplateData()['html-body-content'], $html );
+        if ( $pending->pageHost !== null && $pending->pageUri !== null
+            && !str_contains( $result, '<!--cw-body-' )
+        ) {
+            self::storePublicPage( $pending->pageHost, $pending->pageUri, $result );
+        }
         ob_clean();
         echo $result;
     }

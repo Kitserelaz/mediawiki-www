@@ -83,6 +83,15 @@ function farmNozomiInvalidateRegistryChange($db, ?string ...$urls): void {
     $db->onTransactionCommitOrIdle(static function () use ($hosts): void {
         [$zone, $token] = farmNozomiPurgeCredentials();
         foreach (array_keys($hosts) as $host) {
+            if (!class_exists(CloudWikiCitizenAssembly::class, false)) {
+                $assemblyFile = dirname(__DIR__, 2) . '/mediawiki/CitizenAssembly.php';
+                if (is_file($assemblyFile)) {
+                    require_once $assemblyFile;
+                }
+            }
+            if (class_exists(CloudWikiCitizenAssembly::class, false)) {
+                CloudWikiCitizenAssembly::purgeHost($host);
+            }
             try {
                 if (!$token) {
                     throw new RuntimeException('Missing purge credential');

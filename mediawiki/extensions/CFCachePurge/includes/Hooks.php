@@ -89,6 +89,7 @@ final class Hooks {
 				return;
 			}
 			DeferredUpdates::addCallableUpdate( static function () use ( $config, $host ): void {
+				self::purgeLocalHost( $host );
 				$purger = CachePurger::fromConfig( $config );
 				if ( $purger === null ) {
 					return;
@@ -107,8 +108,10 @@ final class Hooks {
 		// explicitly, including for the main page whose generated URL may be "/".
 		$articleHost = self::articleHost( $title );
 		if ( $title->isContentPage() && $articleHost !== null ) {
-			$prefix = $articleHost . '/w/' . $title->getPrefixedURL();
-			DeferredUpdates::addCallableUpdate( static function () use ( $config, $prefix ): void {
+			$uri = '/w/' . $title->getPrefixedURL();
+			$prefix = $articleHost . $uri;
+			DeferredUpdates::addCallableUpdate( static function () use ( $config, $articleHost, $uri, $prefix ): void {
+				self::purgeLocalUrl( $articleHost, $uri );
 				try {
 					CachePurger::fromConfig( $config )?->purgePrefix( $prefix );
 				} catch ( \Throwable $e ) {
@@ -118,6 +121,30 @@ final class Hooks {
 			return;
 		}
 		self::queueUrls( $config, [ $title->getFullURL() ] );
+	}
+
+	private static function purgeLocalHost( string $host ): void {
+		if ( !class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
+			$file = dirname( __DIR__, 3 ) . '/CitizenAssembly.php';
+			if ( is_file( $file ) ) {
+				require_once $file;
+			}
+		}
+		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
+			\CloudWikiCitizenAssembly::purgeHost( $host );
+		}
+	}
+
+	private static function purgeLocalUrl( string $host, string $uri ): void {
+		if ( !class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
+			$file = dirname( __DIR__, 3 ) . '/CitizenAssembly.php';
+			if ( is_file( $file ) ) {
+				require_once $file;
+			}
+		}
+		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
+			\CloudWikiCitizenAssembly::purgeUrl( $host, $uri );
+		}
 	}
 
 	private static function articleHost( Title $title ): ?string {

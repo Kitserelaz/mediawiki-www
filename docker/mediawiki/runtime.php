@@ -2,6 +2,10 @@
 require_once __DIR__ . '/provision-metadata.php';
 require_once __DIR__ . '/wiki-identity.php';
 require_once __DIR__ . '/nozomi-cache.php';
+if (PHP_SAPI !== 'cli' && getenv('MW_FARM_RUNTIME') === 'native') {
+    require_once __DIR__ . '/recent-grant.php';
+    FarmRecentGrant::register();
+}
 
 // Early exits (missing/deleted wikis, provisioning and errors) must not populate the edge.
 if (PHP_SAPI !== 'cli' && farmNozomiArticleHost($_SERVER['HTTP_HOST'] ?? '')

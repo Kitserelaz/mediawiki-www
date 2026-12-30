@@ -20,20 +20,39 @@ reverse_proxy /.within.website/cw-recent/.within.website/x/cmd/anubis/* 127.0.0.
     header_down Set-Cookie "^(cw-recent-auth=[^;]*; Path=)/[.]within[.]website/cw-recent/" "${1}/"
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
-@anonymousRecentChanges {
+@recentChanges {
     method GET HEAD
-    not header Cookie *
-    not header Authorization *
     # Nozomi rewrites /w/ article URLs before entering the shared handler.
     expression `{http.request.orig_uri.path}.matches('(?i)^/(w|wiki|index[.]php)/special:recentchanges/?$') || (path('/index.php', '/w/index.php') && query({'title': ['Special:RecentChanges']}))`
 }
-forward_auth @anonymousRecentChanges 127.0.0.1:8928 {
-    uri /check?
-    header_up -*
-    header_up Host {host}
-    header_up X-Real-IP {client_ip}
-    header_up User-Agent {http.request.header.User-Agent}
-    header_down Cache-Control "private, no-store"
+route @recentChanges {
+    request_header -X-CW-Verified
+    @hasGrant header Cookie *__Host-cw-verified=*
+    forward_auth @hasGrant 127.0.0.1:8925 127.0.0.1:8928 {
+        uri /check?
+        lb_policy first
+        fail_duration 2s
+        lb_try_duration 500ms
+        header_up -*
+        header_up Host {host}
+        header_up X-CW-Grant {http.request.cookie.__Host-cw-verified}
+        header_up X-Real-IP {client_ip}
+        header_up User-Agent {http.request.header.User-Agent}
+        header_up Cookie "cw-recent-auth={http.request.cookie.cw-recent-auth}"
+        header_down Cache-Control "private, no-store"
+        copy_headers X-CW-Verified
+    }
+    @needsClearance not header X-CW-Verified yes
+    forward_auth @needsClearance 127.0.0.1:8928 {
+        uri /check?
+        header_up -*
+        header_up Host {host}
+        header_up X-Real-IP {client_ip}
+        header_up User-Agent {http.request.header.User-Agent}
+        header_up Cookie "cw-recent-auth={http.request.cookie.cw-recent-auth}"
+        header_down Cache-Control "private, no-store"
+    }
+    request_header -X-CW-Verified
 }
 @ratePage {
     path / /wiki/* /index.php /index.php/*

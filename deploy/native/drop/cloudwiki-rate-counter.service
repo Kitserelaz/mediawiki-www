@@ -1,12 +1,13 @@
 [Unit]
-Description=CloudWiki hourly counter
+Description=CloudWiki hourly counter and RecentChanges login verifier
 Wants=cloudwiki-rate-redis.service
 After=network.target cloudwiki-rate-redis.service
 Before=cloudwiki-caddy.service
 
 [Service]
 DynamicUser=yes
-ExecStart=/usr/bin/python3 -I /usr/local/libexec/cloudwiki-rate.py
+LoadCredential=recent-key:/etc/cloudwiki/secrets/recent-key
+ExecStart=/usr/local/libexec/cloudwiki-rate
 Restart=on-failure
 RestartSec=2
 NoNewPrivileges=yes

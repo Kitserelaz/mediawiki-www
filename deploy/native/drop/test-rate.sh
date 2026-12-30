@@ -3,8 +3,11 @@
 set -eu
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
-cp rate.caddy rate.yaml recent-changes.yaml rate.py refresh.py crawlers.py "$stage/"
+cp rate.caddy rate.yaml recent-changes.yaml refresh.py crawlers.py "$stage/"
+cp "${1:-counter/target/release/cloudwiki-rate}" "$stage/cloudwiki-rate"
+sed "s|/etc/cloudwiki/secrets/recent-key|$stage/recent-key|;s/16381/16382/" ../../../docker/mediawiki/recent-grant.php > "$stage/grant.php"
 cd "$stage"
+head -c 32 /dev/urandom > recent-key
 for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
 done
@@ -39,15 +42,15 @@ sed -i 's/:8928/:18929/g' rate.caddy
 python3 -B -c 'from pathlib import Path; import crawlers; p=Path("rate.yaml"); p.write_text(crawlers.render({"Googlebot": ["8.8.8.0/24"]}, p.read_text()))'
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
-python3 -c 'import rate; rate.web.run_app(rate.application(16382),host="127.0.0.1",port=18928,access_log=None)' >pylog 2>&1 &
-py=$!
+CREDENTIALS_DIRECTORY=$PWD CW_RATE_REDIS_PORT=16382 CW_RATE_PORT=18928 ./cloudwiki-rate >counter.log 2>&1 &
+counter=$!
 /usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18926 -metrics-bind 127.0.0.1:18927 -target= -cookie-prefix cw-rate -cookie-expiration-time 1h -dynamic-cookie-suffix=false -policy-fname "$PWD/rate.yaml" -slog-level WARN >rlog 2>&1 &
 ra=$!
 /usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18929 -metrics-bind 127.0.0.1:18930 -target= -base-prefix /.within.website/cw-recent -cookie-prefix cw-recent -dynamic-cookie-suffix=false -policy-fname "$PWD/recent-changes.yaml" -slog-level WARN >recentlog 2>&1 &
 rc=$!
 caddy run --config Caddyfile >clog 2>&1 &
 b=$!
-trap 'kill $a $b $rd $py $ra $rc 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
+trap 'kill $a $b $rd $counter $ra $rc 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
 sleep 2
  python3 - <<'PY'
 import hashlib,http.client,json,re,urllib.parse,http.cookies
@@ -91,9 +94,9 @@ def finish_challenge(body,path,prefix="",ip="192.0.2.10"):
  status,_,dest=get(prefix+'/.within.website/x/cmd/anubis/api/pass-challenge?'+urllib.parse.urlencode(params),ip=ip)
  assert status==302 and dest==target
  return data
-import redis,rate
+import redis,ipaddress,subprocess
 db=redis.Redis(port=16382)
-k=rate.client_key("192.0.2.10")
+k="hour:"+hashlib.sha256(ipaddress.ip_address("192.0.2.10").packed).hexdigest()
 for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges']:
  cookies.clear()
  code,body,_=get(url,ip="192.0.2.20")
@@ -106,8 +109,50 @@ for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges',
   assert cookies.get("cw-recent-auth")
   assert get(url,ip="192.0.2.20")[0]==204
  cookies.clear()
- for header in ({"Cookie":"session=test"}, {"Authorization":"Bearer test"}):
-  assert get(url,ip="192.0.2.20",extra_headers=header)[0]==204
+ for header in ({"Cookie":"session=test"}, {"Authorization":"Bearer test"},
+                {"Cookie":"__Host-cw-verified=invalid","X-CW-Verified":"yes"},
+                {"Cookie":"cw-recent-auth=invalid"}):
+  cookies.clear()
+  assert get(url,ip="192.0.2.20",extra_headers=header)[0]==429
+cookies.clear()
+# Exercise the actual PHP issuer and logout hook against the isolated store.
+def grant(logout=False):
+ php = """
+ require 'grant.php';
+ $_SERVER['HTTP_HOST']='example.test';
+ class RequestStub {
+  function getSession(){return $this;}
+  function getUser(){return $this;}
+  function isPersistent(){return true;}
+  function getId(){return 'test-session';}
+  function isNamed(){return true;}
+  function equals($other){return $this === $other;}
+  function response(){return $this;}
+  function setCookie($name,$value,$expires,$options){echo "$name=$value";}
+ }
+ $request=new RequestStub();
+ FarmRecentGrant::update($request,$request,$argv[1] === 'logout');
+ """
+ return subprocess.check_output(['php','-r',php,'logout' if logout else 'issue'],text=True)
+token=grant()
+assert token.startswith('__Host-cw-verified=')
+url='/w/Special:RecentChanges'
+def check_grant(value,host="example.test"):
+ cookies.clear()
+ return get(url,ip="192.0.2.20",host=host,extra_headers={"Cookie":value})[0]
+assert check_grant(token)==204
+import hmac,time
+grant_id=token.split('.')[1]
+payload=f"{int(time.time())-1}.{grant_id}"
+with open("recent-key","rb") as key:
+ signature=hmac.digest(key.read(),f"recent-v1\nexample.test\n{payload}".encode(),"sha256").hex()
+assert check_grant(f"__Host-cw-verified={payload}.{signature}")==429
+assert check_grant(token,'other.test')==429
+assert check_grant(token[:-1]+('1' if token[-1]=='0' else '0'))==429
+grant(logout=True)
+assert check_grant(token)==429
+assert grant()==''
+cookies.clear()
 assert get('/w/Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
 code,body,_=get('/w/Special:RecentChanges',ip="8.8.8.8",extra_headers={"User-Agent":"Googlebot/1.0"})
 assert code==429
@@ -121,7 +166,9 @@ assert get('/wiki/Page','1.10.16.0')[0]==401
 cookies.clear()
 assert get('/wiki/A',host='foo.nozomi.wiki')[0]==204
 assert db.zcard(k)==1,db.zcard(k)
-for n in range(999):assert get('/index.php',host='bar.nozomi.wiki')[0]==204,n
+assert get('/wiki/Test','::ffff:192.0.2.10')[0]==204
+assert db.zcard(k)==2
+for n in range(998):assert get('/index.php',host='bar.nozomi.wiki')[0]==204,n
 print("first 1000 pass",db.zcard(k))
 # Stagger the two oldest requests. The next attempt needs both to expire.
 s,us=db.time()
@@ -140,13 +187,12 @@ assert data["difficulty"] == 4
 assert 3590<claims['exp']-db.time()[0]<=3600
 assert db.zcard(k)==1001
 assert get('/wiki/Test','2001:db8::1')[0]==204
-assert rate.client_key('::ffff:192.0.2.10')==k
 db.zadd(k,{m:1 for m in db.zrange(k,0,1)})
 cookies.clear()
 assert get('/wiki/Test')[0]==204
 assert db.zcard(k)==1000
 print('window expiry ok')
-expected=3600
+expected=3600-int((db.time()[0]*1000000-db.zrange(k,0,0,withscores=True)[0][1])/1000000)
 payload=b'wpTextbox1=preserve+this+edit'
 assert get('/index.php?action=submit',method='POST',body=payload)[:2]==(200,payload)
 assert db.zcard(k)==1001
@@ -154,6 +200,6 @@ assert get('/wiki/Test',method='HEAD')[:2]==(429,b'')
 assert get('/wiki/Test')[0]==429
 print('over-limit POST counted and preserved; HEAD and GET challenged')
 PY
-kill "$py"; wait "$py" || true
+kill "$counter"; wait "$counter" || true
 test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.2' http://127.0.0.1:18925/wiki/Failover)" = 204
 echo 'Fallback OK'

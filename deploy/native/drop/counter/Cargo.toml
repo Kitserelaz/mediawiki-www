@@ -1,0 +1,17 @@
+[package]
+name = "cloudwiki-rate"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["macros", "rt", "time", "net"] }
+redis = { version = "0.32", default-features = false, features = ["tokio-comp", "connection-manager", "script"] }
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.9"
+
+[profile.release]
+strip = true

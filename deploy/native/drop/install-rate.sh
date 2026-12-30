@@ -2,9 +2,20 @@
 # Run as root after installing the pinned Anubis binary.
 set -euo pipefail
 cd "$(dirname "$0")"
+install -m755 "${1:-counter/target/release/cloudwiki-rate}" /usr/local/libexec/cloudwiki-rate.next
+mv -f /usr/local/libexec/cloudwiki-rate.next /usr/local/libexec/cloudwiki-rate
+key=/etc/cloudwiki/secrets/recent-key
+if [[ ! -e "$key" ]]; then
+    temporary=$(mktemp "$key.XXXXXX")
+    head -c 32 /dev/urandom > "$temporary"
+    chown root:www-data "$temporary"
+    chmod 0640 "$temporary"
+    ln "$temporary" "$key"
+    rm "$temporary"
+fi
+test "$(wc -c < "$key")" -eq 32
 install -d -m755 /var/lib/cloudwiki-drop
 install -m644 rate.yaml recent-changes.yaml rate.caddy /var/lib/cloudwiki-drop/
-install -m644 rate.py /usr/local/libexec/cloudwiki-rate.py
 install -m644 cloudwiki-rate-*.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable cloudwiki-rate-{redis,anubis,counter,recent-changes}.service

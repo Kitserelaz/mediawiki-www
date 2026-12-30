@@ -47,8 +47,12 @@ monitor zone rule status. Keep the rule active while the exemption is enabled.
 
 ## Rolling page limit
 
-Run `sudo bash deploy/native/drop/install-rate.sh` on an existing native DROP
-installation. Record only the verified rate units in the native baseline.
+Build the Rust counter with `cargo build --release --locked --manifest-path deploy/native/drop/counter/Cargo.toml`.
+Run `bash deploy/native/drop/test-rate.sh` on a Linux host with Caddy, Anubis,
+Redis, PHP Redis and Python Redis installed. Then run
+`sudo bash deploy/native/drop/install-rate.sh` on an existing native DROP
+installation. Both scripts take an optional path to a prebuilt Linux binary.
+Record the verified rate units and signing key in the native baseline.
 The refresh generator includes rate.caddy when present. To disable, move
 rate.caddy outside /var/lib/cloudwiki-drop and start cloudwiki-drop-refresh.
 Verify the live routes before stopping any rate services.
@@ -79,8 +83,16 @@ host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
-RecentChanges page reads reaching the rate handler receive a difficulty-2
-challenge when both Cookie and Authorization are absent. A dedicated Anubis
+RecentChanges page reads require a verified login grant or difficulty-2
+Anubis clearance. MediaWiki issues the host-only `__Host-cw-verified` cookie
+on named login and authenticated page views. It expires after five minutes.
+The Rust service verifies the host-bound HMAC and an active session marker
+in rate Redis. Logout revokes the marker. Missing or evicted markers require
+Anubis clearance. The grant has no effect on wiki permissions.
+
+The installer creates a 32-byte key at `/etc/cloudwiki/secrets/recent-key`
+(root:www-data, 0640). Systemd supplies it to the counter via LoadCredential.
+Restart the counter after rotating the key. A dedicated Anubis
 service issues and verifies these challenges under a separate URL and cookie
 prefix. Verified crawler exemptions apply only to the hourly check.
 

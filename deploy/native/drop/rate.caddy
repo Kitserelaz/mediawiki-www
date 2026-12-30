@@ -73,11 +73,11 @@ route @loginPage {
         header_up Cookie "cw-login-auth={http.request.cookie.cw-login-auth}"
         header_down Cache-Control "private, no-store"
     }
-    # Ordinary wiki GETs redirect through CentralAutoLogin before reaching
-    # the form. Challenge once on the form host and validate all submissions.
+    # Challenge before the wiki redirects to CentralAuth. The clearance
+    # cookie is host-only, so shared auth must not require it again.
     @browserLogin {
         not header X-CW-Listed yes
-        expression `host('auth.nozomi.wiki') || method('POST')`
+        expression `!host('auth.nozomi.wiki', 'auth.cloudwiki.us')`
     }
     forward_auth @browserLogin 127.0.0.1:8935 {
         # metarefresh builds the return URL from this request, not JavaScript.

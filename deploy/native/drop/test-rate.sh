@@ -26,6 +26,7 @@ http://:18925 {
  bind 127.0.0.1
  route {
   rewrite /w/Special:RecentChanges /index.php
+  rewrite /w/Special:UserLogin /index.php
   import check.caddy
   @submission method POST
   respond @submission "{http.request.body}" 200
@@ -116,29 +117,35 @@ def finish_challenge(body,path,prefix="",ip="192.0.2.10"):
 listed='192.0.2.33'
 login='/wiki/Special:UserLogin'
 prefix='/.within.website/cw-login'
-assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==204
+assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==418
 import html,time,base64
 auth='auth.nozomi.wiki'
 ordinary='192.0.2.34'
-path='/metawiki/wiki/Special:UserLogin?returnto=Main%20Page&returntoquery=a%3Db%26c%3Dd'
-code,body,_=get(path,ip=ordinary,host=auth,extra_headers={'X-CW-Listed':'yes'})
+wiki='leetcraft.nozomi.wiki'
+path='/w/Special:UserLogin?returnto=Main%20Page&returntoquery=a%3Db%26c%3Dd'
+code,body,_=get(path,ip=ordinary,host=wiki,extra_headers={'X-CW-Listed':'yes'})
 assert code==418,code
 refresh=get.refresh or html.unescape(re.search(r'<meta http-equiv="refresh" content="([^"]+)"',body.decode())[1])
 target=refresh.split('url=',1)[1]
 assert target.startswith('/.within.website/cw-browser/')
 assert urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)['redir']==[path],target
 time.sleep(1.1)
-code,_,dest=get(target,ip=ordinary,host=auth)
-assert code==302 and dest in (path,'https://'+auth+path),(code,dest)
+code,_,dest=get(target,ip=ordinary,host=wiki)
+assert code==302 and dest in (path,'https://'+wiki+path),(code,dest)
 claims=json.loads(base64.urlsafe_b64decode(cookies["cw-browser-auth"].split(".")[1]+"==="))
 assert 86390<claims['exp']-time.time()<=86400
-assert get(path,ip=ordinary,host=auth)[0]==204
-assert get(path,ip=ordinary,host=auth,method='POST',body=b'form=test')[:2]==(200,b'form=test')
-assert get(path,ip='192.0.2.37',host=auth)[0]==418
-assert b'anubis_challenge' in get(path,ip=listed,host=auth)[1]
+assert get(path,ip=ordinary,host=wiki)[0]==204
+assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test')[:2]==(200,b'form=test')
+assert get(path,ip='192.0.2.37',host=wiki)[0]==418
+assert b'anubis_challenge' in get(path,ip=listed,host=wiki)[1]
 cookies.clear()
-assert get(path,ip=ordinary,host=auth,method='POST',body=b'form=test')[0]==418
-assert get('/123/w/index.php?title=Special%3AUserLogin',ip=ordinary,host=auth)[0]==418
+assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test')[0]==418
+assert get('/w/index.php?title=Special%3AUserLogin',ip=ordinary,host=wiki)[0]==418
+cookies.clear()
+for shared in (auth, 'auth.cloudwiki.us'):
+ for form in ('/leetcraftwiki/wiki/Special:UserLogin','/123/w/index.php?title=Special%3AUserLogin'):
+  assert get(form,ip=ordinary,host=shared)[0]==204
+  assert get(form,ip=ordinary,host=shared,method='POST',body=b'form=test')[:2]==(200,b'form=test')
 assert get('/metawiki/wiki/Special:CentralAutoLogin/checkLoggedIn',ip=ordinary,host=auth)[0]==204
 cookies.clear()
 for path in ['/w/Special:Login','/wiki/Special%3AUserlogin','/index.php?title=Special%3AUserLogin',
@@ -274,7 +281,7 @@ assert get('/wiki/Test')[0]==429
 print('over-limit POST counted and preserved; HEAD and GET challenged')
 PY
 kill "$dns"; wait "$dns" || true
-test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.33' http://127.0.0.1:18925/wiki/Special:UserLogin)" = 204
+test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.33' http://127.0.0.1:18925/wiki/Special:UserLogin)" = 418
 kill "$counter"; wait "$counter" || true
 test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.2' http://127.0.0.1:18925/wiki/Failover)" = 204
 echo 'Fallback OK'

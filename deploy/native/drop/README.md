@@ -138,11 +138,13 @@ and hourly S5H-only request counts without IPs. DROP takes precedence.
 
 Listed clients receive one hour of clearance on the same host and IP.
 Other visitors get a separate difficulty-1 metarefresh challenge (HTTP 418,
-private, no-store) on auth.nozomi.wiki, where CentralAuth serves the form.
-The wiki redirects and CentralAutoLogin checks do not trigger this refresh.
+private, no-store) on the initial wiki before it redirects to CentralAuth.
+Each wiki has its own 24-hour clearance. Neither auth.nozomi.wiki nor
+auth.cloudwiki.us requires this cookie, including direct login and POST
+requests. The listed-IP challenge still applies on both auth hosts.
 Anubis uses the original URL including its query for the return trip.
-The browser cookie lasts 24 hours and cannot satisfy the listed-IP challenge.
-All matching login POSTs require clearance. If it has expired the visitor
+The browser cookie cannot satisfy the listed-IP challenge.
+Where challenged, login POSTs require clearance. If it has expired the visitor
 must submit the form again after completing the challenge. Credentials
 are never replayed by the challenge. API endpoints, CentralLogin callbacks,
 account creation and password resets are outside this rule. Matching is by

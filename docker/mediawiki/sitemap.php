@@ -35,19 +35,36 @@ if ( $path === '/robots.txt' ) {
 		if ( $directory === null ) {
 			echo "Disallow: /\n";
 		} else {
+			echo "Crawl-delay: 5\n";
+			// Named groups do not inherit the wildcard group's login restrictions.
+			$loginRules = '';
 			// Robots paths are case-sensitive. Cover article and index.php URLs.
 			foreach ( [ 'UserLogin', 'Userlogin', 'Login' ] as $alias ) {
 				foreach ( [ ':', '%3A' ] as $separator ) {
 					$title = "Special$separator$alias";
-					echo "Disallow: /w/$title\n";
-					echo "Disallow: /wiki/$title\n";
-					echo "Disallow: /*index.php/$title\n";
-					echo "Disallow: /*index.php?*title=$title\n";
+					$loginRules .= "Disallow: /w/$title\n";
+					$loginRules .= "Disallow: /wiki/$title\n";
+					$loginRules .= "Disallow: /*index.php/$title\n";
+					$loginRules .= "Disallow: /*index.php?*title=$title\n";
 				}
 			}
+			echo $loginRules;
 			if ( $current ) {
 				echo "Sitemap: https://$host/sitemap.xml\n";
 			}
+			// Mirror deploy/native/drop/crawlers.py using robots product tokens.
+			// Claude-SearchBot has its own stricter group below.
+			echo "\n";
+			foreach ( [
+				'Googlebot', 'Googlebot-Image', 'Googlebot-News', 'Googlebot-Video',
+				'bingbot', 'DuckDuckBot', 'Applebot', 'Discordbot', 'OAI-SearchBot',
+				'PerplexityBot', 'meta-webindexer', 'archive.org_bot', 'ia_archiver',
+				'InternetArchiveBot', 'WaybackMachine', 'archive.org_bot_wayback',
+				'Citoid', 'ZoteroTranslationServer',
+			] as $agent ) {
+				echo "User-agent: $agent\n";
+			}
+			echo $loginRules;
 			echo "\nUser-agent: Claude-SearchBot\n";
 			echo "Disallow: /w/Special:\n";
 			echo "Disallow: /w/Special%3A\n";

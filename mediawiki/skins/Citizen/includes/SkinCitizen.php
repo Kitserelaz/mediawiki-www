@@ -404,7 +404,7 @@ class SkinCitizen extends SkinMustache {
 			!$user->isTemp() &&
 			class_exists( \FarmRecentGrant::class, false )
 		) {
-			\FarmRecentGrant::captureSidebar( $this, $data['data-portlets-sidebar'] ?? [] );
+			\FarmRecentGrant::captureSidebar( $this, $data['data-main-menu'] ?? [] );
 		}
 		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
 			$skinMarker = \CloudWikiCitizenAssembly::deferSkin(

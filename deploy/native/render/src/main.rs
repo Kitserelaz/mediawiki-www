@@ -909,9 +909,9 @@ fn personalize_template_data(
         data.set("html-user-message", JsonValue::Str(msg_html));
     }
 
-    // 0b. Replace sidebar portlets wholesale when PHP captured the signed-in sidebar.
+    // 0b. Replace drawer main menu wholesale when PHP captured the signed-in data-main-menu.
     if let Some(sb) = &user.sidebar_data {
-        data.set("data-portlets-sidebar", sb.clone());
+        data.set("data-main-menu", sb.clone());
     }
 
     // 1. Notifications.mustache (`data-notifications`).
@@ -1342,8 +1342,8 @@ fn personalize_head_rlconf(
             1,
         );
         out = out.replacen(
-            "oojs-ui.styles.indicators",
-            "oojs-ui.styles.icons-alerts%2Cindicators",
+            "oojs-ui-core.icons%2Cstyles%7Coojs-ui.styles.indicators",
+            "oojs-ui-core.icons%2Cstyles%7Coojs-ui.styles.icons-alerts%2Cindicators",
             1,
         );
         out = out.replacen(
@@ -1362,7 +1362,9 @@ fn personalize_head_rlconf(
         let edit_link = format!(
             "<link rel=\"alternate\" type=\"application/x-wiki\" title=\"Edit\" href=\"{uri}?action=edit\">\n"
         );
-        if let Some(pos) = out.find("</head>") {
+        if let Some(pos) = out.find("<link rel=\"icon\"") {
+            out.insert_str(pos, &edit_link);
+        } else if let Some(pos) = out.find("</head>") {
             out.insert_str(pos, &edit_link);
         }
     }

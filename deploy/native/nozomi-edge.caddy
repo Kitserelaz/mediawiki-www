@@ -88,6 +88,7 @@ https://*.nozomi.wiki {
                     @publicArticle {
                         method GET
                         path /w/*
+                        not path_regexp scriptEntry ^/w/(index|api|load|rest)\.php(/.*)?$
                         not query *
                         not header Cookie *
                         not header Authorization *
@@ -103,7 +104,10 @@ https://*.nozomi.wiki {
                             }
                         }
                     }
-                    @article path /w/*
+                    @article {
+                        path /w/*
+                        not path_regexp scriptEntry ^/w/(index|api|load|rest)\.php(/.*)?$
+                    }
                     rewrite @article /index.php
                     import wiki
                 }

@@ -118,7 +118,7 @@ and invalidates its ephemeral clearances. Failed probes restore the previous
 policy. To revert, stop and disable cloudwiki-crawlers.timer, restore rate.yaml
 from rate-base.yaml and restart cloudwiki-rate-anubis.
 
-## DroneBL login challenge
+## DroneBL and S5H login challenge
 
 The native host needs python3-aiohttp and a loopback caching resolver
 (systemd-resolved). For an existing rate installation, run
@@ -127,12 +127,14 @@ in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Restore the previous
 rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis}.
 
 On Special:UserLogin and Special:Login, including prefixed shared-auth paths,
-Caddy sends only the canonical client IP to the loopback checker. The public
-dnsbl.dronebl.org query discloses the reversed IP to DNS operators. System DNS
-caches answers by TTL. Only classes 3, 8, 9, 10, 11, 14 and 17 trigger a
-difficulty-2 challenge (HTTP 403, private, no-store). DNS errors, overload and
-lookups exceeding 600 ms allow login. Check the cloudwiki-login-dronebl journal
-for availability warnings. DROP handling takes precedence.
+Caddy sends only the canonical client IP to the loopback checker.
+The checker queries dnsbl.dronebl.org and all.s5h.net concurrently, disclosing
+the reversed IP to both DNS operators. System DNS caches replies by TTL.
+DroneBL classes 3, 8, 9, 10, 11, 14 and 17 or an S5H reply of 127.0.0.2
+trigger one difficulty-2 challenge (HTTP 403, private, no-store).
+Errors, overload and the 600 ms timeout skip only the affected provider.
+The cloudwiki-login-dronebl journal records provider availability warnings
+and hourly S5H-only request counts without IPs. DROP takes precedence.
 
 Clearance lasts one hour on the same host and IP. A POST without clearance
 from a listed client requires a fresh form submission after solving. Credentials

@@ -52,9 +52,11 @@ rc=$!
 python3 -B - <<'PY' >dnslog 2>&1 &
 import dronebl
 from aiohttp import web
-async def lookup(ip):
-    return ip in ('192.0.2.33', '192.0.2.35')
-web.run_app(dronebl.app(lookup), host='127.0.0.1', port=18933)
+dronebl.query_name = lambda ip, zone: ip
+async def synthetic(ip, zone):
+    return ip == '192.0.2.36' or ip == ('192.0.2.33' if zone == dronebl.S5H else '192.0.2.35')
+dronebl.resolve = synthetic
+web.run_app(dronebl.app(dronebl.Checker().lookup), host='127.0.0.1', port=18933)
 PY
 dns=$!
 /usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18931 -metrics-bind 127.0.0.1:18932 -target= -base-prefix /.within.website/cw-login -cookie-prefix cw-login -cookie-expiration-time 1h -dynamic-cookie-suffix=false -policy-fname "$PWD/login.yaml" -slog-level WARN >loginlog 2>&1 &
@@ -129,6 +131,12 @@ assert cookies.get('cw-login-auth')
 assert get(login,ip=listed)[0]==204
 assert get(login,ip=listed,method='POST',body=payload)[:2]==(200,payload)
 assert get(login,ip='192.0.2.35')[0]==403
+cookies.clear()
+both='192.0.2.36'
+code,body,_=get(login,ip=both)
+assert code==403
+assert finish_challenge(body,login,prefix,ip=both)['difficulty']==2
+assert get(login,ip=both)[0]==204
 cookies.clear()
 import redis,ipaddress,subprocess
 db=redis.Redis(port=16382)

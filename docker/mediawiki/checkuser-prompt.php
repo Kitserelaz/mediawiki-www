@@ -79,7 +79,7 @@ final class FarmCheckUserPrompt {
 
     private static function isStructuredReason( string $reason ): bool {
         return preg_match(
-            '/^\[[^\]]+\]\s+Evidence:\s+\S+.*\|\s*Scope:\s+\S+.*\|\s*Confirmed:\s*necessary,\s*confidential/s',
+            '/^\[[^\]]+\]\s+Evidence:\s+\S+.*\|\s*Scope:\s+\S+/s',
             $reason
         ) === 1;
     }
@@ -206,7 +206,7 @@ final class FarmCheckUserPrompt {
             var nec = document.getElementById('cw_cu_necessary').checked;
             var conf = document.getElementById('cw_cu_confidential').checked;
             if (!cat || !ev || !sc || !nec || !conf) return;
-            reasonInput.value = '[' + cat + '] Evidence: ' + ev + ' | Scope: ' + sc + ' | Confirmed: necessary, confidential';
+            reasonInput.value = '[' + cat + '] Evidence: ' + ev + ' | Scope: ' + sc;
         });
     }
     if (document.readyState === 'loading') {

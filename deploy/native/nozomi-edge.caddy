@@ -89,11 +89,12 @@ https://*.nozomi.wiki {
                     handle @cwWikiCss {
                         root * /var/lib/cloudwiki-drop/wiki-css
                         @hasCwWikiCss file {
-                            try_files /{http.request.host}.css
+                            root /var/lib/cloudwiki-drop/wiki-css
+                            try_files /{host}.css
                         }
                         header Content-Type "text/css; charset=utf-8"
                         header Cache-Control "public, max-age=300"
-                        rewrite @hasCwWikiCss /{http.request.host}.css
+                        rewrite @hasCwWikiCss /{host}.css
                         file_server @hasCwWikiCss
                         respond "" 200
                     }
@@ -133,6 +134,20 @@ https://*.nozomi.wiki {
                             }
                         }
                     }
+                    @html404 {
+                        method GET HEAD
+                        header Accept *text/html*
+                        not path / /w/* /wiki/* /index.php /api.php /load.php /rest.php /img_auth.php /thumb.php /thumb_handler.php /opensearch_desc.php /resources/* /skins/* /extensions/* /images/* /favicon.ico /robots.txt /.within.website/* /sitemap.xml /sitemap-*.xml.gz /wiki-creation/*
+                        not path_regexp asset404 \.(js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|json|xml|txt)$
+                    }
+                    handle @html404 {
+                        root * /srv/cloudwiki/current/deploy/native
+                        rewrite * /404.html
+                        header Content-Type "text/html; charset=utf-8"
+                        file_server {
+                            status 404
+                        }
+                    }
                     @article {
                         path /w/*
                         not path_regexp scriptEntry ^/w/(index|api|load|rest)\.php(/.*)?$
@@ -140,22 +155,6 @@ https://*.nozomi.wiki {
                     rewrite @article /index.php
                     import wiki
                 }
-            }
-        }
-    }
-    handle_errors {
-        @html404 {
-            expression `{err.status_code} == 404`
-            header Accept *text/html*
-            not path_regexp asset404 \.(js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|json|xml|txt)$
-            not path /api.php /load.php /rest.php /w/api.php /w/load.php /w/rest.php
-        }
-        handle @html404 {
-            root * /srv/cloudwiki/current/deploy/native
-            rewrite * /404.html
-            header Content-Type "text/html; charset=utf-8"
-            file_server {
-                status 404
             }
         }
     }

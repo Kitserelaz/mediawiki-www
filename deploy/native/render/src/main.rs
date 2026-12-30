@@ -356,7 +356,7 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
         return None;
     }
     let skin = val.get("skin")?.as_str()?;
-    if skin != "citizen" && skin != "vector-2022" {
+    if skin != "citizen" && skin != "vector-2022" && skin != "vector" {
         return None;
     }
     let id = val.get("id")?.as_u64()?;
@@ -1301,9 +1301,17 @@ fn personalize_vector22_template_data(
         "data-main-menu-dropdown",
         "data-page-tools",
         "data-page-tools-dropdown",
+        "data-portlets-main-menu",
     ] {
         if let Some(val) = vec_snapshot.get(key) {
             data.set(key, val.clone());
+        }
+    }
+    if let Some(JsonValue::Object(entries)) = vec_snapshot.get("legacy_portlets") {
+        if let Some(portlets) = data.get_mut("data-portlets") {
+            for (k, v) in entries {
+                portlets.set(k.as_str(), v.clone());
+            }
         }
     }
     // Update per-page views (`Edit`, `View source`, `Watch`/`Unwatch`).
@@ -2190,9 +2198,6 @@ fn serve_http(
             return write_http_miss(&mut s, "skip");
         };
         let skin_name = bundle_skin(&bundle.data).to_string();
-        if skin_name == "vector" {
-            return write_http_miss(&mut s, "skip");
-        }
         let can_edit = user_can_edit_page(&bundle.head, &bundle.data, &user);
         let can_move = user_can_move_page(&bundle.data, &user);
         let is_protected = is_page_edit_protected(&bundle.head);
@@ -2203,7 +2208,7 @@ fn serve_http(
         let hide_cookie_warning = user.cookie_dismissed
             || cookie_hdr.contains("cookiewarning_dismissed=");
         let mut head = head;
-        let skin_html = if skin_name == "vector-2022" {
+        let skin_html = if skin_name == "vector-2022" || skin_name == "vector" {
             let Some(vj) = vec_json else {
                 return write_http_miss(&mut s, "skip");
             };
@@ -2259,7 +2264,7 @@ fn serve_http(
                 is_protected,
                 hide_cookie_warning,
             );
-            let Ok(rendered) = vec_tpl.render("skin", &bundle.data) else {
+            let Ok(rendered) = vec_tpl.render(SkinTemplates::root_template(&skin_name), &bundle.data) else {
                 cache.lock().unwrap().errors += 1;
                 return write_http_miss(&mut s, "skip");
             };

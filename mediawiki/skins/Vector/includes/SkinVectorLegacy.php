@@ -32,6 +32,14 @@ class SkinVectorLegacy extends SkinMustache {
 	public function generateHTML() {
 		$this->setupTemplateContext();
 		$data = $this->getTemplateData();
+		$user = $this->getUser();
+		if (
+			$user->isNamed() &&
+			!$user->isTemp() &&
+			class_exists( \FarmRecentGrant::class, false )
+		) {
+			\FarmRecentGrant::captureVectorChrome( $this, $data );
+		}
 		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
 			$skinMarker = \CloudWikiCitizenAssembly::deferVectorSkin(
 				$this->getOutput(),

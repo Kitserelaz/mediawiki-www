@@ -227,9 +227,20 @@ final class FarmRecentGrant {
             }
             $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
             $snapshot = [];
-            foreach ( [ 'data-vector-user-links', 'data-main-menu', 'data-main-menu-dropdown', 'data-page-tools', 'data-page-tools-dropdown' ] as $k ) {
+            foreach ( [ 'data-vector-user-links', 'data-main-menu', 'data-main-menu-dropdown', 'data-page-tools', 'data-page-tools-dropdown', 'data-portlets-main-menu' ] as $k ) {
                 if ( isset( $data[$k] ) ) {
                     $snapshot[$k] = self::normalizeJson( $data[$k] );
+                }
+            }
+            if ( isset( $data['data-portlets'] ) && is_array( $data['data-portlets'] ) ) {
+                $legacyPortlets = [];
+                foreach ( [ 'data-personal', 'data-user-menu', 'data-notifications', 'data-user-page', 'data-vector-user-menu-overflow' ] as $pk ) {
+                    if ( isset( $data['data-portlets'][$pk] ) ) {
+                        $legacyPortlets[$pk] = self::normalizeJson( $data['data-portlets'][$pk] );
+                    }
+                }
+                if ( $legacyPortlets ) {
+                    $snapshot['legacy_portlets'] = $legacyPortlets;
                 }
             }
             $htmlAttrs = $skin->getHtmlElementAttributes();
@@ -265,7 +276,7 @@ final class FarmRecentGrant {
             $defaultSkin = (string)$config->get( 'DefaultSkin' );
             $lang = (string)$options->getOption( $user, 'language' );
             $defaultLang = (string)$config->get( 'LanguageCode' );
-            $allowedSkins = [ 'citizen', 'vector-2022' ];
+            $allowedSkins = [ 'citizen', 'vector-2022', 'vector' ];
             if ( !in_array( $skin, $allowedSkins, true ) || $skin !== $defaultSkin || $lang !== $defaultLang ) {
                 $redis->del( $profileKey, $watchKey );
                 return;

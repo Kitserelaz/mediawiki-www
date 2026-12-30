@@ -166,6 +166,7 @@ struct RenderUser {
     edit_count: u64,
     registration: String,
     new_talk: bool,
+    cookie_dismissed: bool,
     groups: Vec<String>,
     group_badges: Vec<GroupBadge>,
     stats: Vec<UserStat>,
@@ -285,6 +286,10 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
         .unwrap_or("")
         .to_string();
     let new_talk = val.get("new_talk").and_then(|v| v.as_bool()).unwrap_or(false);
+    let cookie_dismissed = val
+        .get("cookie_dismissed")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
     let custom_assets = val
         .get("custom_assets")
         .and_then(|v| v.as_bool())
@@ -364,6 +369,7 @@ fn parse_render_user(raw_json: &str) -> Option<RenderUser> {
         edit_count,
         registration,
         new_talk,
+        cookie_dismissed,
         groups,
         group_badges,
         stats,
@@ -592,6 +598,38 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
     out
 }
 
+fn strip_cookie_warning(html: &str) -> String {
+    let marker = "<div class=\"mw-cookiewarning-container\">";
+    let Some(start) = html.find(marker) else {
+        return html.to_string();
+    };
+    let bytes = html.as_bytes();
+    let mut pos = start;
+    let mut depth = 0isize;
+    while pos < bytes.len() {
+        let next_open = html[pos..].find("<div").map(|i| pos + i);
+        let next_close = html[pos..].find("</div>").map(|i| pos + i);
+        match (next_open, next_close) {
+            (Some(o), Some(c)) if o < c => {
+                depth += 1;
+                pos = o + 4;
+            }
+            (_, Some(c)) => {
+                depth -= 1;
+                pos = c + 6;
+                if depth == 0 {
+                    let mut out = String::with_capacity(html.len() - (pos - start));
+                    out.push_str(&html[..start]);
+                    out.push_str(&html[pos..]);
+                    return out;
+                }
+            }
+            _ => break,
+        }
+    }
+    html.to_string()
+}
+
 fn personalize_template_data(
     data: &mut JsonValue,
     uri: &str,
@@ -599,10 +637,19 @@ fn personalize_template_data(
     can_edit: bool,
     can_move: bool,
     is_protected: bool,
+    hide_cookie_warning: bool,
     templates: &TemplateSet,
 ) {
     let user_url = mw_title_url(&user.name);
     let user_href = format!("/w/User:{user_url}");
+
+    // Strip CookieWarning bar when user already dismissed it (prevents flash on load).
+    if hide_cookie_warning {
+        if let Some(after) = data.get("html-after-content").and_then(|v| v.as_str()) {
+            let cleaned = strip_cookie_warning(after);
+            data.set("html-after-content", JsonValue::Str(cleaned));
+        }
+    }
 
     // 0. New talk message banner (`html-user-message` in skin.mustache).
     if user.new_talk {
@@ -1544,6 +1591,8 @@ fn serve_http(
         let Some(head) = personalize_head_rlconf(&bundle.head, &user, can_edit) else {
             return write_http_miss(&mut s, "skip");
         };
+        let hide_cookie_warning = user.cookie_dismissed
+            || cookie_hdr.contains("cookiewarning_dismissed=");
         personalize_template_data(
             &mut bundle.data,
             uri,
@@ -1551,6 +1600,7 @@ fn serve_http(
             can_edit,
             can_move,
             is_protected,
+            hide_cookie_warning,
             templates,
         );
         let Ok(skin_html) = templates.render("skin", &bundle.data) else {
@@ -1867,7 +1917,7 @@ mod tests {
         assert!(can_edit && can_move);
         let is_protected = is_page_edit_protected(&bundle.head);
         assert!(is_protected);
-        personalize_template_data(&mut bundle.data, "/w/Terms_of_Use", &user, can_edit, can_move, is_protected, &templates);
+        personalize_template_data(&mut bundle.data, "/w/Terms_of_Use", &user, can_edit, can_move, is_protected, true, &templates);
         let p_skin = templates.render("skin", &bundle.data).unwrap();
         let p_full = format!("{p_head}{p_skin}{}", bundle.tail);
 
@@ -1927,6 +1977,11 @@ mod tests {
             hmac_sha256_hex(b"Jefe", b"what do ya want for nothing?"),
             "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
         );
+        let cleaned = strip_cookie_warning(
+            "<div id='mw-data-after-content'><div class=\"mw-cookiewarning-container\"><div class=\"mw-cookiewarning-text\"><span>Cookies</span></div><form><div class='btn'><button>OK</button></div></form></div><p>keep</p></div>",
+        );
+        assert!(!cleaned.contains("mw-cookiewarning-container"));
+        assert!(cleaned.contains("<p>keep</p>"));
         // Inline tag followed by space + section tag on same line must NOT strip inline space.
         let ts = TemplateSet::from_pairs(&[(
             "skin",

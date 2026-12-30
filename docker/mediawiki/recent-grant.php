@@ -192,6 +192,12 @@ final class FarmRecentGrant {
             } catch ( Throwable $e ) {
                 $watched = [];
             }
+            $cookieDismissed = false;
+            try {
+                $cookieDismissed = (bool)$options->getBoolOption( $user, 'cookiewarning_dismissed' );
+            } catch ( Throwable $e ) {
+                $cookieDismissed = false;
+            }
             $payload = json_encode( [
                 'id' => (int)$user->getId(),
                 'u' => (string)$user->getName(),
@@ -200,6 +206,7 @@ final class FarmRecentGrant {
                 'registration' => is_string( $regTs ) ? $regTs : '',
                 'new_talk' => $hasNewTalk,
                 'custom_assets' => $hasCustomAssets,
+                'cookie_dismissed' => $cookieDismissed,
                 'groups' => $groups,
                 'group_badges' => $groupBadges,
                 'stats' => $stats,

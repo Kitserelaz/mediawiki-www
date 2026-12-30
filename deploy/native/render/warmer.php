@@ -51,7 +51,7 @@ function cwRenderMulFnvPrime( int $h ): int {
 function cwRenderPageStem( string $uri ): string {
     // 0xcbf29ce484222325 and 0x84222325cbf29ce4 as signed 64-bit ints
     $h1 = -3750763034362895579;
-    $h2 = -8925533638834676508;
+    $h2 = -8925532866252464924;
     $len = strlen( $uri );
     for ( $i = 0; $i < $len; $i++ ) {
         $b = ord( $uri[$i] );

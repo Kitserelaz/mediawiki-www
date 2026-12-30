@@ -251,6 +251,7 @@ class SkinCitizen extends SkinMustache {
 		// mutated state and only happens to give the same answer.
 		$tocHasContent = $tocPanel->hasContent();
 
+		$makeSections = $this->shouldMakeSections( $config, $title );
 		$components = [
 			'data-footer' => new CitizenComponentFooter(
 				$localizer,
@@ -320,12 +321,20 @@ class SkinCitizen extends SkinMustache {
 			),
 			'data-body-content' => new CitizenComponentBodyContent(
 				$parentData['html-body-content'],
-				$this->shouldMakeSections( $config, $title )
+				$makeSections
 			),
 		];
 
 		foreach ( $components as $key => $component ) {
-			$parentData[$key] = $component->getTemplateData();
+			if ( $component instanceof CitizenComponentBodyContent &&
+				class_exists( \CloudWikiCitizenAssembly::class, false )
+			) {
+				$parentData[$key] = \CloudWikiCitizenAssembly::defer(
+					$out, $component, $parentData['html-body-content'], $makeSections
+				);
+			} else {
+				$parentData[$key] = $component->getTemplateData();
+			}
 		}
 
 		// The outline panel returns core's data enriched, nested under its own

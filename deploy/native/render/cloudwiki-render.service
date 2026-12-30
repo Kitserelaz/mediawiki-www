@@ -1,0 +1,24 @@
+[Unit]
+Description=Citizen document assembly over a private Unix socket
+After=local-fs.target
+
+[Service]
+ExecStart=/usr/local/libexec/cloudwiki-render
+DynamicUser=yes
+Group=www-data
+RuntimeDirectory=cloudwiki-render
+RuntimeDirectoryMode=0750
+CacheDirectory=cloudwiki-render
+CacheDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=96M
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

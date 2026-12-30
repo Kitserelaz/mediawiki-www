@@ -82,6 +82,13 @@ $wgDiscordNotificationWikiUrlEndingUserRights = 'Special:UserRights?user=';
 if ( function_exists( 'farmNozomiArticleHost' ) && farmNozomiArticleHost( $_SERVER['HTTP_HOST'] ?? '' )
     && str_starts_with( $_SERVER['REQUEST_URI'] ?? '', '/w/' )
 ) {
+    if ( PHP_SAPI === 'fpm-fcgi' && ( $_SERVER['REQUEST_METHOD'] ?? '' ) === 'GET'
+        && !isset( $_SERVER['HTTP_AUTHORIZATION'] ) && !str_contains( $_SERVER['REQUEST_URI'], '?' )
+        && file_exists( '/run/cloudwiki-render/assemble.sock' )
+    ) {
+        require_once __DIR__ . '/CitizenAssembly.php';
+        CloudWikiCitizenAssembly::register( $wgHooks, (bool)$cwPrivate );
+    }
     $wgHooks['BeforePageDisplay'][] = static function ( $out ) use ( $cwPrivate, $wgDBname ): void {
         $title = $out->getTitle();
         $request = $out->getRequest();
@@ -96,6 +103,9 @@ if ( function_exists( 'farmNozomiArticleHost' ) && farmNozomiArticleHost( $_SERV
         ) {
             $out->lowerCdnMaxage( 0 );
             return;
+        }
+        if ( class_exists( CloudWikiCitizenAssembly::class, false ) ) {
+            CloudWikiCitizenAssembly::allowPublic( $out );
         }
         $out->lowerCdnMaxage( 15 * 60 );
     };

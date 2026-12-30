@@ -1598,8 +1598,15 @@ struct SkinTemplates {
 impl SkinTemplates {
     fn for_skin(&self, skin: &str) -> Option<&TemplateSet> {
         match skin {
-            "vector-2022" => self.vector22.as_ref(),
+            "vector-2022" | "vector" => self.vector22.as_ref(),
             _ => Some(&self.citizen),
+        }
+    }
+
+    fn root_template(skin: &str) -> &'static str {
+        match skin {
+            "vector" => "skin-legacy",
+            _ => "skin",
         }
     }
 
@@ -1616,7 +1623,8 @@ fn bundle_skin(data: &JsonValue) -> &str {
 }
 
 fn inject_body_into_data(data: &mut JsonValue, body: String) {
-    if bundle_skin(data) == "vector-2022" {
+    let skin = bundle_skin(data);
+    if skin == "vector-2022" || skin == "vector" {
         data.set("html-body-content", JsonValue::Str(body));
         return;
     }
@@ -1927,11 +1935,12 @@ fn serve_unix(
 
         let mut data = parse_json(data_str).map_err(|_| io::ErrorKind::InvalidData)?;
         inject_body_into_data(&mut data, body_str.to_string());
+        let skin_name = bundle_skin(&data);
         let active_tpl = skins
-            .for_skin(bundle_skin(&data))
+            .for_skin(skin_name)
             .ok_or(io::ErrorKind::InvalidData)?;
         let skin_html = active_tpl
-            .render("skin", &data)
+            .render(SkinTemplates::root_template(skin_name), &data)
             .map_err(|_| io::ErrorKind::InvalidData)?;
 
         let total_len = head_str.len() + skin_html.len() + tail_str.len();
@@ -2181,6 +2190,9 @@ fn serve_http(
             return write_http_miss(&mut s, "skip");
         };
         let skin_name = bundle_skin(&bundle.data).to_string();
+        if skin_name == "vector" {
+            return write_http_miss(&mut s, "skip");
+        }
         let can_edit = user_can_edit_page(&bundle.head, &bundle.data, &user);
         let can_move = user_can_move_page(&bundle.data, &user);
         let is_protected = is_page_edit_protected(&bundle.head);
@@ -2286,11 +2298,12 @@ fn serve_http(
         return Ok(());
     }
 
-    // Anonymous hit: render skin.mustache + all partials natively from the cached CWMB bundle!
+    // Anonymous hit: render skin.mustache (or skin-legacy.mustache) natively from the cached CWMB bundle!
     if let Some(raw_bundle) = load_with_ttl(&bpath, PAGE_TTL, BUNDLE_LIMIT) {
         if let Some(bundle) = decode_mustache_bundle(&raw_bundle) {
-            if let Some(active_tpl) = skins.for_skin(bundle_skin(&bundle.data)) {
-                if let Ok(skin_html) = active_tpl.render("skin", &bundle.data) {
+            let skin_name = bundle_skin(&bundle.data);
+            if let Some(active_tpl) = skins.for_skin(skin_name) {
+                if let Ok(skin_html) = active_tpl.render(SkinTemplates::root_template(skin_name), &bundle.data) {
                     {
                         let mut c = cache.lock().unwrap();
                         c.page_hits += 1;

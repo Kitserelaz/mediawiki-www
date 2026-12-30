@@ -675,7 +675,7 @@ function cwRenderDiscoverWikis( PDO $db, string $mediaWikiRoot, ?string $onlyWik
         if ( preg_match( '/^[a-z0-9][a-z0-9_]{0,63}$/D', $dbname ) !== 1 ) {
             continue;
         }
-        if ( !in_array( strtolower( (string)( $row['default_skin'] ?? '' ) ), [ 'citizen', 'vector-2022' ], true ) ) {
+        if ( !in_array( strtolower( (string)( $row['default_skin'] ?? '' ) ), [ 'citizen', 'vector-2022', 'vector' ], true ) ) {
             continue;
         }
         $url = rtrim( (string)( $row['wiki_url'] ?? '' ), '/' );

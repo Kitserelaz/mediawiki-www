@@ -37,7 +37,7 @@ final class CloudWikiCitizenAssembly {
         $hooks['BeforePageDisplay'][] = static function ( $out, $skin ) use ( $private ): void {
             $skinName = $skin->getSkinName();
             $eligibleSkin = $skinName === 'citizen'
-                || ( $skinName === 'vector-2022' && $out->getUser()->isAnon() );
+                || ( ( $skinName === 'vector-2022' || $skinName === 'vector' ) && $out->getUser()->isAnon() );
             if ( !$private && $eligibleSkin && $out->isArticle()
                 && $out->getRevisionId() > 0 && $out->isRevisionCurrent()
                 && $out->getTitle()->isContentPage() && http_response_code() === 200
@@ -134,7 +134,7 @@ final class CloudWikiCitizenAssembly {
      *
      * @param callable(array): string $fallback
      */
-    public static function deferVectorSkin( OutputPage $out, array $data, callable $fallback ): ?string {
+    public static function deferVectorSkin( OutputPage $out, array $data, callable $fallback, string $skinName = 'vector-2022' ): ?string {
         if ( $out !== self::$target || self::$pending !== null ) {
             return null;
         }
@@ -153,14 +153,14 @@ final class CloudWikiCitizenAssembly {
             return null;
         }
         $key = hash( 'sha256', serialize( [
-            'vector22-body-v1', $GLOBALS['wgDBname'], $out->getRevisionId(), $html
+            $skinName . '-body-v1', $GLOBALS['wgDBname'], $out->getRevisionId(), $html
         ] ), true );
         $skinMarker = '<!--cw-skin-' . bin2hex( random_bytes( 16 ) ) . '-->';
         $data['html-body-content'] = '';
-        $data['cw-meta'] = [ 'skin' => 'vector-2022' ];
+        $data['cw-meta'] = [ 'skin' => $skinName ];
         $instance = new self( $skinMarker, true, $key, null, $host, $uri );
         $instance->skinMarker = $skinMarker;
-        $instance->skinName = 'vector-2022';
+        $instance->skinName = $skinName;
         $instance->rawBody = $html;
         $instance->templateData = $data;
         $instance->skinFallback = $fallback;
@@ -217,7 +217,7 @@ final class CloudWikiCitizenAssembly {
                 throw new RuntimeException( 'Large head/tail wrapper' );
             }
             $cleanData = self::normalizeValue( $this->templateData ?? [] );
-            if ( $this->skinName === 'vector-2022' ) {
+            if ( $this->skinName === 'vector-2022' || $this->skinName === 'vector' ) {
                 $cleanData['html-body-content'] = '';
             } else {
                 $cleanData['data-body-content'] = [ 'html-body-content' => '' ];
@@ -271,7 +271,7 @@ final class CloudWikiCitizenAssembly {
         } catch ( Throwable $error ) {
             $fallbackData = $this->templateData ?? [];
             $resolvedBody = $body ?? $this->rawBody ?? $this->component?->getTemplateData()['html-body-content'] ?? '';
-            if ( $this->skinName === 'vector-2022' ) {
+            if ( $this->skinName === 'vector-2022' || $this->skinName === 'vector' ) {
                 $fallbackData['html-body-content'] = $resolvedBody;
             } else {
                 $fallbackData['data-body-content'] = [

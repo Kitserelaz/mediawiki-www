@@ -29,6 +29,29 @@ class SkinVectorLegacy extends SkinMustache {
 		parent::__construct( $options );
 	}
 
+	public function generateHTML() {
+		$this->setupTemplateContext();
+		$data = $this->getTemplateData();
+		if ( class_exists( \CloudWikiCitizenAssembly::class, false ) ) {
+			$skinMarker = \CloudWikiCitizenAssembly::deferVectorSkin(
+				$this->getOutput(),
+				$data,
+				fn ( array $finalData ): string => $this->getTemplateParser()->processTemplate(
+					$this->options['template'] ?? 'skin-legacy',
+					$finalData
+				),
+				'vector'
+			);
+			if ( $skinMarker !== null ) {
+				return $skinMarker;
+			}
+		}
+		return $this->getTemplateParser()->processTemplate(
+			$this->options['template'] ?? 'skin-legacy',
+			$data
+		);
+	}
+
 	/**
 	 * @inheritDoc
 	 */

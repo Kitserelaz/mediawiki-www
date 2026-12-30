@@ -230,6 +230,25 @@ def make_grant_cookie(key: bytes, host: str, tid: str, ttl: int = 60) -> str:
     return f"__Host-cw-verified={payload}.{sig}"
 
 
+def load_prod_env(path: str = "/etc/cloudwiki/production.env") -> dict[str, str]:
+    """Load key=value pairs from native production.env without shell evaluation."""
+    env = os.environ.copy()
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as fh:
+            for raw in fh:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+                    v = v[1:-1]
+                env[k] = v
+    env.setdefault("MW_SECRETS_FILE", "/etc/cloudwiki/secrets/farm.json")
+    return env
+
+
 def mint_ephemeral_session(wiki: str, username: str) -> tuple[str, str]:
     """Mint a temporary MediaWiki session via CLI; returns (cookie_header, session_id)."""
     php_code = (
@@ -246,8 +265,7 @@ def mint_ephemeral_session(wiki: str, username: str) -> tuple[str, str]:
         "$prefix = $GLOBALS['wgCookiePrefix'] ?: $GLOBALS['wgDBname'];\n"
         "echo json_encode(['id' => $sess->getId(), 'cookie' => $prefix . '_session=' . $sess->getId()]) . \"\\n\";\n"
     )
-    env = os.environ.copy()
-    env["MW_SECRETS_FILE"] = "/etc/cloudwiki/secrets/farm.json"
+    env = load_prod_env()
     out = subprocess.check_output(
         ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", f"--wiki={wiki}"],
         input=php_code.encode("utf-8"),
@@ -265,8 +283,7 @@ def destroy_ephemeral_session(wiki: str, session_id: str) -> None:
         "$s = $sm->getSessionById(" + json.dumps(session_id) + ");\n"
         "if ($s) { $s->clear(); $s->unpersist(); }\n"
     )
-    env = os.environ.copy()
-    env["MW_SECRETS_FILE"] = "/etc/cloudwiki/secrets/farm.json"
+    env = load_prod_env()
     try:
         subprocess.run(
             ["php8.5", "/var/www/mediawiki/maintenance/run.php", "eval", f"--wiki={wiki}"],

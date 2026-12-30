@@ -23,10 +23,36 @@ struct Cache {
     entries: HashMap<Key, (Instant, Body)>,
     fifo: VecDeque<Key>,
     bytes: usize,
-    hits: u64,
-    misses: u64,
+    public_hits: u64,
+    public_misses: u64,
+    private_hits: u64,
+    private_misses: u64,
+    errors: u64,
 }
 impl Cache {
+    fn format_stat(&self) -> String {
+        let hits = self.public_hits + self.private_hits;
+        let misses = self.public_misses + self.private_misses;
+        let total = hits + misses;
+        let hit_rate = if total == 0 {
+            0.0
+        } else {
+            (hits as f64) * 100.0 / (total as f64)
+        };
+        format!(
+            "hits={} misses={} public_hits={} public_misses={} private_hits={} private_misses={} errors={} hit_rate={:.1}% private_bytes={} private_entries={}\n",
+            hits,
+            misses,
+            self.public_hits,
+            self.public_misses,
+            self.private_hits,
+            self.private_misses,
+            self.errors,
+            hit_rate,
+            self.bytes,
+            self.entries.len(),
+        )
+    }
     fn insert(&mut self, key: Key, body: Body) {
         if self.entries.contains_key(&key) {
             return;
@@ -104,12 +130,8 @@ fn serve(mut s: UnixStream, cache: &Mutex<Cache>, dir: &Path) -> io::Result<()> 
     let mut tag = [0; 4];
     s.read_exact(&mut tag)?;
     if &tag == b"STAT" {
-        let c = cache.lock().unwrap();
-        return writeln!(
-            s,
-            "hits={} misses={} private_bytes={}",
-            c.hits, c.misses, c.bytes
-        );
+        let stat = cache.lock().unwrap().format_stat();
+        return s.write_all(stat.as_bytes());
     }
     let public = match &tag {
         b"CWP1" => true,
@@ -144,25 +166,32 @@ fn serve(mut s: UnixStream, cache: &Mutex<Cache>, dir: &Path) -> io::Result<()> 
     s.write_all(&suffix)?;
     let mut c = cache.lock().unwrap();
     if hit {
-        c.hits += 1;
-    } else {
-        c.misses += 1;
         if public {
-            // The mutex serializes writers. Readers see only complete artifacts.
-            let tmp = dir.join(".incoming");
-            if fs::write(&tmp, body.as_slice())
-                .and_then(|_| fs::rename(&tmp, &path))
-                .is_err()
-            {
-                eprintln!("article storage unavailable");
-            }
-            if c.misses % 128 == 0 {
-                drop(c);
-                prune(dir)?;
-            }
+            c.public_hits += 1;
         } else {
-            c.insert(key, body);
+            c.private_hits += 1;
         }
+    } else if public {
+        c.public_misses += 1;
+        // The mutex serializes writers. Readers see only complete artifacts.
+        let tmp = dir.join(".incoming");
+        if fs::write(&tmp, body.as_slice())
+            .and_then(|_| fs::rename(&tmp, &path))
+            .is_err()
+        {
+            c.errors += 1;
+            eprintln!("article storage unavailable");
+        }
+        if c.public_misses % 128 == 0 {
+            drop(c);
+            if let Err(err) = prune(dir) {
+                cache.lock().unwrap().errors += 1;
+                eprintln!("cache prune failed: {err}");
+            }
+        }
+    } else {
+        c.private_misses += 1;
+        c.insert(key, body);
     }
     Ok(())
 }
@@ -180,10 +209,128 @@ fn main() -> io::Result<()> {
         for _ in 0..4 {
             scope.spawn(|| {
                 for s in listener.incoming().flatten() {
-                    let _ = serve(s, &cache, dir);
+                    if serve(s, &cache, dir).is_err() {
+                        cache.lock().unwrap().errors += 1;
+                    }
                 }
             });
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(label: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("cloudwiki-render-{label}-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn roundtrip(
+        tag: &[u8; 4],
+        key: Key,
+        body: Option<&[u8]>,
+        prefix: &[u8],
+        suffix: &[u8],
+        cache: &Mutex<Cache>,
+        dir: &Path,
+    ) -> (u8, Vec<u8>) {
+        let (mut client, server) = UnixStream::pair().unwrap();
+        let dir_buf = dir.to_path_buf();
+        thread::scope(|scope| {
+            let h = scope.spawn(move || serve(server, cache, &dir_buf));
+            client.write_all(tag).unwrap();
+            client.write_all(&key).unwrap();
+            let mut status = [0u8; 1];
+            client.read_exact(&mut status).unwrap();
+            if status[0] == b'M' {
+                let b = body.expect("body required on miss");
+                client.write_all(&(b.len() as u32).to_be_bytes()).unwrap();
+                client.write_all(b).unwrap();
+            }
+            for part in [prefix, suffix] {
+                client.write_all(&(part.len() as u32).to_be_bytes()).unwrap();
+                client.write_all(part).unwrap();
+            }
+            let mut size = [0u8; 4];
+            client.read_exact(&mut size).unwrap();
+            let mut out = vec![0u8; u32::from_be_bytes(size) as usize];
+            client.read_exact(&mut out).unwrap();
+            h.join().unwrap().unwrap();
+            (status[0], out)
+        })
+    }
+
+    #[test]
+    fn public_and_private_caches_are_isolated() {
+        let dir = temp_dir("iso");
+        let cache = Mutex::new(Cache::default());
+        let pub_key = [1u8; 32];
+        let priv_a = [2u8; 32];
+        let priv_b = [3u8; 32];
+
+        let (st, doc) = roundtrip(b"CWP1", pub_key, Some(b"<p>pub</p>"), b"[", b"]", &cache, &dir);
+        assert_eq!(st, b'M');
+        assert_eq!(doc, b"[<p>pub</p>]");
+        assert!(file(&dir, &pub_key).exists());
+        assert_eq!(cache.lock().unwrap().bytes, 0);
+
+        let (st, doc) = roundtrip(b"CWP1", pub_key, None, b"{", b"}", &cache, &dir);
+        assert_eq!(st, b'H');
+        assert_eq!(doc, b"{<p>pub</p>}");
+
+        let (st, doc) = roundtrip(b"CWS1", priv_a, Some(b"<p>a</p>"), b"(", b")", &cache, &dir);
+        assert_eq!(st, b'M');
+        assert_eq!(doc, b"(<p>a</p>)");
+        assert!(!file(&dir, &priv_a).exists());
+
+        let (st, doc) = roundtrip(b"CWS1", priv_a, None, b"<", b">", &cache, &dir);
+        assert_eq!(st, b'H');
+        assert_eq!(doc, b"<<p>a</p>>");
+
+        let (st, doc) = roundtrip(b"CWS1", priv_b, Some(b"<p>b</p>"), b"(", b")", &cache, &dir);
+        assert_eq!(st, b'M');
+        assert_eq!(doc, b"(<p>b</p>)");
+
+        let stat = cache.lock().unwrap().format_stat();
+        assert!(stat.starts_with("hits=2 misses=3 public_hits=1 public_misses=1 private_hits=1 private_misses=2 errors=0 hit_rate=40.0% "));
+        assert!(stat.contains("private_entries=2\n"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stat_is_single_line_and_bad_tag_fails_cleanly() {
+        let dir = temp_dir("err");
+        let cache = Mutex::new(Cache::default());
+
+        let (mut client, server) = UnixStream::pair().unwrap();
+        let res = thread::scope(|scope| {
+            let h = scope.spawn(|| serve(server, &cache, &dir));
+            client.write_all(b"NOPE").unwrap();
+            h.join().unwrap()
+        });
+        assert!(res.is_err());
+
+        let (mut client, server) = UnixStream::pair().unwrap();
+        let mut buf = vec![0u8; 1024];
+        let n = thread::scope(|scope| {
+            let h = scope.spawn(|| serve(server, &cache, &dir));
+            client.write_all(b"STAT").unwrap();
+            let n = client.read(&mut buf).unwrap();
+            h.join().unwrap().unwrap();
+            n
+        });
+        let text = std::str::from_utf8(&buf[..n]).unwrap();
+        assert!(text.ends_with('\n'));
+        assert!(text.contains("private_bytes=0"));
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

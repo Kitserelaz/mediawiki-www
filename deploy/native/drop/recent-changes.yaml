@@ -1,0 +1,10 @@
+bots:
+  - name: anonymous-recent-changes
+    path_regex: ^/
+    action: CHALLENGE
+    challenge:
+      algorithm: fast
+      difficulty: 2
+status_codes:
+  CHALLENGE: 429
+  DENY: 403

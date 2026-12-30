@@ -1,10 +1,4 @@
 bots:
-  - name: anonymous-recent-changes
-    path_regex: ^/check-recent-changes$
-    action: CHALLENGE
-    challenge:
-      algorithm: fast
-      difficulty: 2
   - name: hourly-limit
     path_regex: ^/
     action: CHALLENGE

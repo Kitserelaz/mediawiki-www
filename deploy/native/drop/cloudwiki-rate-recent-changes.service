@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudWiki anonymous RecentChanges challenge
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:8928 -metrics-bind 127.0.0.1:8929 -target= -base-prefix /.within.website/cw-recent -cookie-prefix cw-recent -cookie-expiration-time 1h -dynamic-cookie-suffix=false -policy-fname /var/lib/cloudwiki-drop/recent-changes.yaml -slog-level WARN
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

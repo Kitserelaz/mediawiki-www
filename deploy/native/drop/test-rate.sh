@@ -3,9 +3,9 @@
 set -eu
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
-cp rate.caddy rate.yaml rate.py refresh.py crawlers.py "$stage/"
+cp rate.caddy rate.yaml recent-changes.yaml rate.py refresh.py crawlers.py "$stage/"
 cd "$stage"
-for port in 16382 18923 18924 18925 18926 18927 18928; do
+for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
 done
 python3 -B -c 'import refresh as r;r.ROOT=r.Path.cwd();p,c=r.render(["1.10.16.0/20","2001:678:254::/48"],["127.0.0.1/32"]);open("policy.yaml","w").write(p);open("check.caddy","w").write(c)'
@@ -35,6 +35,7 @@ a=$!
 sed -i s/:8923/:18923/ check.caddy
 sed -i "s|/var/lib/cloudwiki-drop/|$PWD/|g" check.caddy
 sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy
+sed -i 's/:8928/:18929/g' rate.caddy
 python3 -B -c 'from pathlib import Path; import crawlers; p=Path("rate.yaml"); p.write_text(crawlers.render({"Googlebot": ["8.8.8.0/24"]}, p.read_text()))'
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
@@ -42,9 +43,11 @@ python3 -c 'import rate; rate.web.run_app(rate.application(16382),host="127.0.0.
 py=$!
 /usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18926 -metrics-bind 127.0.0.1:18927 -target= -cookie-prefix cw-rate -cookie-expiration-time 1h -dynamic-cookie-suffix=false -policy-fname "$PWD/rate.yaml" -slog-level WARN >rlog 2>&1 &
 ra=$!
+/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18929 -metrics-bind 127.0.0.1:18930 -target= -base-prefix /.within.website/cw-recent -cookie-prefix cw-recent -dynamic-cookie-suffix=false -policy-fname "$PWD/recent-changes.yaml" -slog-level WARN >recentlog 2>&1 &
+rc=$!
 caddy run --config Caddyfile >clog 2>&1 &
 b=$!
-trap 'kill $a $b $rd $py $ra 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
+trap 'kill $a $b $rd $py $ra $rc 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
 sleep 2
  python3 - <<'PY'
 import hashlib,http.client,json,re,urllib.parse,http.cookies
@@ -71,9 +74,23 @@ def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_he
  for key,v in r.getheaders():
   if key.lower()=="set-cookie":
    name,val=v.split(";")[0].split("=",1)
+   if name=="cw-recent-auth" and val:
+    assert re.search(r"(?:^|; )Path=/;",v),v.split(";")[1:]
    cookies[name]=val
  if r.status!=204:print(path.split("?")[0],r.status,r.getheader("Location"),r.getheader("Cache-Control"),list(cookies))
  return r.status,r.read(),r.getheader("Location")
+def finish_challenge(body,path,prefix="",ip="192.0.2.10"):
+ data=json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]
+ for i in range(2000000):
+  digest=hashlib.sha256((data["randomData"]+str(i)).encode()).hexdigest()
+  if digest.startswith("0"*data["difficulty"]):break
+ else:
+  raise AssertionError("Challenge search exceeded test budget")
+ target="https://example.test"+path
+ params=dict(redir=target,id=data["id"],nonce=i,response=digest,elapsedTime=500)
+ status,_,dest=get(prefix+'/.within.website/x/cmd/anubis/api/pass-challenge?'+urllib.parse.urlencode(params),ip=ip)
+ assert status==302 and dest==target
+ return data
 import redis,rate
 db=redis.Redis(port=16382)
 k=rate.client_key("192.0.2.10")
@@ -82,6 +99,12 @@ for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges',
  code,body,_=get(url,ip="192.0.2.20")
  assert code==429
  assert json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]["difficulty"]==2
+ if url.startswith('/w/'):
+  prefix="/.within.website/cw-recent"
+  assert get(prefix+'/.within.website/x/cmd/anubis/static/js/main.mjs',ip="192.0.2.20")[0]==200
+  finish_challenge(body,url,prefix,ip="192.0.2.20")
+  assert cookies.get("cw-recent-auth")
+  assert get(url,ip="192.0.2.20")[0]==204
  cookies.clear()
  for header in ({"Cookie":"session=test"}, {"Authorization":"Bearer test"}):
   assert get(url,ip="192.0.2.20",extra_headers=header)[0]==204
@@ -108,15 +131,8 @@ first,second=db.zrange(k,0,1)
 db.zadd(k,{first:now-3580000000, second:now-3480000000})
 code,body,_=get('/wiki/Test?a=1&b=2')
 assert code==429
-data=json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]
 assert get('/.within.website/x/cmd/anubis/static/js/main.mjs')[0]==200
-for i in range(2000000):
- digest=hashlib.sha256((data["randomData"]+str(i)).encode()).hexdigest()
- if digest.startswith('0000'):break
-target="https://example.test/wiki/Test?a=1&b=2"
-params=dict(redir=target,id=data["id"],nonce=i,response=digest,elapsedTime=500)
-status,_,dest=get('/.within.website/x/cmd/anubis/api/pass-challenge?'+urllib.parse.urlencode(params))
-assert status==302 and dest==target
+data=finish_challenge(body,'/wiki/Test?a=1&b=2')
 assert get('/wiki/Test?a=1&b=2')[0]==204
 import base64
 claims=json.loads(base64.urlsafe_b64decode(cookies["cw-rate-auth"].split(".")[1]+"==="))

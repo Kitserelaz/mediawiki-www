@@ -9,6 +9,17 @@ reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8926 {
     header_down Cache-Control "private, no-store"
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
+reverse_proxy /.within.website/cw-recent/.within.website/x/cmd/anubis/* 127.0.0.1:8928 {
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up User-Agent {http.request.header.User-Agent}
+    header_up Cookie "cw-recent-auth={http.request.cookie.cw-recent-auth}; cw-recent-cookie-verification={http.request.cookie.cw-recent-cookie-verification}"
+    header_down Cache-Control "private, no-store"
+    # The clearance cookie must also reach the wiki URL after verification.
+    header_down Set-Cookie "^(cw-recent-auth=[^;]*; Path=)/[.]within[.]website/cw-recent/" "${1}/"
+    header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
+}
 @anonymousRecentChanges {
     method GET HEAD
     not header Cookie *
@@ -16,8 +27,8 @@ reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8926 {
     # Nozomi rewrites /w/ article URLs before entering the shared handler.
     expression `{http.request.orig_uri.path}.matches('(?i)^/(w|wiki|index[.]php)/special:recentchanges/?$') || (path('/index.php', '/w/index.php') && query({'title': ['Special:RecentChanges']}))`
 }
-forward_auth @anonymousRecentChanges 127.0.0.1:8926 {
-    uri /check-recent-changes?
+forward_auth @anonymousRecentChanges 127.0.0.1:8928 {
+    uri /check?
     header_up -*
     header_up Host {host}
     header_up X-Real-IP {client_ip}

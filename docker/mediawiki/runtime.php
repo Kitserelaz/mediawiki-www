@@ -5,6 +5,8 @@ require_once __DIR__ . '/nozomi-cache.php';
 if (PHP_SAPI !== 'cli' && getenv('MW_FARM_RUNTIME') === 'native') {
     require_once __DIR__ . '/recent-grant.php';
     FarmRecentGrant::register();
+    require_once __DIR__ . '/checkuser-prompt.php';
+    FarmCheckUserPrompt::register();
 }
 
 // Early exits (missing/deleted wikis, provisioning and errors) must not populate the edge.

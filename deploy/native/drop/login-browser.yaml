@@ -1,0 +1,10 @@
+bots:
+  - name: browser-login
+    path_regex: ^/
+    action: CHALLENGE
+    challenge:
+      algorithm: metarefresh
+      difficulty: 1
+status_codes:
+  CHALLENGE: 418
+  DENY: 403

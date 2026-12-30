@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudWiki browser login challenge
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:8935 -metrics-bind 127.0.0.1:8936 -target= -base-prefix /.within.website/cw-browser -cookie-prefix cw-browser -cookie-expiration-time 24h -dynamic-cookie-suffix=false -policy-fname /var/lib/cloudwiki-drop/login-browser.yaml -slog-level WARN
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

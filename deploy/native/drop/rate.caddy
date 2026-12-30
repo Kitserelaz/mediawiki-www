@@ -32,6 +32,18 @@ reverse_proxy /.within.website/cw-login/.within.website/x/cmd/anubis/* 127.0.0.1
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
 
+reverse_proxy /.within.website/cw-browser/.within.website/x/cmd/anubis/* 127.0.0.1:8935 {
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up User-Agent {http.request.header.User-Agent}
+    header_up Cookie "cw-browser-auth={http.request.cookie.cw-browser-auth}; cw-browser-cookie-verification={http.request.cookie.cw-browser-cookie-verification}"
+    header_down Cache-Control "private, no-store"
+    # The clearance cookie must also reach the wiki URL after verification.
+    header_down Set-Cookie "^(cw-browser-auth=[^;]*; Path=)/[.]within[.]website/cw-browser/" "${1}/"
+    header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
+}
+
 # Include numeric and legacy CentralAuth prefixes before article rewrites.
 @loginPage {
     method GET HEAD POST
@@ -60,6 +72,23 @@ route @loginPage {
         header_up User-Agent {http.request.header.User-Agent}
         header_up Cookie "cw-login-auth={http.request.cookie.cw-login-auth}"
         header_down Cache-Control "private, no-store"
+    }
+    # Ordinary wiki GETs redirect through CentralAutoLogin before reaching
+    # the form. Challenge once on the form host and validate all submissions.
+    @browserLogin {
+        not header X-CW-Listed yes
+        expression `host('auth.nozomi.wiki') || method('POST')`
+    }
+    forward_auth @browserLogin 127.0.0.1:8935 {
+        # metarefresh builds the return URL from this request, not JavaScript.
+        uri {http.request.orig_uri}
+        header_up -*
+        header_up Host {host}
+        header_up X-Real-IP {client_ip}
+        header_up User-Agent {http.request.header.User-Agent}
+        header_up Cookie "cw-browser-auth={http.request.cookie.cw-browser-auth}"
+        header_down Cache-Control "private, no-store"
+        header_down Referrer-Policy "no-referrer"
     }
     request_header -X-CW-Listed
 }

@@ -118,13 +118,13 @@ and invalidates its ephemeral clearances. Failed probes restore the previous
 policy. To revert, stop and disable cloudwiki-crawlers.timer, restore rate.yaml
 from rate-base.yaml and restart cloudwiki-rate-anubis.
 
-## DroneBL and S5H login challenge
+## Login challenges
 
 The native host needs python3-aiohttp and a loopback caching resolver
 (systemd-resolved). For an existing rate installation, run
 `sudo bash install-login.sh` from this directory, then install rate.caddy
 in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Restore the previous
-rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis}.
+rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis,browser}.
 
 On Special:UserLogin and Special:Login, including prefixed shared-auth paths,
 Caddy sends only the canonical client IP to the loopback checker.
@@ -136,8 +136,14 @@ Errors, overload and the 600 ms timeout skip only the affected provider.
 The cloudwiki-login-dronebl journal records provider availability warnings
 and hourly S5H-only request counts without IPs. DROP takes precedence.
 
-Clearance lasts one hour on the same host and IP. A POST without clearance
-from a listed client requires a fresh form submission after solving. Credentials
+Listed clients receive one hour of clearance on the same host and IP.
+Other visitors get a separate difficulty-1 metarefresh challenge (HTTP 418,
+private, no-store) on auth.nozomi.wiki, where CentralAuth serves the form.
+The wiki redirects and CentralAutoLogin checks do not trigger this refresh.
+Anubis uses the original URL including its query for the return trip.
+The browser cookie lasts 24 hours and cannot satisfy the listed-IP challenge.
+All matching login POSTs require clearance. If it has expired the visitor
+must submit the form again after completing the challenge. Credentials
 are never replayed by the challenge. API endpoints, CentralLogin callbacks,
 account creation and password resets are outside this rule. Matching is by
 URL and does not cover translated special-page names or titles in POST bodies.

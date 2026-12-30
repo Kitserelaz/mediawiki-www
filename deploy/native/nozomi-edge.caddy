@@ -90,7 +90,6 @@ https://*.nozomi.wiki {
                         path /w/*
                         not path_regexp scriptEntry ^/w/(index|api|load|rest)\.php(/.*)?$
                         expression `{http.request.uri.query} == ""`
-                        not header Cookie *
                         not header Authorization *
                         not path_regexp blockedEncoded %[0-7]
                     }

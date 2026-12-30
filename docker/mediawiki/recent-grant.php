@@ -43,6 +43,7 @@ final class FarmRecentGrant {
 
         $id = hash_hmac( 'sha256', "session\n$host\n" . $session->getId(), $key );
         $marker = "recent:$id";
+        $profileKey = "cwrender:user:$id";
         try {
             $redis = new Redis();
             if ( !@$redis->connect( '127.0.0.1', 16381, 0.1, null, 0, 0.1 ) ) {
@@ -51,6 +52,7 @@ final class FarmRecentGrant {
             if ( $logout ) {
                 // Prevent an overlapping page render from reactivating this session.
                 $redis->setex( $marker, self::TTL, 'revoked' );
+                $redis->del( $profileKey );
                 return;
             }
             $active = $redis->eval(
@@ -62,6 +64,7 @@ final class FarmRecentGrant {
             if ( $active !== 1 ) {
                 return;
             }
+            self::syncRenderProfile( $redis, $profileKey, $user );
         } catch ( RedisException $e ) {
             return;
         }
@@ -70,5 +73,41 @@ final class FarmRecentGrant {
         $payload = "$expires.$id";
         $signature = hash_hmac( 'sha256', "recent-v1\n$host\n$payload", $key );
         $request->response()->setCookie( self::COOKIE, "$payload.$signature", $expires, self::OPTIONS );
+    }
+
+    private static function syncRenderProfile( Redis $redis, string $profileKey, $user ): void {
+        try {
+            if ( !$user->isNamed() || $user->getBlock() !== null ) {
+                $redis->del( $profileKey );
+                return;
+            }
+            $services = \MediaWiki\MediaWikiServices::getInstance();
+            $options = $services->getUserOptionsLookup();
+            $config = $services->getMainConfig();
+            $skin = (string)$options->getOption( $user, 'skin' );
+            $defaultSkin = (string)$config->get( 'DefaultSkin' );
+            $lang = (string)$options->getOption( $user, 'language' );
+            $defaultLang = (string)$config->get( 'LanguageCode' );
+            if ( $skin !== 'citizen' || $defaultSkin !== 'citizen' || $lang !== $defaultLang ) {
+                $redis->del( $profileKey );
+                return;
+            }
+            $groups = array_values( array_unique( array_merge(
+                [ '*', 'user' ],
+                $services->getUserGroupManager()->getUserEffectiveGroups( $user )
+            ) ) );
+            $payload = json_encode( [
+                'id' => (int)$user->getId(),
+                'u' => (string)$user->getName(),
+                'groups' => $groups,
+                'skin' => $skin,
+                'lang' => $lang,
+                'blocked' => false,
+            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+            $redis->setex( $profileKey, self::TTL, $payload );
+        } catch ( Throwable $e ) {
+            // Never break login or page rendering; Rust will simply fall back to PHP.
+            @$redis->del( $profileKey );
+        }
     }
 }

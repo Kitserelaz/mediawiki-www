@@ -88,7 +88,12 @@ final class Hooks {
 			if ( $host === null ) {
 				return;
 			}
-			DeferredUpdates::addCallableUpdate( static function () use ( $config, $host ): void {
+			$isWikiCss = $title->inNamespace( NS_MEDIAWIKI )
+				&& in_array( $title->getDBkey(), [ 'Common.css', 'Vector.css' ], true );
+			DeferredUpdates::addCallableUpdate( static function () use ( $config, $host, $isWikiCss ): void {
+				if ( $isWikiCss ) {
+					self::exportAnubisWikiCss( $host );
+				}
 				self::purgeLocalHost( $host );
 				$purger = CachePurger::fromConfig( $config );
 				if ( $purger === null ) {
@@ -124,6 +129,49 @@ final class Hooks {
 			return;
 		}
 		self::queueUrls( $config, [ $title->getFullURL() ] );
+	}
+
+	private static function exportAnubisWikiCss( string $host ): void {
+		$dir = '/var/lib/cloudwiki-drop/wiki-css';
+		$host = strtolower( trim( $host ) );
+		if ( !is_dir( $dir ) || !preg_match( '/^[a-z0-9.-]+$/D', $host ) || str_contains( $host, '..' ) ) {
+			return;
+		}
+		try {
+			$wikiPageFactory = MediaWikiServices::getInstance()->getWikiPageFactory();
+			$parts = [];
+			foreach ( [ 'Common.css', 'Vector.css' ] as $dbKey ) {
+				$t = Title::makeTitleSafe( NS_MEDIAWIKI, $dbKey );
+				if ( !$t || !$t->exists() ) {
+					continue;
+				}
+				$content = $wikiPageFactory->newFromTitle( $t )->getContent();
+				if ( $content instanceof \MediaWiki\Content\TextContent ) {
+					$css = trim( $content->getText() );
+					if ( $css !== '' ) {
+						$parts[] = $css;
+					}
+				}
+			}
+			$target = $dir . '/' . $host . '.css';
+			$combined = implode( "\n", $parts );
+			if ( $combined === '' ) {
+				if ( is_file( $target ) ) {
+					@unlink( $target );
+				}
+				return;
+			}
+			if ( strlen( $combined ) > 65536 ) {
+				$combined = substr( $combined, 0, 65536 );
+			}
+			$tmp = $target . '.tmp.' . getmypid();
+			if ( @file_put_contents( $tmp, $combined ) !== false ) {
+				@chmod( $tmp, 0644 );
+				@rename( $tmp, $target );
+			}
+		} catch ( \Throwable $e ) {
+			// Best effort only; never fail edits.
+		}
 	}
 
 	private static function queueRewarm( string $host, string $uri ): void {

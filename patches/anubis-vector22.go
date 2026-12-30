@@ -21,14 +21,84 @@ import (
 	"github.com/TecharoHQ/anubis/lib/localization"
 )
 
-const vector22HostsFile = "/var/lib/cloudwiki-drop/vector22-hosts.txt"
+const (
+	vector22HostsFile = "/var/lib/cloudwiki-drop/vector22-hosts.txt"
+	wikiCSSDir        = "/var/lib/cloudwiki-drop/wiki-css"
+	maxWikiCSSBytes   = 65536
+)
+
+type cachedCSS struct {
+	css       string
+	mtime     time.Time
+	lastCheck time.Time
+}
 
 var (
 	v22Mu        sync.RWMutex
 	v22Hosts     map[string]struct{}
 	v22Mtime     time.Time
 	v22LastCheck time.Time
+
+	wikiCSSMu    sync.RWMutex
+	wikiCSSCache = make(map[string]cachedCSS)
 )
+
+func cleanHost(rawHost string) string {
+	host := strings.ToLower(strings.TrimSpace(rawHost))
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return host
+}
+
+func validCSSHost(host string) bool {
+	if host == "" || len(host) > 253 || strings.Contains(host, "..") || strings.ContainsAny(host, `/\`) {
+		return false
+	}
+	for _, r := range host {
+		if !((r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '.') {
+			return false
+		}
+	}
+	return true
+}
+
+func loadWikiCSS(rawHost string) string {
+	host := cleanHost(rawHost)
+	if !validCSSHost(host) {
+		return ""
+	}
+	now := time.Now()
+	wikiCSSMu.RLock()
+	entry, ok := wikiCSSCache[host]
+	wikiCSSMu.RUnlock()
+	if ok && now.Sub(entry.lastCheck) <= 5*time.Second {
+		return entry.css
+	}
+	wikiCSSMu.Lock()
+	defer wikiCSSMu.Unlock()
+	entry = wikiCSSCache[host]
+	if !entry.lastCheck.IsZero() && now.Sub(entry.lastCheck) <= 5*time.Second {
+		return entry.css
+	}
+	entry.lastCheck = now
+	path := wikiCSSDir + "/" + host + ".css"
+	if st, err := os.Stat(path); err == nil && !st.IsDir() && st.Size() > 0 && st.Size() <= maxWikiCSSBytes {
+		if !st.ModTime().Equal(entry.mtime) {
+			if raw, err := os.ReadFile(path); err == nil {
+				// Prevent closing the <style> element from raw CSS.
+				entry.css = strings.ReplaceAll(string(raw), "</style", "<\\/style")
+				entry.css = strings.ReplaceAll(entry.css, "</STYLE", "<\\/STYLE")
+				entry.mtime = st.ModTime()
+			}
+		}
+	} else {
+		entry.css = ""
+		entry.mtime = time.Time{}
+	}
+	wikiCSSCache[host] = entry
+	return entry.css
+}
 
 func IsVector22Host(rawHost string) bool {
 	host := strings.ToLower(strings.TrimSpace(rawHost))
@@ -85,6 +155,7 @@ func writeJSONScript(w io.Writer, id string, val any) error {
 }
 
 func Vector22BaseWithChallengeAndOGTags(
+	host string,
 	title string,
 	body templ.Component,
 	impressum *config.Impressum,
@@ -114,6 +185,11 @@ func Vector22BaseWithChallengeAndOGTags(
 		}
 		if _, err := io.WriteString(w, vector22InlineCSS); err != nil {
 			return err
+		}
+		if wikiCSS := loadWikiCSS(host); wikiCSS != "" {
+			if _, err := fmt.Fprintf(w, `<style data-cw-wiki-css="1">%s</style><style>#progress{visibility:visible!important;opacity:1!important}#status{display:block!important;visibility:visible!important}#anubis-script-error{visibility:visible!important}</style>`, wikiCSS); err != nil {
+				return err
+			}
 		}
 		if err := writeJSONScript(w, "anubis_version", anubis.Version); err != nil {
 			return err

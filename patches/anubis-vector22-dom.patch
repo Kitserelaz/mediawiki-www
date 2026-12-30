@@ -1,8 +1,8 @@
 diff --git a/lib/http.go b/lib/http.go
-index 94c7608..e73f5f0 100644
+index 94c7608..0dda9eb 100644
 --- a/lib/http.go
 +++ b/lib/http.go
-@@ -383,16 +383,30 @@ func (s *Server) RenderIndex(w http.ResponseWriter, r *http.Request, cr policy.C
+@@ -383,16 +383,31 @@ func (s *Server) RenderIndex(w http.ResponseWriter, r *http.Request, cr policy.C
  		return
  	}
  
@@ -19,6 +19,7 @@ index 94c7608..e73f5f0 100644
 +	var page templ.Component
 +	if web.IsVector22Host(r.Host) {
 +		page = web.Vector22BaseWithChallengeAndOGTags(
++			r.Host,
 +			localizer.T("making_sure_not_bot"),
 +			component,
 +			s.policy.Impressum,

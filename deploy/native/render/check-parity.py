@@ -254,16 +254,25 @@ def mint_ephemeral_session(wiki: str, username: str) -> tuple[str, str]:
     php_code = (
         "$u = \\MediaWiki\\MediaWikiServices::getInstance()->getUserFactory()->newFromName("
         + json.dumps(username)
-        + ");\n"
-        "if (!$u || !$u->isNamed()) { fwrite(STDERR, 'Invalid user'); exit(1); }\n"
-        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();\n"
-        "$sess = $sm->getEmptySession();\n"
-        "$sess->setUser($u);\n"
-        "$sess->setRememberUser(false);\n"
-        "$sess->persist();\n"
-        "$sess->save();\n"
-        "$prefix = $GLOBALS['wgCookiePrefix'] ?: $GLOBALS['wgDBname'];\n"
-        "echo json_encode(['id' => $sess->getId(), 'cookie' => $prefix . '_session=' . $sess->getId()]) . \"\\n\";\n"
+        + "); "
+        "if (!$u || !$u->isNamed()) { fwrite(STDERR, 'Invalid user'); exit(1); } "
+        "$sm = \\MediaWiki\\Session\\SessionManager::singleton(); "
+        "$req = new \\MediaWiki\\Request\\FauxRequest([], true); "
+        "$sess = $sm->getEmptySession($req); "
+        "$sess->setUser($u); "
+        "$sess->setRememberUser(false); "
+        "$sess->persist(); "
+        "$sess->save(); "
+        "$resp = $req->response(); "
+        "$ref = new ReflectionClass($resp); "
+        "$p = $ref->getProperty('cookies'); "
+        "$p->setAccessible(true); "
+        "$pairs = []; "
+        "foreach ($p->getValue($resp) as $k => $v) { "
+        "$val = is_array($v) ? (string)($v['value'] ?? '') : (string)$v; "
+        "if ($val !== '') { $pairs[] = $k . '=' . $val; } "
+        "} "
+        "echo json_encode(['id' => $sess->getId(), 'cookie' => implode('; ', $pairs)]) . \"\\n\";\n"
     )
     env = load_prod_env()
     out = subprocess.check_output(
@@ -279,8 +288,8 @@ def mint_ephemeral_session(wiki: str, username: str) -> tuple[str, str]:
 def destroy_ephemeral_session(wiki: str, session_id: str) -> None:
     """Immediately invalidate the temporary session."""
     php_code = (
-        "$sm = \\MediaWiki\\Session\\SessionManager::singleton();\n"
-        "$s = $sm->getSessionById(" + json.dumps(session_id) + ");\n"
+        "$sm = \\MediaWiki\\Session\\SessionManager::singleton(); "
+        "$s = $sm->getSessionById(" + json.dumps(session_id) + "); "
         "if ($s) { $s->clear(); $s->unpersist(); }\n"
     )
     env = load_prod_env()

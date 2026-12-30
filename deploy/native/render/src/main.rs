@@ -546,6 +546,7 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
                     JsonValue::Object(vec![
                         ("icon".into(), JsonValue::Str("edit".into())),
                         ("text".into(), JsonValue::Str("edit".into())),
+                        ("class".into(), JsonValue::Str("mw-editsection-visualeditor".into())),
                         (
                             "array-attributes".into(),
                             JsonValue::Array(vec![
@@ -556,13 +557,6 @@ fn inject_section_links(body: &str, uri: &str, templates: &TemplateSet) -> Strin
                                 JsonValue::Object(vec![
                                     ("key".into(), JsonValue::Str("title".into())),
                                     ("value".into(), JsonValue::Str("Edit section".into())),
-                                ]),
-                                JsonValue::Object(vec![
-                                    ("key".into(), JsonValue::Str("class".into())),
-                                    (
-                                        "value".into(),
-                                        JsonValue::Str("mw-editsection-visualeditor".into()),
-                                    ),
                                 ]),
                             ]),
                         ),

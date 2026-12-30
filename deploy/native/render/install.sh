@@ -14,3 +14,4 @@ if [ "${1:-}" != "" ]; then
     systemctl restart cloudwiki-render.service
 fi
 systemctl enable --now cloudwiki-render-warmer.timer
+systemctl restart cloudwiki-render-warmer.timer

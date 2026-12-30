@@ -17,7 +17,11 @@ The cookie names in the systemd unit and generated filter must stay in sync.
 The twice-daily systemd timer fetches both [Spamhaus DROP feeds](https://www.spamhaus.org/drop/),
 copyright The Spamhaus Project SLU, subject to [their terms](https://www.spamhaus.org/drop/terms/).
 Inspect `journalctl -u cloudwiki-drop-refresh` for failures. Fetch and validation
-failures leave the previous snapshot in use. During an Anubis restart listed
+failures leave the previous snapshot in use. When a structurally valid feed is at least
+seven days old, the job logs a warning and keeps the installed ranges for that
+IP family so the other family can still update. This requires a valid existing
+policy. A warning with `changed=True` means upstream changes were withheld.
+During an Anubis restart listed
 clients may briefly receive a gateway error.
 
 To disable, stop the timer, remove the check.caddy import from the native

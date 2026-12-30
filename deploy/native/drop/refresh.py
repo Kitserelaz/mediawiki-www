@@ -90,18 +90,38 @@ def edge_peers():
     return peers
 
 
+def validate_ranges(ranges, version):
+    if not (100 if version == 4 else 10) <= len(ranges) <= 20000:
+        raise ValueError(f'Invalid DROP IPv{version} range count')
+    nets = [ipaddress.ip_network(value) for value in ranges]
+    if any(n.version != version or n.prefixlen < (8 if version == 4 else 16)
+           or not n.is_global for n in nets):
+        raise ValueError(f'Unexpected DROP IPv{version} range')
+    return nets
+
+
 def parse(data, version):
     rows = [json.loads(line) for line in data.splitlines() if line.strip()]
     meta = rows.pop()
+    age = time.time() - meta['timestamp']
     if (meta['type'] != 'metadata' or meta['records'] != len(rows)
-            or not -3600 < time.time() - meta['timestamp'] < 7 * 86400
-            or not (100 if version == 4 else 10) <= len(rows) <= 20000):
-        raise ValueError('Invalid, incomplete or stale DROP feed')
-    nets = [ipaddress.ip_network(row['cidr']) for row in rows]
-    if any(n.version != version or n.prefixlen < (8 if version == 4 else 16)
-           or not n.is_global for n in nets):
-        raise ValueError('Unexpected DROP range')
-    return nets
+            or not -3600 < age < float('inf')):
+        raise ValueError(f'Invalid or incomplete DROP IPv{version} feed')
+    nets = validate_ranges([row['cidr'] for row in rows], version)
+    if age < 7 * 86400:
+        return nets
+
+    # The publication timestamp may remain unchanged between list edits.
+    # Never install changes from an old feed, even during initial setup.
+    rule = json.loads(POLICY.read_text())['bots'][0]
+    if rule['name'] != 'spamhaus-drop' or rule['action'] != 'CHALLENGE':
+        raise ValueError('Unexpected installed DROP policy')
+    installed = [cidr for cidr in rule['remote_addresses']
+                 if ipaddress.ip_network(cidr).version == version]
+    previous = validate_ranges(installed, version)
+    print(f'WARNING: DROP IPv{version} feed is {age / 86400:.1f} days old, '
+          f'retaining {len(previous)} installed ranges (changed={set(previous) != set(nets)})')
+    return previous
 
 
 def render(nets, peers=()):

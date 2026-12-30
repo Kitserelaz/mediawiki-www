@@ -16,6 +16,27 @@ class TestDrop(unittest.TestCase):
             with self.assertRaises(ValueError):
                 refresh.parse(feed(bad), 6)
 
+    def test_stale_family(self):
+        from unittest.mock import patch
+        old = [f'2600:{i}::/32' for i in range(1, 11)]
+        new = old[1:] + ['2600:11::/32']
+        def feed(ranges, days):
+            return '\n'.join(json.dumps({'cidr': n}) for n in ranges) + '\n' + json.dumps(
+                {'type': 'metadata', 'records': len(ranges), 'timestamp': time.time() - days * 86400})
+        with patch.object(refresh, 'POLICY') as policy:
+            policy.read_text.return_value = refresh.render(['8.8.8.0/24'] + old)[0]
+            self.assertEqual([str(n) for n in refresh.parse(feed(new, 8), 6)], old)
+            v4 = [f'8.8.{i}.0/24' for i in range(100)]
+            self.assertEqual([str(n) for n in refresh.parse(feed(v4, 1), 4)], v4)
+            with self.assertRaises(ValueError):
+                refresh.parse(feed(new[:-1] + ['::/0'], 8), 6)
+            policy.read_text.return_value = refresh.render(old[:1])[0]
+            with self.assertRaises(ValueError):
+                refresh.parse(feed(new, 8), 6)
+            policy.read_text.side_effect = FileNotFoundError
+            with self.assertRaises(FileNotFoundError):
+                refresh.parse(feed(new, 8), 6)
+
     def test_policy(self):
         ranges = ['8.8.8.0/24', '2600:1::/32']
         policy, config = refresh.render(ranges)

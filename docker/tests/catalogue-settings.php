@@ -101,6 +101,7 @@ $catalogueQueue = static function (string $file) use (&$catalogueQueue, &$catalo
         'WikibaseLexeme' => ['WikibaseClient'],
         'WikibaseMediaInfo' => ['WikibaseClient'],
         'WikibaseQualityConstraints' => ['WikibaseRepository'],
+        'WikiOasisSafety' => ['CentralAuth', 'CheckUser', 'DiscussionTools', 'Echo'],
     ];
     foreach ($optional[$manifest['name']] ?? [] as $name) {
         if (isset($catalogueByName[$name])) { $catalogueQueue($catalogueByName[$name]); }

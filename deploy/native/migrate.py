@@ -116,7 +116,7 @@ def restore_database(backup,databases):
     # Keep the existing secret; grants apply only to this dedicated native instance.
     password=json.loads((c.CONFIG/'secrets/farm.json').read_text())['db_password']
     literal="'"+password.replace('\\','\\\\').replace("'","''")+"'"
-    c.sql("CREATE USER IF NOT EXISTS 'mediawiki'@'127.0.0.1' IDENTIFIED BY "+literal+"; GRANT ALL PRIVILEGES ON *.* TO 'mediawiki'@'127.0.0.1'; CREATE USER IF NOT EXISTS 'mediawiki'@'%' IDENTIFIED BY "+literal+"; GRANT ALL PRIVILEGES ON *.* TO 'mediawiki'@'%';")
+    c.sql("CREATE USER IF NOT EXISTS 'mediawiki'@'127.0.0.1' IDENTIFIED BY "+literal+"; GRANT ALL PRIVILEGES ON *.* TO 'mediawiki'@'127.0.0.1'; DROP USER IF EXISTS 'mediawiki'@'%';")
     restored=c.sql('SHOW DATABASES').decode().splitlines()
     if not set(databases).issubset(restored):raise RuntimeError('Restored database inventory differs')
     expected=source_sql('SELECT COUNT(*) FROM wikidb.cw_wikis').strip()

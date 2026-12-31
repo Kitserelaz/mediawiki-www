@@ -37,8 +37,6 @@ def ready(farm):
 def refresh(farm, maintenance):
     production = farm == 'cloudwiki'
     roles = ['worker', 'provisioner', 'jobchron', 'scheduler', 'creation-events', 'php']
-    if production:
-        roles.append('mysql-public')
     writers = [f'{farm}-{role}.service' for role in roles if active(f'{farm}-{role}.service')]
     if production:
         maintenance(True)

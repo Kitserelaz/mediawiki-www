@@ -1,0 +1,46 @@
+import pressure-tier.caddy 1
+import pressure-tier.caddy 2
+import pressure-tier.caddy 3
+
+# Match the native wiki handler after Nozomi's short-URL rewrite.
+@phpDemand {
+    expression `(host('auth.nozomi.wiki') && path_regexp('^/(?:[1-9][0-9]*|[a-z0-9_]+wiki)/(?:wiki/.*|w/(?:index|api|load|rest)[.]php(?:/.*)?)$')) || (!host('auth.cloudwiki.us','auth.nozomi.wiki') && path_regexp('^/(?:|wiki/.*|(?:(?:w/)?(?:index|api|load|rest)|img_auth|thumb|thumb_handler|opensearch_desc)[.]php(?:/.*)?|images/[^/]+/.*|robots[.]txt|sitemap[.]xml|sitemap-[a-f0-9]{16}-[0-9]+[.]xml[.]gz)$'))`
+}
+route @phpDemand {
+    request_header -X-CW-Level
+    request_header -X-CW-Verified
+    forward_auth 127.0.0.1:8940 127.0.0.1:8923 {
+        uri /check?
+        lb_policy first
+        fail_duration 2s
+        lb_try_duration 500ms
+        lb_try_interval 25ms
+        header_up -*
+        header_up X-Real-IP {client_ip}
+        copy_headers X-CW-Level
+    }
+    @pressurePage {
+        method GET HEAD
+        path / /wiki/* /index.php /index.php/* /w/index.php /w/index.php/*
+        header_regexp pressureLevel X-CW-Level ^[123]$
+    }
+    route @pressurePage {
+        @pressureGrant header Cookie *__Host-cw-verified=*
+        forward_auth @pressureGrant 127.0.0.1:8925 127.0.0.1:8923 {
+            uri /check?
+            lb_policy first
+            fail_duration 2s
+            lb_try_duration 500ms
+            header_up -*
+            header_up Host {host}
+            header_up X-Real-IP {client_ip}
+            header_up X-CW-Grant {http.request.cookie.__Host-cw-verified}
+            copy_headers X-CW-Verified
+        }
+        import pressure-check.caddy 1
+        import pressure-check.caddy 2
+        import pressure-check.caddy 3
+    }
+    request_header -X-CW-Level
+    request_header -X-CW-Verified
+}

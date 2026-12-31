@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudWiki PHP pressure challenge %i
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:894%i -metrics-bind 127.0.0.1:895%i -target= -base-prefix /.within.website/cw-pressure%i -cookie-prefix cw-pressure%i -cookie-expiration-time 10m -dynamic-cookie-suffix=false -policy-fname /var/lib/cloudwiki-drop/pressure%i.yaml -slog-level WARN
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

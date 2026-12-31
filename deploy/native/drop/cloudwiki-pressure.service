@@ -1,0 +1,19 @@
+[Unit]
+Description=CloudWiki PHP pressure counter
+After=network.target
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/cloudwiki-pressure.py
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target

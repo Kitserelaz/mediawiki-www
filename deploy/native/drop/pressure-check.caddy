@@ -1,0 +1,14 @@
+@pressure{args[0]} {
+    header X-CW-Level {args[0]}
+    not header X-CW-Verified yes
+}
+forward_auth @pressure{args[0]} 127.0.0.1:894{args[0]} {
+    uri /check?
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up User-Agent {http.request.header.User-Agent}
+    header_up Cookie "cw-pressure{args[0]}-auth={http.request.cookie.cw-pressure{args[0]}-auth}"
+    header_down Cache-Control "private, no-store"
+    header_down Retry-After 60
+}

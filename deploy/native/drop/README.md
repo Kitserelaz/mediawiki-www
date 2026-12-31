@@ -155,3 +155,25 @@ must submit the form again after completing the challenge. Credentials
 are never replayed by the challenge. API endpoints, CentralLogin callbacks,
 account creation and password resets are outside this rule. Matching is by
 URL and does not cover translated special-page names or titles in POST bodies.
+
+## Farm-wide PHP pressure
+
+Run `bash test-pressure.sh` unprivileged on the native host. For an existing
+rate installation run `sudo bash install-pressure.sh`, install rate.caddy
+in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Remove the final
+pressure.caddy import and reload before disabling the pressure services.
+
+Check `curl -fsS http://127.0.0.1:8940/status`. One process tracks the newest
+1,201 arrival times over 60 seconds across wiki hosts. Restarting clears it.
+This measures demand on PHP routes after the earlier gates, including retries,
+not completed PHP work. DROP traffic follows its separate policy. Static files
+and Anubis resources do not count. Keep the matcher aligned with wiki.caddy.
+
+Anonymous page GET/HEAD requests get fast challenges (HTTP 429, Retry-After
+60) at depths 1, 2 and 3 starting with requests 601, 901 and 1,201 respectively.
+The wiki socket queue above 10 for five seconds sets a minimum of 2 until it
+recovers. Missing queue samples leave the request thresholds active. The
+counter connection fallback preserves reads. Each tier has an independent
+ten-minute host cookie. Active signed login grants bypass these challenges.
+API, asset and shared authentication routes are counted without a pressure
+challenge. Existing DROP, login, RecentChanges and hourly checks run first.

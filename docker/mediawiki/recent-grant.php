@@ -1,5 +1,5 @@
 <?php
-// This short-lived grant skips only the RecentChanges puzzle. MediaWiki still
+// This short-lived grant skips the RecentChanges and PHP pressure puzzles. MediaWiki still
 // authenticates the request and enforces all wiki permissions.
 final class FarmRecentGrant {
     private const COOKIE = '__Host-cw-verified';

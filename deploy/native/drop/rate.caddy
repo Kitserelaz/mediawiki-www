@@ -168,3 +168,6 @@ route @ratePage {
     request_header -X-CW-Over
     request_header -X-CW-Retry
 }
+
+# Apply farm pressure after the IP and page-specific gates.
+import pressure.caddy

@@ -1,0 +1,10 @@
+reverse_proxy /.within.website/cw-pressure{args[0]}/.within.website/x/cmd/anubis/* 127.0.0.1:894{args[0]} {
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up User-Agent {http.request.header.User-Agent}
+    header_up Cookie "cw-pressure{args[0]}-auth={http.request.cookie.cw-pressure{args[0]}-auth}; cw-pressure{args[0]}-cookie-verification={http.request.cookie.cw-pressure{args[0]}-cookie-verification}"
+    header_down Cache-Control "private, no-store"
+    header_down Set-Cookie "^(cw-pressure{args[0]}-auth=[^;]*; Path=)/[.]within[.]website/cw-pressure{args[0]}/" "${1}/"
+    header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
+}

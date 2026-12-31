@@ -7,6 +7,8 @@ cp login-browser.yaml dronebl.py login.yaml rate.caddy rate.yaml recent-changes.
 cp "${1:-counter/target/release/cloudwiki-rate}" "$stage/cloudwiki-rate"
 sed "s|/etc/cloudwiki/secrets/recent-key|$stage/recent-key|;s/16381/16382/" ../../../docker/mediawiki/recent-grant.php > "$stage/grant.php"
 cd "$stage"
+# Exercise the hourly boundary independently of the lower farm-wide threshold.
+sed -i '/^import pressure[.]caddy$/d' rate.caddy
 head -c 32 /dev/urandom > recent-key
 for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930 18931 18932 18933 18934 18935; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi

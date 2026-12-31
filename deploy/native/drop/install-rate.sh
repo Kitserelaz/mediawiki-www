@@ -16,6 +16,7 @@ fi
 test "$(wc -c < "$key")" -eq 32
 install -d -m755 /var/lib/cloudwiki-drop
 bash install-login.sh
+bash install-pressure.sh
 install -m644 rate.yaml recent-changes.yaml rate.caddy /var/lib/cloudwiki-drop/
 install -m644 cloudwiki-rate-*.service /etc/systemd/system/
 systemctl daemon-reload

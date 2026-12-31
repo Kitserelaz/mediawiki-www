@@ -3,12 +3,12 @@
 set -eu
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
-cp login-browser.yaml dronebl.py login.yaml rate.caddy rate.yaml recent-changes.yaml refresh.py crawlers.py "$stage/"
+cp page-challenges.caddy login-browser.yaml dronebl.py login.yaml rate.caddy rate.yaml recent-changes.yaml refresh.py crawlers.py "$stage/"
 cp "${1:-counter/target/release/cloudwiki-rate}" "$stage/cloudwiki-rate"
 sed "s|/etc/cloudwiki/secrets/recent-key|$stage/recent-key|;s/16381/16382/" ../../../docker/mediawiki/recent-grant.php > "$stage/grant.php"
 cd "$stage"
 head -c 32 /dev/urandom > recent-key
-for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930 18931 18932 18933 18934 18935; do
+for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930 18931 18932 18933 18934 18935 18936; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
 done
 python3 -B -c 'import refresh as r;r.ROOT=r.Path.cwd();p,c=r.render(["1.10.16.0/20","2001:678:254::/48"],["127.0.0.1/32"]);open("policy.yaml","w").write(p);open("check.caddy","w").write(c)'
@@ -27,6 +27,15 @@ http://:18925 {
  route {
   rewrite /w/Special:RecentChanges /index.php
   rewrite /w/Special:UserLogin /index.php
+  import enabled.caddy
+  @submission method POST
+  respond @submission "{http.request.body}" 200
+  respond 204
+ }
+}
+http://:18936 {
+ bind 127.0.0.1
+ route {
   import check.caddy
   @submission method POST
   respond @submission "{http.request.body}" 200
@@ -38,8 +47,11 @@ EOF
 a=$!
 sed -i s/:8923/:18923/ check.caddy
 sed -i "s|/var/lib/cloudwiki-drop/|$PWD/|g" check.caddy
-sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy
-sed -i 's/:8928/:18929/g;s/:8932/:18931/g;s/:8934/:18933/g;s/:8935/:18934/g' rate.caddy
+sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy page-challenges.caddy
+sed -i 's/:8928/:18929/g;s/:8932/:18931/g;s/:8934/:18933/g;s/:8935/:18934/g' page-challenges.caddy
+# Exercise the production default and keep coverage of the optional rules.
+sed 's|/rate.caddy|/enabled-rate.caddy|' check.caddy > enabled.caddy
+cat page-challenges.caddy rate.caddy > enabled-rate.caddy
 python3 -B - <<'PY'
 from pathlib import Path
 import crawlers
@@ -78,8 +90,8 @@ for pid in "$b" "$dns" "$la" "$browser"; do kill -0 "$pid" || { cat clog dnslog 
  python3 - <<'PY'
 import hashlib,http.client,json,re,urllib.parse,http.cookies
 cookies={}
-def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_headers=None):
- c=http.client.HTTPConnection("127.0.0.1",18925,timeout=5)
+def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_headers=None,port=18925):
+ c=http.client.HTTPConnection("127.0.0.1",port,timeout=5)
  headers={"Host":host,"X-CW-Retry":"99999","X-CW-Over":"yes","CF-Connecting-IP":ip,"User-Agent":"TestBrowser"}
  if cookies:
   headers["Cookie"]="; ".join(f"{k}={v}" for k,v in cookies.items())
@@ -121,6 +133,13 @@ def finish_challenge(body,path,prefix="",ip="192.0.2.10"):
  assert status==302 and dest==target
  return data
 listed='192.0.2.33'
+for ip in (listed, '192.0.2.34'):
+ for page in ('/w/Special:UserLogin','/wiki/Special:RecentChanges','/index.php?title=Special:RecentChanges','/123/wiki/Special:UserLogin'):
+  for suffix,headers in [('',{}),('?test=1',{}),('',{'Cookie':'theme=dark'})]:
+   assert get(page+suffix,ip=ip,extra_headers=headers,port=18936)[0]==204
+ assert get('/wiki/Special:UserLogin?test=1',ip=ip,method='POST',body=b'form=test',port=18936)[:2]==(200,b'form=test')
+assert get('/wiki/Special:RecentChanges','1.10.16.0',port=18936)[0]==401
+cookies.clear()
 login='/wiki/Special:UserLogin?returnto=Main_Page'
 prefix='/.within.website/cw-login'
 assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==418

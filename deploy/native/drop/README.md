@@ -87,7 +87,14 @@ host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
-The RecentChanges and UserLogin checks below run only when the original URL
+## Disabled page challenges
+
+UserLogin and RecentChanges challenges are disabled. The deployed rate.caddy
+does not import page-challenges.caddy, so these pages skip reputation lookups
+and page-specific Anubis checks. The hourly and Spamhaus DROP rules still apply.
+The following describes the optional configuration tested by test-rate.sh.
+
+When enabled, the RecentChanges and UserLogin checks run only when the original URL
 has a named query parameter (including a flag or empty value) or at least one
 cookie has a nonempty value. Requests with neither skip these page checks,
 including login reputation lookups. DROP and hourly counting are independent.
@@ -125,7 +132,7 @@ all policies changed in that run. To revert, disable and stop the timer,
 restore rate.yaml and recent-changes.yaml from the corresponding -base.yaml
 files and restart cloudwiki-rate-anubis and cloudwiki-rate-recent-changes.
 
-## Login challenges
+## Optional login challenges
 
 The native host needs python3-aiohttp and a loopback caching resolver
 (systemd-resolved). For an existing rate installation, run

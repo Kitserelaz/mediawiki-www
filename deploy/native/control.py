@@ -491,8 +491,15 @@ def probe():
     wiki_domain = settings.get('MW_WIKI_DOMAIN') or infrastructure_domain
     for host, base_domain in [('meta', wiki_domain), ('auth', infrastructure_domain), ('counter', infrastructure_domain)]:
         domain = f'{host}.{base_domain}'
-        run(['curl','--fail','--silent','--show-error','--max-time','30','--resolve',domain+':443:127.0.0.1',
-             'https://'+domain+('/heart-beat' if host=='counter' else ('/metawiki/w/api.php' if host=='auth' else '/api.php')+'?action=query&meta=siteinfo&format=json')])
+        # A restarted backend can still be warming up when systemd reports it
+        # active. Retry transient HTTP errors without accepting a failed probe.
+        try:
+            run(['curl', '--fail', '--silent', '--show-error', '--max-time', '15',
+                 '--retry', '6', '--retry-delay', '3', '--retry-max-time', '35',
+                 '--retry-connrefused', '--resolve', domain+':443:127.0.0.1',
+                 'https://'+domain+('/heart-beat' if host=='counter' else ('/metawiki/w/api.php' if host=='auth' else '/api.php')+'?action=query&meta=siteinfo&format=json')])
+        except RuntimeError as error:
+            raise RuntimeError(f'HTTPS health check failed for {host}: {error}') from error
 
 
 def activate_link(release):

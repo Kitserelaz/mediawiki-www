@@ -18,7 +18,35 @@ $check = static function (bool $expected, string $message) use ($wiki,$directory
     if (farmPreparedWikiMetadataIsCurrent($wiki,$directory) !== $expected) { throw new RuntimeException($message); }
 };
 try {
-    $write($wiki,$data);
+    // Exercise the real publisher against a disposable directory. No service
+    // container or database connection is needed for this serialization path.
+    $root = rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/');
+    require_once "$root/includes/libs/StaticArrayWriter.php";
+    require_once ($argv[2] ?? "$root/extensions/ManageWiki/includes/Helpers/DataStore.php");
+    $type = new ReflectionClass(Miraheze\ManageWiki\Helpers\DataStore::class);
+    $store = $type->newInstanceWithoutConstructor();
+    $type->getProperty('cacheDir')->setValue($store, $directory);
+    $publish = $type->getMethod('writeToFile');
+    $bootstrap = ['mtime'=>time(), 'database'=>$wiki];
+    $publish->invoke($store, $wiki, $bootstrap);
+    if (is_file("$directory/$wiki.php")) { throw new RuntimeException('Partial initial snapshot published'); }
+    $publish->invoke($store, $wiki, $data);
+    $old = fopen("$directory/$wiki.php", 'rb');
+    $partial = $data;
+    unset($partial['states']['private']);
+    foreach ([$bootstrap, $partial, ['database'=>'otherwiki'] + $data, ['permissions'=>false] + $data] as $bad) {
+        $publish->invoke($store, $wiki, $bad);
+        if ((include "$directory/$wiki.php") !== $data) { throw new RuntimeException('Valid snapshot lost'); }
+    }
+    $next = $data;
+    $next['states']['private'] = true;
+    $publish->invoke($store, $wiki, $next);
+    clearstatcache();
+    if (fstat($old)['ino'] === fileinode("$directory/$wiki.php") || (include "$directory/$wiki.php") !== $next) {
+        throw new RuntimeException('Complete replacement was not published atomically');
+    }
+    fclose($old);
+    $publish->invoke($store, $wiki, $data);
     foreach ($lists as $name=>$value) { $write($name,['mtime'=>time(),'databases'=>$value]); }
     $check(false,'Unsealed metadata was trusted');
     farmRecordPreparedWikiMetadata($wiki,$directory);

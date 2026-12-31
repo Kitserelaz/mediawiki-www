@@ -3,6 +3,11 @@
 function farmWikiMetadataIsComplete(string $wiki, ?string $directory = null): bool {
     $directory ??= rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/cw_cache';
     $data = @(static fn($path) => include $path)("$directory/$wiki.php");
+    return farmWikiMetadataIsValid($wiki, $data);
+}
+
+// The writer and the HTTP readiness check must agree on what can be served.
+function farmWikiMetadataIsValid(string $wiki, mixed $data): bool {
     return is_array($data) && ($data['database'] ?? null) === $wiki
         && isset($data['core']['wgLanguageCode'], $data['core']['wgSitename'], $data['states']['private'])
         && is_array($data['extensions'] ?? null)

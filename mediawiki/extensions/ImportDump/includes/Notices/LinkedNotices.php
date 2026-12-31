@@ -43,7 +43,7 @@ final class LinkedNotices implements NoticeProvider {
 		$isImages = $requestManager->getType() === RequestType::Images;
 
 		foreach ( $requestManager->getLinkedIDs() as $linkedID ) {
-			$linkedStatus = $requestManager->getLinkedStatus( $linkedID );
+			$linkedStatus = $requestManager->getLinkedStatus( $linkedID, $context->getAuthority() );
 			if ( $linkedStatus === null ) {
 				continue;
 			}

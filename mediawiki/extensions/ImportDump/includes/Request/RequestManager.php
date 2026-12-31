@@ -1131,15 +1131,16 @@ class RequestManager {
 		return array_values( array_map( intval( ... ), $ids ) );
 	}
 
-	public function getLinkedStatus( int $linkedID ): ?RequestStatus {
-		$status = $this->dbw->newSelectQueryBuilder()
-			->select( 'request_status' )
+	public function getLinkedStatus( int $linkedID, Authority $authority ): ?RequestStatus {
+		$linked = clone $this;
+		$linked->row = $this->dbw->newSelectQueryBuilder()
+			->select( ISQLPlatform::ALL_ROWS )
 			->from( 'import_requests' )
 			->where( [ 'request_id' => $linkedID ] )
 			->caller( __METHOD__ )
-			->fetchField();
+			->fetchRow();
 
-		return $status === false ? null : RequestStatus::tryFrom( $status );
+		return $linked->exists() && $linked->isViewableBy( $authority ) ? $linked->getStatus() : null;
 	}
 
 	/** @return list<string> */

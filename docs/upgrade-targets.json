@@ -1569,7 +1569,7 @@
     "ImportDump": {
       "repository": "https://github.com/miraheze/RequestImport",
       "branch": "main",
-      "commit": "610c1df040ddae940fb3b86c97ee7276fbf55553",
+      "commit": "a9cb6950096088846f5dad8f5f6bad71e197df89",
       "source_port_report": "docs/upgrade-beta-extension-ports.json",
       "update_report": "docs/upgrade-extension-rollout.json"
     },

@@ -479,11 +479,25 @@ class RequestManagerTest extends MediaWikiIntegrationTestCase {
 		$this->assertSame( RequestType::Images, $images->getType() );
 		$this->assertSame( 1, $images->getLinkedID() );
 		$this->assertSame( [ 1 ], $images->getLinkedIDs() );
-		$this->assertSame( RequestStatus::Pending, $images->getLinkedStatus( 1 ) );
-		$this->assertNull( $images->getLinkedStatus( 9999 ) );
+		$viewer = $this->getMutableTestUser()->getUser();
+		$this->assertSame( RequestStatus::Pending, $images->getLinkedStatus( 1, $viewer ) );
+		$this->assertNull( $images->getLinkedStatus( 9999, $viewer ) );
 
 		$xml = $this->getRequestManager( id: 1 );
 		$this->assertSame( [ $imagesID ], $xml->getLinkedIDs() );
+	}
+
+	/**
+	 * @covers ::getLinkedStatus
+	 */
+	public function testLinkedStatusIsHiddenWhenPrivate(): void {
+		$images = $this->getRequestManager( $this->addImagesRequest( linkedID: 1 ) );
+		$xml = $this->getRequestManager( id: 1 );
+		$xml->setPrivate( true );
+
+		$viewer = $this->getMutableTestUser()->getUser();
+		$this->assertNull( $images->getLinkedStatus( 1, $viewer ) );
+		$this->assertSame( RequestStatus::Pending, $images->getLinkedStatus( 1, $xml->getRequester() ) );
 	}
 
 	/**

@@ -87,7 +87,13 @@ host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
-Except for verified crawlers, RecentChanges page reads require a verified login grant or difficulty-2
+The RecentChanges and UserLogin checks below run only when the original URL
+has a named query parameter (including a flag or empty value) or at least one
+cookie has a nonempty value. Requests with neither skip these page checks,
+including login reputation lookups. DROP and hourly counting are independent.
+
+For eligible RecentChanges reads, verified crawlers pass directly.
+Other visitors need a verified login grant or difficulty-2
 Anubis clearance. The RecentChanges challenge returns HTTP 418 without a
 Retry-After header. MediaWiki issues the host-only `__Host-cw-verified` cookie
 on named login and authenticated page views. It expires after five minutes.
@@ -127,7 +133,7 @@ The native host needs python3-aiohttp and a loopback caching resolver
 in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Restore the previous
 rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis,browser}.
 
-On Special:UserLogin and Special:Login, including prefixed shared-auth paths,
+On eligible Special:UserLogin and Special:Login requests, including prefixed shared-auth paths,
 Caddy sends only the canonical client IP to the loopback checker.
 The checker queries dnsbl.dronebl.org and all.s5h.net concurrently, disclosing
 the reversed IP to both DNS operators. System DNS caches replies by TTL.
@@ -138,10 +144,9 @@ The cloudwiki-login-dronebl journal records provider availability warnings
 and hourly S5H-only request counts without IPs. DROP takes precedence.
 
 Listed clients receive one hour of clearance on the same host and IP.
-Unlisted visitors without a Cookie header get a difficulty-1 metarefresh
+Unlisted visitors get a difficulty-1 metarefresh
 challenge (HTTP 418, private, no-store) on the initial wiki before CentralAuth.
-Any Cookie header skips this login refresh, even without a valid session.
-Authorization alone does not skip it. This is a first-visit check only.
+Only the browser clearance cookie is forwarded to this Anubis check.
 Each wiki issues a 24-hour cookie. Neither auth.nozomi.wiki nor
 auth.cloudwiki.us requires this cookie, including direct login and POST
 requests. The listed-IP challenge still applies on both auth hosts.

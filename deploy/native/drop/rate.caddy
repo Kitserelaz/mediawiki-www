@@ -44,8 +44,14 @@ reverse_proxy /.within.website/cw-browser/.within.website/x/cmd/anubis/* 127.0.0
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
 
+# Use the original query, before any internal title rewrites. A parameter
+# may be a flag or have an empty value. Ignore empty cookie pairs.
+@pageChallengeInput expression `{http.request.orig_uri.query}.matches('(^|&)[^&=]+') || header_regexp('Cookie', '(^|;)[[:space:]]*[^;=[:space:]]+=[[:space:]"]*[^;[:space:]"]')`
+vars @pageChallengeInput cwPageChallenge true
+
 # Include numeric and legacy CentralAuth prefixes before article rewrites.
 @loginPage {
+    vars cwPageChallenge true
     method GET HEAD POST
     expression `{http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:wiki|w|(?:w/)?index[.]php)/special:(?:user)?login(?:/.*)?$') || ({http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:w/)?index[.]php$') && {http.request.uri.query.title}.matches('(?i)^special:(?:user)?login(?:/.*)?$'))`
 }
@@ -76,8 +82,6 @@ route @loginPage {
     # Challenge before the wiki redirects to CentralAuth. The clearance
     # cookie is host-only, so shared auth must not require it again.
     @browserLogin {
-        # This is a first-visit check only. Any Cookie header skips it.
-        header !Cookie
         not header X-CW-Listed yes
         expression `!host('auth.nozomi.wiki', 'auth.cloudwiki.us')`
     }
@@ -88,12 +92,14 @@ route @loginPage {
         header_up Host {host}
         header_up X-Real-IP {client_ip}
         header_up User-Agent {http.request.header.User-Agent}
+        header_up Cookie "cw-browser-auth={http.request.cookie.cw-browser-auth}"
         header_down Cache-Control "private, no-store"
         header_down Referrer-Policy "no-referrer"
     }
     request_header -X-CW-Listed
 }
 @recentChanges {
+    vars cwPageChallenge true
     method GET HEAD
     # Nozomi rewrites /w/ article URLs before entering the shared handler.
     expression `{http.request.orig_uri.path}.matches('(?i)^/(w|wiki|index[.]php)/special:recentchanges/?$') || (path('/index.php', '/w/index.php') && query({'title': ['Special:RecentChanges']}))`

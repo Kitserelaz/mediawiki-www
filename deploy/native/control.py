@@ -83,7 +83,7 @@ def git(*args, token=None):
     # The web and audit users need to read public checkout files and the main
     # ref after a fast-forward or recovery. Keep the controller's private mask
     # for its state and every network operation.
-    mask = 0o022 if args[0] in ('merge', 'reset') and not token else -1
+    mask = 0o022 if args[0] in ('merge', 'reset', 'read-tree', 'update-ref') and not token else -1
     return run(['git', '-c', 'safe.directory=/var/www', '-c', 'core.hooksPath=/dev/null', *args],
                cwd=ROOT, env=env, umask=mask)
 
@@ -167,6 +167,109 @@ def assert_clean():
         raise RuntimeError('Production source edits must be published or resolved first')
     baseline = json.loads((STATE / 'accepted-native-config.json').read_text())['files']
     if baseline != capture_config(): raise RuntimeError('Native configuration differs from the accepted baseline')
+
+
+# Only changes to existing files outside the online update's service set can
+# be advisory. Unknown, missing and newly introduced configuration fails closed.
+ADVISORY_CONFIG = {
+    '/etc/cloudwiki/tsportal-php-fpm.conf',
+    *('/etc/cloudwiki/caddy/' + name for name in (
+        'Caddyfile', 'nozomi-edge.caddy', 'nozomi-edge.caddy.bak', 'tsportal.caddy', 'wiki.caddy')),
+    *('/etc/systemd/system/cloudwiki-' + name for name in (
+        'crawlers.service', 'login-anubis.service', 'login-browser.service', 'login-dronebl.service',
+        'rate-recent-changes.service', 'render-warmer.service', 'render-warmer.timer', 'render.service',
+        'tsportal-php.service', 'tsportal-scheduler.service', 'tsportal-scheduler.timer')),
+}
+
+
+def update_config_ready(before, actual):
+    return bool(before) and all(
+        before.get(path) == actual.get(path) or
+        (path in ADVISORY_CONFIG and path in before and path in actual and not Path(path).is_symlink())
+        for path in before.keys() | actual.keys())
+
+
+def assert_update_config():
+    before = json.loads((STATE / CONFIG_BASELINE).read_text())['files']
+    if not update_config_ready(before, capture_config()):
+        raise RuntimeError('Review deployment-related configuration changes in Deployments first')
+
+
+def local_edits():
+    # Disable rename folding so both ends of a move participate in comparisons.
+    raw = git('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all')
+    return {os.fsdecode(row[3:]).rstrip('/'): row[:2].decode() for row in raw.split(b'\0') if row}
+
+
+def check_update_paths(base, commit, paths):
+    if (active() != ROOT or git('rev-parse', 'HEAD').decode().strip() != base
+            or git('branch', '--show-current').strip() != b'main'):
+        raise RuntimeError('Live checkout changed since testing')
+    assert_update_config()
+    if git('ls-files', '--unmerged', '-z') or any((ROOT / '.git' / marker).exists() for marker in (
+            'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply')):
+        raise RuntimeError('Resolve the unfinished merge before updating')
+    edits = local_edits()
+    # Git status omits ignored files, assume-unchanged and skip-worktree entries.
+    hidden = {os.fsdecode(r[2:]) for r in git('ls-files', '-v', '-z').split(b'\0')
+              if r and (r[:1].islower() or r[:1] == b'S')}
+    additions = {os.fsdecode(p) for p in git('diff', '--name-only', '--no-renames', '--diff-filter=A',
+                                             '-z', base, commit).split(b'\0') if p}
+    occupied = set(edits) | hidden
+    incoming = set(paths)
+    conflicts = incoming & occupied
+    for path in occupied:
+        conflicts.update(str(parent) for parent in Path(path).parents if str(parent) in incoming)
+    for path in incoming:
+        dest = ROOT / path
+        if any(str(parent) in occupied for parent in Path(path).parents):
+            conflicts.add(path)
+        if any(p.is_symlink() or (p.exists() and not p.is_dir()) for p in dest.parents if ROOT in p.parents):
+            conflicts.add(path)
+        if dest.is_symlink() or dest.is_dir() or (path in additions and os.path.lexists(dest)):
+            conflicts.add(path)
+    if conflicts:
+        # Only return paths in the tested, public commit, never local filenames.
+        raise RuntimeError('Local edits overlap the tested update: ' + ', '.join(sorted(conflicts)[:5]))
+    git('read-tree', '--dry-run', '-m', '-u', base, commit)
+    return edits
+
+
+def edit_state(edits, base):
+    index = git('diff', '--cached', '--binary', '--no-ext-diff', '--no-textconv', '--no-renames', base)
+    files = {}
+    for name in edits:
+        path = ROOT / name
+        if any(p.is_symlink() for p in path.parents if ROOT in p.parents):
+            continue
+        if path.is_symlink() or path.is_file():
+            files[name] = (path.lstat().st_mode, os.readlink(path) if path.is_symlink() else file_hash(path))
+    return index, files
+
+
+def backup_edits(edits, base):
+    if not edits:
+        return
+    # Never stage live content. Keep a private, local copy of changed files and
+    # the index delta so staged and unstaged changes can be recovered separately.
+    folder = STATE / 'update-edits'
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    index, files = edit_state(edits, base)
+    capacity(len(index) + sum((ROOT / name).lstat().st_size for name in files))
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        work = Path(tmp)
+        write_json(work / 'manifest.json', {'base': base, 'changes': edits})
+        (work / 'staged.patch').write_bytes(index)
+        with tarfile.open(work / 'files.tar', 'w', dereference=False) as tar:
+            for name in files:
+                tar.add(ROOT / name, arcname=name, recursive=False)
+        if edit_state(edits, base) != (index, files):
+            raise RuntimeError('Local files changed during backup. Retry deployment.')
+        dest = folder / str(time.time_ns())
+        work.rename(dest)
+    print(f'Preserved {len(edits)} local edits in {dest}', flush=True)
+    for old in sorted((p for p in folder.iterdir() if p.name.isdecimal() and p.is_dir()), reverse=True)[5:]:
+        shutil.rmtree(old)
 
 
 def capacity(required):
@@ -424,15 +527,15 @@ def check_update_backup(created):
             raise RuntimeError('Incomplete backup verification record')
 
 
-def promote_update(commit, update, token):
-    """Called under deploy.lock. Promotion is one fast-forward from the tested parent."""
+def inspect_update(commit, update, token):
+    """Check the exact review branch under deploy.lock without changing live files."""
     base, operation = update['base'], update['operation']
-    if (not token or not re.fullmatch('[a-f0-9]{40}', base) or not re.fullmatch('[a-f0-9-]{36}', operation)
+    if (not token or not re.fullmatch('[a-f0-9]{40}', commit) or not re.fullmatch('[a-f0-9]{40}', base)
+            or not re.fullmatch('[a-f0-9-]{36}', operation)
             or not re.fullmatch('[a-f0-9]{64}', update['planHash']) or update['kind'] not in ('core', 'extensions', 'revert')):
         raise ValueError('Invalid update approval')
     if active() != ROOT or git('rev-parse', 'HEAD').decode().strip() != base or git('branch', '--show-current').strip() != b'main':
         raise RuntimeError('Live checkout changed since testing')
-    check_update_backup(update['backup'])
     capacity(0)
     git('fetch', '--no-tags', REPO, 'refs/heads/cloudwiki/update-' + operation, token=token)
     expected = f"CloudWiki {update['kind']} update\n\nOperation: {operation}\nPlan: {update['planHash']}"
@@ -450,8 +553,18 @@ def promote_update(commit, update, token):
                 (update['kind'] == 'extensions' and not path.startswith('mediawiki/extensions/')) or
                 (update['kind'] == 'core' and path.startswith('mediawiki/extensions/'))):
             raise RuntimeError('Update contains a protected path or a migration')
+    return paths, check_update_paths(base, commit, paths)
+
+
+def promote_update(commit, update, token):
+    """Repeat the inspection after backup and just before the leased push."""
+    base = update['base']
+    check_update_backup(update['backup'])
+    paths, edits = inspect_update(commit, update, token)
     php_manage('preflight')
-    assert_clean()
+    backup_edits(edits, base)
+    if check_update_paths(base, commit, paths) != edits:
+        raise RuntimeError('Local changes moved during preflight. Retry deployment.')
     check_update_backup(update['backup'])
     # The exact one-parent check above makes this a fast-forward. The lease also
     # rejects a deletion or any main branch change during backup or testing.
@@ -470,7 +583,10 @@ def probe_update():
 def deploy(commit, token=None, update=None):
     if not re.fullmatch('[a-f0-9]{40}', commit): raise ValueError('Invalid commit')
     with lock():
-        assert_clean()
+        if update is None:
+            assert_clean()
+        else:
+            assert_update_config()
         progress(commit,'preparing')
         try:
             if update is not None:
@@ -498,8 +614,11 @@ def deploy(commit, token=None, update=None):
         if not has_schema:
             progress(commit,'activating')
             try:
-                assert_clean()
-                git('merge','--ff-only',commit)
+                if update is None:
+                    assert_clean()
+                else:
+                    check_update_paths(previous_commit, commit, diff)
+                git('merge','--ff-only','--no-overwrite-ignore',commit)
                 if active()!=ROOT: activate_link(ROOT)
                 run(['php', '-l', str(ROOT/'mediawiki/LocalSettings.php')])
                 if has_counter: build_counter(ROOT)
@@ -517,7 +636,13 @@ def deploy(commit, token=None, update=None):
                 return {'message':'Native production release activated (online)','commit':commit}
             except Exception:
                 if update is not None:
-                    git('reset','--keep',previous_commit)
+                    # A reset would unstage unrelated index entries. Reverse
+                    # only the tested delta if the fast-forward actually ran.
+                    if git('rev-parse', 'HEAD').decode().strip() != commit:
+                        progress(commit,'activation_failed','failed','Checkout did not advance. Verify main.')
+                        raise
+                    git('read-tree', '-m', '-u', commit, previous_commit)
+                    git('update-ref', 'refs/heads/main', previous_commit, commit)
                     editor_permissions(commit,previous_commit)
                 else:
                     git('reset','--hard',previous_commit)
@@ -582,6 +707,7 @@ def overview():
             'rollbackEligible':False,'reason':'Use a forward release after database writes; no automatic database downgrade'})
     progress_data=json.loads((STATE/'deployment-progress.json').read_text()) if (STATE/'deployment-progress.json').exists() else None
     return {'runtime':'native','sourceCommit':git('rev-parse','HEAD').decode().strip(),
+            'updateConfigReady':update_config_ready(before, actual),
             'lastSuccess':last.get('commit'),'configuration':{'status':'clean' if baseline.exists() and not files else 'changed','files':files},
             'releases':history,'images':{},'progress':progress_data}
 
@@ -592,6 +718,10 @@ def main():
     body=json.load(sys.stdin)
     if body.get('action')=='overview': return overview()
     if body.get('action')=='deploy': return deploy(body['commit'],token)
+    if body.get('action')=='inspect_update':
+        with lock():
+            paths, edits = inspect_update(body['commit'], body['approval'], token)
+            return {'commit': body['commit'], 'paths': len(paths), 'preserved': len(edits)}
     if body.get('action')=='system_update':
         if not isinstance(body.get('approval'), dict): raise ValueError('A tested update is required')
         return deploy(body['commit'],token,body['approval'])

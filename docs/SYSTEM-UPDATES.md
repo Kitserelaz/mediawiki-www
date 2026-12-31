@@ -33,3 +33,13 @@ gh workflow run system-update.yml --ref main \
 ```
 
 Use a local checkout at the same commit as main. The staging job must be skipped for this rehearsal. Run `python3 -m unittest discover -s scripts/tests` and `python3 scripts/verify-checkout.py` before changing the workflow or controller. Install the reviewed controller at `/usr/local/libexec/cloudwiki-native.py` and review the native configuration baseline after updating the panel services.
+
+## Local production edits
+
+Checks and review-branch tests can run with unpublished production changes. Tests cover the pinned Git revision. They exclude unpublished edits. The extension scan holds individual extensions when upstream changes overlap known local edits.
+
+For system updates, the native controller compares the tested commit with the live checkout before the AWS backup, before publishing and before fast-forwarding main. It checks both ends of renames, the index, untracked files and ignored paths at risk of replacement. An overlap stops the release. Resolve the conflicting edits and run a fresh check. No extra Git worktree is needed.
+
+The five most recent local edit backups are private under the deployment state directory in `update-edits/`. Each includes a status manifest, the staged patch and a tar archive of local files. Online recovery reverses the tested change while preserving unrelated edits.
+
+Only modifications to existing files listed in `ADVISORY_CONFIG` in the native controller can remain pending during system updates. These cover selected Caddy, portal and auxiliary service files. Missing files, new configuration and deployment service changes still block installation. Regular deployments retain their clean checkout and configuration requirements.

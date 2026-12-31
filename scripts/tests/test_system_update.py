@@ -183,6 +183,62 @@ class NativePhpTest(unittest.TestCase):
 
 
 class NativeCheckoutTest(unittest.TestCase):
+    def test_update_config_scope(self):
+        path = '/etc/cloudwiki/caddy/Caddyfile'
+        self.assertTrue(native.update_config_ready({path: 'old'}, {path: 'new'}))
+        self.assertFalse(native.update_config_ready({path: 'old'}, {}))
+        self.assertFalse(native.update_config_ready({}, {}))
+        self.assertFalse(native.update_config_ready({'critical': 'old'}, {'critical': 'new'}))
+
+    def test_dirty_checkout_fast_forward_and_recovery(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(native, 'ROOT', Path(folder)), \
+             patch.object(native, 'STATE', Path(folder) / '.git/state'), patch.object(native, 'capacity'), \
+             patch.object(native, 'active', return_value=Path(folder)), patch.object(native, 'assert_update_config'):
+            root = Path(folder)
+            git = native.git
+            git('init', '-q', '--initial-branch=main')
+            def commit():
+                git('add', '-A')
+                git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'test')
+                return git('rev-parse', 'HEAD').decode().strip()
+            (root / '.gitignore').write_text('ignored\n')
+            for name in ['local', 'target', 'deleted']:
+                (root / name).write_text('base')
+            base = commit()
+            git('switch', '-qc', 'candidate')
+            (root / 'target').write_text('update')
+            (root / 'ignored').write_text('update')
+            git('add', '-f', 'ignored')
+            new = commit()
+            git('switch', '-q', 'main')
+            (root / 'local').write_text('staged')
+            git('add', 'local')
+            (root / 'local').write_text('unstaged')
+            (root / 'deleted').unlink()
+            (root / 'new file').write_text('untracked')
+            paths = ['target', 'ignored']
+            for name in paths:
+                (root / name).write_text('collision')
+                with self.assertRaisesRegex(RuntimeError, 'overlap'):
+                    native.check_update_paths(base, new, paths)
+                if name == 'ignored':
+                    (root / name).unlink()
+                else:
+                    git('restore', 'target')
+            edits = native.check_update_paths(base, new, paths)
+            state = native.edit_state(edits, base)
+            native.backup_edits(edits, base)
+            with tarfile.open(next(native.STATE.glob('update-edits/*/files.tar'))) as archive:
+                self.assertEqual(set(archive.getnames()), {'local', 'new file'})
+            git('merge', '--ff-only', '--no-overwrite-ignore', new)
+            self.assertEqual(native.edit_state(native.local_edits(), new), state)
+            git('read-tree', '-m', '-u', new, base)
+            git('update-ref', 'refs/heads/main', base, new)
+            self.assertEqual(native.local_edits(), edits)
+            self.assertEqual(native.edit_state(edits, base), state)
+            self.assertEqual((root / 'target').read_text(), 'base')
+
+
     def test_update_and_recovery_keep_the_checkout_readable_and_state_private(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(native, 'ROOT', Path(folder)):
             root = Path(folder)
@@ -251,7 +307,7 @@ class NativeGateTest(unittest.TestCase):
     def promote(self, **overrides):
         with patch.object(native, 'active', return_value=native.ROOT), patch.object(native, 'git', self.git), \
              patch.object(native, 'check_update_backup'), patch.object(native, 'capacity'), \
-             patch.object(native, 'php_manage'), patch.object(native, 'assert_clean'):
+             patch.object(native, 'php_manage'), patch.object(native, 'assert_update_config'):
             native.promote_update(self.commit, {**self.approval, **overrides}, 'fixture')
 
     def test_exact_one_parent_lease(self):
@@ -275,10 +331,10 @@ class NativeGateTest(unittest.TestCase):
         self.assertFalse(self.pushed)
 
     def test_missing_backup_or_configuration_drift_stops_promotion(self):
-        for check in ['check_update_backup', 'assert_clean']:
+        for check in ['check_update_backup', 'assert_update_config']:
             with patch.object(native, 'active', return_value=native.ROOT), patch.object(native, 'git', self.git), \
                  patch.object(native, 'check_update_backup'), patch.object(native, 'capacity'), \
-                 patch.object(native, 'php_manage'), patch.object(native, 'assert_clean'), \
+                 patch.object(native, 'php_manage'), patch.object(native, 'assert_update_config'), \
                  patch.object(native, check, side_effect=RuntimeError('denied')):
                 with self.assertRaises(RuntimeError):
                     native.promote_update(self.commit, self.approval, 'fixture')

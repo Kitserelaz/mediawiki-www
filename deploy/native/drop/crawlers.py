@@ -28,6 +28,8 @@ FIXED = {
     'archive.org_bot': ['207.241.224.0/20', '208.70.24.0/21', '2620:0:9c0::/48'],
     'Citoid/WMF': ['208.80.152.0/22', '2620:0:860::/46'],
 }
+# Preserve Meta's hourly exemption without allowing unchallenged filter crawls.
+RECENT_EXCLUDED = {'meta-webindexer'}
 AGENTS = {
     'archive.org_bot': r'archive\.org_bot|ia_archiver|InternetArchiveBot|WaybackMachine|archive\.org_bot_wayback',
     'Citoid/WMF': 'Citoid/WMF|ZoteroTranslationServer/WMF',
@@ -63,16 +65,18 @@ def fetch(name):
 
 
 def render(networks, base):
+    recent = base.startswith('bots:\n  - name: anonymous-recent-changes')
     rules = []
     for name, ranges in networks.items():
         if not ranges:
             raise ValueError('Refusing user-agent-only exemption')
+        if recent and name in RECENT_EXCLUDED:
+            continue
         pattern = r'(?i)(^|[ (;])(' + AGENTS.get(name, name) + r')($|[/ ;)])'
         rules.append({'name': name.lower().replace('/', '-').replace('.', '-'),
                       'remote_addresses': ranges, 'user_agent_regex': pattern, 'action': 'ALLOW'})
     header = 'bots:\n'
-    if not base.startswith((header + '  - name: hourly-limit',
-                            header + '  - name: anonymous-recent-changes')):
+    if not recent and not base.startswith(header + '  - name: hourly-limit'):
         raise ValueError('Unknown base policy format')
     return header + ''.join('  - ' + json.dumps(rule) + '\n' for rule in rules) + base[len(header):]
 
@@ -98,7 +102,8 @@ def probe(port, networks, challenge_status):
     for name, ranges in networks.items():
         ip = str(ipaddress.ip_network(ranges[0]).network_address)
         agent = 'Mozilla/5.0 (compatible; ' + name + '/1.0; +https://example.org)'
-        if status(ip, agent) != 200 or status('192.0.2.1', agent) != challenge_status:
+        expected = challenge_status if port == 8928 and name in RECENT_EXCLUDED else 200
+        if status(ip, agent) != expected or status('192.0.2.1', agent) != challenge_status:
             raise RuntimeError('Crawler verification failed for ' + name)
         excluded = {'OAI-SearchBot': 'GPTBot', 'Claude-SearchBot': 'ClaudeBot',
                     'meta-webindexer': 'meta-externalagent'}.get(name, 'Browser')

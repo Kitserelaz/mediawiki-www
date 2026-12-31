@@ -53,12 +53,12 @@ if ( $path === '/robots.txt' ) {
 				echo "Sitemap: https://$host/sitemap.xml\n";
 			}
 			// Mirror deploy/native/drop/crawlers.py using robots product tokens.
-			// Claude-SearchBot has its own stricter group below.
+			// Claude-SearchBot and meta-webindexer share the stricter group below.
 			echo "\n";
 			foreach ( [
 				'Googlebot', 'Googlebot-Image', 'Googlebot-News', 'Googlebot-Video',
 				'bingbot', 'DuckDuckBot', 'Applebot', 'Discordbot', 'OAI-SearchBot',
-				'PerplexityBot', 'meta-webindexer', 'archive.org_bot', 'ia_archiver',
+				'PerplexityBot', 'archive.org_bot', 'ia_archiver',
 				'InternetArchiveBot', 'WaybackMachine', 'archive.org_bot_wayback',
 				'Citoid', 'ZoteroTranslationServer',
 			] as $agent ) {
@@ -66,6 +66,7 @@ if ( $path === '/robots.txt' ) {
 			}
 			echo $loginRules;
 			echo "\nUser-agent: Claude-SearchBot\n";
+			echo "User-agent: meta-webindexer\n";
 			echo "Disallow: /w/Special:\n";
 			echo "Disallow: /w/Special%3A\n";
 			echo "Disallow: /wiki/Special:\n";

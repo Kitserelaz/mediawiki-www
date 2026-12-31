@@ -87,7 +87,7 @@ host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
-Except for verified crawlers, RecentChanges page reads require a verified login grant or difficulty-2
+Except for exempt crawlers, RecentChanges page reads require a verified login grant or difficulty-2
 Anubis clearance. The RecentChanges challenge returns HTTP 418 without a
 Retry-After header. MediaWiki issues the host-only `__Host-cw-verified` cookie
 on named login and authenticated page views. It expires after five minutes.
@@ -105,6 +105,9 @@ prefix. Crawler exemptions do not apply to login challenges.
 
 Run `sudo bash deploy/native/drop/install-crawlers.sh` after installing the rate
 services. The timer rebuilds the hourly and RecentChanges policies at 00:30 and 12:30 UTC.
+Verified meta-webindexer traffic is exempt only from the hourly challenge.
+RecentChanges still challenges it, including on filtered URLs. Public robots.txt
+groups it with Claude-SearchBot to discourage crawling Special pages.
 Every exemption requires both the crawler token and a matching network. The
 counter continues to measure requests. No exemption applies to Spamhaus.
 The provider feeds and current Meta AS32934 announcements are in crawlers.py.

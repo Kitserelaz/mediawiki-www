@@ -31,6 +31,15 @@ class TestCrawlers(unittest.TestCase):
                           'Applebot-Extended', 'Google-Extended', 'FakeGooglebot'):
                 self.assertIsNone(re.search(rule['user_agent_regex'], agent + '/1.0'))
 
+    def test_meta_hourly_only(self):
+        from pathlib import Path
+        networks = {'Googlebot': ['8.8.8.0/24'], 'meta-webindexer': ['192.0.2.64/26']}
+        for stem in ('rate', 'recent-changes'):
+            base = Path(__file__).with_name(stem + '.yaml').read_text()
+            policy = crawlers.render(networks, base)
+            self.assertEqual('meta-webindexer' in policy, stem == 'rate')
+            self.assertIn('Googlebot', policy)
+
     def test_policy_refresh_and_rollback(self):
         import tempfile
         from pathlib import Path

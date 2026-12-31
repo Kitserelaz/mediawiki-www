@@ -45,7 +45,7 @@ from pathlib import Path
 import crawlers
 for policy in ('rate.yaml', 'recent-changes.yaml'):
     p = Path(policy)
-    p.write_text(crawlers.render({'Googlebot': ['8.8.8.0/24']}, p.read_text()))
+    p.write_text(crawlers.render({'Googlebot': ['8.8.8.0/24'], 'meta-webindexer': ['192.0.2.64/26']}, p.read_text()))
 PY
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
@@ -251,6 +251,11 @@ assert check_grant(token)==418
 assert grant()==''
 cookies.clear()
 assert get('/w/Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
+meta={"User-Agent":"Mozilla/5.0 (compatible; meta-webindexer/1.1 (+https://example.org))"}
+for path in ['/w/Special:RecentChanges','/wiki/Special:RecentChanges?from=20261231&days=7']:
+ cookies.clear()
+ assert get(path,ip='192.0.2.65',extra_headers=meta)[0]==418
+cookies.clear()
 bot={"User-Agent":"Googlebot/1.0"}
 for path in ['/w/Special:RecentChanges', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges']:
  for method in ('GET','HEAD'):

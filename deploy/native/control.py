@@ -169,32 +169,6 @@ def assert_clean():
     if baseline != capture_config(): raise RuntimeError('Native configuration differs from the accepted baseline')
 
 
-# Only changes to existing files outside the online update's service set can
-# be advisory. Unknown, missing and newly introduced configuration fails closed.
-ADVISORY_CONFIG = {
-    '/etc/cloudwiki/tsportal-php-fpm.conf',
-    *('/etc/cloudwiki/caddy/' + name for name in (
-        'Caddyfile', 'nozomi-edge.caddy', 'nozomi-edge.caddy.bak', 'tsportal.caddy', 'wiki.caddy')),
-    *('/etc/systemd/system/cloudwiki-' + name for name in (
-        'crawlers.service', 'login-anubis.service', 'login-browser.service', 'login-dronebl.service',
-        'rate-recent-changes.service', 'render-warmer.service', 'render-warmer.timer', 'render.service',
-        'tsportal-php.service', 'tsportal-scheduler.service', 'tsportal-scheduler.timer')),
-}
-
-
-def update_config_ready(before, actual):
-    return bool(before) and all(
-        before.get(path) == actual.get(path) or
-        (path in ADVISORY_CONFIG and path in before and path in actual and not Path(path).is_symlink())
-        for path in before.keys() | actual.keys())
-
-
-def assert_update_config():
-    before = json.loads((STATE / CONFIG_BASELINE).read_text())['files']
-    if not update_config_ready(before, capture_config()):
-        raise RuntimeError('Review deployment-related configuration changes in Deployments first')
-
-
 def local_edits():
     # Disable rename folding so both ends of a move participate in comparisons.
     raw = git('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all')
@@ -205,7 +179,6 @@ def check_update_paths(base, commit, paths):
     if (active() != ROOT or git('rev-parse', 'HEAD').decode().strip() != base
             or git('branch', '--show-current').strip() != b'main'):
         raise RuntimeError('Live checkout changed since testing')
-    assert_update_config()
     if git('ls-files', '--unmerged', '-z') or any((ROOT / '.git' / marker).exists() for marker in (
             'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply')):
         raise RuntimeError('Resolve the unfinished merge before updating')
@@ -593,8 +566,6 @@ def deploy(commit, token=None, update=None):
     with lock():
         if update is None:
             assert_clean()
-        else:
-            assert_update_config()
         progress(commit,'preparing')
         try:
             if update is not None:
@@ -715,7 +686,8 @@ def overview():
             'rollbackEligible':False,'reason':'Use a forward release after database writes; no automatic database downgrade'})
     progress_data=json.loads((STATE/'deployment-progress.json').read_text()) if (STATE/'deployment-progress.json').exists() else None
     return {'runtime':'native','sourceCommit':git('rev-parse','HEAD').decode().strip(),
-            'updateConfigReady':update_config_ready(before, actual),
+            # The panel still displays drift. Online updates never accept a new baseline.
+            'updateConfigReady':True,
             'lastSuccess':last.get('commit'),'configuration':{'status':'clean' if baseline.exists() and not files else 'changed','files':files},
             'releases':history,'images':{},'progress':progress_data}
 

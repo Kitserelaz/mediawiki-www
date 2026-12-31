@@ -207,17 +207,27 @@ class NativePhpTest(unittest.TestCase):
 
 
 class NativeCheckoutTest(unittest.TestCase):
-    def test_update_config_scope(self):
-        path = '/etc/cloudwiki/caddy/Caddyfile'
-        self.assertTrue(native.update_config_ready({path: 'old'}, {path: 'new'}))
-        self.assertFalse(native.update_config_ready({path: 'old'}, {}))
-        self.assertFalse(native.update_config_ready({}, {}))
-        self.assertFalse(native.update_config_ready({'critical': 'old'}, {'critical': 'new'}))
+    def test_drift_is_reported_without_blocking_online_updates(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(native, 'STATE', Path(folder)), \
+             patch.object(native, 'git', return_value=b''), patch.object(native, 'capture_config', return_value={
+                 'modified': 'new', 'added': 'new'}):
+            baseline = native.STATE / native.CONFIG_BASELINE
+            original = json.dumps({'files': {'modified': 'old', 'removed': 'old'}})
+            baseline.write_text(original)
+            info = native.overview()
+            self.assertTrue(info['updateConfigReady'])
+            self.assertEqual(info['configuration']['status'], 'changed')
+            self.assertEqual(len(info['configuration']['files']), 3)
+            with self.assertRaisesRegex(RuntimeError, 'Native configuration differs'):
+                native.assert_clean()
+            self.assertEqual(baseline.read_text(), original)
+            baseline.unlink()
+            self.assertTrue(native.overview()['updateConfigReady'])
 
     def test_dirty_checkout_fast_forward_and_recovery(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(native, 'ROOT', Path(folder)), \
              patch.object(native, 'STATE', Path(folder) / '.git/state'), patch.object(native, 'capacity'), \
-             patch.object(native, 'active', return_value=Path(folder)), patch.object(native, 'assert_update_config'):
+             patch.object(native, 'active', return_value=Path(folder)):
             root = Path(folder)
             git = native.git
             git('init', '-q', '--initial-branch=main')
@@ -331,7 +341,7 @@ class NativeGateTest(unittest.TestCase):
     def promote(self, **overrides):
         with patch.object(native, 'active', return_value=native.ROOT), patch.object(native, 'git', self.git), \
              patch.object(native, 'check_update_backup'), patch.object(native, 'capacity'), \
-             patch.object(native, 'php_manage'), patch.object(native, 'assert_update_config'):
+             patch.object(native, 'php_manage'):
             native.promote_update(self.commit, {**self.approval, **overrides}, 'fixture')
 
     def test_exact_one_parent_lease(self):
@@ -359,14 +369,11 @@ class NativeGateTest(unittest.TestCase):
             self.promote()
         self.assertFalse(self.pushed)
 
-    def test_missing_backup_or_configuration_drift_stops_promotion(self):
-        for check in ['check_update_backup', 'assert_update_config']:
-            with patch.object(native, 'active', return_value=native.ROOT), patch.object(native, 'git', self.git), \
-                 patch.object(native, 'check_update_backup'), patch.object(native, 'capacity'), \
-                 patch.object(native, 'php_manage'), patch.object(native, 'assert_update_config'), \
-                 patch.object(native, check, side_effect=RuntimeError('denied')):
-                with self.assertRaises(RuntimeError):
-                    native.promote_update(self.commit, self.approval, 'fixture')
+    def test_missing_backup_stops_promotion(self):
+        with patch.object(native, 'git', self.git), \
+             patch.object(native, 'check_update_backup', side_effect=RuntimeError('denied')):
+            with self.assertRaisesRegex(RuntimeError, 'denied'):
+                native.promote_update(self.commit, self.approval, 'fixture')
         self.assertFalse(self.pushed)
 
 

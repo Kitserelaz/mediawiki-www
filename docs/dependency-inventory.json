@@ -2744,7 +2744,7 @@
       "name": "SkywikiMagic",
       "manifest": "mediawiki/extensions/SkyWikiMagic/extension.json",
       "version": null,
-      "sha256": "ad9c501058a11ec1b9255854dfe6a23041b0b21983e5a9d1ca39ae8bac08fa3c",
+      "sha256": "7a0328ee825b04a5f0c30988f1ec1e425559e78e15f662660123a75e6c8b05fd",
       "requires": {
         "MediaWiki": ">= 1.42.0",
         "platform": {
@@ -3449,6 +3449,16 @@
     },
     {
       "type": "extensions",
+      "name": "WikiOasisSafety",
+      "manifest": "mediawiki/extensions/WikiOasisSafety/extension.json",
+      "version": "1.4.0",
+      "sha256": "98c23fe8dc3524ffe2c796b1c6a933470bb4a0fdaf273cb9c52560f16de3d09f",
+      "requires": {
+        "MediaWiki": ">= 1.43.0"
+      }
+    },
+    {
+      "type": "extensions",
       "name": "WikiSEO",
       "manifest": "mediawiki/extensions/WikiSEO/extension.json",
       "version": "2.7.0",
@@ -4055,6 +4065,7 @@
     "mediawiki/extensions/TimedMediaHandler/composer.lock": "42393b4ea93afa971170fbdb35fbdac26e917159a2a91c5cdb2a6e6e7dc0638e",
     "mediawiki/extensions/Translate/composer.lock": "eb17d45ec27838e77589278fd7f8aaa3664b512c46be01081851680ddc11e481",
     "mediawiki/extensions/UrlShortener/composer.lock": "4a34e864cb132e5646c19ab752c6482ec2f294e1a65733a7b3669f71c0c04492",
+    "mediawiki/extensions/WikiOasisSafety/composer.lock": "a5fa38b57c686cb3ec20e3b255c60a675ba0a7bdb540c9f73fbf215f9b3cfaaf",
     "mediawiki/extensions/Wikibase/lib/resources/packages/wikibase-api/composer.lock": "db3bc4043a00a5d640fb03682a8cdd76a01846fac35159535c10ab9c425d4936",
     "mediawiki/extensions/WikibaseEdtf/composer.lock": "e10ee2e40c9e54222633b30260c8dbc0ddd83e0a024b2da391eca80a06f5d0a9",
     "mediawiki/extensions/WikibaseMediaInfo/composer.lock": "1758d7d716ae97cd38922c76a8008bc5e44d43f96db775fbd88fdd4e58e17fdf",
@@ -7411,7 +7422,7 @@
       "ImportDump": {
         "repository": "https://github.com/miraheze/RequestImport",
         "branch": "main",
-        "commit": "610c1df040ddae940fb3b86c97ee7276fbf55553",
+        "commit": "a9cb6950096088846f5dad8f5f6bad71e197df89",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
         "update_report": "docs/upgrade-extension-rollout.json"
       },

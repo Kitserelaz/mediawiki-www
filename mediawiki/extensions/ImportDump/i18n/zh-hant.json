@@ -3,6 +3,7 @@
 		"authors": [
 			"Kly",
 			"LowensteinYang",
+			"TigerZhang",
 			"Willy1018",
 			"Winston Sung",
 			"捍粵者",
@@ -116,8 +117,8 @@
 	"requestimport-info-history-partial": "此資料傾印似乎未包含完整的修訂歷史紀錄。部份修訂版本所指的父修訂版本並未出現在檔案中，這通常表示僅匯出了部份修訂版本。這雖是一個明顯的跡象，但此檢查無法區分哪些修訂版本是在原始維基上被刪除的，哪些則是被遺漏的。",
 	"requestimport-info-history-unknown": "無法確認此資料傾印是否包含完整的修訂歷史紀錄，因為其中並未說明每個修訂版本是繼承自哪個版本。",
 	"requestimport-info-interwiki": "使用以下欄位將跨 wiki 前綴新增到 $1 的本地跨 wiki 表。在提前之前請確保值是正確的。",
-	"requestimport-info-linked-images": "此申請的映像檔位於申請 $1（即 $2）中。",
-	"requestimport-info-linked-xml": "此申請是針對申請 $1（即 $2）的影像檔。",
+	"requestimport-info-linked-images": "此申請的映像檔位於申請 $1（$2）中。",
+	"requestimport-info-linked-xml": "此申請是針對申請 $1（$2）的影像檔。",
 	"requestimport-info-missing-rights": "$1 在 $2 上缺少下列{{PLURAL:$4|權限}}：$3。",
 	"requestimport-info-no-file-found": "在 $1 找不到檔案。它可能已被刪除。",
 	"requestimport-info-no-interwiki-prefix": "目標 wiki（$1）上不存在指向來源 wiki（$2）的跨 wiki 前綴。建議您在繼續之前新增一個。",

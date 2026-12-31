@@ -262,6 +262,10 @@ class RequestViewer {
 		$out->addModuleStyles( [ 'oojs-ui-widgets.styles' ] );
 
 		$formDescriptor = $this->getFormDescriptor();
+		if ( !$formDescriptor ) {
+			return null;
+		}
+
 		$htmlForm = new OOUIHTMLFormTabs( $formDescriptor, $this->context, 'requestimport-section' );
 
 		$htmlForm->setNoticesRenderer( fn (): string => $this->renderTopNotices() );

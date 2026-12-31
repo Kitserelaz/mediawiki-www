@@ -108,6 +108,21 @@ try {
                 file_put_contents($pending, json_encode($identity, JSON_THROW_ON_ERROR));
             }
         }
+        // The login provider reads a separate database. Per-wiki updaters
+        // intentionally skip its tables. Only initialize it on fresh farms.
+        $root->exec('CREATE DATABASE IF NOT EXISTS wikioasissafety CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');
+        $root->exec("GRANT SELECT, INSERT, UPDATE, DELETE, CREATE ON wikioasissafety.* TO 'mediawiki'@'%'");
+        try {
+            $safety = connectDb('wikioasissafety');
+            $schemaDir = rtrim(getenv('MW_INSTALL_PATH') ?: '/var/www/mediawiki', '/') . '/extensions/WikiOasisSafety/sql/mysql/';
+            foreach (['tables-generated.sql', 'wos_scan.sql'] as $file) {
+                $sql = file_get_contents($schemaDir . $file);
+                if ($sql === false) { throw new RuntimeException('Missing safety database schema'); }
+                $safety->exec(str_replace('CREATE TABLE /*_*/', 'CREATE TABLE IF NOT EXISTS ', $sql));
+            }
+        } finally {
+            $root->exec("REVOKE CREATE ON wikioasissafety.* FROM 'mediawiki'@'%'");
+        }
         foreach (['wikidb', 'centralauth', 'metawiki', 'loginwiki', 'testwiki'] as $wiki) {
             $root->exec('CREATE DATABASE IF NOT EXISTS ' . identifier($wiki) . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');
             $db = connectDb($wiki);

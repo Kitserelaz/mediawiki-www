@@ -60,6 +60,7 @@ $farmExtensions = [
     'WikiDiscover',
     'WikiEditor',
     'cldr',
+    'WikiOasisSafety',
 ];
 if ((getenv('MW_FARM_RUNTIME') || getenv('MW_DOCKER'))) {
     foreach (['MW_CACHE_PURGE' => 'CFCachePurge', 'MW_NOTIFICATIONS' => 'DiscordNotifications', 'MW_ANALYTICS' => 'MatomoAnalytics'] as $flag => $extension) {

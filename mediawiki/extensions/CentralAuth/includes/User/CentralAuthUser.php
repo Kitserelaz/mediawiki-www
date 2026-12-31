@@ -2078,10 +2078,6 @@ class CentralAuthUser implements IDBAccessObject {
 	}
 
 	private function applyLock(): StatusValue {
-		return StatusValue::newFatal( 'centralauth-admin-not-authorized' );
-	}
-
-	private function applyLockDisabled(): StatusValue {
 		$this->checkWriteMode();
 		$this->loadState();
 
@@ -2120,6 +2116,7 @@ class CentralAuthUser implements IDBAccessObject {
 
 		return StatusValue::newGood();
 	}
+
 
 	/**
 	 * Unlock a global account

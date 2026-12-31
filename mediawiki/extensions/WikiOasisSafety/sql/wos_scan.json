@@ -1,0 +1,108 @@
+[
+	{
+		"name": "wos_scan",
+		"comment": "Jev's verdict on each revision scanned across the farm, so an edit or page is never sent twice and the backfill can resume.",
+		"columns": [
+			{
+				"name": "wosn_wiki",
+				"type": "binary",
+				"options": {
+					"notnull": true,
+					"length": 64
+				}
+			},
+			{
+				"name": "wosn_rev",
+				"type": "integer",
+				"options": {
+					"unsigned": true,
+					"notnull": true
+				}
+			},
+			{
+				"name": "wosn_page",
+				"type": "integer",
+				"options": {
+					"unsigned": true,
+					"notnull": true
+				}
+			},
+			{
+				"name": "wosn_mode",
+				"type": "binary",
+				"options": {
+					"notnull": true,
+					"length": 8
+				}
+			},
+			{
+				"name": "wosn_vandalism",
+				"type": "float",
+				"options": {
+					"notnull": true
+				}
+			},
+			{
+				"name": "wosn_harm",
+				"type": "float",
+				"options": {
+					"notnull": true
+				}
+			},
+			{
+				"name": "wosn_category",
+				"type": "binary",
+				"options": {
+					"notnull": false,
+					"length": 64
+				}
+			},
+			{
+				"name": "wosn_outcome",
+				"type": "binary",
+				"options": {
+					"notnull": true,
+					"length": 16
+				}
+			},
+			{
+				"name": "wosn_reference",
+				"type": "binary",
+				"options": {
+					"notnull": false,
+					"length": 32
+				}
+			},
+			{
+				"name": "wosn_scanned",
+				"type": "mwtimestamp",
+				"options": {
+					"notnull": true
+				}
+			}
+		],
+		"indexes": [
+			{
+				"name": "wos_scan_page",
+				"columns": [
+					"wosn_wiki",
+					"wosn_page",
+					"wosn_scanned"
+				],
+				"unique": false
+			},
+			{
+				"name": "wos_scan_outcome",
+				"columns": [
+					"wosn_outcome",
+					"wosn_scanned"
+				],
+				"unique": false
+			}
+		],
+		"pk": [
+			"wosn_wiki",
+			"wosn_rev"
+		]
+	}
+]

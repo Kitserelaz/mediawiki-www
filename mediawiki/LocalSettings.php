@@ -369,6 +369,9 @@ if ( $wi->isExtensionActive( 'Phonos' ) && str_ends_with( $wgUploadPath, '/img_a
 }
 require_once __DIR__ . '/FarmPermissionHooks.php';
 
+# Farm-wide Trust & Safety bridge to TSPortal (see WikiOasisSafetySettings.php).
+require_once __DIR__ . '/WikiOasisSafetySettings.php';
+
 # wfLoadExtension( 'Wiki2ban' );
 # $wgW2BLogFilePath = "/var/log/mediawiki/wiki2ban.log";
 wfLoadExtension( 'LookupUser' );

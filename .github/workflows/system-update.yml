@@ -11,6 +11,11 @@ run-name: System update ${{ inputs.operation }}
         required: true
         description: Exact update plan from the panel
         type: string
+      mode:
+        description: Diagnostic subsets never publish a branch
+        type: choice
+        options: [release, auto, probe]
+        default: release
 permissions:
   contents: read
 concurrency:
@@ -35,6 +40,9 @@ jobs:
           UPDATE_OPERATION: ${{ inputs.operation }}
           UPDATE_PLAN: ${{ inputs.plan }}
         run: python3 scripts/system_update.py
+      - name: Confirm revision preparation failure
+        if: failure() && steps.candidate.outputs.revision_failure == 'true'
+        run: echo 'Source validation or dependency audit rejected the selection.'
       - uses: actions/upload-artifact@v4
         with:
           name: update-bundle
@@ -64,12 +72,16 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$COMMIT"
           test "$(git show -s --format=%P FETCH_HEAD)" = "$GITHUB_SHA"
           git checkout --detach "$COMMIT"
+      - name: Validate checkout and farm tests
+        run: |
           python3 scripts/verify-checkout.py
           python3 -m unittest discover -s scripts/tests
-      - name: Build the PHP runtime and check syntax
+      - name: Build the PHP runtime
         run: |
           python3 scripts/setup-dev.py
           docker compose build php
+      - name: Check PHP syntax
+        run: |
           sh scripts/lint-php-image.sh > "$RUNNER_TEMP/lint.log" || { tail -30 "$RUNNER_TEMP/lint.log"; exit 1; }
           tail -1 "$RUNNER_TEMP/lint.log"
       - name: Test ManageWiki, search, import and local repairs on disposable databases
@@ -96,21 +108,21 @@ jobs:
           import json, os, pathlib, sys
           plan = json.loads(os.environ['UPDATE_PLAN'])
           report = pathlib.Path('docker/tests/test-results/registration/results.json')
-          if not report.exists() or plan['kind'] != 'extensions' or len(plan['extensions']) != 1:
-              sys.exit('No single extension registration failure was established.')
+          if not report.exists() or plan['kind'] != 'extensions' or not plan['extensions']:
+              sys.exit('No extension registration failure was established.')
           results = json.loads(report.read_text())
           failed = [r for r in results['components'] if r['status'] != 'passed']
           for row in failed:
               print('Registration problem:', row['manifest'], row['status'])
-          prefix = 'extensions/' + plan['extensions'][0]['name'] + '/'
+          prefixes = tuple('extensions/' + item['name'] + '/' for item in plan['extensions'])
           if (len(results['components']) != results['expected_manifests'] or not failed
-                  or any(row['status'] != 'failed' or not row['manifest'].startswith(prefix) for row in failed)):
+                  or any(row['status'] != 'failed' or not row['manifest'].startswith(prefixes) for row in failed)):
               sys.exit('Shared catalogue failure. Pause deployment for investigation.')
           PY
   stage:
     # This is the only write-capable job. Never check out or execute the candidate here.
     needs: [prepare, test]
-    if: needs.prepare.outputs.gate == 'online' || needs.prepare.outputs.gate == 'review'
+    if: inputs.mode != 'probe' && (needs.prepare.outputs.gate == 'online' || (inputs.mode == 'release' && needs.prepare.outputs.gate == 'review'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

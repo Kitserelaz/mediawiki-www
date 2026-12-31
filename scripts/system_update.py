@@ -223,8 +223,13 @@ def port_extension(name, pin, change, release, directory):
     repo = directory / name
     git('init', '--bare', '--quiet', str(repo))
     git('fetch', '--quiet', '--no-tags', '--depth=256', url, full_ref, cwd=repo)
-    require(git('rev-parse', 'FETCH_HEAD^{commit}', cwd=repo).decode().strip() == target,
-            'Upstream moved since the audit. Check again before updating ' + name)
+    # Keep the audited SHA throughout subdivision. A branch may advance but
+    # the chosen revision must still belong to it. Never accept a moved tag.
+    head = git('rev-parse', 'FETCH_HEAD^{commit}', cwd=repo).decode().strip()
+    if head != target:
+        if not full_ref.startswith('refs/heads/'):
+            raise RuntimeError('Upstream tag moved since the audit for ' + name)
+        git('merge-base', '--is-ancestor', target, head, cwd=repo)
     try:
         git('merge-base', '--is-ancestor', base, target, cwd=repo)
     except subprocess.CalledProcessError as error:
@@ -435,8 +440,17 @@ def prepare(raw, operation, directory):
 def main():
     require(os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('GITHUB_REF') == 'refs/heads/main',
             'Run through the trusted workflow on main')
-    with tempfile.TemporaryDirectory() as directory:
-        commit, gate = prepare(os.environ['UPDATE_PLAN'], os.environ['UPDATE_OPERATION'], Path(directory))
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            commit, gate = prepare(os.environ['UPDATE_PLAN'], os.environ['UPDATE_OPERATION'], Path(directory))
+    except (ValueError, subprocess.CalledProcessError) as error:
+        # Network, runner and transport errors must stop the cycle. Only
+        # deterministic selection errors and a failed locked audit can split it.
+        if isinstance(error, ValueError) or (
+                error.returncode in (1, 2, 3) and error.cmd[-3:] == ['audit', '--locked', '--no-dev']):
+            with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+                print('revision_failure=true', file=output)
+        raise
     git('bundle', 'create', str(Path(os.environ['RUNNER_TEMP']) / 'candidate.bundle'), 'HEAD', '^HEAD^')
     with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
         print('commit=' + commit, 'gate=' + gate, sep='\n', file=output)

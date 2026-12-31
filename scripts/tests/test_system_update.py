@@ -25,6 +25,23 @@ up = module('system_update', 'scripts/system_update.py')
 native = module('native_updates', 'deploy/native/control.py')
 
 
+class WorkflowFailures(unittest.TestCase):
+    def test_only_revision_rejections_enable_subdivision(self):
+        for error, marker in [
+                (ValueError('conflicting edit'), True),
+                (subprocess.CalledProcessError(1, ['composer', 'audit', '--locked', '--no-dev']), True),
+                (subprocess.CalledProcessError(100, ['composer', 'audit', '--locked', '--no-dev']), False),
+                (subprocess.CalledProcessError(128, ['git', 'fetch']), False),
+                (RuntimeError('moved tag'), False)]:
+            with self.subTest(error=error), tempfile.TemporaryDirectory() as folder:
+                output = Path(folder) / 'result'
+                with patch.dict(up.os.environ, GITHUB_ACTIONS='true', GITHUB_REF='refs/heads/main',
+                                UPDATE_PLAN='{}', UPDATE_OPERATION='id', GITHUB_OUTPUT=str(output)), \
+                        patch.object(up, 'prepare', side_effect=error), self.assertRaises(type(error)):
+                    up.main()
+                self.assertEqual(output.exists() and 'revision_failure=true' in output.read_text(), marker)
+
+
 class PortTests(unittest.TestCase):
     def test_only_stable_patches(self):
         up.check_version('1.47.9', '1.47.10')

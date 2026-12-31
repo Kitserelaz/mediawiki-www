@@ -14,7 +14,7 @@ run-name: System update ${{ inputs.operation }}
       mode:
         description: Diagnostic subsets never publish a branch
         type: choice
-        options: [release, auto, probe]
+        options: [release, auto, probe, integration, catalogue, full-probe]
         default: release
 permissions:
   contents: read
@@ -75,16 +75,37 @@ jobs:
       - name: Validate checkout and farm tests
         run: |
           python3 scripts/verify-checkout.py
-          python3 -m unittest discover -s scripts/tests
+          if [ "$MODE" != probe ] && [ "$MODE" != integration ] && [ "$MODE" != catalogue ]; then
+            python3 -m unittest discover -s scripts/tests
+          fi
+        env:
+          MODE: ${{ inputs.mode }}
+      - uses: docker/setup-buildx-action@v3
+      - name: Cache PHP runtime without candidate sources
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/mediawiki/Dockerfile
+          target: php-runtime
+          cache-from: type=gha,scope=cloudwiki-update-php
+          cache-to: type=gha,scope=cloudwiki-update-php,mode=min,ignore-error=true
+          outputs: type=cacheonly
       - name: Build the PHP runtime
-        run: |
-          python3 scripts/setup-dev.py
-          docker compose build php
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/mediawiki/Dockerfile
+          target: php
+          tags: cloudwiki-php:local
+          load: true
+          build-args: SOURCE_REVISION=${{ needs.prepare.outputs.commit }}
+      - run: python3 scripts/setup-dev.py
       - name: Check PHP syntax
         run: |
           sh scripts/lint-php-image.sh > "$RUNNER_TEMP/lint.log" || { tail -30 "$RUNNER_TEMP/lint.log"; exit 1; }
           tail -1 "$RUNNER_TEMP/lint.log"
       - name: Test ManageWiki, search, import and local repairs on disposable databases
+        if: inputs.mode != 'probe' && inputs.mode != 'catalogue'
         run: |
           python3 scripts/source-release.py
           python3 scripts/test-testwiki-extensions.py --search --repairs
@@ -92,11 +113,17 @@ jobs:
         id: catalogue
         env:
           COMPOSE_PROJECT_NAME: cloudwiki-update-catalogue
+          UPDATE_PLAN: ${{ inputs.plan }}
+          MODE: ${{ inputs.mode }}
         run: |
           compose() { docker compose -f compose.yaml -f docker/tests/upgrade-isolated.compose.yaml "$@"; }
           trap 'compose down -v --remove-orphans' EXIT
           compose up -d --wait database redis memcached
           compose run --rm --no-deps init php /opt/farm/manage.php fresh
+          if [ "$MODE" = probe ] || [ "$MODE" = integration ]; then
+            python3 scripts/check-catalogue.py --env-file .env --immutable --workers 2 --update-selection --report-directory docker/tests/test-results/registration
+            exit 0
+          fi
           python3 scripts/check-catalogue.py --env-file .env --immutable --workers 2 --report-directory docker/tests/test-results/registration
           python3 scripts/check-catalogue.py --env-file .env --immutable --workers 2 --gate skin-render --report-directory docker/tests/test-results/skins
       - name: Confirm selected extension registration failure
@@ -119,10 +146,21 @@ jobs:
                   or any(row['status'] != 'failed' or not row['manifest'].startswith(prefixes) for row in failed)):
               sys.exit('Shared catalogue failure. Pause deployment for investigation.')
           PY
+      - name: Confirm skin rendering failure
+        if: failure() && steps.catalogue.outcome == 'failure'
+        run: |
+          python3 - <<'PYTHON'
+          import json, pathlib
+          report = json.loads(pathlib.Path('docker/tests/test-results/skins/results.json').read_text())
+          rows = report['components']
+          if (len(rows) != report['expected_manifests'] or not any(r['status'] == 'failed' for r in rows)
+                  or any(r['status'] not in ('failed', 'passed') for r in rows)):
+              raise SystemExit('No conclusive skin failure')
+          PYTHON
   stage:
     # This is the only write-capable job. Never check out or execute the candidate here.
     needs: [prepare, test]
-    if: inputs.mode != 'probe' && (needs.prepare.outputs.gate == 'online' || (inputs.mode == 'release' && needs.prepare.outputs.gate == 'review'))
+    if: (inputs.mode == 'release' || inputs.mode == 'auto') && (needs.prepare.outputs.gate == 'online' || (inputs.mode == 'release' && needs.prepare.outputs.gate == 'review'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

@@ -2,6 +2,10 @@
 
 Use **System updates** in the CloudWiki admin panel. A check reads the live revision. Release tests create a separate review branch. Deployment promotes a specific successful result, and only the native deployment controller can change production.
 
+The PHP runtime cache excludes all farm sources. Subdivision verifies the frozen sources, dependencies, checkout, PHP syntax and selected registrations. Integration or skin failures add the affected checks to subdivision after the unchanged farm passes. Only a complete passing suite can publish an automatic candidate. If final validation finds another failure, subdivision resumes on the smaller selection.
+
+Scheduled cycles starting in the same UTC hour share one verified updater backup for production and beta. The worker and controller require the same restore record, no older than 30 minutes. A missing, replaced or expired record stops reuse. Manual releases still require a new backup. The independent backup timer is unchanged.
+
 Scheduled extension updates freeze eligible commits from one scan. The worker first tests the entire selection. It halves rejected groups recursively, then validates the survivors together. Only a revision that fails on its own enters quarantine. When passing groups conflict, earlier entries take priority and conflicting additions are held for this cycle. Maintenance review holds also stay separate from quarantine. Diagnostic runs cannot publish a branch. Only the final passing selection can trigger one verified backup and deployment. Shared infrastructure errors stop the cycle.
 
 ## What the workflow accepts

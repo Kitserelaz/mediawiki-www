@@ -15,7 +15,22 @@ class WorkflowTests(unittest.TestCase):
         def read(name):
             return json.loads(subprocess.check_output(['ruby','-ryaml','-rjson','-e',
                 'puts JSON.generate(YAML.load_file(ARGV[0]))',str(ROOT/'.github/workflows'/name)],text=True))
+        cls.update=read('system-update.yml')
         cls.ci=read('docker.yml'); cls.deploy=read('deploy.yml'); cls.arm=read('arm64.yml'); cls.catalogue=read('catalogue.yml')
+
+    def test_update_diagnostics_cannot_publish(self):
+        jobs = self.update['jobs']
+        self.assertIn("(inputs.mode == 'release' || inputs.mode == 'auto')", jobs['stage']['if'])
+        steps = jobs['test']['steps']
+        cache = next(s['with'] for s in steps if 'cache-to' in s.get('with', {}))
+        self.assertEqual(cache['target'], 'php-runtime')
+        self.assertIn('type=gha', cache['cache-from'])
+        catalogue = next(s for s in steps if s.get('id') == 'catalogue')
+        self.assertIn('--update-selection', catalogue['run'])
+        self.assertIn('--gate skin-render', catalogue['run'])
+        self.assertNotIn('if', catalogue)
+        self.assertTrue(any("inputs.mode != 'probe'" in s.get('if', '') and
+                            'test-testwiki-extensions.py' in s.get('run', '') for s in steps))
 
     def test_cancel_ci_but_never_an_active_deployment(self):
         self.assertTrue(self.ci['concurrency']['cancel-in-progress'])

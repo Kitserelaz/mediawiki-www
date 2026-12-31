@@ -38,6 +38,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--env-file', default='.env.upgrade')
     parser.add_argument('--report-directory', type=Path, required=True)
+    parser.add_argument('--update-selection', action='store_true', help='Register only extensions from UPDATE_PLAN')
     parser.add_argument('--manifest', action='append', help='Relative to mediawiki/; repeat to select components')
     parser.add_argument('--workers', type=int, default=2, choices=range(1, 5))
     parser.add_argument('--timeout', type=int, default=120)
@@ -54,6 +55,15 @@ def main():
                        set((ROOT / 'mediawiki/skins').glob('*/skin.json')))
     if args.gate == 'skin-render':
         manifests = [file for file in manifests if file.name == 'skin.json']
+    if args.update_selection:
+        plan = json.loads(os.environ['UPDATE_PLAN'])
+        if plan['kind'] != 'extensions' or not plan['extensions'] or args.manifest or args.gate == 'skin-render':
+            parser.error('Expected an extension registration selection')
+        names = {item['name'] for item in plan['extensions']}
+        base = ROOT / 'mediawiki/extensions'
+        manifests = [m for m in manifests if m.is_relative_to(base) and m.relative_to(base).parts[0] in names]
+        if names != {m.relative_to(base).parts[0] for m in manifests}:
+            parser.error('Selected extension has no registration manifest')
     if args.manifest:
         wanted = set(args.manifest)
         manifests = [file for file in manifests if file.relative_to(ROOT / 'mediawiki').as_posix() in wanted]

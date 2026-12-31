@@ -555,7 +555,8 @@ def inspect_update(commit, update, token):
         if path in ('docs/upgrade-targets.json', 'docs/dependency-inventory.json'):
             continue
         if (not path.startswith('mediawiki/') or re.search(r'(?i)(\.sql(?:\.gz)?$|/(?:sql|schemas?|maintenance/archives|db_patches)/'
-                r'|schema(?:update|change)|databaseupdater|updater\.php$|migration|/\.htaccess$)', path) or
+                r'|schema(?:update|change)|databaseupdater|updater\.php$|migration|/\.htaccess$)',
+                re.sub(r'^mediawiki/extensions/[^/]+/', 'mediawiki/extensions/', path)) or
                 re.fullmatch(r'mediawiki/(?:\w*Settings\.php|composer\.local\.json|ManageWikiExtensions\.php)', path) or
                 (update['kind'] == 'extensions' and not path.startswith('mediawiki/extensions/')) or
                 (update['kind'] == 'core' and path.startswith('mediawiki/extensions/'))):

@@ -90,6 +90,13 @@ class PortTests(unittest.TestCase):
         for path in ['Table.sql', 'includes/installer/MysqlUpdater.php', 'x/schema/a.json', 'x/maintenance/archives/patch']:
             self.assertTrue(up.migration_path(path))
 
+    def test_extension_name_is_not_a_migration(self):
+        root = 'mediawiki/extensions/ParserMigration/'
+        for path in ('i18n/vi.json', 'package-lock.json'):
+            self.assertFalse(up.migration_path(root + path))
+        for path in ('sql/table.sql', 'maintenance/MigrateMigration.php', 'migrations/foo.json', 'schema/a.json'):
+            self.assertTrue(up.migration_path(root + path))
+
     def test_archive_rejects_links_traversal_protected_names_and_invalid_root(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
@@ -333,12 +340,17 @@ class NativeGateTest(unittest.TestCase):
         self.assertIn('--force-with-lease=refs/heads/main:' + self.base, self.pushed[0])
         self.assertIn(self.commit + ':refs/heads/main', self.pushed[0])
 
+    def test_native_gate_ignores_component_name_only(self):
+        self.paths = ['mediawiki/extensions/ParserMigration/i18n/vi.json']
+        self.promote()
+        self.assertEqual(len(self.pushed), 1)
+
     def test_mismatch_or_migration_never_advances_main(self):
         for overrides in [{'operation': 'oops'}, {'planHash': '4' * 64}, {'base': self.commit}, {'kind': 'core'}]:
             with self.assertRaises((RuntimeError, ValueError)):
                 self.promote(**overrides)
         for path in ['.github/workflows/untrusted.yml', 'mediawiki/LocalSettings.php',
-                     'mediawiki/extensions/Example/install.sql', 'mediawiki/extensions/Test/schema/patch.json']:
+                     'mediawiki/extensions/ParserMigration/includes/Migration.php', 'mediawiki/extensions/Example/install.sql', 'mediawiki/extensions/Test/schema/patch.json']:
             self.paths = [path]
             with self.assertRaises(RuntimeError):
                 self.promote()

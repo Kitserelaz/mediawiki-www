@@ -353,6 +353,8 @@ def update_dependencies(targets, names, directory):
 
 
 def migration_path(path):
+    # The extension identifier is not a migration indicator (ParserMigration).
+    path = re.sub(r'^mediawiki/extensions/[^/]+/', 'mediawiki/extensions/', path)
     return bool(re.search(r'(?i)(\.sql(?:\.gz)?$|/(?:sql|schemas?|db_patches|maintenance/archives)/|'
                           r'(?:schema(?:update|change)|databaseupdater|updater\.php$|migration))', path))
 

@@ -327,13 +327,15 @@ class NativeGateTest(unittest.TestCase):
         if args[:2] == ('rev-parse', 'HEAD'):
             return self.base.encode()
         if args[:2] == ('rev-parse', 'FETCH_HEAD'):
-            return self.commit.encode()
+            return getattr(self, 'fetched', self.commit).encode()
         if args[0] == 'show':
             if args[2] == '--format=%P':
                 return self.parent.encode()
             return f"CloudWiki extensions update\n\nOperation: {self.operation}\nPlan: {'3' * 64}\n".encode()
         if args[0] == 'diff':
             return '\0'.join(self.paths).encode()
+        if args[0] == 'fetch' and args[-1] == 'refs/heads/main':
+            self.fetched = getattr(self, 'remote', self.commit)
         if args[0] == 'push':
             self.pushed.append(args)
         return b''
@@ -343,6 +345,13 @@ class NativeGateTest(unittest.TestCase):
              patch.object(native, 'check_update_backup'), patch.object(native, 'capacity'), \
              patch.object(native, 'php_manage'):
             native.promote_update(self.commit, {**self.approval, **overrides}, 'fixture')
+
+    def test_activation_retry_requires_exact_published_candidate_without_another_push(self):
+        self.promote(resumePublished=True)
+        self.remote = self.base
+        with self.assertRaisesRegex(RuntimeError, 'changed before activation'):
+            self.promote(resumePublished=True)
+        self.assertFalse(self.pushed)
 
     def test_exact_one_parent_lease(self):
         self.promote()

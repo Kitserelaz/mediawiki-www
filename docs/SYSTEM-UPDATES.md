@@ -2,11 +2,15 @@
 
 Use **System updates** in the CloudWiki admin panel. A check reads the live revision. Release tests create a separate review branch. Deployment promotes a specific successful result, and only the native deployment controller can change production.
 
+Scheduled core and extension updates retry temporary failures immediately, then 1, 5 and 15 minutes after each failure. The worker retains the original window and selected revisions. A changed checkout requires another scan and full validation. A current tested candidate can resume at inspection. A policy change or an hour overdue cancels a pending retry. A rejected revision, explicit cancellation or failed integrity check does not authorize another deployment.
+
+The worker checks incomplete workflow dispatches by operation ID. It retries status reads on the same run. The backup service looks up its operation tag before retrying an upload and repeats restore checks on the same snapshot. During publication recovery the worker checks GitHub main, the live checkout and native progress. A confirmed deployment is recorded once. A confirmed rollback with the tested commit still on main can retry activation without another push. An unresolved publication requires operator review after retries run out.
+
 The PHP runtime cache excludes all farm sources. Subdivision verifies the frozen sources, dependencies, checkout, PHP syntax and selected registrations. Integration or skin failures add the affected checks to subdivision after the unchanged farm passes. Only a complete passing suite can publish an automatic candidate. If final validation finds another failure, subdivision resumes on the smaller selection.
 
 Scheduled cycles starting in the same UTC hour share one verified updater backup for production and beta. The worker and controller require the same restore record, no older than 30 minutes. A missing, replaced or expired record stops reuse. Manual releases still require a new backup. The independent backup timer is unchanged.
 
-Scheduled extension updates freeze eligible commits from one scan. The worker first tests the entire selection. It halves rejected groups recursively, then validates the survivors together. Only a revision that fails on its own enters quarantine. When passing groups conflict, earlier entries take priority and conflicting additions are held for this cycle. Maintenance review holds also stay separate from quarantine. Diagnostic runs cannot publish a branch. Only the final passing selection can trigger one verified backup and deployment. Shared infrastructure errors stop the cycle.
+Scheduled extension updates freeze eligible commits from one scan. The worker first tests the entire selection. It halves rejected groups recursively, then validates the survivors together. Only a revision that fails on its own enters quarantine. When passing groups conflict, earlier entries take priority and conflicting additions are held for this cycle. Maintenance review holds also stay separate from quarantine. Diagnostic runs cannot publish a branch. Only the final passing selection can trigger one verified backup and deployment. Temporary infrastructure failures use the retry schedule.
 
 ## What the workflow accepts
 

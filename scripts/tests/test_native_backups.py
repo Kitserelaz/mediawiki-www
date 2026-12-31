@@ -67,6 +67,20 @@ class RecoveryTest(unittest.TestCase):
             with patch.object(retention, 'docker_absent', return_value=True):
                 retention.retire(self.c, {'mysql': '/var/lib/docker/volumes/data'})
 
+    def test_interrupted_upload_recovers_existing_snapshot_and_retries_restore(self):
+        def restic(*args, **kwargs):
+            if args[0] == 'backup':
+                raise ConnectionError('lost response')
+            if args[0] == 'snapshots':
+                return b'[{"id":"original"}]'
+        with patch.object(backup, 'STATE', self.root), patch.object(backup, 'capture', return_value={}), \
+                patch.object(backup, 'restic', side_effect=restic) as calls, patch.object(backup.time, 'sleep') as wait, \
+                patch.object(backup, 'verify', side_effect=[ConnectionError('interrupted restore'), None]) as verify:
+            backup.backup()
+            self.assertEqual([call.args[0] for call in calls.call_args_list], ['backup', 'snapshots', 'tag', 'forget'])
+            self.assertEqual([call.args[0] for call in verify.call_args_list], ['original', 'original'])
+            self.assertEqual([call.args[0] for call in wait.call_args_list], [0, 60])
+
     def test_failed_restore_never_tags_or_prunes(self):
         with patch.object(backup, 'STATE', self.root), patch.object(backup, 'capture', return_value={}), \
                 patch.object(backup, 'restic', return_value=b'{"snapshot_id":"abc"}') as restic, \

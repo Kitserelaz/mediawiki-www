@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 STATE = Path('/var/lib/cloudwiki-db-backup')
 PASSWORD = Path('/etc/cloudwiki-backup/password')
@@ -84,16 +85,42 @@ def verify(snapshot, manifest):
 
 
 def backup():
+    # Keep one operation tag across transport retries. An interrupted upload
+    # may already have committed a snapshot before its response was lost.
+    tag = 'operation-' + uuid.uuid4().hex
+    snapshot = None
+    manifest = None
     with tempfile.TemporaryDirectory(dir=STATE) as tmp:
         dest = Path(tmp)
-        manifest = {}
-        for farm in FARMS:
-            print('Capturing ' + farm, flush=True)
-            manifest[farm] = capture(farm, dest)
-        (dest / 'manifest.json').write_text(json.dumps(manifest) + '\n')
-        output = restic('backup', '--json', '--host', HOST, '--tag', 'pending', '.', cwd=tmp)
-        snapshot = json.loads(output.splitlines()[-1])['snapshot_id']
-    verify(snapshot, manifest)
+        for attempt, delay in enumerate((0, 0, 60, 300, 900)):
+            if attempt:
+                print(f'Backup retry {attempt}/4 after {delay}s', flush=True)
+                time.sleep(delay)
+            try:
+                if manifest is None:
+                    captured = {}
+                    for farm in FARMS:
+                        print('Capturing ' + farm, flush=True)
+                        captured[farm] = capture(farm, dest)
+                    (dest / 'manifest.json').write_text(json.dumps(captured) + '\n')
+                    manifest = captured
+                elif snapshot is None:
+                    matches = json.loads(restic('snapshots', '--json', '--host', HOST, '--tag', tag))
+                    if len(matches) > 1:
+                        raise RuntimeError('Ambiguous remote backup operation')
+                    if matches:
+                        snapshot = matches[0]['id']
+                if snapshot is None:
+                    output = restic('backup', '--json', '--host', HOST, '--tag', 'pending', '--tag', tag, '.', cwd=tmp)
+                    snapshot = json.loads(output.splitlines()[-1])['snapshot_id']
+                # Release the capture space before restoring the same snapshot.
+                for archive in dest.glob('*.xb.zst'):
+                    archive.unlink()
+                verify(snapshot, manifest)
+                break
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ConnectionError):
+                if attempt == 4:
+                    raise
     restic('tag', '--set', 'verified', snapshot)
     (STATE / 'last-success.tmp').write_text(json.dumps(dict(created=int(time.time()), farms=manifest)) + '\n')
     (STATE / 'last-success.tmp').replace(STATE / 'last-success.json')

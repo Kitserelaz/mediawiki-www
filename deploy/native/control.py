@@ -547,6 +547,13 @@ def promote_update(commit, update, token):
     if check_update_paths(base, commit, paths) != edits:
         raise RuntimeError('Local changes moved during preflight. Retry deployment.')
     check_update_backup(update['backup'])
+    if update.get('resumePublished') is True:
+        # A prior attempt advanced main before online activation rolled back.
+        # Still require the tested branch, backup, local checks and preflight.
+        git('fetch', '--no-tags', REPO, 'refs/heads/main', token=token)
+        if git('rev-parse', 'FETCH_HEAD').decode().strip() != commit:
+            raise RuntimeError('Published update changed before activation retry')
+        return
     # The exact one-parent check above makes this a fast-forward. The lease also
     # rejects a deletion or any main branch change during backup or testing.
     git('push', '--force-with-lease=refs/heads/main:' + base, REPO, commit + ':refs/heads/main', token=token)

@@ -17,10 +17,11 @@ class TestDroneBL(unittest.IsolatedAsyncioTestCase):
         checker = dronebl.Checker()
         loop = asyncio.get_running_loop()
         with patch.object(loop, 'getaddrinfo') as dns:
-            for code in range(1, 21):
+            for code in (*range(1, 21), 255):
                 dns.return_value = [(0, 0, 0, '', ('127.0.0.1', 0)),
                                     (0, 0, 0, '', (f'127.0.0.{code}', 0))]
-                self.assertEqual(await checker.check_zone('8.8.8.8', 'dnsbl.dronebl.org.'), code in (3, 8, 9, 10, 11, 14, 17))
+                listed = await checker.check_zone('8.8.8.8', 'dnsbl.dronebl.org.')
+                self.assertEqual(listed, code in (3, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17), code)
             dns.side_effect = socket.gaierror(socket.EAI_NONAME, 'negative')
             self.assertFalse(await checker.lookup('8.8.8.8'))
             dns.reset_mock()

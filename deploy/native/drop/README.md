@@ -149,7 +149,7 @@ On Special:UserLogin and Special:Login, including prefixed shared-auth paths,
 Caddy sends only the canonical client IP to the loopback checker.
 The checker queries dnsbl.dronebl.org and all.s5h.net concurrently, disclosing
 the reversed IP to both DNS operators. System DNS caches replies by TTL.
-DroneBL classes 3, 8, 9, 10, 11, 14 and 17 or an S5H reply of 127.0.0.2
+DroneBL classes 3, 6–11 and 13–17 or an S5H reply of 127.0.0.2
 trigger one difficulty-2 challenge (HTTP 403, private, no-store).
 Errors, overload and the 600 ms timeout skip only the affected provider.
 The cloudwiki-login-dronebl journal records provider availability warnings

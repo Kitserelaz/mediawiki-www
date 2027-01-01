@@ -8,7 +8,7 @@ import time
 DRONEBL = 'dnsbl.dronebl.org.'
 S5H = 'all.s5h.net.'
 ZONES = {
-    DRONEBL: {f'127.0.0.{n}' for n in (3, 8, 9, 10, 11, 14, 17)},
+    DRONEBL: {f'127.0.0.{n}' for n in (3, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17)},
     S5H: {'127.0.0.2'},
 }
 

@@ -29,6 +29,7 @@ http://:18925 {
  route {
   rewrite /w/Special:RecentChanges /index.php
   rewrite /w/Special:UserLogin /index.php
+  rewrite /w/Special:CreateAccount /index.php
   import check.caddy
   @submission method POST
   respond @submission "{http.request.body}" 200
@@ -131,6 +132,7 @@ auth='auth.nozomi.wiki'
 ordinary='192.0.2.34'
 wiki='leetcraft.nozomi.wiki'
 path='/w/Special:UserLogin?returnto=Main%20Page&returntoquery=a%3Db%26c%3Dd'
+signup=path.replace('UserLogin','CreateAccount')
 for value in ('theme=dark', 'cw-browser-auth=invalid', ''):
  cookies.clear()
  headers={'Cookie':value}
@@ -141,17 +143,30 @@ for value in ('theme=dark', 'cw-browser-auth=invalid', ''):
 cookies.clear()
 assert get(path,ip=ordinary,host=wiki,extra_headers={'Authorization':'Test placeholder'})[0]==418
 cookies.clear()
-code,body,_=get(path,ip=ordinary,host=wiki,extra_headers={'X-CW-Listed':'yes'})
+for form in ('/wiki/Special%3ACreateAccount','/index.php/Special:CreateAccount',
+             '/w/index.php?title=Special%3ACreateAccount','/index.php?title=Special:CreateAccount'):
+ cookies.clear()
+ assert get(form,ip=ordinary,method='HEAD')[0]==418,form
+ assert get(form,ip=listed)[0]==403,form
+for ip in (ordinary,listed):
+ cookies.clear()
+ assert get(signup,ip=ip,host=wiki,method='POST',body=b'form=test')[:2]==(200,b'form=test')
+ for shared in (auth,'auth.cloudwiki.us'):
+  for form in (signup,'/leetcraftwiki/wiki/Special:CreateAccount','/123/w/index.php?title=Special:CreateAccount'):
+   assert get(form,ip=ip,host=shared)[0]==204,form
+cookies.clear()
+code,body,_=get(signup,ip=ordinary,host=wiki,extra_headers={'X-CW-Listed':'yes'})
 assert code==418,code
 refresh=get.refresh or html.unescape(re.search(r'<meta http-equiv="refresh" content="([^"]+)"',body.decode())[1])
 target=refresh.split('url=',1)[1]
 assert target.startswith('/.within.website/cw-browser/')
-assert urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)['redir']==[path],target
+assert urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)['redir']==[signup],target
 time.sleep(1.1)
 code,_,dest=get(target,ip=ordinary,host=wiki)
-assert code==302 and dest in (path,'https://'+wiki+path),(code,dest)
+assert code==302 and dest in (signup,'https://'+wiki+signup),(code,dest)
 claims=json.loads(base64.urlsafe_b64decode(cookies["cw-browser-auth"].split(".")[1]+"==="))
 assert 86390<claims['exp']-time.time()<=86400
+assert get(signup,ip=ordinary,host=wiki)[0]==204
 assert get(path,ip=ordinary,host=wiki)[0]==204
 assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test')[:2]==(200,b'form=test')
 assert get(path,ip='192.0.2.37',host=wiki)[0]==204
@@ -173,7 +188,7 @@ for path in ['/w/Special:Login','/wiki/Special%3AUserlogin','/index.php?title=Sp
  cookies.clear()
  assert get(path,ip=listed,host='auth.nozomi.wiki')[0]==403,path
 for path in ['/w/api.php?action=login','/api.php?title=Special:UserLogin','/wiki/Special:UserLoginHelp',
-             '/wiki/Special:CreateAccount','/wiki/Special:PasswordReset','/wiki/Special:CentralLogin/start']:
+             '/wiki/Special:CreateAccountHelp','/wiki/Special:PasswordReset','/wiki/Special:CentralLogin/start']:
  assert get(path,ip=listed)[0]==204,path
 cookies.clear()
 payload=b'form=test'
@@ -183,6 +198,7 @@ assert code==403
 assert get(prefix+'/.within.website/x/cmd/anubis/static/js/main.mjs',ip=listed)[0]==200
 assert finish_challenge(body,login,prefix,ip=listed)['difficulty']==2
 assert cookies.get('cw-login-auth')
+assert get(signup,ip=listed)[0]==204
 assert get(login,ip=listed)[0]==204
 assert get(login,ip=listed,method='POST',body=payload)[:2]==(200,payload)
 assert get(login,ip='192.0.2.35')[0]==403

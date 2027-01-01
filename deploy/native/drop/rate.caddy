@@ -47,7 +47,15 @@ reverse_proxy /.within.website/cw-browser/.within.website/x/cmd/anubis/* 127.0.0
 # Include numeric and legacy CentralAuth prefixes before article rewrites.
 @loginPage {
     method GET HEAD POST
-    expression `{http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:wiki|w|(?:w/)?index[.]php)/special:(?:user)?login(?:/.*)?$') || ({http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:w/)?index[.]php$') && {http.request.uri.query.title}.matches('(?i)^special:(?:user)?login(?:/.*)?$'))`
+    # Only challenge signup reads on the originating wiki. CentralAuth owns the form.
+    expression `(
+        {http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:wiki|w|(?:w/)?index[.]php)/special:(?:user)?login(?:/.*)?$') ||
+        ({http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:w/)?index[.]php$') && {http.request.uri.query.title}.matches('(?i)^special:(?:user)?login(?:/.*)?$'))
+    ) || (
+        method('GET', 'HEAD') && !host('auth.nozomi.wiki', 'auth.cloudwiki.us') &&
+        ({http.request.orig_uri.path}.matches('(?i)^/(?:wiki|w|(?:w/)?index[.]php)/special:createaccount/?$') ||
+         ({http.request.orig_uri.path}.matches('(?i)^/(?:w/)?index[.]php$') && {http.request.uri.query.title}.matches('(?i)^special:createaccount/?$')))
+    )`
 }
 route @loginPage {
     request_header -X-CW-Listed

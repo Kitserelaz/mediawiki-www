@@ -130,6 +130,11 @@ The native host needs python3-aiohttp and a loopback caching resolver
 in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Restore the previous
 rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis,browser}.
 
+Local Special:CreateAccount GET and HEAD requests use the same login checks
+and host-only clearance cookies before MediaWiki redirects to Special:UserLogin.
+Account creation POSTs and both shared authentication hosts are excluded from
+this additional check. The existing login rules still apply on those hosts.
+
 On Special:UserLogin and Special:Login, including prefixed shared-auth paths,
 Caddy sends only the canonical client IP to the loopback checker.
 The checker queries dnsbl.dronebl.org and all.s5h.net concurrently, disclosing

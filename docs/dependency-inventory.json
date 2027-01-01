@@ -1227,9 +1227,9 @@
       "name": "Graph",
       "manifest": "mediawiki/extensions/Graph/extension.json",
       "version": null,
-      "sha256": "eb703e6d97d91af21cfffebeb256ab5e597d53755ecbf45e4c18de2f6d493cb0",
+      "sha256": "f8b3b4fdb7997c52937c657d48a1873fe98edadd39e26a8e00814af3ea75c069",
       "requires": {
-        "MediaWiki": ">= 1.43"
+        "MediaWiki": ">= 1.45"
       }
     },
     {
@@ -2855,8 +2855,8 @@
       "type": "extensions",
       "name": "Spoilers",
       "manifest": "mediawiki/extensions/Spoilers/extension.json",
-      "version": "3.0.0",
-      "sha256": "e495c4f74bb48445452eadd4d5da09c09ace80eca43aaeb324df7a0b80074e6a",
+      "version": "3.0.1",
+      "sha256": "b59ef1993f68236bb9365a0d0ddc6b97033c12fc25a5d8460facd97a1ad3044b",
       "requires": {
         "MediaWiki": ">= 1.41.0"
       }
@@ -4053,7 +4053,7 @@
     "mediawiki/extensions/Lingo/composer.lock": "407c9d51d9e8338bcf05383e4a7468e8dc9c52ca92b763a2aca6f2dfad426984",
     "mediawiki/extensions/Maps/composer.lock": "154a97f019889ddfa69eb22731b39f577470ab5c3045e94243b1893ec2bf929c",
     "mediawiki/extensions/NearbyPages/composer.lock": "b8c16f7b05654588791cb9450de107455201d414e9dd0d51dc250a48d1973645",
-    "mediawiki/extensions/OATHAuth/composer.lock": "dce9a9feeca0e66116dc5caeaa65c0d0cd8de9135225886b4aab6b11923a6399",
+    "mediawiki/extensions/OATHAuth/composer.lock": "35fb92bda3244f3da030ac5b7553dbe1bf95361d2ba30fb0c9d1b572578dffb5",
     "mediawiki/extensions/OAuth/composer.lock": "02416ef67c958a412cd6f05fc77bfaf0ffb5fa844ecef42e1d83803863c896ed",
     "mediawiki/extensions/OOJSPlus/composer.lock": "c22f68760fc86e8231b76e60b8072bf5e598dd64b70de3f3e7eb2894c7e352ee",
     "mediawiki/extensions/PageProperties/composer.lock": "51017f1ad910af9aa139a345630959909352d7f242a6ff83bae301755e48f3e2",
@@ -4596,14 +4596,19 @@
         "reference": "f16e1d5863e37f8d8c2a01719f5b34baa2b714d3"
       },
       {
+        "name": "spomky-labs/aes-key-wrap",
+        "version": "7.0.2",
+        "reference": "3a95351f6faf9ba6985e9120a28425c34e6c9b42"
+      },
+      {
         "name": "spomky-labs/cbor-php",
-        "version": "3.4.2",
-        "reference": "8f5ea00a07ad529d20886505cdbeb2b9ac7bb2d6"
+        "version": "3.5.2",
+        "reference": "803cc0592deae69340e0f1834fc60a5b1252ddc0"
       },
       {
         "name": "spomky-labs/pki-framework",
-        "version": "1.6.3",
-        "reference": "792e909d4e387adffe3c4f404451c7d57a3d2022"
+        "version": "1.7.0",
+        "reference": "1b1f82dcc32c7d88257d73262899748160bbf135"
       },
       {
         "name": "symfony/clock",
@@ -4662,8 +4667,8 @@
       },
       {
         "name": "symfony/serializer",
-        "version": "v7.4.24",
-        "reference": "799d852c9f522528576a8a8789f95f2c6ea4d738"
+        "version": "v7.4.28",
+        "reference": "d44a2b822d6b173ebc15faec6974c4ee23a4d7b5"
       },
       {
         "name": "symfony/string",
@@ -4682,13 +4687,13 @@
       },
       {
         "name": "web-auth/cose-lib",
-        "version": "4.8.2",
-        "reference": "8849e8bf043a2d42d0bec5bda5db2469ad376148"
+        "version": "4.9.1",
+        "reference": "ad5cc5b125038cc7a55ae253157dc5e7f5d0c40c"
       },
       {
         "name": "web-auth/webauthn-lib",
-        "version": "5.3.14",
-        "reference": "768fb8cf7bebaad8a08b3015e206dda95e3320fa"
+        "version": "5.4.4",
+        "reference": "c85706ebd331589775c167c138cf559f36e66804"
       }
     ],
     "mediawiki/extensions/OAuth/vendor/composer/installed.json": [
@@ -5960,7 +5965,7 @@
       "OATHAuth": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-OATHAuth",
         "branch": "REL1_47",
-        "commit": "ce36d0472936c95d7ba091e58fef06b790e86276",
+        "commit": "33de66a0aba85b80358272cc7022446f2f2d97fe",
         "source_port_report": "docs/upgrade-oathauth-source.json",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
@@ -6115,7 +6120,7 @@
       "UploadWizard": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-UploadWizard",
         "branch": "REL1_47",
-        "commit": "db6b16278c4740f7dff86b848c20bb01d071d275",
+        "commit": "c70067350ea43959cf3a3e7ca67039a86172f51d",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
         "batch_port_report": "docs/upgrade-batch-1-ports.json",
         "update_report": "docs/upgrade-extension-rollout.json"
@@ -6555,8 +6560,9 @@
       },
       "Spoilers": {
         "repository": "https://github.com/Telshin/Spoilers",
-        "commit": "e092f1ce2117c85c9d97cc9315e6b9445001fa1d",
-        "batch_port_report": "docs/upgrade-batch-1-ports.json"
+        "commit": "a3420f727c3a39ce22ae031860b41f2d3f7a1b11",
+        "batch_port_report": "docs/upgrade-batch-1-ports.json",
+        "tag": "3.0.1"
       },
       "SubpageFun": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-SubpageFun",
@@ -7008,7 +7014,7 @@
       },
       "RatePage": {
         "repository": "https://gitlab.com/nonsensopedia/extensions/ratepage",
-        "commit": "55696ce2c0c22509b4cb1bb6844eb7ac5f7bd5af",
+        "commit": "61bbebb14b390de0bf3aedb4ce3a85c63145cd1f",
         "batch_port_report": "docs/upgrade-batch-2-ports.json",
         "branch": "master",
         "update_report": "docs/upgrade-extension-rollout.json"
@@ -7325,7 +7331,7 @@
       "GrowthExperiments": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-GrowthExperiments",
         "branch": "REL1_47",
-        "commit": "75e13a15f4c3dcdea63a56eb08d8b756a0c80d40",
+        "commit": "d714d0bb40fb8f02594b718c08812624d20ef70e",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
@@ -7422,7 +7428,7 @@
       "ImportDump": {
         "repository": "https://github.com/miraheze/RequestImport",
         "branch": "main",
-        "commit": "a9cb6950096088846f5dad8f5f6bad71e197df89",
+        "commit": "e863d33260984341cb34e53c44eac976e1cd75e0",
         "source_port_report": "docs/upgrade-beta-extension-ports.json",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
@@ -7482,7 +7488,7 @@
       "Video": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-Video",
         "branch": "REL1_47",
-        "commit": "6c855c0bc8af5e7ace2c93f18c40481dc1782907",
+        "commit": "ee7fef983ee0fbb8a9b18fc8e1401563304a5fea",
         "local_changes": [
           "Preserve farm statistics and linktarget queries. Use the core category query for video galleries."
         ]
@@ -7513,7 +7519,7 @@
       "OOJSPlus": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-OOJSPlus",
         "branch": "REL1_47",
-        "commit": "1c06f5fac75cdf05da56d77a3054e7dcebf56f20",
+        "commit": "74db0808463aa5e97a813a2fb5a8542d5cd28acb",
         "local_changes": [
           "Load the locked MWStake runtime after the farm autoloader. Use the MySQL index schemas for both ManageWiki consumers."
         ]
@@ -7783,13 +7789,13 @@
       "MirahezeMagic": {
         "repository": "https://github.com/miraheze/MirahezeMagic",
         "branch": "main",
-        "commit": "eefedd192d7b91bcc69b8ed14663431cfbb7a82c",
+        "commit": "c7e9c5ec83a3bfc4764353bc7682c8dd555254ac",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
       "MobileFrontend": {
         "repository": "https://github.com/wikimedia/mediawiki-extensions-MobileFrontend",
         "branch": "REL1_47",
-        "commit": "ae6e5dcf3e1d9795a038ac4979fd248537eed060",
+        "commit": "ca220160f0d9e621c052de7078d723cb71bc5ec0",
         "update_report": "docs/upgrade-extension-rollout.json"
       },
       "MsUpload": {
@@ -8067,6 +8073,28 @@
         "branch": "REL1_47",
         "commit": "351add6338ddaacbb17b0bdac57941cefba9ed97",
         "update_report": "docs/upgrade-extension-rollout.json"
+      },
+      "WikiOasisSafety": {
+        "repository": "https://github.com/WikiOasis/WikiOasisSafety",
+        "branch": "main",
+        "commit": "8e4d85610267cff4da742fcb98a2bf02605925fd",
+        "local_changes": [
+          "Preserve Nozomi Trust and Safety links and contact information. Omit upstream IDE files."
+        ]
+      },
+      "Graph": {
+        "repository": "https://gerrit.wikimedia.org/r/mediawiki/extensions/Graph",
+        "commit": "71861a8599a8573dd0b891224df2ee02ef3f09ed",
+        "local_changes": [
+          "Last functional snapshot before archival. Retain the ks-arab locale and translation credits."
+        ]
+      },
+      "LdapAuthentication": {
+        "repository": "https://gerrit.wikimedia.org/r/mediawiki/extensions/LdapAuthentication",
+        "commit": "923f7430fdfe0fa97cfec7e68cd04b69b5479ece",
+        "local_changes": [
+          "Last functional snapshot before archival. Retain the farm isset guard and cross-spawn 7.0.6 lock."
+        ]
       }
     },
     "rollback_images": [

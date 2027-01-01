@@ -77,7 +77,7 @@
 	"ratePage-property-contest-id-description": "Identyfikator konkursu RatePage.",
 	"group-*": "(wszyscy)",
 	"ratePage-edit-see-before-vote": "Wyświetl oceny przed zagłosowaniem",
-	"ratePage-prompt-can-see": "Jeszcze nie głosował{{GENDER:|eś|aś}}",
+	"ratePage-prompt-can-see": "{{GENDER:|Jeszcze nie głosowałeś|Jeszcze nie głosowałaś|Twój głos nie został jeszcze oddany}}",
 	"ratePage-edit-export": "Eksportuj wyniki",
 	"ratepage-contests-invalid-path": "Nieprawidłowe żądanie.",
 	"ratePage-page-cannot-be-rated": "Ocenianie strony $1 zostało wyłączone."

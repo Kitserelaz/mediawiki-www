@@ -1,9 +1,9 @@
 {
 	"@metadata": {
 		"authors": [
+			"Aca",
 			"BadDog",
-			"Milicevic01",
-			"Aca"
+			"Milicevic01"
 		]
 	},
 	"graph-desc": "Омогућава ознаке &lt;graph&gt; или да целе странице постану графикони засновани на [http://vega.github.io/ Vega-и]",

@@ -432,6 +432,11 @@
       "channel": "default",
       "evidence": "https://www.mediawiki.org/wiki/Extension:WikiDiscover"
     },
+    "mediawiki/extensions/WikiOasisSafety": {
+      "repository": "https://github.com/WikiOasis/WikiOasisSafety",
+      "channel": "default",
+      "evidence": "https://github.com/WikiOasis/WikiOasisSafety"
+    },
     "mediawiki/extensions/Wikibase": {
       "notes": "Retain both registrations, shared root dependencies, and built frontend assets.",
       "evidence": "https://www.mediawiki.org/wiki/Extension:Wikibase_Client"

@@ -60,7 +60,7 @@ class ArrayDenormalizer implements DenormalizerInterface, DenormalizerAwareInter
             if ($keyType instanceof Type) {
                 // BC layer for type-info < 7.2
                 if (method_exists(Type::class, 'getBaseType')) {
-                    $typeIdentifiers = array_map(static fn (Type $t): string => $t->getBaseType()->getTypeIdentifier()->value, $keyType instanceof UnionType ? $keyType->getTypes() : [$keyType]);
+                    $typeIdentifiers = \array_map(static fn (Type $t): string => $t->getBaseType()->getTypeIdentifier()->value, $keyType instanceof UnionType ? $keyType->getTypes() : [$keyType]);
                 } else {
                     while ($keyType instanceof WrappingTypeInterface) {
                         $keyType = $keyType->getWrappedType();
@@ -82,7 +82,7 @@ class ArrayDenormalizer implements DenormalizerInterface, DenormalizerAwareInter
                     }
                 }
             } else {
-                $typeIdentifiers = array_map(static fn (LegacyType $t): string => $t->getBuiltinType(), \is_array($keyType) ? $keyType : [$keyType]);
+                $typeIdentifiers = \array_map(static fn (LegacyType $t): string => $t->getBuiltinType(), \is_array($keyType) ? $keyType : [$keyType]);
             }
         }
 
@@ -111,7 +111,15 @@ class ArrayDenormalizer implements DenormalizerInterface, DenormalizerAwareInter
             $objectsToPopulate = [];
         }
 
+        // writing into $data would copy it for each collected error whose trace holds it
+        $denormalized = [];
+
         foreach ($data as $key => $value) {
+            if (isset($context['_max_collected_denormalization_errors']) && \count($context['not_normalizable_value_exceptions'] ?? []) >= $context['_max_collected_denormalization_errors']) {
+                // the errors collected so far are reported without denormalizing the remaining items
+                break;
+            }
+
             $subContext = $context;
             $subContext['deserialization_path'] = ($context['deserialization_path'] ?? false) ? \sprintf('%s[%s]', $context['deserialization_path'], $key) : "[$key]";
 
@@ -121,10 +129,10 @@ class ArrayDenormalizer implements DenormalizerInterface, DenormalizerAwareInter
 
             $this->validateKeyType($typeIdentifiers, $key, $subContext['deserialization_path']);
 
-            $data[$key] = $this->denormalizer->denormalize($value, $type, $format, $subContext);
+            $denormalized[$key] = $this->denormalizer->denormalize($value, $type, $format, $subContext);
         }
 
-        return $data;
+        return $denormalized;
     }
 
     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool

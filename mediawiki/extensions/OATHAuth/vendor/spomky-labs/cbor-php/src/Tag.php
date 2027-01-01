@@ -6,6 +6,8 @@ namespace CBOR;
 
 use CBOR\Tag\TagInterface;
 use function chr;
+use function hash_update;
+use HashContext;
 use InvalidArgumentException;
 
 /**
@@ -41,6 +43,26 @@ abstract class Tag extends AbstractCBORObject implements TagInterface
     public function getValue(): CBORObject
     {
         return $this->object;
+    }
+
+    protected function updateDigest(HashContext $context): void
+    {
+        hash_update($context, parent::__toString() . ($this->data ?? ''));
+        self::updateDigestWith($context, $this->object);
+    }
+
+    /**
+     * The tag number of this object, read back from its head: the additional information when it is below 24, the
+     * argument bytes otherwise (RFC 8949 section 3). Unlike getTagId(), which a class declares, this is what the
+     * bytes say, so it is the same for a GenericTag and for a dedicated class of the same number.
+     */
+    public function getTagNumber(): int
+    {
+        if ($this->data === null) {
+            return $this->getAdditionalInformation();
+        }
+
+        return Utils::binToInt($this->data);
     }
 
     /**

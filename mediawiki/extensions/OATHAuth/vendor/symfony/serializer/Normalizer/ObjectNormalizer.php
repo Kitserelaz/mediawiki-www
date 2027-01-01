@@ -128,6 +128,10 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
             return;
         }
 
+        if (is_iterable($value) && $this->isAdderOfExcludedCollection(($this->objectClassResolver)($object), $attribute, $format, $context)) {
+            return;
+        }
+
         try {
             $this->propertyAccessor->setValue($object, $attribute, $value);
         } catch (NoSuchPropertyException) {
@@ -177,20 +181,26 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
             return self::$isWritableCache[$cacheKey];
         }
 
+        // asking PropertyInfo about attributes that the class doesn't have would fill its cache with each unknown key
+        if (null !== ($name = $this->getWritableAttributeName($class, $attribute)) && $this->propertyInfoExtractor->isWritable($class, $name, $context)) {
+            $isWritable = true;
+        } else {
+            $writeType = $this->writeInfoExtractor->getWriteInfo($class, $attribute, $context)?->getType();
+            $isWritable = !\in_array($writeType, [null, PropertyWriteInfo::TYPE_NONE], true)
+                && (PropertyWriteInfo::TYPE_PROPERTY !== $writeType || !property_exists($class, $attribute));
+        }
+
+        // Avoid retaining arbitrarily long keys from the input.
+        if (256 < \strlen($attribute)) {
+            return $isWritable;
+        }
+
         if (1000 < \count(self::$isWritableCache)) {
             // stop memory leak if there are many keys
             self::$isWritableCache = \array_slice(self::$isWritableCache, 500, null, true);
         }
 
-        // asking PropertyInfo about attributes that the class doesn't have would fill its cache with each unknown key
-        if (null !== ($name = $this->getWritableAttributeName($class, $attribute)) && $this->propertyInfoExtractor->isWritable($class, $name, $context)) {
-            return self::$isWritableCache[$cacheKey] = true;
-        }
-
-        $writeType = $this->writeInfoExtractor->getWriteInfo($class, $attribute, $context)?->getType();
-
-        return self::$isWritableCache[$cacheKey] = !\in_array($writeType, [null, PropertyWriteInfo::TYPE_NONE], true)
-            && (PropertyWriteInfo::TYPE_PROPERTY !== $writeType || !property_exists($class, $attribute));
+        return self::$isWritableCache[$cacheKey] = $isWritable;
     }
 
     /**
@@ -210,6 +220,52 @@ final class ObjectNormalizer extends AbstractObjectNormalizer
         $name = substr((new \ReflectionMethod($class, 'set'.$attribute))->name, 3);
 
         return property_exists($class, lcfirst($name)) || (!property_exists($class, $name) && !preg_match('/^[A-Z]{2,}/', $name)) ? lcfirst($name) : $name;
+    }
+
+    /**
+     * An adder is shared by the names of its collection, like addRole() for "roles" and "role":
+     * it must not write to a collection that is excluded under another of these names.
+     */
+    private function isAdderOfExcludedCollection(string $class, string $attribute, ?string $format, array $context): bool
+    {
+        $writeInfo = $this->writeInfoExtractor->getWriteInfo($class, $attribute, ['enable_constructor_extraction' => false]);
+
+        if (!$writeInfo || PropertyWriteInfo::TYPE_ADDER_AND_REMOVER !== $writeInfo->getType()) {
+            return false;
+        }
+
+        $adder = $writeInfo->getAdderInfo()->getName();
+        $isCollectionProperty = strcasecmp($attribute, substr($adder, 3)) && property_exists($class, $attribute);
+        $allowedAttributes = $this->getAllowedAttributes($class, $context, true);
+        $names = array_merge($this->propertyInfoExtractor->getProperties($class) ?? [], $context[self::IGNORED_ATTRIBUTES] ?? $this->defaultContext[self::IGNORED_ATTRIBUTES]);
+
+        if ($this->classMetadataFactory) {
+            $names = array_merge($names, array_keys($this->classMetadataFactory->getMetadataFor($class)->getAttributesMetadata()));
+        }
+
+        foreach (array_unique($names) as $name) {
+            // the name the adder is made of, like "role" for addRole(), doesn't own the collection
+            if ($name === $attribute || !strcasecmp($name, substr($adder, 3))) {
+                continue;
+            }
+
+            // a name that isn't a property, like "persons" for getPersons(), doesn't own the collection of a property like "people"
+            if ($isCollectionProperty && !property_exists($class, $name)) {
+                continue;
+            }
+
+            if (parent::isAllowedAttribute($class, $name, $format, $context) && (false === $allowedAttributes || \in_array($name, $allowedAttributes, true))) {
+                continue;
+            }
+
+            $nameWriteInfo = $this->writeInfoExtractor->getWriteInfo($class, $name, ['enable_constructor_extraction' => false]);
+
+            if ($nameWriteInfo && PropertyWriteInfo::TYPE_ADDER_AND_REMOVER === $nameWriteInfo->getType() && !strcasecmp($adder, $nameWriteInfo->getAdderInfo()->getName())) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function hasAttributeAccessorMethod(string $class, string $attribute): bool

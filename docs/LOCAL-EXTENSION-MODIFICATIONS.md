@@ -2,6 +2,16 @@
 
 This is an inventory of **known** local changes that need review when updating the vendored extensions. It is based on the source-port reports, patch files, migration records and the working-tree catalog repairs present on 2026-10-26. It is not a complete upstream comparison of every extension: absence from this list does not prove an extension is unmodified. A source-port report records differences against its stated baseline, including translations and packaging omissions; those differences are not all intentional product customizations.
 
+## January 2027 manual refresh
+
+The exact upstream commits are in [upgrade-targets.json](upgrade-targets.json).
+
+- Graph and LdapAuthentication use the last functional snapshots before their repositories were emptied. Neither has an active 1.47 release branch. Preserve the Graph Kashmiri locale and translator credits, the LDAP debug guard and the newer cross-spawn lock. These extensions remain archived.
+- Only the OOJSPlus translation and Video development lock changed upstream. Keep the MWStake integration and the farm’s category and statistics queries. Neither update changes the upstream support policy.
+- The WikiOasisSafety snapshot matches the public source with local contact details, whitespace and IDE-file differences. Preserve the Nozomi contact details and keep IDE files out of the checkout.
+- GrowthExperiments and MobileFrontend restore translated messages missing locally. Spoilers 3.0.1 replaces its legacy ESLint file with the flat configuration.
+- OATHAuth requires WebAuthn 5.4.1 or later within major version 5. The vendored installation uses 5.4.4 and retains Symfony Serializer 7.4. The farm-specific schema handler is unchanged.
+
 ## December 2026 refresh for MediaWiki 1.47.2
 
 The [extension rollout](upgrade-extension-rollout.json) records the comparison bases, target revisions and local differences for the December refresh. Use [upgrade-targets.json](upgrade-targets.json) for the current pins. Reports from previous upgrades still describe the revisions they were written against. The audit uses the tracked pins in preference to leftover component Git directories.

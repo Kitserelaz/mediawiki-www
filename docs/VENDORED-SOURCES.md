@@ -13,7 +13,7 @@ Local environment files, runtime databases, caches and `node_modules` are exclud
 
 Component upstream ignore rules can hide supplied runtime dependencies, Composer
 locks and generated production assets. `upgrade-vendored-build-inputs.json`
-records 5,973 such required supplemental files, including OATHAuth/WebAuthn
+records 5,934 such required supplemental files, including OATHAuth/WebAuthn
 dependencies and MobileFrontend's compiled resources. They are deliberately
 tracked despite those nested ignore rules. The checkout verifier checks their
 presence, index entries and hashes, and rejects untracked supplied component

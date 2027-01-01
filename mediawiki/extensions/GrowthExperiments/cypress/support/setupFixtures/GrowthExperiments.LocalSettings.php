@@ -13,6 +13,7 @@ use GrowthExperiments\NewcomerTasks\TaskType\ImageRecommendationTaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\LinkRecommendationTaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\ReviseToneTaskType;
 use GrowthExperiments\NewcomerTasks\TaskType\TemplateBasedTaskType;
+use MediaWiki\Context\RequestContext;
 use MediaWiki\MediaWikiServices;
 use MediaWiki\Title\TitleValue;
 
@@ -21,6 +22,10 @@ use MediaWiki\Title\TitleValue;
 // <base href> and link hrefs. The path-info form is also the form that
 // production uses. (T440804)
 $wgUsePathInfo = true;
+
+// Register Special:Home. The flag is off by default, so the page does not exist
+// without it. The page also needs the PersonalDashboard extension, which renders it.
+$wgGEHomeEnabled = true;
 
 $wgGENewcomerTasksLinkRecommendationsEnabled = true;
 $wgGELinkRecommendationsFrontendEnabled = true;

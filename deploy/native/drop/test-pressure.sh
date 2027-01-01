@@ -10,7 +10,7 @@ done
 bash pressure-policy.sh "$stage"
 cp pressure.py "$stage/"
 for f in pressure*.caddy; do
-    sed 's/:894/:1894/g;s/:8925/:18945/g;s/:8923/:18945/g' "$f" > "$stage/$f"
+    sed 's/:894/:1894/g;s/:8928/:18945/g;s/:8925/:18945/g;s/:8923/:18945/g' "$f" > "$stage/$f"
 done
 cd "$stage"
 export XDG_CONFIG_HOME=$PWD/conf XDG_DATA_HOME=$PWD/data
@@ -45,7 +45,7 @@ p.sample(6,10)
 assert p.level(6)==0
 p.hits.extend([1]*1500)
 assert p.level(60)==3 and p.level(61)==0
-app=application()
+app=application(18946)  # No production Redis.
 app.cleanup_ctx.clear()
 web.run_app(app,host='127.0.0.1',port=18940,access_log=None)
 PY

@@ -1,0 +1,8 @@
+# Anubis returns a redirect with the signed clearance cookie on success.
+@solved {
+    status 302
+    header Set-Cookie *-auth=*
+}
+handle_response @solved {
+    import pressure-event.caddy solved
+}

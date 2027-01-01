@@ -1,0 +1,19 @@
+# Imported only inside Anubis response handlers. Never forward cookies or the
+# challenge URL. The existing non-DROP fallback keeps a tracker outage fail-open.
+# Intercept the tracker response so copy_response still refers to Anubis.
+intercept {
+    handle_response {
+        copy_response
+    }
+}
+reverse_proxy 127.0.0.1:8940 127.0.0.1:8923 {
+    method GET
+    rewrite /check?
+    lb_policy first
+    fail_duration 2s
+    lb_try_duration 500ms
+    lb_try_interval 25ms
+    header_up -*
+    header_up X-Real-IP {client_ip}
+    header_up X-CW-Event {args[0]}
+}

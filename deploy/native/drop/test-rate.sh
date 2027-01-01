@@ -3,12 +3,12 @@
 set -eu
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
+cp pressure*.caddy pressure.py "$stage/"
 cp login-browser.yaml dronebl.py login.yaml rate.caddy rate.yaml recent-changes.yaml refresh.py crawlers.py "$stage/"
 cp "${1:-counter/target/release/cloudwiki-rate}" "$stage/cloudwiki-rate"
 sed "s|/etc/cloudwiki/secrets/recent-key|$stage/recent-key|;s/16381/16382/" ../../../docker/mediawiki/recent-grant.php > "$stage/grant.php"
 cd "$stage"
-# Exercise the hourly boundary independently of the lower farm-wide threshold.
-sed -i '/^import pressure[.]caddy$/d' rate.caddy
+if ss -H -ltn 'sport = :18940' | grep -q .; then exit 1; fi
 head -c 32 /dev/urandom > recent-key
 for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930 18931 18932 18933 18934 18935; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
@@ -28,6 +28,7 @@ http://:18925 {
  bind 127.0.0.1
  route {
   rewrite /w/Special:RecentChanges /index.php
+  rewrite /w/Example /index.php
   rewrite /w/Special:RecentChangesLinked /index.php
   rewrite /w/Special:UserLogin /index.php
   rewrite /w/Special:CreateAccount /index.php
@@ -42,8 +43,8 @@ EOF
 a=$!
 sed -i s/:8923/:18923/ check.caddy
 sed -i "s|/var/lib/cloudwiki-drop/|$PWD/|g" check.caddy
-sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy
-sed -i 's/:8928/:18929/g;s/:8932/:18931/g;s/:8934/:18933/g;s/:8935/:18934/g' rate.caddy
+sed -i 's/:8925/:18928/g;s/:8923/:18923/g;s/:8926/:18926/g' rate.caddy pressure*.caddy
+sed -i 's/:8928/:18929/g;s/:8932/:18931/g;s/:8934/:18933/g;s/:8935/:18934/g;s/:894/:1894/g' rate.caddy pressure*.caddy
 python3 -B - <<'PY'
 from pathlib import Path
 import crawlers
@@ -53,6 +54,13 @@ for policy in ('rate.yaml', 'recent-changes.yaml'):
 PY
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
+# Exercise the hourly boundary independently of the lower farm-wide threshold.
+python3 -B - <<'PY' >pressure.log 2>&1 &
+from pressure import Pressure, application, web
+Pressure.level = lambda self, now: 0
+web.run_app(application(16382),host='127.0.0.1',port=18940,access_log=None)
+PY
+tracker=$!
 CREDENTIALS_DIRECTORY=$PWD CW_RATE_REDIS_PORT=16382 CW_RATE_PORT=18928 ./cloudwiki-rate >counter.log 2>&1 &
 counter=$!
 /usr/local/libexec/cloudwiki-anubis -bind 127.0.0.1:18926 -metrics-bind 127.0.0.1:18927 -target= -cookie-prefix cw-rate -cookie-expiration-time 1h -dynamic-cookie-suffix=false -policy-fname "$PWD/rate.yaml" -slog-level WARN >rlog 2>&1 &
@@ -76,9 +84,9 @@ la=$!
 browser=$!
 caddy run --config Caddyfile >clog 2>&1 &
 b=$!
-trap 'kill $a $b $rd $counter $ra $rc $dns $la $browser 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
+trap 'kill $a $b $tracker $rd $counter $ra $rc $dns $la $browser 2>/dev/null || true; wait || true; rm -rf -- "$stage"' EXIT
 sleep 2
-for pid in "$b" "$dns" "$la" "$browser"; do kill -0 "$pid" || { cat clog dnslog loginlog browserlog; exit 1; }; done
+for pid in "$tracker" "$b" "$dns" "$la" "$browser"; do kill -0 "$pid" || { cat pressure.log clog dnslog loginlog browserlog; exit 1; }; done
  python3 - <<'PY'
 import hashlib,http.client,json,re,urllib.parse,http.cookies
 cookies={}
@@ -129,6 +137,10 @@ login='/wiki/Special:UserLogin'
 prefix='/.within.website/cw-login'
 assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==418
 import html,time,base64
+import redis,ipaddress,subprocess
+db=redis.Redis(port=16382)
+def abandon_key(ip):
+ return 'abandon:'+hashlib.sha256(ipaddress.ip_address(ip).packed).hexdigest()
 auth='auth.nozomi.wiki'
 ordinary='192.0.2.34'
 wiki='leetcraft.nozomi.wiki'
@@ -158,6 +170,7 @@ for ip in (ordinary,listed):
 cookies.clear()
 code,body,_=get(signup,ip=ordinary,host=wiki,extra_headers={'X-CW-Listed':'yes'})
 assert code==418,code
+assert db.zcard(abandon_key(ordinary))==1
 refresh=get.refresh or html.unescape(re.search(r'<meta http-equiv="refresh" content="([^"]+)"',body.decode())[1])
 target=refresh.split('url=',1)[1]
 assert target.startswith('/.within.website/cw-browser/')
@@ -165,6 +178,7 @@ assert urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)['redir']==[sig
 time.sleep(1.1)
 code,_,dest=get(target,ip=ordinary,host=wiki)
 assert code==302 and dest in (signup,'https://'+wiki+signup),(code,dest)
+assert not db.exists(abandon_key(ordinary))
 claims=json.loads(base64.urlsafe_b64decode(cookies["cw-browser-auth"].split(".")[1]+"==="))
 assert 86390<claims['exp']-time.time()<=86400
 assert get(signup,ip=ordinary,host=wiki)[0]==204
@@ -197,7 +211,9 @@ assert get(login,ip=listed,method='POST',body=payload)[0]==403
 code,body,_=get(login,ip=listed)
 assert code==403
 assert get(prefix+'/.within.website/x/cmd/anubis/static/js/main.mjs',ip=listed)[0]==200
+assert db.zcard(abandon_key(listed))==1
 assert finish_challenge(body,login,prefix,ip=listed)['difficulty']==2
+assert not db.exists(abandon_key(listed))
 assert cookies.get('cw-login-auth')
 assert get(signup,ip=listed)[0]==204
 assert get(login,ip=listed)[0]==204
@@ -210,8 +226,6 @@ assert code==403
 assert finish_challenge(body,login,prefix,ip=both)['difficulty']==2
 assert get(login,ip=both)[0]==204
 cookies.clear()
-import redis,ipaddress,subprocess
-db=redis.Redis(port=16382)
 k="hour:"+hashlib.sha256(ipaddress.ip_address("192.0.2.10").packed).hexdigest()
 linked='/w/Special:RecentChangesLinked?target=Example&days=14&hidebots=1'
 linked_urls=[linked, '/wiki/Special%3ARecentChangesLinked', '/w/Special:RecentChangesLinked/Example',
@@ -264,6 +278,42 @@ def check_grant(value,host="example.test"):
  return get(url,ip="192.0.2.20",host=host,extra_headers={"Cookie":value})[0]
 assert check_grant(token)==204
 assert get(linked,ip="192.0.2.20",extra_headers={"Cookie":token})[0]==204
+# Advance isolated Redis scores instead of sleeping for three grace windows.
+visitor='192.0.2.77'
+key=abandon_key(visitor)
+for site in ('one.test','two.test'):
+ cookies.clear()
+ assert get(linked,ip=visitor,host=site)[0]==418
+assert db.zcard(key)==1 and 3500<db.ttl(key)<=3600
+now=db.time()[0]
+db.delete(key)
+db.zadd(key,{b'first':now-1200,b'second':now-700,b'pending':now-60})
+cookies.clear()
+assert get('/wiki/Test',ip=visitor,extra_headers={'X-CW-Abandoned':'yes'})[0]==204
+db.zadd(key,{b'pending':now-301})
+for exempt in ('/api.php','/w/api.php','/rest.php/v1','/load.php','/images/a/b','/skins/a.js',
+               '/wiki/Special:CentralLogin/start','/index.php?title=Special:DiscordCallback'):
+ assert get(exempt,ip=visitor)[0]==204,exempt
+assert get('/wiki/Test',ip=visitor,method='POST',body=b'edit')[:2]==(200,b'edit')
+assert get('/wiki/Test',ip=visitor,extra_headers={'Cookie':token})[0]==204
+assert get('/wiki/Test',ip='192.0.2.78')[0]==204
+assert get('/wiki/Test',ip=visitor,extra_headers={'X-CW-Event':'solved'})[0]==418
+cookies.clear()
+db.zadd(abandon_key('8.8.8.8'),{b'a':now-1200,b'b':now-700,b'c':now-400})
+assert get('/wiki/Test',ip='8.8.8.8',extra_headers={'User-Agent':'Googlebot/1.0'})[0]==204
+db.delete(abandon_key('8.8.8.8'))
+assert get('/w/Example',ip=visitor,method='HEAD')[0]==418
+cookies.clear()
+url2='/wiki/Test?days=7'
+code,body,_=get(url2,ip=visitor,extra_headers={'X-CW-Verified':'yes','Cookie':'session=x'})
+assert code==418,code
+assert finish_challenge(body,url2,'/.within.website/cw-recent',ip=visitor)['difficulty']==2
+assert not db.exists(key)
+cookies.clear()
+assert get('/wiki/Test',ip=visitor,host='other.test')[0]==204
+db.zadd(key,{b'old':now-3601,b'b':now-800,b'c':now-400})
+assert get('/wiki/Test',ip=visitor)[0]==204 and db.zcard(key)==2
+print('Abandonment grace, exemptions, challenge, reset and expiry OK')
 import hmac,time
 grant_id=token.split('.')[1]
 payload=f"{int(time.time())-1}.{grant_id}"
@@ -320,6 +370,7 @@ code,body,_=get('/wiki/Test?a=1&b=2')
 assert code==429
 assert get('/.within.website/x/cmd/anubis/static/js/main.mjs')[0]==200
 data=finish_challenge(body,'/wiki/Test?a=1&b=2')
+assert not db.exists(abandon_key('192.0.2.10'))
 assert get('/wiki/Test?a=1&b=2')[0]==204
 import base64
 claims=json.loads(base64.urlsafe_b64decode(cookies["cw-rate-auth"].split(".")[1]+"==="))

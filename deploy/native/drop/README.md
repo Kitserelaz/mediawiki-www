@@ -132,6 +132,26 @@ all policies changed in that run. To revert, disable and stop the timer,
 restore rate.yaml and recent-changes.yaml from the corresponding -base.yaml
 files and restart cloudwiki-rate-anubis and cloudwiki-rate-recent-changes.
 
+## Abandoned challenges
+
+The pressure service uses the rate Redis instance and requires Python
+`redis.asyncio`. Deploy pressure.py with the matching pressure*.caddy files
+and rate.caddy. Restart cloudwiki-pressure before reloading Caddy.
+
+On non-DROP routes, Anubis challenge responses from the login, browser,
+RecentChanges, hourly and pressure checks record an issuance. Parallel tabs
+and retries share a five-minute grace period across hosts per canonical IP.
+Anubis redirects issuing a clearance cookie reset the history. Redis stores
+only timestamps under an IP digest for one hour. The pressure service's
+loopback /status reports event totals before deduplication and error counts.
+
+Three unsolved issuances at least five minutes old in the trailing hour
+require the RecentChanges difficulty-2 challenge on subsequent PHP page
+GETs and HEADs until completion or expiry. Its signed-in exemptions, trusted
+crawler policy and one-hour host clearance apply. The extra gate skips shared
+auth, authentication callbacks, submissions, API, REST and assets. The
+independent DROP policy still takes precedence. Redis failures skip escalation.
+
 ## Login challenges
 
 The native host needs python3-aiohttp and a loopback caching resolver

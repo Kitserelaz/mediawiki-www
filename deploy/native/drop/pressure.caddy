@@ -7,6 +7,7 @@ import pressure-tier.caddy 3
     expression `(host('auth.nozomi.wiki') && path_regexp('^/(?:[1-9][0-9]*|[a-z0-9_]+wiki)/(?:wiki/.*|w/(?:index|api|load|rest)[.]php(?:/.*)?)$')) || (!host('auth.cloudwiki.us','auth.nozomi.wiki') && path_regexp('^/(?:|wiki/.*|(?:(?:w/)?(?:index|api|load|rest)|img_auth|thumb|thumb_handler|opensearch_desc)[.]php(?:/.*)?|images/[^/]+/.*|robots[.]txt|sitemap[.]xml|sitemap-[a-f0-9]{16}-[0-9]+[.]xml[.]gz)$'))`
 }
 route @phpDemand {
+    request_header -X-CW-Abandoned
     request_header -X-CW-Level
     request_header -X-CW-Verified
     forward_auth 127.0.0.1:8940 127.0.0.1:8923 {
@@ -17,12 +18,12 @@ route @phpDemand {
         lb_try_interval 25ms
         header_up -*
         header_up X-Real-IP {client_ip}
-        copy_headers X-CW-Level
+        copy_headers X-CW-Level X-CW-Abandoned
     }
     @pressurePage {
         method GET HEAD
         path / /wiki/* /index.php /index.php/* /w/index.php /w/index.php/*
-        header_regexp pressureLevel X-CW-Level ^[123]$
+        expression `header_regexp('X-CW-Level', '^[123]$') || header({'X-CW-Abandoned': ['yes']})`
     }
     route @pressurePage {
         @pressureGrant header Cookie *__Host-cw-verified=*
@@ -37,10 +38,28 @@ route @phpDemand {
             header_up X-CW-Grant {http.request.cookie.__Host-cw-verified}
             copy_headers X-CW-Verified
         }
+        # Exclude shared auth and callbacks, even after an article rewrite.
+        @abandoned {
+            header X-CW-Abandoned yes
+            not header X-CW-Verified yes
+            not host auth.nozomi.wiki auth.cloudwiki.us
+            expression `!{http.request.orig_uri.path}.matches('(?i)/special:(?:central(?:auto)?login|centralauth|discordcallback|oauth[^/]*|changecredentials|passwordreset)(?:/|$)') && !{http.request.uri.query.title}.matches('(?i)^special:(?:central(?:auto)?login|centralauth|discordcallback|oauth[^/]*|changecredentials|passwordreset)(?:/|$)')`
+        }
+        forward_auth @abandoned 127.0.0.1:8928 {
+            import pressure-issued.caddy 418
+            uri /check?
+            header_up -*
+            header_up Host {host}
+            header_up X-Real-IP {client_ip}
+            header_up User-Agent {http.request.header.User-Agent}
+            header_up Cookie "cw-recent-auth={http.request.cookie.cw-recent-auth}"
+            header_down Cache-Control "private, no-store"
+        }
         import pressure-check.caddy 1
         import pressure-check.caddy 2
         import pressure-check.caddy 3
     }
+    request_header -X-CW-Abandoned
     request_header -X-CW-Level
     request_header -X-CW-Verified
 }

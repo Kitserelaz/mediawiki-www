@@ -1,4 +1,5 @@
 reverse_proxy /.within.website/cw-pressure{args[0]}/.within.website/x/cmd/anubis/* 127.0.0.1:894{args[0]} {
+    import pressure-solved.caddy
     header_up -*
     header_up Host {host}
     header_up X-Real-IP {client_ip}

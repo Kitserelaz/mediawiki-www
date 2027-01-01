@@ -1,6 +1,7 @@
 # Only reached for non-DROP clients. Serve the challenge resources even if
 # a request ages out of the rolling window while a visitor solves the puzzle.
 reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8926 {
+    import pressure-solved.caddy
     header_up -*
     header_up Host {host}
     header_up X-Real-IP {client_ip}
@@ -10,6 +11,7 @@ reverse_proxy /.within.website/x/cmd/anubis/* 127.0.0.1:8926 {
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
 reverse_proxy /.within.website/cw-recent/.within.website/x/cmd/anubis/* 127.0.0.1:8928 {
+    import pressure-solved.caddy
     header_up -*
     header_up Host {host}
     header_up X-Real-IP {client_ip}
@@ -21,6 +23,7 @@ reverse_proxy /.within.website/cw-recent/.within.website/x/cmd/anubis/* 127.0.0.
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
 reverse_proxy /.within.website/cw-login/.within.website/x/cmd/anubis/* 127.0.0.1:8932 {
+    import pressure-solved.caddy
     header_up -*
     header_up Host {host}
     header_up X-Real-IP {client_ip}
@@ -33,6 +36,7 @@ reverse_proxy /.within.website/cw-login/.within.website/x/cmd/anubis/* 127.0.0.1
 }
 
 reverse_proxy /.within.website/cw-browser/.within.website/x/cmd/anubis/* 127.0.0.1:8935 {
+    import pressure-solved.caddy
     header_up -*
     header_up Host {host}
     header_up X-Real-IP {client_ip}
@@ -73,6 +77,7 @@ route @loginPage {
     }
     @listedLogin header X-CW-Listed yes
     forward_auth @listedLogin 127.0.0.1:8932 {
+        import pressure-issued.caddy 403
         uri /check?
         header_up -*
         header_up Host {host}
@@ -90,6 +95,7 @@ route @loginPage {
         expression `!host('auth.nozomi.wiki', 'auth.cloudwiki.us')`
     }
     forward_auth @browserLogin 127.0.0.1:8935 {
+        import pressure-issued.caddy 418
         # metarefresh builds the return URL from this request, not JavaScript.
         uri {http.request.orig_uri}
         header_up -*
@@ -111,6 +117,7 @@ route @recentChanges {
     request_header -X-CW-Verified
     @hasGrant header Cookie *__Host-cw-verified=*
     forward_auth @hasGrant 127.0.0.1:8925 127.0.0.1:8928 {
+        import pressure-issued.caddy 418
         uri /check?
         lb_policy first
         fail_duration 2s
@@ -126,6 +133,7 @@ route @recentChanges {
     }
     @needsClearance not header X-CW-Verified yes
     forward_auth @needsClearance 127.0.0.1:8928 {
+        import pressure-issued.caddy 418
         uri /check?
         header_up -*
         header_up Host {host}
@@ -164,8 +172,8 @@ route @ratePage {
         uri /check?
         @hourlyChallenge status 429
         handle_response @hourlyChallenge {
+            import pressure-event.caddy issued
             header Retry-After {http.request.header.X-CW-Retry}
-            copy_response
         }
         header_up -*
         header_up Host {host}

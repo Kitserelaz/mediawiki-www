@@ -85,6 +85,6 @@ d['description']='Checks originate on the VPS and traverse public DNS/Cloudflare
 (ROOT/'dashboards/availability.json').write_text(json.dumps(d,indent=2)+'\n')
 
 modules={}
-for key,title in [('meta','Meta Wiki'),('admin','Sign in · CloudWiki Admin'),('grafana','Grafana')]:
-    modules['cloudwiki_'+key]={'prober':'http','timeout':'10s','http':{'method':'GET','valid_status_codes':[200],'follow_redirects':True,'preferred_ip_protocol':'ip4','headers':{'User-Agent':'Mozilla/5.0 (compatible; CloudWikiMonitoring/1.0)'},'fail_if_not_ssl':True,'fail_if_body_not_matches_regexp':['<title[^>]*>'+title+'</title>'],'fail_if_body_matches_regexp':['Wiki not found'],'tls_config':{'insecure_skip_verify':False}}}
+for key,title in [('meta','Nozomi.wiki – Free, Ad-Free Wiki Hosting'),('admin','Sign in · CloudWiki Admin'),('grafana','Grafana')]:
+    modules['cloudwiki_'+key]={'prober':'http','timeout':'10s','http':{'method':'GET','valid_status_codes':[200],'follow_redirects':True,'preferred_ip_protocol':'ip4','headers':{'User-Agent':'Mozilla/5.0 (compatible; CloudWikiMonitoring/1.0)'},'fail_if_not_ssl':True,'fail_if_body_not_matches_regexp':['<title[^>]*>'+title.replace('.', '[.]')+'</title>'],'fail_if_body_matches_regexp':['Wiki not found'],'tls_config':{'insecure_skip_verify':False}}}
 (ROOT/'blackbox.json').write_text(json.dumps({'modules':modules},indent=2)+'\n')

@@ -154,9 +154,10 @@ independent DROP policy still takes precedence. Redis failures skip escalation.
 
 ## Login challenges
 
-The native host needs python3-aiohttp and a loopback caching resolver
+The native host needs python3-aiohttp, python3-redis and a loopback caching resolver
 (systemd-resolved). For an existing rate installation, run
-`sudo bash install-login.sh` from this directory, then install rate.caddy
+`sudo bash install-login.sh` from this directory, update pressure.py and
+restart cloudwiki-pressure before installing rate.caddy
 in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Restore the previous
 rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis,browser}.
 
@@ -176,15 +177,24 @@ The cloudwiki-login-dronebl journal records provider availability warnings
 and hourly S5H-only request counts without IPs. DROP takes precedence.
 
 Listed clients receive one hour of clearance on the same host and IP.
-Unlisted visitors without a Cookie header get a difficulty-1 metarefresh
-challenge (HTTP 418, private, no-store) on the initial wiki before CentralAuth.
-Any Cookie header skips this login refresh, even without a valid session.
-Authorization alone does not skip it. This is a first-visit check only.
-Each wiki issues a 24-hour cookie. Neither auth.nozomi.wiki nor
-auth.cloudwiki.us requires this cookie, including direct login and POST
-requests. The listed-IP challenge still applies on both auth hosts.
-Anubis uses the original URL including its query for the return trip.
-The browser cookie cannot satisfy the listed-IP challenge.
+For anonymous GET and HEAD requests on the initial wiki, unlisted visitors
+receive a 307 to `/.within.website/cw-cookie/verify` with a random ticket.
+The pressure service holds up to 2,048 original local URLs in memory for
+120 seconds. Only a valid probe and ticket on the same host and client IP
+can complete the round trip. A missing cookie, invalid ticket or IP change
+at verification returns 403 without redirecting. A successful check issues
+a 302 back to the original path and query with a 24-hour clearance.
+Both cookie phases use `__Host-cw-browser` (Secure, HttpOnly, SameSite=Lax)
+signed for the exact canonical IP, hostname, phase and expiry. The signing
+key and pending tickets expire on service restart. A subsequent IP change
+requires a fresh check. The cookie proves cookie support only.
+
+Verified login grants and both shared auth hosts skip the 307. Existing
+POST handling stays separate, including the cookie-less login 418 page.
+The listed-IP challenge still applies on both auth hosts. A successful
+cookie check removes only its own pending issuance. It cannot clear other
+abandonments or satisfy a proof-of-work requirement. The loopback pressure
+status endpoint reports aggregate counts under `cookie_checks`.
 Where challenged, login POSTs require clearance. If it has expired the visitor
 must submit the form again after completing the challenge. Credentials
 are never replayed by the challenge. API endpoints, CentralLogin callbacks,

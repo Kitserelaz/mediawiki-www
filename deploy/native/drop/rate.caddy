@@ -48,6 +48,17 @@ reverse_proxy /.within.website/cw-browser/.within.website/x/cmd/anubis/* 127.0.0
     header_down Location "^https?://[^/]+(/.*)$" "https://{host}$1"
 }
 
+@cookieReturn {
+    method GET HEAD
+    path /.within.website/cw-cookie/verify
+}
+reverse_proxy @cookieReturn 127.0.0.1:8940 {
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up Cookie "__Host-cw-browser={http.request.cookie.__Host-cw-browser}"
+}
+
 # Include numeric and legacy CentralAuth prefixes before article rewrites.
 @loginPage {
     method GET HEAD POST
@@ -86,10 +97,44 @@ route @loginPage {
         header_up Cookie "cw-login-auth={http.request.cookie.cw-login-auth}"
         header_down Cache-Control "private, no-store"
     }
-    # Challenge before the wiki redirects to CentralAuth. The clearance
-    # cookie is host-only, so shared auth must not require it again.
+    # Never redirect a submitted form. Keep the listed-IP and shared-auth
+    # flows separate, and do not send MediaWiki cookies to the tracker.
+    @cookieLogin {
+        method GET HEAD
+        not header X-CW-Listed yes
+        not host auth.nozomi.wiki auth.cloudwiki.us
+    }
+    route @cookieLogin {
+        request_header -X-CW-Verified
+        @visitGrant header Cookie *__Host-cw-verified=*
+        forward_auth @visitGrant 127.0.0.1:8925 127.0.0.1:8923 {
+            uri /check?
+            lb_policy first
+            fail_duration 2s
+            lb_try_duration 500ms
+            header_up -*
+            header_up Host {host}
+            header_up X-Real-IP {client_ip}
+            header_up X-CW-Grant {http.request.cookie.__Host-cw-verified}
+            copy_headers X-CW-Verified
+        }
+        @needsVisit not header X-CW-Verified yes
+        forward_auth @needsVisit 127.0.0.1:8940 127.0.0.1:8923 {
+            uri /cookie/start?
+            lb_policy first
+            fail_duration 2s
+            lb_try_duration 500ms
+            lb_try_interval 25ms
+            header_up -*
+            header_up Host {host}
+            header_up X-Real-IP {client_ip}
+            header_up X-CW-Return {http.request.orig_uri}
+            header_up Cookie "__Host-cw-browser={http.request.cookie.__Host-cw-browser}"
+        }
+        request_header -X-CW-Verified
+    }
     @browserLogin {
-        # This is a first-visit check only. Any Cookie header skips it.
+        method POST
         header !Cookie
         not header X-CW-Listed yes
         expression `!host('auth.nozomi.wiki', 'auth.cloudwiki.us')`

@@ -98,8 +98,8 @@ def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_he
  headers.update(extra_headers or {})
  c.request(method,path,body=body,headers=headers)
  r=c.getresponse()
- get.refresh=r.getheader("Refresh")
- if r.status==403:
+ get.referrer=r.getheader("Referrer-Policy")
+ if r.status in (403,307):
   assert r.getheader("Cache-Control")=="private, no-store"
  if r.status in (418,429):
   assert r.getheader("Cache-Control")=="private, no-store"
@@ -117,6 +117,10 @@ def get(path,ip="192.0.2.10",host="example.test",method="GET",body=None,extra_he
    name,val=v.split(";")[0].split("=",1)
    if name in ("cw-recent-auth","cw-login-auth","cw-browser-auth") and val:
     assert re.search(r"(?:^|; )Path=/;",v),v.split(";")[1:]
+   if name=='__Host-cw-browser':
+    assert all(field in v for field in ('Path=/','Secure','HttpOnly','SameSite=Lax'))
+    assert 'Domain=' not in v and get.referrer=='no-referrer'
+    assert ('Max-Age=120' if r.status==307 else 'Max-Age=86400') in v
    cookies[name]=val
  if r.status!=204:print(path.split("?")[0],r.status,r.getheader("Location"),r.getheader("Cache-Control"),list(cookies))
  return r.status,r.read(),r.getheader("Location")
@@ -135,8 +139,8 @@ def finish_challenge(body,path,prefix="",ip="192.0.2.10"):
 listed='192.0.2.33'
 login='/wiki/Special:UserLogin'
 prefix='/.within.website/cw-login'
-assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==418
-import html,time,base64
+assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==307
+import time,base64
 import redis,ipaddress,subprocess
 db=redis.Redis(port=16382)
 def abandon_key(ip):
@@ -146,20 +150,20 @@ ordinary='192.0.2.34'
 wiki='leetcraft.nozomi.wiki'
 path='/w/Special:UserLogin?returnto=Main%20Page&returntoquery=a%3Db%26c%3Dd'
 signup=path.replace('UserLogin','CreateAccount')
-for value in ('theme=dark', 'cw-browser-auth=invalid', ''):
+for value in ('theme=dark', '__Host-cw-browser=invalid', ''):
  cookies.clear()
  headers={'Cookie':value}
- assert get(path,ip=ordinary,host=wiki,extra_headers=headers)[0]==204
- assert get(path,ip=ordinary,host=wiki,method='HEAD',extra_headers=headers)[0]==204
+ assert get(path,ip=ordinary,host=wiki,extra_headers=headers)[0]==307
+ assert get(path,ip=ordinary,host=wiki,method='HEAD',extra_headers=headers)[0]==307
  assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test',extra_headers=headers)[:2]==(200,b'form=test')
  assert get(path,ip=listed,host=wiki,extra_headers=headers)[0]==403
 cookies.clear()
-assert get(path,ip=ordinary,host=wiki,extra_headers={'Authorization':'Test placeholder'})[0]==418
+assert get(path,ip=ordinary,host=wiki,extra_headers={'Authorization':'Test placeholder'})[0]==307
 cookies.clear()
 for form in ('/wiki/Special%3ACreateAccount','/index.php/Special:CreateAccount',
              '/w/index.php?title=Special%3ACreateAccount','/index.php?title=Special:CreateAccount'):
  cookies.clear()
- assert get(form,ip=ordinary,method='HEAD')[0]==418,form
+ assert get(form,ip=ordinary,method='HEAD')[0]==307,form
  assert get(form,ip=listed)[0]==403,form
 for ip in (ordinary,listed):
  cookies.clear()
@@ -168,28 +172,47 @@ for ip in (ordinary,listed):
   for form in (signup,'/leetcraftwiki/wiki/Special:CreateAccount','/123/w/index.php?title=Special:CreateAccount'):
    assert get(form,ip=ip,host=shared)[0]==204,form
 cookies.clear()
-code,body,_=get(signup,ip=ordinary,host=wiki,extra_headers={'X-CW-Listed':'yes'})
-assert code==418,code
+# A probe cannot act as clearance. Verification is local, single-use and IP-bound.
+ordinary='192.0.2.79'
+spoof={'X-Real-IP':ordinary,'X-Forwarded-For':ordinary,'X-CW-Return':'//other.test/'}
+code,_,target=get(signup,ip=ordinary,host=wiki,extra_headers=spoof)
+assert code==307 and re.fullmatch(r'/[.]within[.]website/cw-cookie/verify[?]id=[A-Za-z0-9_-]{32}',target)
 assert db.zcard(abandon_key(ordinary))==1
-refresh=get.refresh or html.unescape(re.search(r'<meta http-equiv="refresh" content="([^"]+)"',body.decode())[1])
-target=refresh.split('url=',1)[1]
-assert target.startswith('/.within.website/cw-browser/')
-assert urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)['redir']==[signup],target
-time.sleep(1.1)
+probe=cookies['__Host-cw-browser']
+assert probe.startswith('probe.')
+assert get(target,ip=ordinary,host=wiki,extra_headers={'Cookie':''})[0]==403
+assert get(target,ip='192.0.2.37',host=wiki,extra_headers=spoof)[0]==403
+assert get(target,ip=ordinary,host='other.test')[0]==403
+assert get(path,ip=ordinary,host=wiki)[0]==307
 code,_,dest=get(target,ip=ordinary,host=wiki)
-assert code==302 and dest in (signup,'https://'+wiki+signup),(code,dest)
+assert code==302 and dest==signup,(code,dest)
 assert not db.exists(abandon_key(ordinary))
-claims=json.loads(base64.urlsafe_b64decode(cookies["cw-browser-auth"].split(".")[1]+"==="))
-assert 86390<claims['exp']-time.time()<=86400
+clearance=cookies['__Host-cw-browser']
+assert clearance.startswith('clear.')
+assert get(target,ip=ordinary,host=wiki)[0]==403
 assert get(signup,ip=ordinary,host=wiki)[0]==204
 assert get(path,ip=ordinary,host=wiki)[0]==204
 assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test')[:2]==(200,b'form=test')
-assert get(path,ip='192.0.2.37',host=wiki)[0]==204
+for ip,site in [('192.0.2.37',wiki),(ordinary,'other.test')]:
+ cookies['__Host-cw-browser']=clearance
+ assert get(path,ip=ip,host=site,extra_headers=spoof)[0]==307
+cookies['__Host-cw-browser']=clearance+'x'
+assert get(path,ip=ordinary,host=wiki)[0]==307
+cookies['__Host-cw-browser']=clearance
+assert get(path,ip='::ffff:'+ordinary,host=wiki)[0]==204
+cookies.clear()
+code,_,verify=get(path,ip='2001:db8::1',host=wiki,method='HEAD')
+assert code==307
+assert get(verify,ip='2001:db8::2',host=wiki,method='HEAD')[0]==403
+assert get(verify,ip='2001:db8::1',host=wiki,method='HEAD')[::2]==(302,path)
+assert get(path,ip='2001:db8::1',host=wiki)[0]==204
+assert get(path,ip='2001:db8::2',host=wiki)[0]==307
+print('307 cookie challenge, IP and host binding OK')
 assert b'anubis_challenge' in get(path,ip=listed,host=wiki)[1]
 cookies.clear()
 assert get(path,ip=ordinary,host=wiki,method='POST',body=b'form=test')[0]==418
 cookies.clear()
-assert get('/w/index.php?title=Special%3AUserLogin',ip=ordinary,host=wiki)[0]==418
+assert get('/w/index.php?title=Special%3AUserLogin',ip=ordinary,host=wiki)[0]==307
 cookies.clear()
 for shared in (auth, 'auth.cloudwiki.us'):
  for form in ('/leetcraftwiki/wiki/Special:UserLogin','/123/w/index.php?title=Special%3AUserLogin'):
@@ -277,6 +300,7 @@ def check_grant(value,host="example.test"):
  cookies.clear()
  return get(url,ip="192.0.2.20",host=host,extra_headers={"Cookie":value})[0]
 assert check_grant(token)==204
+assert get('/w/Special:UserLogin',ip='192.0.2.20',extra_headers={'Cookie':token})[0]==204
 assert get(linked,ip="192.0.2.20",extra_headers={"Cookie":token})[0]==204
 # Advance isolated Redis scores instead of sleeping for three grace windows.
 visitor='192.0.2.77'
@@ -291,6 +315,8 @@ db.zadd(key,{b'first':now-1200,b'second':now-700,b'pending':now-60})
 cookies.clear()
 assert get('/wiki/Test',ip=visitor,extra_headers={'X-CW-Abandoned':'yes'})[0]==204
 db.zadd(key,{b'pending':now-301})
+assert get('/w/Special:UserLogin',ip=visitor)[0]==418
+cookies.clear()
 for exempt in ('/api.php','/w/api.php','/rest.php/v1','/load.php','/images/a/b','/skins/a.js',
                '/wiki/Special:CentralLogin/start','/index.php?title=Special:DiscordCallback'):
  assert get(exempt,ip=visitor)[0]==204,exempt
@@ -344,7 +370,7 @@ assert get('/w/Special:RecentChanges',ip='192.0.2.20',extra_headers=bot)[0]==418
 cookies.clear()
 assert get('/w/Special:RecentChanges',ip='8.8.8.8')[0]==418
 cookies.clear()
-assert get('/w/Special:UserLogin',ip='8.8.8.8',extra_headers=bot)[0]==418
+assert get('/w/Special:UserLogin',ip='8.8.8.8',extra_headers=bot)[0]==307
 cookies.clear()
 assert get('/w/Special:RecentChanges',ip='1.10.16.0',extra_headers=bot)[0]==401
 cookies.clear()
@@ -392,7 +418,7 @@ assert get('/wiki/Test')[0]==429
 print('over-limit POST counted and preserved; HEAD and GET challenged')
 PY
 kill "$dns"; wait "$dns" || true
-test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.33' http://127.0.0.1:18925/wiki/Special:UserLogin)" = 418
+test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.33' http://127.0.0.1:18925/wiki/Special:UserLogin)" = 307
 kill "$counter"; wait "$counter" || true
 test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'CF-Connecting-IP: 192.0.2.2' http://127.0.0.1:18925/wiki/Failover)" = 204
 echo 'Fallback OK'

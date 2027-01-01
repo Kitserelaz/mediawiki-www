@@ -6,6 +6,32 @@ import refresh
 
 
 class TestDrop(unittest.TestCase):
+    def test_supplement(self):
+        from ipaddress import ip_network
+        drop = {ip_network('8.8.8.0/24'), ip_network('2600::/32')}
+        rows = [{'ipAddress': ip, 'abuseConfidenceScore': score} for ip, score in [
+            ('8.8.8.8', 100), ('2600::1', 100), ('192.0.2.10', 100), ('1.1.1.1', 99),
+            ('9.9.9.9', 100), ('9.9.9.9', 100), ('2601::1', 100), ('1.0.0.1', 100)]]
+        self.assertEqual(refresh.supplement(drop, rows, 4),
+                         drop | {ip_network('9.9.9.9'), ip_network('2601::1')})
+        self.assertEqual(len(drop), 2)
+        with self.assertRaises(ValueError):
+            refresh.supplement(drop, rows[:4], 4)
+
+    def test_account_quota(self):
+        from unittest.mock import patch
+        from ipaddress import ip_network
+        settings = {'account': 'a' * 32, 'list': 'b' * 32, 'abuseipdb': True}
+        inventory = {'result': [{'id': settings['list'], 'num_items': 2},
+                                {'id': 'other', 'num_items': 9998}]}
+        meta = {'result': {'name': 'spamhaus_drop', 'kind': 'ip'}}
+        page = {'result': [{'ip': '8.8.8.0/24'}, {'ip': '9.9.9.9'}]}
+        rows = [{'ipAddress': ip, 'abuseConfidenceScore': 100} for ip in ('9.9.9.9', '1.1.1.1')]
+        with patch.object(refresh, 'abuse_feed', return_value=rows), patch.object(
+                refresh, 'api', side_effect=[meta, inventory, page]) as api:
+            refresh.sync([ip_network('8.8.8.0/24')], settings)
+            self.assertEqual(api.call_count, 3)
+
     def test_validation(self):
         nets = [f'2600:{i}::/32' for i in range(10)]
         def feed(items):

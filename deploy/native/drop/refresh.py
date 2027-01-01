@@ -1,4 +1,4 @@
-"""Generate both filters from the same Spamhaus DROP snapshot."""
+"""Sync Spamhaus DROP to both filters and optionally supplement Cloudflare."""
 import http.client
 import re
 import urllib.parse
@@ -18,6 +18,44 @@ FILTER = ROOT / 'check.caddy'
 
 EDGE = ROOT / 'edge.json'
 TOKEN = Path('/etc/cloudwiki/secrets/cloudwiki-drop-token')
+ABUSE_KEY = Path('/etc/cloudwiki/secrets/abuseipdb-key')
+MAX_ITEMS = 10000
+
+
+def abuse_feed():
+    conn = http.client.HTTPSConnection('api.abuseipdb.com', timeout=20)
+    try:
+        conn.request('GET', f'/api/v2/blacklist?confidenceMinimum=100&limit={MAX_ITEMS}',
+                     headers={'Key': ABUSE_KEY.read_text().strip(), 'Accept': 'application/json'})
+        response = conn.getresponse()
+        if response.status != 200:
+            raise RuntimeError(f'AbuseIPDB HTTP {response.status}')
+        return json.load(response)['data']
+    finally:
+        conn.close()
+
+
+def supplement(nets, rows, capacity):
+    # Preserve feed order (most recently reported first). Never widen an IP to a subnet.
+    desired = set(nets)
+    prefixes = {4: set(), 6: set()}
+    for net in nets:
+        prefixes[net.version].add(net.prefixlen)
+    for row in rows:
+        if len(desired) >= capacity:
+            break
+        if row['abuseConfidenceScore'] != 100:
+            continue
+        ip = ipaddress.ip_address(row['ipAddress'])
+        if not ip.is_global or ip.is_multicast or getattr(ip, 'scope_id', None):
+            continue
+        if any(ipaddress.ip_network((ip, bits), strict=False) in nets
+               for bits in prefixes[ip.version]):
+            continue
+        desired.add(ipaddress.ip_network(ip))
+    if len(desired) == len(nets) and capacity > len(nets):
+        raise ValueError('No eligible AbuseIPDB addresses')
+    return desired
 
 
 def api(path, payload=None):
@@ -59,11 +97,23 @@ def sync(nets, settings):
     target = base + list_id
     meta = api(target)['result']
     desired = set(nets)
-    if meta['name'] != 'spamhaus_drop' or meta['kind'] != 'ip' or not 1 <= len(desired) <= 10000:
+    if meta['name'] != 'spamhaus_drop' or meta['kind'] != 'ip' or not 1 <= len(desired) <= MAX_ITEMS:
         raise ValueError('Unexpected Cloudflare list or size')
+    if settings.get('abuseipdb') is True:
+        lists = api(base.rstrip('/'))['result']
+        if not any(entry['id'] == list_id for entry in lists):
+            raise ValueError('Missing DROP list in Cloudflare inventory')
+        capacity = MAX_ITEMS - sum(entry['num_items'] for entry in lists if entry['id'] != list_id)
+        if capacity < len(desired):
+            raise ValueError('Not enough Cloudflare capacity for Spamhaus DROP')
+        if capacity > len(desired):
+            count = len(desired)
+            desired = supplement(desired, abuse_feed(), capacity)
+            print('Cloudflare Spamhaus / AbuseIPDB score 100:', count, len(desired) - count)
     path = target + '/items'
     if items(path) != desired:
-        payload = [{'ip': v} for v in sorted(map(str, desired))]
+        payload = [{'ip': str(n.network_address) if n.num_addresses == 1 else str(n)}
+                   for n in sorted(desired, key=str)]
         op = api(path, payload)['result']['operation_id']
         for _ in range(30):
             time.sleep(2)

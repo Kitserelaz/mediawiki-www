@@ -42,6 +42,14 @@ and run the service again. Only trusted edge peers on nozomi.wiki hosts with
 CF-Connecting-IP skip Anubis. Do not disable the zone rule until restoring
 origin checks by removing edge.json and rerunning the refresh.
 
+To fill spare Cloudflare capacity with AbuseIPDB, store its key in
+`/etc/cloudwiki/secrets/abuseipdb-key` (root, mode 0600) and set
+`"abuseipdb": true` in edge.json. Each refresh reserves space for other
+account lists and Spamhaus first, then adds individual public addresses
+scored exactly 100 in feed order, skipping duplicates and covered addresses.
+The local Anubis policy remains Spamhaus-only. A feed error stops the refresh
+before replacement. Set the flag to false and refresh to restore DROP alone.
+
 Each refresh compares all pages of the remote list with the validated networks.
 It replaces the list only on differences and checks asynchronous completion
 and contents. A sync error fails the unit before publishing new local files.

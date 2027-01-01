@@ -97,19 +97,18 @@ Restarting rate Anubis invalidates existing clearances.
 
 Except for exempt crawlers, GET and HEAD requests to RecentChanges and
 RecentChangesLinked (including target subpages and filtered URLs) require
-a verified login grant or the same difficulty-2 Anubis clearance on that host.
-The challenge returns HTTP 418 without a
-Retry-After header. MediaWiki issues the host-only `__Host-cw-verified` cookie
+a verified login grant or the shared IP-bound browser clearance described
+below. MediaWiki issues the host-only `__Host-cw-verified` cookie
 on named login and authenticated page views. It expires after five minutes.
 The Rust service verifies the host-bound HMAC and an active session marker
 in rate Redis. Logout revokes the marker. Missing or evicted markers require
-Anubis clearance. The grant has no effect on wiki permissions.
+browser clearance. The grant has no effect on wiki permissions.
 
 The installer creates a 32-byte key at `/etc/cloudwiki/secrets/recent-key`
 (root:www-data, 0640). Systemd supplies it to the counter via LoadCredential.
 Restart the counter after rotating the key. A dedicated Anubis
-service issues and verifies these challenges under a separate URL and cookie
-prefix. Crawler exemptions do not apply to login challenges.
+service retains the cw-recent URL and cookie prefix for abandonment
+escalation. Crawler exemptions do not apply to login challenges.
 
 ## Verified crawlers
 
@@ -139,14 +138,14 @@ The pressure service uses the rate Redis instance and requires Python
 and rate.caddy. Restart cloudwiki-pressure before reloading Caddy.
 
 On non-DROP routes, Anubis challenge responses from the login, browser,
-RecentChanges, hourly and pressure checks record an issuance. Parallel tabs
+abandonment, hourly and pressure checks record an issuance. Parallel tabs
 and retries share a five-minute grace period across hosts per canonical IP.
 Anubis redirects issuing a clearance cookie reset the history. Redis stores
 only timestamps under an IP digest for one hour. The pressure service's
 loopback /status reports event totals before deduplication and error counts.
 
 Three unsolved issuances at least five minutes old in the trailing hour
-require the RecentChanges difficulty-2 challenge on subsequent PHP page
+require the cw-recent difficulty-2 challenge on subsequent PHP page
 GETs and HEADs until completion or expiry. Its signed-in exemptions, trusted
 crawler policy and one-hour host clearance apply. The extra gate skips shared
 auth, authentication callbacks, submissions, API, REST and assets. The
@@ -212,8 +211,8 @@ auth and authentication callbacks are excluded from the 307.
 Special, MediaWiki, User and User talk pages share the login browser cookie,
 as do history, diff, oldid, edit forms and mobile view switches. Verified
 crawler ranges and user agents from the RecentChanges policy bypass the new
-categories. RecentChanges, RecentChangesLinked and listed login or signup
-reads retain their difficulty-2 checks. Independent DROP, abandonment,
+categories, including RecentChanges and RecentChangesLinked. Listed login
+or signup reads retain their difficulty-2 checks. Independent DROP, abandonment,
 hourly and pressure policies still apply.
 
 Install with `sudo bash install-pressure.sh` before publishing rate.caddy.

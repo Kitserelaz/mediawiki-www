@@ -10,7 +10,6 @@ PAGES = Path('/var/lib/cloudwiki-page-policy/pages.json')
 CRAWLERS = Path('/var/lib/cloudwiki-drop/recent-changes.yaml')
 NAMES = {'special': -1, 'user': 2, 'user_talk': 3, 'mediawiki': 8}
 SPECIAL = {'login': 'login', 'userlogin': 'login', 'createaccount': 'signup',
-           'recentchanges': 'recent', 'recentchangeslinked': 'recent', 'relatedchanges': 'recent',
            'centrallogin': 'callback', 'centralautologin': 'callback', 'discordcallback': 'callback',
            'oauth': 'callback', 'oauthauthorize': 'callback'}
 
@@ -80,7 +79,7 @@ class PagePolicy:
             kind = pages.get(normalize(rest.split('/', 1)[0]), 'cookie')
             if kind == 'login' or kind == 'callback':
                 return kind
-            if kind in ('recent', 'signup'):
+            if kind == 'signup':
                 return kind if method != 'POST' else ''
         if method == 'POST':
             return ''

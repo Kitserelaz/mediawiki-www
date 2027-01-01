@@ -176,8 +176,8 @@ for url in ['/wiki/Special:UserLoginHelp','/wiki/Special:CreateAccountHelp','/wi
             '/w/Usuaria:Test','/w/Member:Test']:
  assert get(url,ip=visitor,host='es.test')[0]==307,url
 assert get('/w/Especial:Entrar',ip='192.0.2.33',host='es.test')[0]==403
-assert get('/w/Especial:CambiosEnEnlazadas/Test',ip=visitor,host='es.test')[0]==418
-assert get(urllib.parse.quote('/w/특수:최근바뀜'),ip=visitor,host='ko.test')[0]==418
+assert get('/w/Especial:CambiosEnEnlazadas/Test',ip=visitor,host='es.test')[0]==307
+assert get(urllib.parse.quote('/w/특수:최근바뀜'),ip=visitor,host='ko.test')[0]==307
 assert get('/w/Special:Search',ip='8.8.8.8',extra_headers={'User-Agent':'Googlebot/1.0'})[0]==204
 cookies.clear()
 print('Renderer cache and localized page rules passed')
@@ -299,14 +299,12 @@ linked_urls=[linked, '/wiki/Special%3ARecentChangesLinked', '/w/Special:RecentCh
              '/w/index.php?title=Special:RecentChangesLinked%2FExample', '/index.php/Special:RecentChangesLinked']
 for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges', *linked_urls]:
  cookies.clear()
- code,body,_=get(url,ip="192.0.2.20")
- assert code==418
- assert json.loads(re.search(b'id="anubis_challenge"[^>]*>([^<]*)',body)[1])["challenge"]["difficulty"]==2
+ code,_,ticket=get(url,ip="192.0.2.20")
+ assert code==307 and ticket.startswith('/.within.website/cw-cookie/verify?id=')
  if url.startswith('/w/'):
-  prefix="/.within.website/cw-recent"
-  assert get(prefix+'/.within.website/x/cmd/anubis/static/js/main.mjs',ip="192.0.2.20")[0]==200
-  finish_challenge(body,url,prefix,ip="192.0.2.20")
-  assert cookies.get("cw-recent-auth")
+  code,_,dest=get(ticket,ip="192.0.2.20")
+  assert code==302 and dest==url
+  assert cookies["__Host-cw-browser"].startswith("clear.")
   assert get(url,ip="192.0.2.20")[0]==204
   assert get(linked,ip="192.0.2.20")[0]==204
   assert get('/w/Special:RecentChanges',ip="192.0.2.20")[0]==204
@@ -315,8 +313,9 @@ for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges',
                 {"Cookie":"__Host-cw-verified=invalid","X-CW-Verified":"yes"},
                 {"Cookie":"cw-recent-auth=invalid"}):
   cookies.clear()
-  assert get(url,ip="192.0.2.20",extra_headers=header)[0]==418
+  assert get(url,ip="192.0.2.20",extra_headers=header)[0]==307
 cookies.clear()
+print('RecentChanges and linked targets share browser clearance')
 # Exercise the actual PHP issuer and logout hook against the isolated store.
 def grant(logout=False):
  php = """
@@ -351,7 +350,7 @@ visitor='192.0.2.77'
 key=abandon_key(visitor)
 for site in ('one.test','two.test'):
  cookies.clear()
- assert get(linked,ip=visitor,host=site)[0]==418
+ assert get(linked,ip=visitor,host=site)[0]==307
 assert db.zcard(key)==1 and 3500<db.ttl(key)<=3600
 now=db.time()[0]
 db.delete(key)
@@ -359,6 +358,7 @@ db.zadd(key,{b'first':now-1200,b'second':now-700,b'pending':now-60})
 cookies.clear()
 assert get('/wiki/Test',ip=visitor,extra_headers={'X-CW-Abandoned':'yes'})[0]==204
 db.zadd(key,{b'pending':now-301})
+assert get(linked,ip=visitor)[0]==418
 assert get('/w/Special:UserLogin',ip=visitor)[0]==418
 cookies.clear()
 for exempt in ('/api.php','/w/api.php','/rest.php/v1','/load.php','/images/a/b','/skins/a.js',
@@ -389,14 +389,14 @@ grant_id=token.split('.')[1]
 payload=f"{int(time.time())-1}.{grant_id}"
 with open("recent-key","rb") as key:
  signature=hmac.digest(key.read(),f"recent-v1\nexample.test\n{payload}".encode(),"sha256").hex()
-assert check_grant(f"__Host-cw-verified={payload}.{signature}")==418
-assert check_grant(token,'other.test')==418
-assert check_grant(token[:-1]+('1' if token[-1]=='0' else '0'))==418
+assert check_grant(f"__Host-cw-verified={payload}.{signature}")==307
+assert check_grant(token,'other.test')==307
+assert check_grant(token[:-1]+('1' if token[-1]=='0' else '0'))==307
 grant(logout=True)
-assert check_grant(token)==418
+assert check_grant(token)==307
 assert grant()==''
 cookies.clear()
-assert get(linked,ip="192.0.2.20",method='HEAD')[0]==418
+assert get(linked,ip="192.0.2.20",method='HEAD')[0]==307
 cookies.clear()
 assert get(linked,ip="192.0.2.20",method='POST',body=b'form=test')[:2]==(200,b'form=test')
 assert get('/w/Special:RecentChangesLinkedHelp',ip="192.0.2.20")[0]==307
@@ -404,15 +404,15 @@ assert get('/api.php?title=Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
 meta={"User-Agent":"Mozilla/5.0 (compatible; meta-webindexer/1.1 (+https://example.org))"}
 for path in ['/w/Special:RecentChanges','/wiki/Special:RecentChanges?from=20261231&days=7',linked]:
  cookies.clear()
- assert get(path,ip='192.0.2.65',extra_headers=meta)[0]==418
+ assert get(path,ip='192.0.2.65',extra_headers=meta)[0]==307
 cookies.clear()
 bot={"User-Agent":"Googlebot/1.0"}
 for path in ['/w/Special:RecentChanges', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges', *linked_urls]:
  for method in ('GET','HEAD'):
   assert get(path,ip='8.8.8.8',extra_headers=bot,method=method)[0]==204
-assert get('/w/Special:RecentChanges',ip='192.0.2.20',extra_headers=bot)[0]==418
+assert get('/w/Special:RecentChanges',ip='192.0.2.20',extra_headers=bot)[0]==307
 cookies.clear()
-assert get('/w/Special:RecentChanges',ip='8.8.8.8')[0]==418
+assert get('/w/Special:RecentChanges',ip='8.8.8.8')[0]==307
 cookies.clear()
 assert get('/w/Special:UserLogin',ip='8.8.8.8',extra_headers=bot)[0]==307
 cookies.clear()

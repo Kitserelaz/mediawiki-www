@@ -61,7 +61,7 @@ class ExportPagePolicy extends MediaWiki\Maintenance\Maintenance {
             }
             $special = array_intersect_key(
                 $cache->getItem( $code, 'specialPageAliases' ),
-                array_flip( [ 'Userlogin', 'CreateAccount', 'Recentchanges', 'Recentchangeslinked',
+                array_flip( [ 'Userlogin', 'CreateAccount',
                     'CentralLogin', 'CentralAutoLogin', 'DiscordCallback', 'OAuth', 'OAuthAuthorize' ] )
             );
             $languages[$code] = [ $names, $special ];

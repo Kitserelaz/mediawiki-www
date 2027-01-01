@@ -141,7 +141,7 @@ https://*.nozomi.wiki {
                     @html404 {
                         method GET HEAD
                         header Accept *text/html*
-                        not path / /w/* /wiki/* /index.php /api.php /load.php /rest.php /img_auth.php /thumb.php /thumb_handler.php /opensearch_desc.php /resources/* /skins/* /extensions/* /images/* /favicon.ico /robots.txt /.within.website/* /sitemap.xml /sitemap-*.xml.gz /wiki-creation/*
+                        not path / /w/* /wiki/* /index.php /api.php /load.php /rest.php /rest.php/* /img_auth.php /thumb.php /thumb_handler.php /opensearch_desc.php /resources/* /skins/* /extensions/* /images/* /favicon.ico /robots.txt /.within.website/* /sitemap.xml /sitemap-*.xml.gz /wiki-creation/*
                         not path_regexp asset404 \.(js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|json|xml|txt)$
                     }
                     handle @html404 {

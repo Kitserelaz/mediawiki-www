@@ -59,11 +59,35 @@ reverse_proxy @cookieReturn 127.0.0.1:8940 {
     header_up Cookie "__Host-cw-browser={http.request.cookie.__Host-cw-browser}"
 }
 
+# At this point the Rust renderer has already returned any cached article.
+# Limit classification to wiki front controllers, including rewritten /w/ pages.
+request_header -X-CW-Page
+@pageCandidate {
+    method GET HEAD POST
+    path / /wiki/* /index.php /index.php/* /w/index.php /w/index.php/*
+    not host auth.nozomi.wiki auth.cloudwiki.us
+    expression `{http.request.orig_uri.path}.contains(':') || {http.request.orig_uri.query} != ''`
+}
+forward_auth @pageCandidate 127.0.0.1:8940 127.0.0.1:8923 {
+    uri /page?
+    lb_policy first
+    fail_duration 2s
+    lb_try_duration 500ms
+    lb_try_interval 25ms
+    header_up -*
+    header_up Host {host}
+    header_up X-Real-IP {client_ip}
+    header_up User-Agent {http.request.header.User-Agent}
+    header_up X-CW-Method {http.request.orig_method}
+    header_up X-CW-Return {http.request.orig_uri}
+    copy_headers X-CW-Page
+}
+
 # Include numeric and legacy CentralAuth prefixes before article rewrites.
 @loginPage {
     method GET HEAD POST
     # Only challenge signup reads on the originating wiki. CentralAuth owns the form.
-    expression `(
+    expression `header({'X-CW-Page': ['login', 'signup']}) || (
         {http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:wiki|w|(?:w/)?index[.]php)/special:(?:user)?login(?:/.*)?$') ||
         ({http.request.orig_uri.path}.matches('(?i)^/(?:[1-9][0-9]*/|[a-z0-9_]+wiki/)?(?:w/)?index[.]php$') && {http.request.uri.query.title}.matches('(?i)^special:(?:user)?login(?:/.*)?$'))
     ) || (
@@ -97,42 +121,6 @@ route @loginPage {
         header_up Cookie "cw-login-auth={http.request.cookie.cw-login-auth}"
         header_down Cache-Control "private, no-store"
     }
-    # Never redirect a submitted form. Keep the listed-IP and shared-auth
-    # flows separate, and do not send MediaWiki cookies to the tracker.
-    @cookieLogin {
-        method GET HEAD
-        not header X-CW-Listed yes
-        not host auth.nozomi.wiki auth.cloudwiki.us
-    }
-    route @cookieLogin {
-        request_header -X-CW-Verified
-        @visitGrant header Cookie *__Host-cw-verified=*
-        forward_auth @visitGrant 127.0.0.1:8925 127.0.0.1:8923 {
-            uri /check?
-            lb_policy first
-            fail_duration 2s
-            lb_try_duration 500ms
-            header_up -*
-            header_up Host {host}
-            header_up X-Real-IP {client_ip}
-            header_up X-CW-Grant {http.request.cookie.__Host-cw-verified}
-            copy_headers X-CW-Verified
-        }
-        @needsVisit not header X-CW-Verified yes
-        forward_auth @needsVisit 127.0.0.1:8940 127.0.0.1:8923 {
-            uri /cookie/start?
-            lb_policy first
-            fail_duration 2s
-            lb_try_duration 500ms
-            lb_try_interval 25ms
-            header_up -*
-            header_up Host {host}
-            header_up X-Real-IP {client_ip}
-            header_up X-CW-Return {http.request.orig_uri}
-            header_up Cookie "__Host-cw-browser={http.request.cookie.__Host-cw-browser}"
-        }
-        request_header -X-CW-Verified
-    }
     @browserLogin {
         method POST
         header !Cookie
@@ -150,12 +138,14 @@ route @loginPage {
         header_down Cache-Control "private, no-store"
         header_down Referrer-Policy "no-referrer"
     }
+    request_header @listedLogin -X-CW-Page
     request_header -X-CW-Listed
 }
 @recentChanges {
     method GET HEAD
     # Nozomi rewrites /w/ article URLs before entering the shared handler.
-    expression `{http.request.orig_uri.path}.matches('(?i)^/(?:w|wiki|(?:w/)?index[.]php)/special:recentchanges(?:linked(?:/.*)?)?/?$') ||
+    expression `header({'X-CW-Page': ['recent']}) ||
+        {http.request.orig_uri.path}.matches('(?i)^/(?:w|wiki|(?:w/)?index[.]php)/special:recentchanges(?:linked(?:/.*)?)?/?$') ||
         (path('/index.php', '/w/index.php') && {http.request.uri.query.title}.matches('(?i)^special:recentchanges(?:linked(?:/.*)?)?/?$'))`
 }
 route @recentChanges {
@@ -186,6 +176,42 @@ route @recentChanges {
         header_up User-Agent {http.request.header.User-Agent}
         header_up Cookie "cw-recent-auth={http.request.cookie.cw-recent-auth}"
         header_down Cache-Control "private, no-store"
+    }
+    request_header -X-CW-Verified
+}
+# Never redirect a submitted form. Keep the listed-IP and shared-auth
+# flows separate, and do not send MediaWiki cookies to the tracker.
+@cookiePage {
+    method GET HEAD
+    header_regexp visitKind X-CW-Page ^(cookie|login|signup)$
+    not host auth.nozomi.wiki auth.cloudwiki.us
+}
+route @cookiePage {
+    request_header -X-CW-Verified
+    @visitGrant header Cookie *__Host-cw-verified=*
+    forward_auth @visitGrant 127.0.0.1:8925 127.0.0.1:8923 {
+        uri /check?
+        lb_policy first
+        fail_duration 2s
+        lb_try_duration 500ms
+        header_up -*
+        header_up Host {host}
+        header_up X-Real-IP {client_ip}
+        header_up X-CW-Grant {http.request.cookie.__Host-cw-verified}
+        copy_headers X-CW-Verified
+    }
+    @needsVisit not header X-CW-Verified yes
+    forward_auth @needsVisit 127.0.0.1:8940 127.0.0.1:8923 {
+        uri /cookie/start?
+        lb_policy first
+        fail_duration 2s
+        lb_try_duration 500ms
+        lb_try_interval 25ms
+        header_up -*
+        header_up Host {host}
+        header_up X-Real-IP {client_ip}
+        header_up X-CW-Return {http.request.orig_uri}
+        header_up Cookie "__Host-cw-browser={http.request.cookie.__Host-cw-browser}"
     }
     request_header -X-CW-Verified
 }
@@ -233,3 +259,4 @@ route @ratePage {
 
 # Apply farm pressure after the IP and page-specific gates.
 import pressure.caddy
+request_header -X-CW-Page

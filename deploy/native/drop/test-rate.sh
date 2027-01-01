@@ -3,14 +3,14 @@
 set -eu
 cd "$(dirname "$0")"
 stage=$(mktemp -d)
-cp pressure*.caddy pressure.py "$stage/"
+cp pressure*.caddy pressure.py page_policy.py "$stage/"
 cp login-browser.yaml dronebl.py login.yaml rate.caddy rate.yaml recent-changes.yaml refresh.py crawlers.py "$stage/"
 cp "${1:-counter/target/release/cloudwiki-rate}" "$stage/cloudwiki-rate"
 sed "s|/etc/cloudwiki/secrets/recent-key|$stage/recent-key|;s/16381/16382/" ../../../docker/mediawiki/recent-grant.php > "$stage/grant.php"
 cd "$stage"
 if ss -H -ltn 'sport = :18940' | grep -q .; then exit 1; fi
 head -c 32 /dev/urandom > recent-key
-for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930 18931 18932 18933 18934 18935; do
+for port in 16382 18923 18924 18925 18926 18927 18928 18929 18930 18931 18932 18933 18934 18935 18936; do
     if ss -H -ltn "sport = :$port" | grep -q .; then echo "Busy port $port"; exit 1; fi
 done
 python3 -B -c 'import refresh as r;r.ROOT=r.Path.cwd();p,c=r.render(["1.10.16.0/20","2001:678:254::/48"],["127.0.0.1/32"]);open("policy.yaml","w").write(p);open("check.caddy","w").write(c)'
@@ -24,18 +24,36 @@ cat >Caddyfile <<'EOF'
   client_ip_headers CF-Connecting-IP
  }
 }
+http://:18936 {
+ bind 127.0.0.1
+ @hit header X-Test-Cache hit
+ respond @hit "rendered" 200
+ respond 404
+}
 http://:18925 {
  bind 127.0.0.1
  route {
-  rewrite /w/Special:RecentChanges /index.php
-  rewrite /w/Example /index.php
-  rewrite /w/Special:RecentChangesLinked /index.php
-  rewrite /w/Special:UserLogin /index.php
-  rewrite /w/Special:CreateAccount /index.php
-  import check.caddy
-  @submission method POST
-  respond @submission "{http.request.body}" 200
-  respond 204
+  reverse_proxy /w/User:Rendered 127.0.0.1:18936 {
+   @miss status 404
+   handle_response @miss {
+    route {
+     rewrite * /index.php
+     import check.caddy
+     respond 204
+    }
+   }
+  }
+  @article {
+   path /w/*
+   not path_regexp scriptEntry ^/w/(index|api|load|rest)[.]php(/.*)?$
+  }
+  rewrite @article /index.php
+  route {
+   import check.caddy
+   @submission method POST
+   respond @submission "{http.request.body}" 200
+   respond 204
+  }
  }
 }
 EOF
@@ -54,8 +72,15 @@ for policy in ('rate.yaml', 'recent-changes.yaml'):
 PY
 redis-server --bind 127.0.0.1 --port 16382 --save "" --appendonly no >redislog 2>&1 &
 rd=$!
+cat >pages.json <<'EOF'
+{"languages":{"es":[{"Especial":-1,"Usuaria":2},{"Userlogin":["Entrar"],"Recentchangeslinked":["CambiosEnEnlazadas"]}],"ko":[{"특수":-1,"미디어위키":8},{"Recentchanges":["최근바뀜"]}]},"sites":[["es.test","es",{"Member":2}],["ko.test","ko",{}]]}
+EOF
 # Exercise the hourly boundary independently of the lower farm-wide threshold.
 python3 -B - <<'PY' >pressure.log 2>&1 &
+from pathlib import Path
+import page_policy
+page_policy.PAGES = Path('pages.json')
+page_policy.CRAWLERS = Path('recent-changes.yaml')
 from pressure import Pressure, application, web
 Pressure.level = lambda self, now: 0
 web.run_app(application(16382),host='127.0.0.1',port=18940,access_log=None)
@@ -137,6 +162,25 @@ def finish_challenge(body,path,prefix="",ip="192.0.2.10"):
  assert status==302 and dest==target
  return data
 listed='192.0.2.33'
+visitor='192.0.2.81'
+rendered='/w/User:Rendered'
+assert get(rendered,ip=visitor,extra_headers={'X-Test-Cache':'hit'})[:2]==(200,b'rendered')
+assert get(rendered,ip=visitor)[0]==307
+for url in ['/', '/w/Main_Page','/w/Example','/w/Book:Example','/wiki/Test?action=view',
+            '/w/api.php?diff=1','/rest.php/v1/User:Test','/index.php?title=Main_Page']:
+ assert get(url,ip=visitor,extra_headers={'X-CW-Page':'cookie'})[0]==204,url
+for url in ['/wiki/Special:UserLoginHelp','/wiki/Special:CreateAccountHelp','/wiki/Special:PasswordReset',
+            '/w/MediaWiki:Common.css','/wiki/User%20talk:Test','/index.php?title=User%3ATest',
+            '/w/Test?action=history','/w/Test?diff=prev','/wiki/Test?oldid=42','/w/Test?action=edit',
+            '/w/Test?veaction=edit','/w/Test?useformat=mobile','/w/Test?mobileaction=toggle_view_mobile','/w/Especial:Buscar',
+            '/w/Usuaria:Test','/w/Member:Test']:
+ assert get(url,ip=visitor,host='es.test')[0]==307,url
+assert get('/w/Especial:Entrar',ip='192.0.2.33',host='es.test')[0]==403
+assert get('/w/Especial:CambiosEnEnlazadas/Test',ip=visitor,host='es.test')[0]==418
+assert get(urllib.parse.quote('/w/특수:최근바뀜'),ip=visitor,host='ko.test')[0]==418
+assert get('/w/Special:Search',ip='8.8.8.8',extra_headers={'User-Agent':'Googlebot/1.0'})[0]==204
+cookies.clear()
+print('Renderer cache and localized page rules passed')
 login='/wiki/Special:UserLogin'
 prefix='/.within.website/cw-login'
 assert get(login,ip='192.0.2.34',extra_headers={'X-CW-Listed':'yes'})[0]==307
@@ -225,8 +269,7 @@ for path in ['/w/Special:Login','/wiki/Special%3AUserlogin','/index.php?title=Sp
              '/123/wiki/Special:UserLogin','/metawiki/w/index.php?title=Special%3AUserLogin']:
  cookies.clear()
  assert get(path,ip=listed,host='auth.nozomi.wiki')[0]==403,path
-for path in ['/w/api.php?action=login','/api.php?title=Special:UserLogin','/wiki/Special:UserLoginHelp',
-             '/wiki/Special:CreateAccountHelp','/wiki/Special:PasswordReset','/wiki/Special:CentralLogin/start']:
+for path in ['/w/api.php?action=login','/api.php?title=Special:UserLogin','/wiki/Special:CentralLogin/start']:
  assert get(path,ip=listed)[0]==204,path
 cookies.clear()
 payload=b'form=test'
@@ -300,6 +343,7 @@ def check_grant(value,host="example.test"):
  cookies.clear()
  return get(url,ip="192.0.2.20",host=host,extra_headers={"Cookie":value})[0]
 assert check_grant(token)==204
+assert get('/w/Test?action=edit',ip='192.0.2.20',extra_headers={'Cookie':token})[0]==204
 assert get('/w/Special:UserLogin',ip='192.0.2.20',extra_headers={'Cookie':token})[0]==204
 assert get(linked,ip="192.0.2.20",extra_headers={"Cookie":token})[0]==204
 # Advance isolated Redis scores instead of sleeping for three grace windows.
@@ -355,7 +399,7 @@ cookies.clear()
 assert get(linked,ip="192.0.2.20",method='HEAD')[0]==418
 cookies.clear()
 assert get(linked,ip="192.0.2.20",method='POST',body=b'form=test')[:2]==(200,b'form=test')
-assert get('/w/Special:RecentChangesLinkedHelp',ip="192.0.2.20")[0]==204
+assert get('/w/Special:RecentChangesLinkedHelp',ip="192.0.2.20")[0]==307
 assert get('/api.php?title=Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
 meta={"User-Agent":"Mozilla/5.0 (compatible; meta-webindexer/1.1 (+https://example.org))"}
 for path in ['/w/Special:RecentChanges','/wiki/Special:RecentChanges?from=20261231&days=7',linked]:

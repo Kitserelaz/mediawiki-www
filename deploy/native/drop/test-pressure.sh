@@ -8,7 +8,7 @@ for port in 18940 18941 18942 18943 18944 18945 18951 18952 18953; do
     if ss -H -ltn "sport = :$port" | grep -q .; then exit 1; fi
 done
 bash pressure-policy.sh "$stage"
-cp pressure.py "$stage/"
+cp pressure.py page_policy.py "$stage/"
 for f in pressure*.caddy; do
     sed 's/:894/:1894/g;s/:8928/:18945/g;s/:8925/:18945/g;s/:8923/:18945/g' "$f" > "$stage/$f"
 done
@@ -34,6 +34,10 @@ http://:18945 {
 }
 EOF
 python3 -B - <<'PY' &
+from pathlib import Path
+import page_policy
+page_policy.PAGES = Path('pages.json')
+page_policy.CRAWLERS = Path('recent-changes.yaml')
 from pressure import Pressure, application, web
 p=Pressure()
 for i in range(5):

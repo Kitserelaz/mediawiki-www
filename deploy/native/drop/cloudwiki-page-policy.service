@@ -1,0 +1,19 @@
+[Unit]
+Description=Export MediaWiki page protection aliases
+After=cloudwiki-mariadb.service
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+WorkingDirectory=/srv/cloudwiki/current/mediawiki
+EnvironmentFile=/etc/cloudwiki/production.env
+StateDirectory=cloudwiki-page-policy
+ExecStart=/usr/bin/php8.5 maintenance/run.php /srv/cloudwiki/current/deploy/native/drop/page-policy.php --wiki=metawiki
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cloudwiki-native /run/cloudwiki-native
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+MemoryMax=512M
+TimeoutStartSec=180

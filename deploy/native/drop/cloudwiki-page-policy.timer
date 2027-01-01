@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh wiki language and namespace metadata
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

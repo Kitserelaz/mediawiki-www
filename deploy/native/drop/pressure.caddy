@@ -42,6 +42,7 @@ route @phpDemand {
         @abandoned {
             header X-CW-Abandoned yes
             not header X-CW-Verified yes
+            not header X-CW-Page callback
             not host auth.nozomi.wiki auth.cloudwiki.us
             expression `!{http.request.orig_uri.path}.matches('(?i)/special:(?:central(?:auto)?login|centralauth|discordcallback|oauth[^/]*|changecredentials|passwordreset)(?:/|$)') && !{http.request.uri.query.title}.matches('(?i)^special:(?:central(?:auto)?login|centralauth|discordcallback|oauth[^/]*|changecredentials|passwordreset)(?:/|$)')`
         }

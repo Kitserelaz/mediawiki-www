@@ -156,8 +156,7 @@ independent DROP policy still takes precedence. Redis failures skip escalation.
 
 The native host needs python3-aiohttp, python3-redis and a loopback caching resolver
 (systemd-resolved). For an existing rate installation, run
-`sudo bash install-login.sh` from this directory, update pressure.py and
-restart cloudwiki-pressure before installing rate.caddy
+`sudo bash install-login.sh` from this directory, run `sudo bash install-pressure.sh` before installing rate.caddy
 in /var/lib/cloudwiki-drop and reload cloudwiki-caddy. Restore the previous
 rate.caddy and reload before disabling cloudwiki-login-{dronebl,anubis,browser}.
 
@@ -198,8 +197,32 @@ status endpoint reports aggregate counts under `cookie_checks`.
 Where challenged, login POSTs require clearance. If it has expired the visitor
 must submit the form again after completing the challenge. Credentials
 are never replayed by the challenge. API endpoints, CentralLogin callbacks,
-account creation and password resets are outside this rule. Matching is by
-URL and does not cover translated special-page names or titles in POST bodies.
+account creation submissions and password resets are outside the login POST
+rule. The gate never reads form bodies.
+
+## Wiki page cookie checks
+
+On cache-eligible requests the Rust renderer runs first. Only its 404
+fallback enters the wiki handler. Other page requests enter that handler
+directly. The gate covers anonymous GET and HEAD requests to the wiki front
+controller, including short URLs, PATH_INFO and query titles. Ordinary article
+and main-page reads receive no additional check. API, REST, assets, shared
+auth and authentication callbacks are excluded from the 307.
+
+Special, MediaWiki, User and User talk pages share the login browser cookie,
+as do history, diff, oldid, edit forms and mobile view switches. Verified
+crawler ranges and user agents from the RecentChanges policy bypass the new
+categories. RecentChanges, RecentChangesLinked and listed login or signup
+reads retain their difficulty-2 checks. Independent DROP, abandonment,
+hourly and pressure policies still apply.
+
+Install with `sudo bash install-pressure.sh` before publishing rate.caddy.
+cloudwiki-page-policy.timer refreshes the language and namespace snapshot
+every 15 minutes. The pressure service checks for updates every 30 seconds.
+Run `sudo systemctl start cloudwiki-page-policy.service` to refresh early.
+Unknown hosts use canonical English names. Classification uses local files
+and requires no PHP or database lookup per request. The loopback test in
+`test-rate.sh` exercises a renderer hit and miss for the same title.
 
 ## Farm-wide PHP pressure
 

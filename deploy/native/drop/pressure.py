@@ -11,6 +11,7 @@ from contextlib import suppress
 from aiohttp import web
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
+from page_policy import PagePolicy
 
 
 # One sorted set per canonical IP across all wikis. Scores are issuance times.
@@ -59,6 +60,14 @@ class Pressure:
         self.cookie_stats = {'issued': 0, 'returned': 0, 'failed': 0}
         self.secret = secrets.token_bytes(32)
         self.pending = OrderedDict()
+        self.policy = PagePolicy()
+        self.policy.refresh()
+
+    async def page(self, request):
+        kind = self.policy.classify(request.host.lower(), request.headers['X-CW-Return'],
+                                    request.headers['X-CW-Method'], canonical_ip(request),
+                                    request.headers.get('User-Agent', ''))
+        return web.Response(status=204, headers={'X-CW-Page': kind} if kind else {})
 
     def sample(self, now, depth):
         if depth is None or depth <= 10:
@@ -166,9 +175,16 @@ class Pressure:
                                       challenge_events=self.events, cookie_checks=self.cookie_stats))
 
     async def monitor(self):
+        next_refresh = 0
         while True:
             started = time.monotonic()
             self.prune()
+            if started >= next_refresh:
+                try:
+                    self.policy.refresh()
+                except (OSError, ValueError, KeyError, TypeError):
+                    print('Keeping last known page policy after refresh error', flush=True)
+                next_refresh = started + 30
             depth = None
             try:
                 proc = await asyncio.create_subprocess_exec(
@@ -205,6 +221,7 @@ def application(redis_port=16381):
     app = web.Application()
     app.cleanup_ctx.append(pressure.sampler)
     app.router.add_get('/check', pressure.check)
+    app.router.add_get('/page', pressure.page)
     app.router.add_get('/cookie/start', pressure.browser)
     app.router.add_get(VERIFY, pressure.browser)
     app.router.add_get('/status', pressure.status)

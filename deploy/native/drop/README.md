@@ -87,8 +87,10 @@ host-only, IP-bound). The counter continues during clearance. Changing hosts
 may require a fresh challenge.
 Restarting rate Anubis invalidates existing clearances.
 
-Except for exempt crawlers, RecentChanges page reads require a verified login grant or difficulty-2
-Anubis clearance. The RecentChanges challenge returns HTTP 418 without a
+Except for exempt crawlers, GET and HEAD requests to RecentChanges and
+RecentChangesLinked (including target subpages and filtered URLs) require
+a verified login grant or the same difficulty-2 Anubis clearance on that host.
+The challenge returns HTTP 418 without a
 Retry-After header. MediaWiki issues the host-only `__Host-cw-verified` cookie
 on named login and authenticated page views. It expires after five minutes.
 The Rust service verifies the host-bound HMAC and an active session marker

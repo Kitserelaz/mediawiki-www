@@ -28,6 +28,7 @@ http://:18925 {
  bind 127.0.0.1
  route {
   rewrite /w/Special:RecentChanges /index.php
+  rewrite /w/Special:RecentChangesLinked /index.php
   rewrite /w/Special:UserLogin /index.php
   rewrite /w/Special:CreateAccount /index.php
   import check.caddy
@@ -212,7 +213,11 @@ cookies.clear()
 import redis,ipaddress,subprocess
 db=redis.Redis(port=16382)
 k="hour:"+hashlib.sha256(ipaddress.ip_address("192.0.2.10").packed).hexdigest()
-for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges']:
+linked='/w/Special:RecentChangesLinked?target=Example&days=14&hidebots=1'
+linked_urls=[linked, '/wiki/Special%3ARecentChangesLinked', '/w/Special:RecentChangesLinked/Example',
+             '/index.php?title=Special%3ARecentChangesLinked&target=Example',
+             '/w/index.php?title=Special:RecentChangesLinked%2FExample', '/index.php/Special:RecentChangesLinked']
+for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges', *linked_urls]:
  cookies.clear()
  code,body,_=get(url,ip="192.0.2.20")
  assert code==418
@@ -223,6 +228,8 @@ for url in ['/w/Special:RecentChanges?days=14', '/wiki/Special%3ARecentChanges',
   finish_challenge(body,url,prefix,ip="192.0.2.20")
   assert cookies.get("cw-recent-auth")
   assert get(url,ip="192.0.2.20")[0]==204
+  assert get(linked,ip="192.0.2.20")[0]==204
+  assert get('/w/Special:RecentChanges',ip="192.0.2.20")[0]==204
  cookies.clear()
  for header in ({"Cookie":"session=test"}, {"Authorization":"Bearer test"},
                 {"Cookie":"__Host-cw-verified=invalid","X-CW-Verified":"yes"},
@@ -256,6 +263,7 @@ def check_grant(value,host="example.test"):
  cookies.clear()
  return get(url,ip="192.0.2.20",host=host,extra_headers={"Cookie":value})[0]
 assert check_grant(token)==204
+assert get(linked,ip="192.0.2.20",extra_headers={"Cookie":token})[0]==204
 import hmac,time
 grant_id=token.split('.')[1]
 payload=f"{int(time.time())-1}.{grant_id}"
@@ -268,14 +276,18 @@ grant(logout=True)
 assert check_grant(token)==418
 assert grant()==''
 cookies.clear()
-assert get('/w/Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
+assert get(linked,ip="192.0.2.20",method='HEAD')[0]==418
+cookies.clear()
+assert get(linked,ip="192.0.2.20",method='POST',body=b'form=test')[:2]==(200,b'form=test')
+assert get('/w/Special:RecentChangesLinkedHelp',ip="192.0.2.20")[0]==204
+assert get('/api.php?title=Special:RecentChangesLinked',ip="192.0.2.20")[0]==204
 meta={"User-Agent":"Mozilla/5.0 (compatible; meta-webindexer/1.1 (+https://example.org))"}
-for path in ['/w/Special:RecentChanges','/wiki/Special:RecentChanges?from=20261231&days=7']:
+for path in ['/w/Special:RecentChanges','/wiki/Special:RecentChanges?from=20261231&days=7',linked]:
  cookies.clear()
  assert get(path,ip='192.0.2.65',extra_headers=meta)[0]==418
 cookies.clear()
 bot={"User-Agent":"Googlebot/1.0"}
-for path in ['/w/Special:RecentChanges', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges']:
+for path in ['/w/Special:RecentChanges', '/wiki/Special%3ARecentChanges', '/index.php?title=Special%3ARecentChanges', *linked_urls]:
  for method in ('GET','HEAD'):
   assert get(path,ip='8.8.8.8',extra_headers=bot,method=method)[0]==204
 assert get('/w/Special:RecentChanges',ip='192.0.2.20',extra_headers=bot)[0]==418

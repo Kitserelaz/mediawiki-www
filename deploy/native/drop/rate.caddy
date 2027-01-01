@@ -104,7 +104,8 @@ route @loginPage {
 @recentChanges {
     method GET HEAD
     # Nozomi rewrites /w/ article URLs before entering the shared handler.
-    expression `{http.request.orig_uri.path}.matches('(?i)^/(w|wiki|index[.]php)/special:recentchanges/?$') || (path('/index.php', '/w/index.php') && query({'title': ['Special:RecentChanges']}))`
+    expression `{http.request.orig_uri.path}.matches('(?i)^/(?:w|wiki|(?:w/)?index[.]php)/special:recentchanges(?:linked(?:/.*)?)?/?$') ||
+        (path('/index.php', '/w/index.php') && {http.request.uri.query.title}.matches('(?i)^special:recentchanges(?:linked(?:/.*)?)?/?$'))`
 }
 route @recentChanges {
     request_header -X-CW-Verified
